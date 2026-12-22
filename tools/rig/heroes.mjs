@@ -199,5 +199,21 @@ export const HEROES = {
     extra: { lockB: ['chest', [0, .80, -.07]], lockL: ['chest', [.075, .80, -.06]], lockR: ['chest', [-.075, .80, -.06]] },
     scale: { head: 1.13, hand: 1.30, foot: 1.06 },
     tris: 25000, tex: 1024
+  },
+  xixz: {
+    joints: {
+      hips: [0, .53, -.01], spine: [0, .605, -.01], chest: [0, .665, -.01], neck: [0, .83, -.015], head: [0, .86, -.01],
+      shoulder: [.065, .775, -.025], upperArm: [.145, .775, -.03], foreArm: [.255, .75, .02], hand: [.322, .725, .08],
+      thigh: [.085, .485, -.01], shin: [.13, .28, -.03], foot: [.145, .105, -.05], toe: [.20, .03, .05]
+    },
+    blend: {
+      spine: [.60, .025], chest: [.655, .02], neck: [.83, .012], head: [.852, .008],
+      shoulder: [.115, .02], upperArm: [.135, .02], foreArm: [.255, .02], hand: [.322, .010],
+      leg: [.465, .035], shin: [.28, .045], foot: [.125, .02], toe: [.055, .03]
+    },
+    armY: [.672, .852],
+    chin: { z: [.045, .07], drop: .01 },
+    scale: { head: 1.10, hand: 1.30, foot: 1.0 },
+    tris: 25000, tex: 1024
   }
 };

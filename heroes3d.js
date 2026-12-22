@@ -1366,4 +1366,113 @@
     },
     aura: function (tok, m, a) { return a && a.kind === "special" ? (a.lit ? 0.8 : 0.3) : tok && tok.rainActive && state.healingBlocked ? 0.22 : 0; }
   });
+
+  /* ------------------------------ XIXZ ---------------------------------
+     Gardien masqué. Calme, planté, gestes nets. Pacif est un passif : son
+     champ suit ses pas (`field`), et `guard` se joue quand il amortit un
+     coup porté à un allié. */
+
+  LuxAnim.define("xixz", {
+    height: 1.72, field: true,
+    speed: { walk: 1.5, run: 2.5 }, runFrom: 4,
+    stride: { walk: 1.4, run: 1.96 },
+    look: { metal: 0, rough: 0.5, saturation: 1.12, rim: [0.6, 0.45, 1.0], heat: [0.6, 0.25, 1.0], glow: 0xa766ff },
+    solids: [
+      { b: "foot", p: [0, -0.105, -0.07] }, { b: "toe", p: [0, -0.03, 0.05] }, { b: "shin", p: [0, 0, 0], r: 0.09 },
+      { b: "hand", p: [0.03, 0, 0.03], r: 0.03 }, { b: "foreArm", p: [0, 0, 0], r: 0.055 },
+      { b: "head", p: [0, 0.07, 0], r: 0.09 }, { b: "chest", p: [0, 0.05, 0.02], r: 0.1 }, { b: "hips", p: [0, 0, 0], r: 0.1 }
+    ],
+    stance: {
+      hips: [2, 0, 0], spine: [0, 0, 0], chest: [-2, 0, 0], neck: [0, 0, 0], head: [2, 0, 0],
+      sh: [0, 0, 0], ua: [0, 14, -56], fa: [0, -14, 0], ha: [0, 0, 0], thL: [-10, 0, 0], skL: [14, 0, 0], thR: [-4, 0, 0], skR: [10, 0, 0], ft: 0
+    },
+    clips: {
+      /* respire, serre les poings, surveille à gauche puis à droite */
+      idle: { dur: 6, loop: true, fn: function (u) {
+        var b = sin(u * PI2 * 2), l = Math.pow(max(0, sin(u * PI2 - 0.6)), 3), r = Math.pow(max(0, sin(u * PI2 + 2.6)), 3), y = 26 * (l - r);
+        return {
+          hips: [2, 0, 0], spine: [-0.8 * b, y * 0.15, 0], chest: [-2 - 2 * b, y * 0.3, 0], neck: [0, y * 0.4, 0], head: [2 + b, y * 0.7, 0], sh: [0, 0, 2.5 * b],
+          ua: [0, 14, -56 + 2.5 * b], fa: [0, -14 - 4 * b, 0], thL: [-10 - b, 0, 0], skL: [14 + 2 * b, 0, 0], thR: [-4 - b, 0, 0], skR: [10 + 2 * b, 0, 0]
+        };
+      } },
+      walk: { dur: 1.05, loop: true, fn: function (u) { var p = gait(u, 26, 46, 10, 5, 16, 0), c = cos(u * PI2); p.hips = [3, -7 * c, 3 * sin(u * PI2)]; p.chest = [0, 10 * c, -3 * sin(u * PI2)]; p.head = [0, -4 * c, 0]; return p; } },
+      run: { dur: 0.64, loop: true, fn: function (u) { return gait(u, 42, 78, 16, 20, 36, 0.05); } },
+
+      /* Percussion : bouclier d'énergie écrasé sur l'ennemi */
+      attack: { dur: 1.15, marks: { form: 0.16, contact: 0.44 }, keys: [
+        { t: 0 },
+        { t: 0.24, ease: "out", root: -0.15, hips: [2, 32, 0], spine: [0, 12, 0], chest: [-4, 22, 0], neck: [0, -28, 0], head: [2, -32, 0], uaL: [6, 20, -26], faL: [0, -104, 0], uaR: [-8, -46, -20], faR: [0, -40, 0], thL: [-30, 0, 0], skL: [36, 0, 0], thR: [-14, 0, 0], skR: [36, 0, 0] },
+        { t: 0.44, ease: "in", root: 1, hips: [12, -28, 0], spine: [8, -10, 0], chest: [6, -18, 0], neck: [-8, 24, 0], head: [-10, 28, 0], uaL: [-6, -8, -4], faL: [0, 6, 0], haL: [0, 0, 50], uaR: [10, 20, -40], faR: [0, -80, 0], thL: [-50, 0, 0], skL: [48, 0, 0], thR: [24, 0, 0], skR: [16, 0, 0], ftR: 24 },
+        { t: 0.64, ease: "out", root: 1, hips: [14, -32, 0], spine: [8, -12, 0], chest: [6, -20, 0], neck: [-8, 27, 0], head: [-10, 31, 0], uaL: [-6, -4, -4], faL: [0, 14, 0], haL: [0, 0, 56], uaR: [12, 20, -42], faR: [0, -84, 0], thL: [-52, 0, 0], skL: [52, 0, 0], thR: [26, 0, 0], skR: [16, 0, 0], ftR: 26 },
+        { t: 0.9, root: 0.25, hips: [4, 6, 0], uaL: [-2, -6, -40], faL: [0, -30, 0] },
+        { t: 1.15, root: 0 }
+      ] },
+
+      /* À distance : lance le bouclier d'un revers */
+      far: { dur: 1.1, marks: { form: 0.12, throw: 0.36 }, keys: [
+        { t: 0 },
+        { t: 0.22, ease: "out", hips: [2, -36, 0], spine: [0, -16, 0], chest: [-2, -28, 0], neck: [0, 34, 0], head: [0, 38, 0], uaL: [-8, -96, -4], faL: [0, -84, 0], uaR: [6, 20, -40], faR: [0, -40, 0], thL: [-26, 0, 0], skL: [34, 0, 0], thR: [-14, 0, 0], skR: [34, 0, 0] },
+        { t: 0.38, ease: "in", hips: [8, 24, 0], spine: [4, 10, 0], chest: [2, 20, 0], neck: [-4, -24, 0], head: [-4, -26, 0], uaL: [-4, -112, 2], faL: [0, 14, 0], haL: [0, 0, 6], uaR: [16, 30, -44], faR: [0, -40, 0], thL: [-40, 0, 0], skL: [40, 0, 0], thR: [12, 0, 0], skR: [16, 0, 0], ftR: 14 },
+        { t: 0.58, ease: "out", hips: [8, 32, 0], spine: [4, 14, 0], chest: [2, 26, 0], neck: [-4, -32, 0], head: [-4, -34, 0], uaL: [0, -44, 2], faL: [0, 14, 0], uaR: [18, 30, -46], faR: [0, -40, 0], thL: [-40, 0, 0], skL: [42, 0, 0], thR: [14, 0, 0], skR: [16, 0, 0], ftR: 16 },
+        { t: 1.1 }
+      ] },
+
+      /* Pacif : s'ancre au sol et tend la paume vers l'allié */
+      special: { dur: 1.25, keys: [
+        { t: 0 },
+        { t: 0.10, ease: "out", hips: [10, 0, 0], spine: [4, 0, 0], chest: [2, 8, 0], neck: [-4, -4, 0], head: [-6, -4, 0], uaL: [-6, -72, 2], faL: [0, 8, 0], haL: [0, 0, 60], uaR: [6, -10, -40], faR: [0, -96, 0], thL: [-34, 0, 4], skL: [46, 0, 0], thR: [-18, 0, 4], skR: [40, 0, 0] },
+        { t: 0.70, ease: "lin", hips: [11, 0, 0], spine: [4, 0, 0], chest: [2, 10, 0], neck: [-4, -5, 0], head: [-6, -5, 0], uaL: [-6, -74, 4], faL: [0, 10, 0], haL: [0, 0, 64], uaR: [6, -10, -42], faR: [0, -98, 0], thL: [-36, 0, 4], skL: [50, 0, 0], thR: [-20, 0, 4], skR: [44, 0, 0] },
+        { t: 1.25 }
+      ] },
+
+      hit: { dur: 0.6, keys: [
+        { t: 0 },
+        { t: 0.10, ease: "out", pos: [0, 0, -0.05], hips: [-6, 10, 0], spine: [-8, 4, 0], chest: [-10, 12, 0], neck: [6, -8, 0], head: [12, -22, 6], ua: [-16, 0, -36], fa: [0, -40, 0], thL: [-22, 0, 0], skL: [20, 0, 0] },
+        { t: 0.28, pos: [0, 0, -0.03], hips: [10, 2, 0], spine: [8, 0, 0], chest: [4, 4, 0], neck: [0, 0, 0], head: [2, -4, 0], ua: [-10, -20, -46], fa: [0, -70, 0], thL: [-30, 0, 0], skL: [42, 0, 0], thR: [-16, 0, 0], skR: [36, 0, 0] },
+        { t: 0.6 }
+      ] },
+
+      /* tient debout, pose un genou, tend encore la main, puis s'éteint face contre terre */
+      defeat: { dur: 2.4, looseFeet: true, marks: { knee: 0.5, fall: 1.75 }, keys: [
+        { t: 0 },
+        { t: 0.22, ease: "out", hips: [8, 8, 0], spine: [12, 0, 0], chest: [10, 0, 0], neck: [6, 0, 0], head: [14, 0, 0], ua: [-20, -20, -46], fa: [0, -70, 0], thL: [-24, 0, 0], skL: [36, 0, 0], thR: [-16, 0, 0], skR: [36, 0, 0] },
+        { t: 0.50, ease: "in", hips: [10, 0, 0], spine: [12, 0, 0], chest: [8, 0, 0], neck: [6, 0, 0], head: [12, 0, 0], uaL: [-10, -20, -40], faL: [0, -40, 0], uaR: [4, 6, -58], faR: [0, -20, 0], thL: [-88, 0, 0], skL: [92, 0, 0], ftL: -14, thR: [-4, 0, 0], skR: [92, 0, 0], ftR: 40 },
+        { t: 0.90, ease: "out", hips: [4, 0, 0], spine: [2, 0, 0], chest: [0, 10, 0], neck: [-4, 0, 0], head: [-8, 0, 0], uaL: [-8, -58, 0], faL: [0, 0, 0], haL: [0, 0, 40], uaR: [4, 6, -58], faR: [0, -20, 0], thL: [-84, 0, 0], skL: [88, 0, 0], ftL: -8, thR: [2, 0, 0], skR: [92, 0, 0], ftR: 40 },
+        { t: 1.24, ease: "io", hips: [8, 0, 0], spine: [8, 0, 0], chest: [6, 4, 0], neck: [8, 0, 0], head: [20, 0, 4], uaL: [-4, -30, -44], faL: [0, -10, 0], uaR: [4, 6, -60], faR: [0, -14, 0], thL: [-84, 0, 0], skL: [90, 0, 0], ftL: -10, thR: [-2, 0, 0], skR: [92, 0, 0], ftR: 40 },
+        { t: 1.75, ease: "in", hips: [84, 0, 0], spine: [2, 0, 0], chest: [0, 0, 0], neck: [-6, 0, 0], head: [-6, 10, 0], uaL: [0, 10, 40], faL: [0, -20, 0], uaR: [0, 10, -20], faR: [0, -20, 0], thL: [-10, 0, 4], skL: [20, 0, 0], thR: [-4, 0, 4], skR: [14, 0, 0], ft: 50 },
+        { t: 2.4, ease: "out", hips: [88, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [-4, 14, 0], head: [-4, 30, 0], uaL: [0, 16, 50], faL: [0, 10, 0], uaR: [0, 16, -30], faR: [0, 10, 0], thL: [2, 0, 4], skL: [4, 0, 0], thR: [0, 0, 4], skR: [6, 0, 0], ft: 60 }
+      ] },
+
+      /* croise les bras, hoche la tête, puis lève le poing */
+      victory: { dur: 4, loop: true, fn: function (u) {
+        var w = Math.pow((1 - cos(u * PI2)) / 2, 2), r = 1 - w, n = Math.pow(max(0, sin(u * PI2 * 4)), 2) * r;
+        return {
+          hips: [0, 0, 0], spine: [-2, 0, 0], chest: [-8, -8 * w, 0], neck: [0, 0, 0], head: [-6 + 14 * n, 6 * w, 0], sh: [0, 0, 3],
+          uaL: [-6, -30 * r + 10 * w, -44 - 6 * w], faL: [0, -92 * r - 30 * w, 0], uaR: [-6, -30 * r, -36 + 116 * w], faR: [0, -96 * r - 20 * w, 10 * w], ha: [0, 0, 0],
+          thL: [-8, 0, 4], skL: [12, 0, 0], thR: [-8, 0, 4], skR: [12, 0, 0]
+        };
+      } }
+    },
+
+    attack: function (k, m, a) {
+      var yaw = Math.atan2(a.dx, a.dz);
+      if (a.dist < 1.2) return { clip: "attack", lunge: 0.2, marks: {
+        form: function () { var h = k.handPos(m, "handL"); k.sparks(h.x, h.y, h.z, 0xc79bff, 8, 0.5, 0.5, 0.3, 0.035); a.lit = true; },
+        contact: function () { k.land(a); k.plateHit(a.x - a.dx * 0.34, 0.9, a.z - a.dz * 0.34, yaw, 0.5); k.ring(a.x, 0.14, a.z, 0xa766ff, 1.3, 0.4, 0.04); k.stop(0.08); k.shake(0.1); }
+      } };
+      return { clip: "far", lunge: 0, marks: {
+        form: function () { var h = k.handPos(m, "handL"); k.sparks(h.x, h.y, h.z, 0xc79bff, 8, 0.5, 0.5, 0.3, 0.035); a.lit = true; },
+        throw: function () { k.plate(m, a.x - a.dx * 0.25, 0.9, a.z - a.dz * 0.25, function () { k.land(a); k.plateHit(a.x - a.dx * 0.34, 0.9, a.z - a.dz * 0.34, yaw, 0.42); k.stop(0.05); k.shake(0.06); }); }
+      } };
+    },
+    special: function () { return { clip: "special", fade: 0.08, marks: {} }; },
+    guard: function (k, m, a) { a.lit = true; k.ring(a.px, 0.14, a.pz, 0xa766ff, 1.5, 0.5, 0.04); return { clip: "special", fade: 0.06, marks: {} }; },
+    defeat: function (k, m) {
+      return { marks: {
+        knee: function () { k.dust(m.tx, m.tz, 5, 0.4); },
+        fall: function () { k.dust(m.tx, m.tz, 12, 0.9); k.shake(0.1); }
+      } };
+    },
+    aura: function (tok, m, a) { return a && a.lit ? 0.55 : 0; }
+  });
 })();

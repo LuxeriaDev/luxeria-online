@@ -229,12 +229,12 @@
   var loadingModels = {};   // charId -> boolean
 
   /* Mapping champion -> fichier GLB */
-  var MODEL_VERSION = 11;   // a incrementer quand les GLB sont remplaces (cache navigateur)
+  var MODEL_VERSION = 12;   // a incrementer quand les GLB sont remplaces (cache navigateur)
   var MODEL_MAP = {
     braut: "braut-rig.glb",
     ad: "ad-rig.glb",
     scrab: "scrab-rig.glb",
-    xixz: "xixz-light.glb",
+    xixz: "xixz-rig.glb",
     cazou: "cazou-rig.glb",
     vini: "vini-rig.glb",
     koga: "koga-rig.glb",
@@ -2308,6 +2308,15 @@
       reactHit(m, d);
       return;
     }
+    if (d.kind === "guarded") {
+      /* coup amorti par Pacif : on attend qu'il porte, comme la réaction */
+      var ally = tokenById(d.id);
+      if (!ally) return;
+      var ws = state.tokens.filter(function (z) { return z.charId === "xixz" && !z.dead && z.player === ally.player && Math.max(Math.abs(z.x - ally.x), Math.abs(z.y - ally.y)) <= 1; }).map(function (z) { return z.id; });
+      var show = function () { fxGuard(m, ws); };
+      if (waiting(m)) m.wait.then.unshift(show); else show();
+      return;
+    }
     if (d.kind === "heal") {
       m.healedAt = performance.now();
       /* soin lancé (A.D.) : l'effet attend que le sérum arrive */
@@ -2507,7 +2516,7 @@
     } else if (a.kind === "charge") {
       m.charging = true;
       m.act = null;
-    } else if (a.kind === "attack" || a.kind === "special" || a.kind === "reflect") {
+    } else if (a.kind === "attack" || a.kind === "special" || a.kind === "reflect" || a.kind === "guard") {
       m.charging = false;
       a.px = px; a.pz = pz;
       var dist = Math.hypot(a.x - px, a.z - pz);
@@ -2787,6 +2796,8 @@
     chord: function () { fxChord.apply(null, arguments); },
     notes: function () { fxNotes.apply(null, arguments); },
     clouds: function () { fxClouds.apply(null, arguments); },
+    plate: function () { fxPlate.apply(null, arguments); },
+    plateHit: function () { fxPlateHit.apply(null, arguments); },
     iceBurst: function () { fxShatter.apply(null, arguments); },
     spikes: function () { fxSpikes.apply(null, arguments); },
     frostZone: function () { fxFrostZone.apply(null, arguments); },
@@ -3140,6 +3151,80 @@
       m.mirrors.rotation.y += dt * (0.7 + 6 * (1 - k));
       m.mirrors.children.forEach(function (p, i) { p.position.y = 0.72 + 0.05 * Math.sin(now * 0.0022 + i * 1.3); });
     }
+  }
+
+  /* ---- champ Pacif et boucliers (XIXZ) ---- */
+
+  /* Bouclier hexagonal, face à +Z. */
+  function plateMesh(r) {
+    var g = new THREE.Group(), face = new THREE.Mesh(new THREE.CircleGeometry(r * 0.94, 6), fxMat(0x9a5cff, 0.42, false)), rim = new THREE.Mesh(new THREE.RingGeometry(r * 0.86, r, 6), fxMat(0xf0dcff, 0.95, false)), core = new THREE.Mesh(new THREE.RingGeometry(r * 0.34, r * 0.42, 6), fxMat(0xd9b3ff, 0.9, false));
+    rim.position.z = core.position.z = 0.01; g.add(face, rim, core);
+    g.userData.fade = function (k) { face.material.opacity = 0.42 * k; rim.material.opacity = 0.95 * k; core.material.opacity = 0.9 * k; };
+    return g;
+  }
+  function fxPlateHit(x, y, z, yaw, r) {
+    var g = plateMesh(r); g.position.set(x, y, z); g.rotation.y = yaw;
+    addEffect(g, 0.55, 0, function (e, u) { g.scale.setScalar(u < 0.25 ? 0.5 + 0.5 * easeOutBack(u * 4) : 1 + 0.25 * easeOutCubic((u - 0.25) / 0.75)); g.userData.fade(1 - easeInCubic(u)); });
+    fxParticles(x, y, z, 0xc79bff, 12, 1.0, 0.9, 0.45, 0.045);
+  }
+  /* Bouclier lancé : part de la main gauche et file en tournoyant. */
+  function fxPlate(m, x, y, z, onHit) {
+    var g = plateMesh(0.3), from = KIT.handPos(m, "handL"), to = new THREE.Vector3(x, y, z), d = from.distanceTo(to), fly = Math.max(0.12, d / 11), hit = false;
+    g.rotation.order = "YXZ";
+    addEffect(g, fly, 0, function (e, u) {
+      g.position.lerpVectors(from, to, Math.min(1, u)); g.rotation.set(1.25, Math.atan2(to.x - from.x, to.z - from.z), u * 14);
+      if (u > 0.97 && !hit) { hit = true; onHit(); }
+    }, function () { if (!hit) onHit(); });
+  }
+
+  /* Un allié vient d'être protégé : bouclier devant lui, trait depuis XIXZ. */
+  function fxGuard(m, ids) {
+    var P = m.g.position, s = m.hitFrom, yaw = s ? Math.atan2(s.x - P.x, s.z - P.z) : Math.atan2(camera.position.x - P.x, camera.position.z - P.z);
+    fxPlateHit(P.x + Math.sin(yaw) * 0.42, 0.9, P.z + Math.cos(yaw) * 0.42, yaw, 0.52);
+    ids.forEach(function (id) {
+      var w = tokenMeshes[id]; if (!w || !w.actor) return;
+      w.guardAt = performance.now();
+      var a = new THREE.Vector3(w.g.position.x, 1.15, w.g.position.z), b = new THREE.Vector3(P.x, 0.9, P.z), L = a.distanceTo(b);
+      if (L > 0.1) {
+        var grp = new THREE.Group(), me = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, L, 6, 1, true), fxMat(0xc79bff, 0.9, false)); me.rotation.x = Math.PI / 2; me.position.z = L / 2; grp.add(me); grp.position.copy(a); grp.lookAt(b);
+        addEffect(grp, 0.45, 0, function (e, u) { me.scale.set(1 - u, 1, 1 - u); me.material.opacity = 0.9 * (1 - u); });
+      }
+      if (!w.dying && !w.act && !w.queue.length) w.queue.push({ kind: "guard", x: P.x, z: P.z });
+    });
+  }
+
+  /* Champ 3×3 : suit XIXZ, coupé aux bords du plateau. Il montre la zone
+     réelle de Pacif et ne décide rien. */
+  function buildField() {
+    var g = new THREE.Group(), wg = new THREE.PlaneGeometry(1, 1), col = [];
+    for (var i = 0; i < 4; i++) { var top = wg.attributes.position.getY(i) > 0; col.push(top ? 0 : 1, top ? 0 : 1, top ? 0 : 1); }
+    wg.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); wg.translate(0, 0.5, 0);
+    var wm = fxMat(0x8a45ff, 0, true); wm.vertexColors = true;
+    var walls = new THREE.InstancedMesh(wg, wm, 4), bars = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.018, 0.035), fxMat(0xb58aff, 0, false), 4);
+    var gems = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.085), new THREE.MeshStandardMaterial({ color: lin(0xa766ff), emissive: lin(0x7a2cff), emissiveIntensity: 0.7, roughness: 0.2, flatShading: true }), 4);
+    [walls, bars, gems].forEach(function (o) { o.frustumCulled = false; o.raycast = function () {}; g.add(o); });
+    return { g: g, walls: walls, bars: bars, gems: gems, k: 0 };
+  }
+  function syncField(m, t, dt, now) {
+    if (!m.actor || !m.actor.def.field) return;
+    if (!m.field) { m.field = buildField(); m.g.add(m.field.g); }
+    var F = m.field, on = !!t && !m.dying, was = F.k;
+    F.k = Math.max(0, Math.min(1, F.k + (on ? dt / 0.7 : -dt / 0.4)));
+    if (!on && was === 1) { var c = m.g.position; [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (s) { fxParticles(c.x + s[0] * 1.4, 0.4, c.z + s[1] * 1.4, 0xb58aff, 6, 0.6, 0.8, 0.5, 0.05); }); }
+    F.g.visible = F.k > 0;
+    if (!F.k) return;
+    var P = m.g.position, k = easeOutCubic(F.k), X = cur.cols / 2, Z = cur.rows / 2, h = 1.47 * k, hot = Math.max(0, 1 - (now - (m.guardAt || -1e9)) / 700);
+    var x0 = Math.max(-X, P.x - h) - P.x, x1 = Math.min(X, P.x + h) - P.x, z0 = Math.max(-Z, P.z - h) - P.z, z1 = Math.min(Z, P.z + h) - P.z;
+    F.walls.material.opacity = (0.34 + 0.06 * Math.sin(now * 0.002) + 0.6 * hot) * F.k; F.bars.material.opacity = (0.6 + 0.4 * hot) * F.k; F.gems.material.emissiveIntensity = 0.7 + 1.5 * hot;
+    var M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), H = 0.3 + 0.35 * hot;
+    [[(x0 + x1) / 2, z0, x1 - x0, 0], [(x0 + x1) / 2, z1, x1 - x0, 0], [x0, (z0 + z1) / 2, z1 - z0, Math.PI / 2], [x1, (z0 + z1) / 2, z1 - z0, Math.PI / 2]].forEach(function (w, i) {
+      q.setFromEuler(e.set(0, w[3], 0)); p.set(w[0], 0.125, w[1]);
+      F.walls.setMatrixAt(i, M.compose(p, q, s.set(w[2], H, 1))); F.bars.setMatrixAt(i, M.compose(p, q, s.set(w[2], 1, 1)));
+    });
+    [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].forEach(function (c, i) {
+      q.setFromEuler(e.set(0, now * 0.0012 + i, 0)); F.gems.setMatrixAt(i, M.compose(p.set(c[0], 0.36 + 0.03 * Math.sin(now * 0.002 + i * 1.6), c[1]), q, s.set(k, 1.6 * k, k)));
+    });
+    [F.walls, F.bars, F.gems].forEach(function (o) { o.instanceMatrix.needsUpdate = true; });
   }
 
   /* ---- guitare et Purple Rain (PRINCE) ---- */
@@ -3944,6 +4029,7 @@
       syncLeash(m, id);
       syncArmor(m, tokenById(id), dt, now);
       syncAxe(m, dt);
+      syncField(m, tokenById(id), dt, now);
       if (m.actor) { animateHero(m, id, dt, now); return; }
 
       var moved = 0;

@@ -3962,6 +3962,7 @@ function applyDamageToToken(target, amount, sourceToken, opts = {}) {
   if (!opts.poison && !opts.terrain && !opts.self && xixzPacifActive(target)) {
     dmg = Math.max(0, dmg - 1);
     log(`${charById(target.charId).name} (${target.player}) subit 1 dégât de moins (Pacif de XIXZ) → ${dmg}.`);
+    luxAnim("guarded", { id: target.id });   // affichage seulement
   }
 
   const oldHp = target.hp;
