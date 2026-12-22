@@ -6275,11 +6275,16 @@ body.board-side-collapsed #board-side-toggle { right: 8px; border-radius: 6px; }
 .online-room-code { font-size: 0.9rem; margin-bottom: 8px; }
 .online-room-code strong { color: var(--accent, #f6c24b); letter-spacing: 3px; font-size: 1.1rem; }
 .online-room-players { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.online-room-players svg { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 4px; }
 .online-room-players span {
-  padding: 4px 9px;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 12px 4px 6px;
+  border-radius: 8px;
   border: 1px solid var(--border, #2a3542);
-  font-size: 0.8rem;
+  font-size: 0.85rem;
 }
 
 /* Titre « Suivi de Partie » à la verticale, tout à droite de la colonne. */

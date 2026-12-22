@@ -77,6 +77,8 @@ test("chaque photo de profil déclarée existe et peut être choisie", () => {
   const html = read("index.html");
   const list = read("app.js").match(/PROFILE_AVATARS = (\[[^\]]+\])/);
   assert.ok(list, "Liste PROFILE_AVATARS introuvable.");
+  const serverList = read("server.js").match(/PROFILE_AVATARS = (\[[^\]]+\])/);
+  assert.equal(serverList && serverList[1], list[1], "Le serveur et le jeu doivent accepter les mêmes photos.");
   JSON.parse(list[1]).forEach((id) => {
     assert.ok(html.includes(`<symbol id="avatar-${id}"`), `Dessin manquant : ${id}`);
     assert.ok(html.includes(`name="avatar" value="${id}"`), `Choix manquant : ${id}`);

@@ -6836,8 +6836,23 @@ window.openCharDialog = function (c, hp) {
    tandis que `onlineTeam` est l'équipe contrôlée sur CETTE machine. */
 let onlinePendingAction = null;
 let onlineStartSent = false;
+let onlineProfiles = {}; /* équipe -> { name, avatar }, affichage seulement */
+
+function onlineSetProfiles(msg) {
+  onlineProfiles = {};
+  const received = (msg && msg.profiles) || {};
+  TEAMS.forEach((t) => {
+    if (received[t] && received[t].name) onlineProfiles[t] = cleanProfile(received[t]);
+  });
+}
+
+function onlinePlayerLabel(team) {
+  const p = onlineProfiles[team];
+  return p ? p.name + " (" + team + ")" : team;
+}
 
 function onlineResetLobbyState() {
+  onlineProfiles = {};
   onlineTeam = null;
   onlineLobbyCode = "";
   onlineLobbySize = 2;
@@ -6893,14 +6908,28 @@ function onlineRenderRoomUI() {
   const list = document.getElementById("online-room-players");
   if (list) {
     list.innerHTML = "";
-    const labels = onlineLobbyPlayers.slice();
-    onlineAiTeams.forEach((t) => labels.push(t + " (IA)"));
-    for (let i = labels.length; i < onlineLobbySize; i++) labels.push("— place libre —");
-    labels.forEach((label) => {
+    const addPlayer = (label, team, avatar) => {
       const s = document.createElement("span");
-      s.textContent = label;
+      if (avatar) {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+        svg.setAttribute("viewBox", "0 0 68 68");
+        svg.setAttribute("aria-hidden", "true");
+        use.setAttribute("href", "#avatar-" + avatar);
+        svg.appendChild(use);
+        s.appendChild(svg);
+      }
+      s.appendChild(document.createTextNode(label));
+      if (team) s.style.borderColor = TEAM_COLORS[team];
       list.appendChild(s);
+    };
+    onlineLobbyPlayers.forEach((t) => {
+      const p = onlineProfiles[t];
+      const me = t === onlineTeam ? " · toi" : "";
+      addPlayer(p ? p.name + " · Équipe " + t + me : "Équipe " + t + me, t, p && p.avatar);
     });
+    onlineAiTeams.forEach((t) => addPlayer("IA · Équipe " + t, t));
+    for (let i = onlineLobbyPlayers.length + onlineAiTeams.length; i < onlineLobbySize; i++) addPlayer("— place libre —");
   }
   const fill = document.getElementById("online-fill-ai");
   if (fill) fill.hidden = !onlineIsHost() || onlineStartSent ||
@@ -6994,7 +7023,7 @@ function onlineCreate() {
   onlineLobbyMode = mode;
   onlineLobbySize = size;
   onlineConnect(() => {
-    onlineSend({ type: "create", size, mode });
+    onlineSend({ type: "create", size, mode, profile: loadProfile() });
     onlineSetLobbyStatus("Salon créé. Partagez le code avec vos adversaires.");
   });
 }
@@ -7006,7 +7035,7 @@ function onlineJoin() {
     onlineSetLobbyStatus("Saisissez un code de salon valide (5 caractères).");
     return;
   }
-  onlineConnect(() => onlineSend({ type: "join", code }));
+  onlineConnect(() => onlineSend({ type: "join", code, profile: loadProfile() }));
   onlineSetLobbyStatus("Rejointure du salon " + code + "…");
 }
 
@@ -7025,6 +7054,7 @@ function onlineOnRoom(msg, role) {
   onlineLobbySize = msg.size || 2;
   onlineLobbyMode = msg.mode || "classic";
   onlineLobbyPlayers = players;
+  onlineSetProfiles(msg);
   onlineAiTeams = [];
   onlineRemoteDeck = {};
   onlineRemoteStarters = {};
@@ -7466,10 +7496,11 @@ function onlineOnMessage(ev) {
       return;
     case "room-update":
       onlineLobbyPlayers = (msg.players || []).slice();
+      onlineSetProfiles(msg);
       onlineLobbySize = msg.size || onlineLobbySize;
       onlineLobbyMode = msg.mode || onlineLobbyMode;
       onlineRenderRoomUI();
-      onlineSetLobbyStatus("Joueurs dans le salon : " + onlineLobbyPlayers.join(", ") + ".");
+      onlineSetLobbyStatus("Joueurs dans le salon : " + onlineLobbyPlayers.map(onlinePlayerLabel).join(", ") + ".");
       return;
     case "room-error":
       onlineSetLobbyStatus(msg.message || "Erreur du salon.");

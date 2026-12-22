@@ -112,12 +112,24 @@ function removeFromQueue(ws, notify) {
   }
 }
 
+/* Pseudo et photo affichés dans le salon : jamais relayés sans contrôle. */
+const PROFILE_AVATARS = ["bleu", "techno", "magie"];
+function cleanProfile(p) {
+  if (!p || typeof p !== "object" || typeof p.name !== "string") return null;
+  const name = p.name.slice(0, 60).replace(/[\p{C}\s]+/gu, " ").trim().slice(0, 14).trim();
+  if (!name) return null;
+  return { name, avatar: PROFILE_AVATARS.includes(p.avatar) ? p.avatar : PROFILE_AVATARS[0] };
+}
+
 function roomInfo(room) {
+  const profiles = {};
+  room.members.forEach((m) => { if (m.ws.__profile) profiles[m.role] = m.ws.__profile; });
   return {
     code: room.code,
     size: room.size,
     mode: room.mode,
-    players: room.members.map((m) => m.role)
+    players: room.members.map((m) => m.role),
+    profiles
   };
 }
 
@@ -205,6 +217,7 @@ wss.on("connection", (ws) => {
     try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
     if (!msg || typeof msg !== "object") return;
     const t = msg.type;
+    if (t === "queue" || t === "create" || t === "join") ws.__profile = cleanProfile(msg.profile);
 
     if (t === "queue") {
       if (!waiting.includes(ws) && !ws.__room) {
