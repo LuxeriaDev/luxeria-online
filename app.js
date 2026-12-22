@@ -10070,12 +10070,60 @@ function closeChampionDetail() {
   if (space) space.classList.remove("open");
 }
 
+/* Profil du joueur (pseudo + photo), propre à chaque appareil. */
+const PROFILE_KEY = "luxeriaProfile";
+const PROFILE_AVATARS = ["bleu", "techno", "magie"];
+const PROFILE_DEFAULT = { name: "Nox", avatar: "bleu" };
+function cleanProfile(p) {
+  const name = String((p && p.name) || "").replace(/\s+/g, " ").trim().slice(0, 14).trim();
+  return {
+    name: name || PROFILE_DEFAULT.name,
+    avatar: p && PROFILE_AVATARS.includes(p.avatar) ? p.avatar : PROFILE_DEFAULT.avatar
+  };
+}
+function loadProfile() {
+  try { return cleanProfile(JSON.parse(localStorage.getItem(PROFILE_KEY))); } catch (e) { return cleanProfile(null); }
+}
+function renderProfile(p) {
+  const name = document.getElementById("home-profile-name");
+  const avatar = document.getElementById("home-profile-avatar");
+  if (name) {
+    name.textContent = p.name;
+    name.classList.toggle("long", p.name.length > 8);
+  }
+  if (avatar) avatar.setAttribute("href", "#avatar-" + p.avatar);
+}
+function initProfile() {
+  const button = document.getElementById("home-profile");
+  const dialog = document.getElementById("profile-dialog");
+  const form = document.getElementById("profile-form");
+  const input = document.getElementById("profile-pseudo");
+  let profile = loadProfile();
+  renderProfile(profile);
+  if (!button || !dialog || !form || !input) return;
+  button.addEventListener("click", () => {
+    input.value = profile.name;
+    form.elements.avatar.value = profile.avatar;
+    dialog.showModal();
+    input.select();
+  });
+  /* Les raccourcis de la partie (Espace, U, F…) ne doivent pas réagir ici. */
+  dialog.addEventListener("keydown", (e) => e.stopPropagation());
+  document.getElementById("profile-cancel").addEventListener("click", () => dialog.close());
+  form.addEventListener("submit", () => {
+    profile = cleanProfile({ name: input.value, avatar: form.elements.avatar.value });
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) {}
+    renderProfile(profile);
+  });
+}
+
 /* Initialisation du menu */
 function initHomeMenu() {
   const bound = document.getElementById("home-layout");
   if (!bound || bound.dataset.bound === "1") return;
   bound.dataset.bound = "1";
 
+  initProfile();
   renderHomeStats();
   renderHomeCards();
   try {

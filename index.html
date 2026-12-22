@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Suivi de Partie — Jeu de Plateau</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500&family=Cinzel+Decorative:wght@400;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=20261223a">
+  <link rel="stylesheet" href="style.css?v=20261223b">
   <link rel="stylesheet" href="style3d.css?v=12">
   <script type="importmap">
   {
@@ -99,11 +99,11 @@
       <!-- Bouton JOUER (menu 1) -->
       <div class="home-center" id="home-center">
         <div class="home-main-title">MENU PRINCIPAL</div>
-        <div class="home-profile">
-          <span class="home-profile-avatar" aria-hidden="true"></span>
-          <span class="home-profile-name">Nox</span>
+        <button type="button" id="home-profile" class="home-profile" title="Modifier mon profil">
+          <svg class="home-profile-avatar" viewBox="0 0 68 68" aria-hidden="true"><use id="home-profile-avatar" href="#avatar-bleu"/></svg>
+          <span class="home-profile-name" id="home-profile-name">Nox</span>
           <span class="home-profile-line" aria-hidden="true"></span>
-        </div>
+        </button>
         <button id="home-mode-select" class="home-mode-select" title="Choisir le mode de jeu">
           <svg class="mode-svg mode-svg-local" viewBox="0 0 104 114.5" aria-hidden="true">
             <polygon points="72,16.7 59.3,22.3 39.3,53 46,58 67.7,31.3"/>
@@ -139,6 +139,28 @@
       </section>
     </div>
   </div>
+
+  <!-- Photos de profil (mêmes identifiants que PROFILE_AVATARS) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="avatar-bleu" viewBox="0 0 68 68">
+      <rect width="68" height="68" fill="#205d78"/>
+      <path d="M34 10.5 55 34 34 57.5 13 34z" fill="#64e1ee"/>
+    </symbol>
+    <symbol id="avatar-techno" viewBox="0 0 68 68">
+      <rect width="68" height="68" fill="#4a2a8c"/>
+      <path d="M26 9v11M34 9v11M42 9v11M26 48v11M34 48v11M42 48v11M9 26h11M9 34h11M9 42h11M48 26h11M48 34h11M48 42h11" stroke="#a678f5" stroke-width="3.5" fill="none"/>
+      <path d="M23 18h22l5 5v22l-5 5H23l-5-5V23z" fill="#d3b5ff"/>
+      <path d="M26 24h16l2 2v16l-2 2H26l-2-2V26z" fill="#4a2a8c"/>
+      <path d="M36.5 26 27.5 36h5.5l-1.5 6 9-10h-5.5z" fill="#e9d9ff"/>
+    </symbol>
+    <symbol id="avatar-magie" viewBox="0 0 68 68">
+      <rect width="68" height="68" fill="#b87a14"/>
+      <path d="M12.5 51.5 35 29l4 4-22.5 22.5z" fill="#5c3605"/>
+      <path d="M31 33l4-4 4 4-4 4z" fill="#ffe9a6"/>
+      <path d="M43 8l4.2 12.8L60 25l-12.8 4.2L43 42l-4.2-12.8L26 25l12.8-4.2z" fill="#fff3c4"/>
+      <path d="M18 11l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM52 44l1.8 5.2L59 51l-5.2 1.8L52 58l-1.8-5.2L45 51l5.2-1.8z" fill="#ffdf7e"/>
+    </symbol>
+  </svg>
 
   <!-- Menu Style de jeu, accessible depuis le bouton paramètres -->
   <div id="game-settings-screen" class="game-settings-screen">
@@ -392,6 +414,26 @@
     </div>
   </dialog>
 
+  <dialog id="profile-dialog" class="profile-dialog" aria-labelledby="profile-title">
+    <form id="profile-form" method="dialog">
+      <h2 id="profile-title">Mon profil</h2>
+      <label class="profile-label" for="profile-pseudo">Pseudo</label>
+      <input id="profile-pseudo" type="text" maxlength="14" autocomplete="off" spellcheck="false">
+      <fieldset class="profile-avatars">
+        <legend class="profile-label">Photo de profil</legend>
+        <div class="profile-avatar-list">
+          <label class="profile-avatar"><input type="radio" name="avatar" value="bleu" checked><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-bleu"/></svg><span>Cristal</span></label>
+          <label class="profile-avatar"><input type="radio" name="avatar" value="techno"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-techno"/></svg><span>Techno</span></label>
+          <label class="profile-avatar"><input type="radio" name="avatar" value="magie"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-magie"/></svg><span>Magie</span></label>
+        </div>
+      </fieldset>
+      <div class="profile-actions">
+        <button type="button" id="profile-cancel">Annuler</button>
+        <button type="submit" id="profile-save">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="char-dialog">
     <div id="char-dialog-content"></div>
     <button id="dialog-close">Fermer</button>
@@ -399,7 +441,7 @@
 
   <script src="data.js?v=20261204e"></script>
   <script src="maps.js?v=20261125a"></script>
-  <script src="app.js?v=20261223a"></script>
+  <script src="app.js?v=20261223b"></script>
   <script src="anim3d.js?v=3"></script>
   <script src="heroes3d.js?v=10"></script>
   <script src="board3d.js?v=1"></script>

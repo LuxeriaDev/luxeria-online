@@ -5686,17 +5686,6 @@ button:hover, .btn-random-inline:hover {
   top: calc(21.5 * var(--u));
   width: calc(68.5 * var(--u));
   height: calc(69.5 * var(--u));
-  background: #205d78;
-}
-.home-profile-avatar::before {
-  content: "";
-  position: absolute;
-  left: calc(13.4 * var(--u));
-  top: calc(10.5 * var(--u));
-  width: calc(42 * var(--u));
-  height: calc(47 * var(--u));
-  background: #64e1ee;
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 .home-profile-name {
   position: absolute;
@@ -5711,6 +5700,18 @@ button:hover, .btn-random-inline:hover {
   font-size: calc(32 * var(--u));
   font-weight: 700;
 }
+.home-profile-name.long { font-size: calc(26 * var(--u)); }
+.home-profile, .home-profile:hover {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  cursor: pointer;
+}
+.home-profile:hover { filter: brightness(1.15); }
+.home-profile:focus-visible { outline: calc(4 * var(--u)) solid #fff; outline-offset: calc(6 * var(--u)); }
 .home-profile-line {
   position: absolute;
   right: calc(27 * var(--u));
@@ -5964,6 +5965,8 @@ button:hover, .btn-random-inline:hover {
   .home-main-title { left: calc(24 * var(--u)); width: calc(350 * var(--u)); }
   .home-profile { right: calc(116 * var(--u)); width: calc(280 * var(--u)); }
   .home-profile-line { display: none; }
+  .home-profile-name { left: calc(104 * var(--u)); right: calc(12 * var(--u)); font-size: calc(30 * var(--u)); }
+  .home-profile-name.long { font-size: calc(20 * var(--u)); }
   .home-layout.on-main .home-mode-wrap { right: calc(20 * var(--u)); top: calc(61 * var(--u)); }
   .home-layout.on-main .home-mode-btn { width: calc(86 * var(--u)); height: calc(86 * var(--u)); }
   .home-layout.on-main .home-menu-indicator { top: calc(200 * var(--u)); }
@@ -5972,6 +5975,54 @@ button:hover, .btn-random-inline:hover {
   .home-layout.gaucher .home-profile { left: calc(116 * var(--u)); }
   .home-layout.on-main.gaucher .home-mode-wrap { left: calc(20 * var(--u)); }
 }
+
+/* ---- Fenêtre « Mon profil » ---- */
+.profile-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100vh - 24px);
+  margin: auto;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 24px 26px;
+  border: 0;
+  border-top: 3px solid #6addeb;
+  border-left: 3px solid #40c9dd;
+  border-radius: 0;
+  background: linear-gradient(#205471, #112f4a);
+  box-shadow: 6px 6px 0 #16445e;
+  color: #e9fbff;
+}
+.profile-dialog::backdrop { background: rgba(6, 22, 38, 0.72); }
+.profile-dialog * { font-family: "Segoe UI", "Noto Sans", system-ui, sans-serif; letter-spacing: 0; }
+.profile-dialog h2 { margin: 0 0 16px; color: #e9fbff; font-size: 24px; font-weight: 700; }
+.profile-label { display: block; margin-bottom: 6px; padding: 0; color: #bfe6ef; font-size: 15px; }
+.profile-dialog input[type="text"] {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 18px;
+  padding: 10px 12px;
+  border: 2px solid #36778c;
+  border-radius: 0;
+  background: #0f2a42;
+  color: #fff;
+  font-size: 18px;
+}
+.profile-dialog input[type="text"]:focus { border-color: #73e4ef; outline: none; }
+.profile-avatars { min-width: 0; margin: 0 0 22px; padding: 0; border: 0; }
+.profile-avatar-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.profile-avatar { position: relative; color: #bfe6ef; font-size: 14px; text-align: center; cursor: pointer; }
+.profile-avatar input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.profile-avatar svg { display: block; width: 100%; max-width: 110px; margin: 0 auto 6px; outline: 3px solid transparent; outline-offset: 3px; }
+.profile-avatar:hover svg { outline-color: #36778c; }
+.profile-avatar input:checked + svg { outline-color: #fff; }
+.profile-avatar input:checked ~ span { color: #fff; font-weight: 700; }
+.profile-avatar input:focus-visible + svg { outline-color: #73e4ef; }
+.profile-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.profile-actions button { padding: 11px 20px; border: 0; border-radius: 0; font-size: 16px; font-weight: 700; cursor: pointer; }
+#profile-cancel { background: #205d78; color: #e9fbff; }
+#profile-save { background: linear-gradient(#ffe5a8, #e8b861); box-shadow: 0 4px 0 #a8773d; color: #17364a; }
+.profile-actions button:hover { filter: brightness(1.1); }
 
 /* ---------- Mode 4 joueurs (A/B/C/D) ---------- */
 :root {

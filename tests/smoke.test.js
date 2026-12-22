@@ -73,6 +73,16 @@ test("le point d'entrée conserve l'ordre de chargement et les interfaces critiq
   assert.ok(home3d.includes("[data-tab=\""), "L'accueil 3D doit atteindre les onglets existants.");
 });
 
+test("chaque photo de profil déclarée existe et peut être choisie", () => {
+  const html = read("index.html");
+  const list = read("app.js").match(/PROFILE_AVATARS = (\[[^\]]+\])/);
+  assert.ok(list, "Liste PROFILE_AVATARS introuvable.");
+  JSON.parse(list[1]).forEach((id) => {
+    assert.ok(html.includes(`<symbol id="avatar-${id}"`), `Dessin manquant : ${id}`);
+    assert.ok(html.includes(`name="avatar" value="${id}"`), `Choix manquant : ${id}`);
+  });
+});
+
 test("les ressources 3D référencées sont présentes et la configuration serveur est cohérente", () => {
   const modelFiles = [
     "abyss-tripo.glb", "ad-tripo.glb", "braut-tripo.glb", "cazou-tripo.glb", "jay-tripo.glb",
