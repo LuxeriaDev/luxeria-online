@@ -26,6 +26,7 @@ const ix = Object.fromEntries(bones.map((b, i) => [b.n, i]));
 
 /* Robe : appartenance a une jambe, puis repartition entre les pans voisins. */
 const legMask = (ax, y, z) => {
+  if (H.skirt.bare && y < H.skirt.bare) return 1;   // jambes nues sous l'ourlet
   if (y < .165) return ax < .17 && z > -.04 ? 1 : 0;
   const L = H.skirt.legs; let k = 0; while (k < L.length - 2 && y > L[k + 1][0]) k++;
   const u = Math.min(1, Math.max(0, (y - L[k][0]) / (L[k + 1][0] - L[k][0]))), at = (q) => L[k][q] + (L[k + 1][q] - L[k][q]) * u;

@@ -114,6 +114,7 @@
     var m = src.clone(), u = { uFlash: { value: 0 }, uHeat: { value: 0 }, uTime: { value: 0 } };
     var look = def.look || {};
     if (look.metal !== undefined) m.metalness = look.metal;
+    if (look.tint) m.color.setRGB(look.tint[0], look.tint[1], look.tint[2]);
     if (look.rough !== undefined) m.roughness = look.rough;
     u.uRim = { value: m.color.clone().setRGB.apply(m.color.clone(), look.rim || [0.5, 0.6, 0.9]) };
     u.uHeatCol = { value: m.color.clone().setRGB.apply(m.color.clone(), look.heat || [1, 0.35, 0.05]) };

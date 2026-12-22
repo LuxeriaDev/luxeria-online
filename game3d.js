@@ -229,7 +229,7 @@
   var loadingModels = {};   // charId -> boolean
 
   /* Mapping champion -> fichier GLB */
-  var MODEL_VERSION = 6;   // a incrementer quand les GLB sont remplaces (cache navigateur)
+  var MODEL_VERSION = 7;   // a incrementer quand les GLB sont remplaces (cache navigateur)
   var MODEL_MAP = {
     braut: "braut-rig.glb",
     ad: "ad-light.glb",
@@ -238,7 +238,7 @@
     cazou: "cazou-light.glb",
     vini: "vini-rig.glb",
     koga: "koga-rig.glb",
-    jay: "jay-light.glb",
+    jay: "jay-rig.glb",
     abyss: "abyss-light.glb",
     prince: "prince-light.glb"
   };
@@ -2308,6 +2308,7 @@
       reactHit(m, d);
       return;
     }
+    if (d.kind === "heal") m.healedAt = performance.now();
     if (m.actor && heroEvent(m, d)) return;
     /* Périmètre : seuls les champions dotés d'un modèle 3D sont animés.
        Les autres restent des bouteilles inchangées. */
@@ -2381,6 +2382,7 @@
       ch = def.legacy(KIT, m, c ? c.type : null);
       if (c && ch.cine && !cine) startCine(m, { x: m.tx, z: m.tz }, ch.cine, ch.cine.dur);
     }
+    if (def.defeat) ch = def.defeat(KIT, m);
     m.actor.play("defeat", { onMark: function (k) { if (ch && ch.marks[k]) ch.marks[k](); } });
   }
 
@@ -2747,6 +2749,11 @@
     sip: function () { fxSip.apply(null, arguments); },
     fist: function () { fxFist.apply(null, arguments); },
     burst: function () { fxGrave.apply(null, arguments); },
+    leaves: function () { fxLeaves.apply(null, arguments); },
+    whirl: function () { fxWhirl.apply(null, arguments); },
+    ray: function () { fxRay.apply(null, arguments); },
+    eye: function () { fxEye.apply(null, arguments); },
+    bloom: function () { fxBloom.apply(null, arguments); },
     iceBurst: function () { fxShatter.apply(null, arguments); },
     spikes: function () { fxSpikes.apply(null, arguments); },
     frostZone: function () { fxFrostZone.apply(null, arguments); },
@@ -3101,6 +3108,200 @@
     }
   }
 
+  /* ---- forêt : feuilles, rayon de l'œil, jardin de JAY ---- */
+
+  var LEAF = [0x8fd13a, 0x5fae2c, 0xc3e85a];
+  function leafGeo(s) {
+    var g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute([0, s, 0, s * 0.42, 0, s * 0.12, 0, -s, 0, -s * 0.42, 0, s * 0.12], 3));
+    g.setIndex([0, 3, 1, 1, 3, 2]); g.computeVertexNormals();
+    return g;
+  }
+  function leafSet(n, size) {
+    var grp = new THREE.Group(), geo = leafGeo(size), l = [], i;
+    var mats = LEAF.map(function (c) { return std(c, { roughness: 0.7, side: THREE.DoubleSide, transparent: true, emissive: c, emissiveIntensity: 0.25 }); });
+    for (i = 0; i < n; i++) {
+      var s = new THREE.Mesh(geo, mats[i % 3]);
+      s.scale.setScalar(0.7 + Math.random() * 0.7); s.rotation.set(Math.random() * 6, Math.random() * 6, 0);
+      grp.add(s); l.push({ s: s, r: Math.random(), q: Math.random(), w: Math.random() * 12 - 6 });
+    }
+    return { grp: grp, l: l, mats: mats };
+  }
+
+  /* Gerbe de feuilles qui retombent en planant. */
+  function fxLeaves(x, y, z, n, force, dur, size) {
+    var S = leafSet(n, size || 0.075);
+    S.l.forEach(function (p) {
+      var an = p.r * 6.28, v = force * (0.35 + p.q);
+      p.s.position.set(x, y, z); p.vx = Math.cos(an) * v; p.vz = Math.sin(an) * v; p.vy = (0.6 + Math.random() * 1.5) * force;
+    });
+    addEffect(S.grp, dur || 0.9, 0, function (e, u, dt) {
+      S.l.forEach(function (p) {
+        p.vy = Math.max(-0.7, p.vy - 5 * dt); p.vx *= 1 - 1.8 * dt; p.vz *= 1 - 1.8 * dt;
+        p.s.position.x += p.vx * dt; p.s.position.z += p.vz * dt; p.s.position.y = Math.max(0.13, p.s.position.y + p.vy * dt);
+        p.s.rotation.x += p.w * dt; p.s.rotation.y += p.w * 0.6 * dt;
+      });
+      S.mats.forEach(function (m) { m.opacity = 1 - easeInCubic(u); });
+    });
+  }
+
+  /* Tourbillon de feuilles autour du héros. */
+  function fxWhirl(m, n, R, dur, y0, y1, size) {
+    var S = leafSet(n, size || 0.085);
+    addEffect(S.grp, dur, 0, function (e, u) {
+      var P = m.g.position, B = m.body.position, k = Math.sin(clamp01(u * 1.15) * Math.PI * 0.5);
+      S.l.forEach(function (p, i) {
+        var a = i / n * 6.28 - u * 15 - p.r * 0.6, r = R * (0.45 + 0.55 * k) * (0.85 + p.q * 0.3);
+        p.s.position.set(P.x + B.x + Math.sin(a) * r, y0 + (y1 - y0) * (p.q * 0.6 + u * 0.4), P.z + B.z + Math.cos(a) * r);
+        p.s.rotation.set(1.2, a, u * p.w);
+      });
+      S.mats.forEach(function (q) { q.opacity = Math.min(1, u * 8) * (1 - easeInCubic(u)); });
+    });
+  }
+
+  function eyePos(m) {
+    var h = m.actor.bones.head;
+    h.updateWorldMatrix(true, false);
+    return h.localToWorld(new THREE.Vector3().fromArray(m.actor.def.eye));
+  }
+
+  /* L'œil s'illumine. */
+  function fxEye(m, dur, size) {
+    var a = soft(0x8a2bff, true, 0.5), b = soft(0xf3d9ff, true, 0.2);
+    [a, b].forEach(function (s) { s.material.depthTest = false; s.renderOrder = 21; });
+    spriteCloud([{ s: a, z: size }, { s: b, z: size * 0.4 }], dur, function (p, u) {
+      var k = Math.min(1, u * 1.6) * (1 - easeInCubic(clamp01((u - 0.7) / 0.3)));
+      p.s.position.copy(eyePos(m)); p.s.scale.setScalar(Math.max(0.01, p.z * k * (1 + 0.12 * Math.sin(u * 70)))); p.s.material.opacity = 0.9 * k;
+    });
+  }
+
+  /* Rayon violet : jaillit de l'œil, touche, puis s'amincit. */
+  function fxRay(m, x, y, z, dur, onHit) {
+    var grp = new THREE.Group(), to = new THREE.Vector3(x, y, z), hit = false, at = 0.09 / dur, last = 0;
+    var geo = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true); geo.translate(0, 0.5, 0); geo.rotateX(Math.PI / 2);
+    var l = [[0.085, 0x7a22ff, 0.45, true], [0.045, 0xb46bff, 0.9, false], [0.018, 0xffffff, 1, false]].map(function (c) {
+      var me = new THREE.Mesh(geo, fxMat(c[1], c[2], c[3])); grp.add(me); return { me: me, r: c[0], o: c[2] };
+    });
+    var star = soft(0xb46bff, true, 0.7); grp.add(star);
+    addEffect(grp, dur, 0, function (e, u) {
+      var from = eyePos(m), k = clamp01(u / at), w = (1 - easeInCubic(clamp01((u - 0.45) / 0.55))) * (1 + 0.18 * Math.sin(u * 90));
+      l.forEach(function (c) {
+        c.me.position.copy(from); c.me.lookAt(to);
+        c.me.scale.set(c.r * w + 0.001, c.r * w + 0.001, Math.max(0.01, from.distanceTo(to) * k)); c.me.material.opacity = c.o * Math.min(1, w * 1.3);
+      });
+      star.position.copy(to); star.material.opacity = k >= 1 ? 0.9 * w : 0; star.scale.setScalar(0.45 + 0.25 * Math.sin(u * 50) * w + 0.2);
+      if (k >= 1 && !hit) { hit = true; onHit(); }
+      if (hit && u - last > 0.2) { last = u; fxParticles(x, y, z, 0xc58bff, 5, 0.9, 1.2, 0.35, 0.03); }
+    });
+  }
+
+  /* Éclosion : vagues vertes et feuilles soulevées sur toute la zone. */
+  function fxBloom(x, z) {
+    for (var i = 0; i < 3; i++) fxRingPulse(x, 0.14, z, i === 1 ? 0xa8f04a : 0x3fd02a, 3.1 - i * 0.5, 0.9, 0.035, i * 0.13);
+    fxLeaves(x, 0.3, z, 40, 2.1, 1.5, 0.1);
+  }
+
+  /* Feuille de lumière envoyée à un allié soigné. */
+  function fxSeed(m, tm, delay) {
+    var l = [], a = m.g.position, b = tm.g.position;
+    for (var i = 0; i < 6; i++) l.push({ s: soft(i % 2 ? 0x8dff6a : 0xf2ffc0, true, i % 2 ? 0.2 : 0.12), d: delay + i * 0.045 });
+    spriteCloud(l, 0.95, function (p, u) {
+      var q = clamp01((u - p.d) / 0.5), t = easeInOutSine(q);
+      p.s.position.set(a.x + (b.x - a.x) * t, 0.8 + Math.sin(q * Math.PI) * 0.7, a.z + (b.z - a.z) * t);
+      p.s.material.opacity = q > 0 && q < 1 ? 0.95 : 0;
+    });
+  }
+
+  function flowerGeo() {
+    var v = [0, 0.02, 0], idx = [], n = 5;
+    for (var i = 0; i < n; i++) {
+      var a = i / n * 6.2832, k = v.length / 3;
+      [[-0.42, 0.075, 0.035], [0, 0.12, 0.05], [0.42, 0.075, 0.035]].forEach(function (p) { v.push(Math.sin(a + p[0]) * p[1], p[2], Math.cos(a + p[0]) * p[1]); });
+      idx.push(0, k, k + 1, 0, k + 1, k + 2);
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  }
+
+  /* Jardin de JAY : fleurit les cases où l'aura soigne (carré 5×5, limité au
+     plateau). Suit l'état du jeu : aucune règle ici. */
+  function buildGarden(t) {
+    var g = new THREE.Group(), cells = [], x, y, i, pt = cellPos(t.x, t.y);
+    for (y = t.y - 2; y <= t.y + 2; y++) for (x = t.x - 2; x <= t.x + 2; x++) if (x >= 0 && y >= 0 && x < cur.cols && y < cur.rows) cells.push([x - t.x, y - t.y]);
+    function rnd(k) { var s = Math.sin(k * 127.1 + t.x * 31.7 + t.y * 74.7) * 43758.5; return s - Math.floor(s); }
+    function many(geo, mat, n) { var me = new THREE.InstancedMesh(geo, mat, n); me.frustumCulled = false; me.raycast = function () {}; g.add(me); return me; }
+    var N = cells.length * 2, fl = many(flowerGeo(), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.7, envMapIntensity: 0.4 }), N);
+    var hearts = many(new THREE.SphereGeometry(0.03, 6, 5), std(0xffd23a, { emissive: 0xffb300, emissiveIntensity: 0.5 }), N);
+    var tuft = new THREE.ConeGeometry(0.035, 0.15, 4); tuft.translate(0, 0.075, 0);
+    var tufts = many(tuft, std(0x6fbf2f, { roughness: 0.8, emissive: 0x4f9a1c, emissiveIntensity: 0.2 }), N * 3);
+    var items = [];
+    for (i = 0; i < N; i++) {
+      var c = cells[i >> 1], sx = i % 2 ? 1 : -1, sz = rnd(i) > 0.5 ? 1 : -1;
+      items.push({ x: c[0] + sx * (0.28 + rnd(i + 0.3) * 0.13), z: c[1] + sz * (0.28 + rnd(i + 0.6) * 0.13), d: Math.hypot(c[0], c[1]) / 2.83, s: 0.85 + rnd(i + 0.8) * 0.5, r: rnd(i + 0.1) * 6.28 });
+      fl.setColorAt(i, lin([0x8a3ff0, 0xe9dcff, 0xf0509f][Math.floor(rnd(i + 0.45) * 3)]));
+    }
+    /* liseré de la zone, coupé aux bords du plateau */
+    var xs = cells.map(function (c) { return c[0]; }), zs = cells.map(function (c) { return c[1]; });
+    var x0 = Math.min.apply(null, xs) - 0.47, x1 = Math.max.apply(null, xs) + 0.47, z0 = Math.min.apply(null, zs) - 0.47, z1 = Math.max.apply(null, zs) + 0.47;
+    var edge = fxMat(0x62d92a, 0, false), line = new THREE.Group();
+    [[x0, x1, z0, z0], [x0, x1, z1, z1], [x0, x0, z0, z1], [x1, x1, z0, z1]].forEach(function (b) {
+      var q = new THREE.Mesh(new THREE.BoxGeometry(b[1] - b[0] + 0.05, 0.02, b[3] - b[2] + 0.05), edge);
+      q.position.set((b[0] + b[1]) / 2, 0.125, (b[2] + b[3]) / 2); q.raycast = function () {}; line.add(q);
+    });
+    g.add(line);
+    g.userData = { k: 0, key: t.x + "," + t.y + "," + cur.mapId, items: items, fl: fl, hearts: hearts, tufts: tufts, edge: edge, line: line, pt: pt };
+    return g;
+  }
+
+  function syncGarden(m, t, dt, now) {
+    if (!m.garden && !(t && t.jayAura) && !m.auraOn) return;
+    var busy = m.act && m.act.kind === "special" && !m.act.lit;
+    var alive = !!t && !m.dying;
+    /* début de tour : l'aura bat, et une lueur part vers chaque allié soigné */
+    if (alive && m.auraOn && m.auraTurns !== undefined && (t.jayAuraTurns || 0) < m.auraTurns) {
+      fxRingPulse(m.g.position.x, 0.14, m.g.position.z, 0x9dff5a, 3, 0.8, 0.035);
+      fxLeaves(m.g.position.x, 0.9, m.g.position.z, 10, 1.1, 1.1);
+      m.pulseUntil = now + 500;
+      var i = 0;
+      Object.keys(tokenMeshes).forEach(function (id) {
+        var o = tokenMeshes[id], q = tokenById(id);
+        if (o !== m && q && q.player === t.player && now - (o.healedAt || -1e9) < 400 && Math.max(Math.abs(q.x - t.x), Math.abs(q.y - t.y)) <= 2) fxSeed(m, o, i++ * 0.05);
+      });
+    }
+    m.auraOn = !!(alive && t.jayAura);
+    m.auraTurns = m.auraOn ? t.jayAuraTurns || 0 : undefined;
+    var still = !m.queue || (!m.queue.length && !(m.act && m.act.kind === "move"));
+    var on = m.auraOn && !busy && still && !m.queue.some(function (q) { return q.kind === "special"; }) && Math.abs(m.g.position.x - m.tx) + Math.abs(m.g.position.z - m.tz) < 0.05;
+    if (on && m.garden && m.garden.userData.key !== t.x + "," + t.y + "," + cur.mapId) on = false;
+    if (on && !m.garden) { m.garden = buildGarden(t); gTokens.add(m.garden); }
+    if (!m.garden) return;
+    var G = m.garden.userData;
+    m.garden.position.set(G.pt.x, 0.1, G.pt.z);
+    var was = G.k;
+    G.k = Math.max(0, Math.min(1, G.k + (on ? dt / 1.1 : -dt / 0.35)));
+    G.edge.opacity = 0.75 * G.k + (on ? 0.12 * Math.sin(now * 0.003) * G.k : 0);
+    if (G.k <= 0 && !on) { dropGarden(m); return; }
+    if (G.k === was && was > 0) return;       // jardin éclos : rien à recalculer
+    var M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
+    G.items.forEach(function (it, i) {
+      var k = clamp01((G.k - it.d * 0.55) / 0.45), v = Math.max(0.0001, (on ? easeOutBack(k) : k) * it.s);
+      M.compose(p.set(it.x, 0.09 * v, it.z), q.setFromEuler(e.set(0.3, it.r, 0)), s.setScalar(v)); G.fl.setMatrixAt(i, M);
+      M.compose(p.set(it.x, 0.09 * v + 0.03 * v, it.z), q, s); G.hearts.setMatrixAt(i, M);
+      for (var j = 0; j < 3; j++) {
+        var a = it.r + j * 2.1;
+        M.compose(p.set(it.x + Math.sin(a) * 0.05, 0, it.z + Math.cos(a) * 0.05), q.setFromEuler(e.set(Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5)), s.setScalar(v)); G.tufts.setMatrixAt(i * 3 + j, M);
+      }
+    });
+    [G.fl, G.hearts, G.tufts].forEach(function (me) { me.instanceMatrix.needsUpdate = true; });
+  }
+  function dropGarden(m) {
+    if (!m.garden) return;
+    gTokens.remove(m.garden);
+    m.garden.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); if (o.isInstancedMesh) o.dispose(); });
+    m.garden = null;
+  }
+
   function fxGroundSlam(x, z) {
     var grp = new THREE.Group();
     var crack = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3), new THREE.MeshBasicMaterial({ map: crackTex(), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -3232,6 +3433,7 @@
 
       syncIce(m, tokenById(id), dt);
       syncMirrors(m, tokenById(id), dt, now);
+      syncGarden(m, tokenById(id), dt, now);
       if (m.actor) { animateHero(m, id, dt, now); return; }
 
       var moved = 0;

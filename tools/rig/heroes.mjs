@@ -76,5 +76,28 @@ export const HEROES = {
     /* pasteque et gantelet dore (main droite) legerement exageres */
     scale: { head: 1.16, handL: 1.2, handR: 1.45, foot: 1.06 },
     tris: 25000, tex: 1024
+  },
+  jay: {
+    joints: {
+      hips: [0, .42, .005], spine: [0, .485, .005], chest: [0, .555, .005], neck: [0, .652, .005], head: [0, .672, .005],
+      shoulder: [.05, .60, 0], upperArm: [.105, .595, 0], foreArm: [.23, .592, 0], hand: [.385, .585, .015],
+      thigh: [.062, .40, .018], shin: [.08, .235, .025], foot: [.095, .09, .005], toe: [.125, .03, .07]
+    },
+    blend: {
+      spine: [.465, .03], chest: [.53, .03], neck: [.652, .009], head: [.667, .008],
+      shoulder: [.115, .022], upperArm: [.128, .022], foreArm: [.23, .028], hand: [.385, .02],
+      leg: [.395, .04], shin: [.235, .035], foot: [.10, .03], toe: [.06, .03]
+    },
+    armY: [.52, .652],
+    hair: { y: .672, z: -.03, top: .668 },     // feuillage de la tete, jusqu'aux pointes laterales
+    /* Pagne de feuilles : cinq pans souples autour des hanches */
+    skirt: {
+      top: [.435, .035], axis: .01, bare: .262, legs: [[.26, .078, .03], [.32, .07, .026], [.40, .062, .02]], r: .036,
+      panels: [['skirtB', -180], ['skirtR', -100], ['skirtFR', -36], ['skirtFL', 36], ['skirtL', 100], ['skirtB', 180]],
+      joints: { skirtB: [0, .46, -.05], skirtL: [.075, .46, .01], skirtR: [-.075, .46, .01], skirtFL: [.04, .46, .07], skirtFR: [-.04, .46, .07] },
+      low: [0, .01]
+    },
+    scale: { head: 1.05, hand: 1.18, foot: 1.0 },
+    tris: 25000, tex: 1024
   }
 };
