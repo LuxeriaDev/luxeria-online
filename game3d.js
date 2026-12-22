@@ -229,7 +229,7 @@
   var loadingModels = {};   // charId -> boolean
 
   /* Mapping champion -> fichier GLB */
-  var MODEL_VERSION = 5;   // a incrementer quand les GLB sont remplaces (cache navigateur)
+  var MODEL_VERSION = 6;   // a incrementer quand les GLB sont remplaces (cache navigateur)
   var MODEL_MAP = {
     braut: "braut-rig.glb",
     ad: "ad-light.glb",
@@ -237,7 +237,7 @@
     xixz: "xixz-light.glb",
     cazou: "cazou-light.glb",
     vini: "vini-rig.glb",
-    koga: "koga-light.glb",
+    koga: "koga-rig.glb",
     jay: "jay-light.glb",
     abyss: "abyss-light.glb",
     prince: "prince-light.glb"
@@ -514,6 +514,11 @@
         if (isVoid) {
           continue;
         }
+        /* vide posé en cours de partie (KOGA, CALIX) : puits bien visible */
+        if (!graveHidden(x, y) && (state.specialCells || []).some(function (s) { return s.type === "block" && s.x === x && s.y === y; })) {
+          addVoid(p);
+          continue;
+        }
 
         var tile = new THREE.Mesh(tileGeo, ((x + y) % 2 === 0) ? matA : matB);
         tile.position.set(p.x, 0.05, p.z);
@@ -521,7 +526,9 @@
         gStatic.add(tile);
 
         /* --- cases spéciales --- */
-        if (isFire(x, y)) {
+        if (graveHidden(x, y)) {
+          /* révélée plus tard */
+        } else if (isFire(x, y)) {
           addFire(p, x, y);
         } else if (isHealCell(x, y)) {
           addHeal(p);
@@ -785,6 +792,11 @@
     bottom.rotation.x = -Math.PI / 2;
     bottom.position.set(p.x, -0.83, p.z);
     gStatic.add(bottom);
+
+    var hole = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    hole.rotation.x = -Math.PI / 2;
+    hole.position.set(p.x, 0.045, p.z);
+    gStatic.add(hole);
 
     /* rebord lumineux */
     var rim = new THREE.Mesh(
@@ -1202,7 +1214,7 @@
       if (m.actor && attacking(m) && performance.now() - m.lateAt < 2500) return;
       m.dying = true;
       if (m.hp > 0) { m.hp = 0; updateHPBar(m.hpBar, 0, m.maxHp); }
-      if (m.actor) { m.queue.length = 0; m.act = null; m.pathQueue = null; m.actor.play("defeat"); }
+      if (m.actor) { m.queue.length = 0; m.act = null; m.pathQueue = null; playDefeat(m); }
       m.deathAt = performance.now();
     });
   }
@@ -1298,6 +1310,15 @@
 
   /* ---------------- synchronisation avec l'état du jeu ---------------- */
 
+  /* La case laissée à une élimination n'apparaît qu'au geste du héros. */
+  function graveHidden(x, y) {
+    var p = cellPos(x, y);
+    return Object.keys(tokenMeshes).some(function (id) {
+      var m = tokenMeshes[id];
+      return m.actor && m.actor.def.legacy && !m.seeded && Math.abs(m.tx - p.x) + Math.abs(m.tz - p.z) < 0.1 && !tokenById(id);
+    });
+  }
+
   function computeStaticSig() {
     return [
       state.mapName,
@@ -1310,7 +1331,7 @@
       (state.walls || []).map(function (w) { return w.x + "," + w.y + "," + w.hp; }).join(";"),
       (state.arkWalls || []).map(function (w) { return w.key + "," + w.hp; }).join(";"),
       (state.guardZones || []).map(function (z) { return z.x + "," + z.y + "," + z.player; }).join(";"),
-      (state.specialCells || []).map(function (s) { return s.x + "," + s.y + "," + s.type; }).join(";")
+      (state.specialCells || []).map(function (s) { return s.x + "," + s.y + "," + s.type + (graveHidden(s.x, s.y) ? "?" : ""); }).join(";")
     ].join("|");
   }
 
@@ -2352,6 +2373,17 @@
     w.then.splice(0).forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
   }
 
+  /* Chute : certains héros y jouent leur capacité (case laissée par KOGA). */
+  function playDefeat(m) {
+    var def = m.actor.def, ch = null;
+    if (def.legacy) {
+      var c = (state.specialCells || []).filter(function (s) { var p = cellPos(s.x, s.y); return Math.abs(p.x - m.tx) + Math.abs(p.z - m.tz) < 0.1; }).pop();
+      ch = def.legacy(KIT, m, c ? c.type : null);
+      if (c && ch.cine && !cine) startCine(m, { x: m.tx, z: m.tz }, ch.cine, ch.cine.dur);
+    }
+    m.actor.play("defeat", { onMark: function (k) { if (ch && ch.marks[k]) ch.marks[k](); } });
+  }
+
   function yawTo(m, x, z) { return Math.atan2(x - m.g.position.x, z - m.g.position.z); }
 
   /* Coins arrondis : le héros prend le virage au lieu de pivoter sur place. */
@@ -2403,6 +2435,14 @@
         if (waiting(m)) m.wait.then.push(go); else go();
         return true;
       }
+    }
+    /* vol de vie : le soin se voit au retour, pas avant le coup */
+    if (d.kind === "heal" && m.actor.def.drain && attacking(m) && !m.wait) {
+      m.wait = m.drain = { done: false, at: performance.now(), then: [function () {
+        fxParticles(m.g.position.x, 0.8, m.g.position.z, 0x66ffa8, 10, 0.5, 1.6, 0.6, 0.05);
+        fxRingPulse(m.g.position.x, 0.14, m.g.position.z, 0x66ffa8, 1.0, 0.5, 0.03);
+      }] };
+      return true;
     }
     return false;   // soins et libérations : effets génériques
   }
@@ -2489,9 +2529,9 @@
       A.update(dt, 0);
       if (m.hpBar) m.hpBar.visible = false;
       A.u.uFlash.value = Math.max(0, A.u.uFlash.value - dt * 4);
-      A.u.uHeat.value *= Math.max(0, 1 - dt * 6);
+      A.u.uHeat.value = decayTo(A.u.uHeat.value, m.lastGlow || 0, 6, dt);
       A.glows.forEach(function (s) { s.visible = false; });
-      if (m.fadeAt && now - m.fadeAt > 450) g.position.y -= dt * 0.55;
+      if (m.fadeAt && now - m.fadeAt > 450) g.position.y -= dt * (m.sink || 0.55);
       if (m.fadeAt && now - m.fadeAt > 1300) {
         gTokens.remove(g);
         disposeToken(g);
@@ -2530,16 +2570,17 @@
       }
     }
 
-    /* choix de l'animation de fond */
+    /* choix de l'animation de fond (un héros éliminé ne fête pas la victoire) */
+    var tok0 = tokenById(id);
     if (!a) {
-      if (state.winner && state.winner === m.player) A.play("victory", { fade: 0.3 });
+      if (state.winner && state.winner === m.player && tok0) A.play("victory", { fade: 0.3 });
       else {
         if (m.charging && !(typeof pendingAbility !== "undefined" && pendingAbility && pendingAbility.tokenId === id)) m.charging = false;
         A.play(dist > 0.012 ? "walk" : m.charging && A.clips.cast ? "cast" : "idle", { fade: 0.22 });
       }
     }
     A.update(m.iced && !a ? 0 : dt, dist);      // gelé : l'animation se fige
-    if (a && a.kind !== "move" && A.done) { if (a.wait) land(a); m.act = null; }
+    if (a && a.kind !== "move" && A.done) { if (a.wait) land(a); KIT.absorb(m); m.act = null; }
 
     /* orientation : toujours par le plus court chemin */
     var pv = m.body, dy = m.yaw - pv.rotation.y;
@@ -2698,6 +2739,14 @@
     prism: function () { fxPrism.apply(null, arguments); },
     ribbon: function () { fxRibbon.apply(null, arguments); },
     stars: function () { fxStars.apply(null, arguments); },
+    absorb: function (m) { if (m.drain) { resolveWait(m.drain); m.drain = null; lastSync = 0; } },
+    draining: function (m) { return !!m.drain; },
+    reveal: function (m) { m.seeded = true; lastSync = 0; },
+    slice: function () { fxSlice.apply(null, arguments); },
+    juice: function () { fxJuice.apply(null, arguments); },
+    sip: function () { fxSip.apply(null, arguments); },
+    fist: function () { fxFist.apply(null, arguments); },
+    burst: function () { fxGrave.apply(null, arguments); },
     iceBurst: function () { fxShatter.apply(null, arguments); },
     spikes: function () { fxSpikes.apply(null, arguments); },
     frostZone: function () { fxFrostZone.apply(null, arguments); },
@@ -2829,6 +2878,101 @@
       m.iced.userData.k = Math.min(1, m.iced.userData.k + dt * 5);
       m.iced.scale.setScalar(Math.max(0.01, easeOutBack(m.iced.userData.k)));
     }
+  }
+
+  /* ---- pastèque et or ---- */
+
+  function sliceMesh(r) {
+    var g = new THREE.Group();
+    [[r, 0.05, 0x2f8f2c], [r * 0.9, 0.056, 0xf2ffd8], [r * 0.82, 0.062, 0xff3b46]].forEach(function (l) {
+      var m = new THREE.Mesh(new THREE.CylinderGeometry(l[0], l[0], l[1], 14, 1, false, 0, Math.PI), std(l[2], { roughness: 0.5, side: THREE.DoubleSide }));
+      m.rotation.x = Math.PI / 2; m.castShadow = true; g.add(m);
+    });
+    var seed = new THREE.SphereGeometry(r * 0.07, 5, 4), black = std(0x1a1210, { roughness: 0.6 });
+    [[0.35, 0.3], [0.35, -0.3], [0.58, 0], [0.55, 0.62], [0.55, -0.62]].forEach(function (p) {
+      [-1, 1].forEach(function (f) { var s = new THREE.Mesh(seed, black); s.position.set(p[0] * r, p[1] * r, f * 0.032); s.scale.set(1, 0.6, 0.5); g.add(s); });
+    });
+    return g;
+  }
+
+  /* Tranche lancée en boomerang : aller, impact, retour dans la main, bouchée. */
+  function fxSlice(m, bone, x, y, z, back, bite, onHit) {
+    var from = KIT.handPos(m, bone), to = new THREE.Vector3(x, y, z), d = from.distanceTo(to), fly = Math.min(back * 0.45, Math.max(0.1, d / 9)), dur = bite + 0.12;
+    var g = sliceMesh(0.17), hit = false, turn = to.clone(), sx = -(z - from.z) / d * 0.35, sz = (x - from.x) / d * 0.35;
+    addEffect(g, dur, 0, function (e, u) {
+      var t = u * dur, q;
+      if (t < fly) { q = t / fly; g.position.lerpVectors(from, to, q); g.position.x += Math.sin(q * Math.PI) * sx; g.position.z += Math.sin(q * Math.PI) * sz; }
+      else {
+        if (!hit) { hit = true; onHit(); }
+        var h = KIT.handPos(m, bone);
+        q = clamp01((t - fly) / (back - fly));
+        g.position.lerpVectors(turn, h, easeInOutSine(q)); g.position.x -= Math.sin(q * Math.PI) * sx; g.position.z -= Math.sin(q * Math.PI) * sz; g.position.y += Math.sin(q * Math.PI) * 0.25;
+      }
+      if (t < back) g.rotation.set(Math.PI / 2 - 0.35, 0, t * 26);
+      else { g.rotation.set(0, m.body.rotation.y + 0.4, Math.PI); g.position.y += 0.06; }
+      g.scale.setScalar(t < bite ? 1 : Math.max(0.01, 1 - (t - bite) / 0.12));
+    });
+  }
+
+  /* Éclaboussure : gouttes rouges, morceaux d'écorce, pépins. */
+  function fxJuice(x, y, z, n, force) {
+    var grp = new THREE.Group(), geo = new THREE.SphereGeometry(0.035, 6, 5), l = [];
+    [0xff3b46, 0xff6a6f, 0x3fa53a, 0x1a1210].forEach(function (c, k) {
+      var mat = std(c, { roughness: 0.4, transparent: true, emissive: c, emissiveIntensity: k < 2 ? 0.35 : 0.1 });
+      for (var i = 0; i < n * [0.4, 0.3, 0.15, 0.15][k]; i++) {
+        var s = new THREE.Mesh(geo, mat), an = Math.random() * 6.28, v = force * (0.3 + Math.random());
+        s.position.set(x, y, z); s.scale.setScalar(k === 3 ? 0.55 : 0.6 + Math.random() * 0.8); grp.add(s);
+        l.push({ s: s, vx: Math.cos(an) * v, vz: Math.sin(an) * v, vy: 0.5 + Math.random() * 1.9 * force });
+      }
+    });
+    addEffect(grp, 0.7, 0, function (e, u, dt) {
+      l.forEach(function (p) {
+        p.vy -= 7 * dt; p.s.position.x += p.vx * dt; p.s.position.z += p.vz * dt; p.s.position.y = Math.max(0.13, p.s.position.y + p.vy * dt);
+        p.s.material.opacity = 1 - easeInCubic(u);
+      });
+    });
+  }
+
+  /* Vol de vie : des gouttes reviennent en arc vers le héros. */
+  function fxSip(m, x, y, z, dur) {
+    var l = [];
+    for (var i = 0; i < 9; i++) l.push({ s: soft(i % 3 ? 0x7dff8e : 0xff5a66, i % 3 > 0, 0.13), d: i * 0.05, h: 0.3 + Math.random() * 0.4, o: Math.random() * 0.5 - 0.25 });
+    spriteCloud(l, dur, function (p, u) {
+      var q = clamp01((u - p.d) / (1 - 0.42)), t = q * q, G = m.g.position;
+      p.s.position.set(x + (G.x - x) * t + p.o * Math.sin(q * 3.14), y + (0.95 - y) * t + Math.sin(q * 3.14) * p.h, z + (G.z - z) * t + p.o * Math.sin(q * 3.14));
+      p.s.material.opacity = q > 0 && q < 1 ? 0.95 : 0;
+    });
+  }
+
+  /* Impact du gantelet : éclat doré à branches, face caméra. */
+  function fxFist(x, y, z, size) {
+    var grp = new THREE.Group();
+    grp.position.set(x, y, z); grp.quaternion.copy(camera.quaternion);
+    [[1, 0xffb21e], [0.62, 0xfff3c0]].forEach(function (l, k) {
+      var s = new THREE.Shape();
+      for (var i = 0; i < 16; i++) { var a = i / 16 * 6.2832, r = l[0] * (i % 2 ? 0.36 : (i % 4 ? 0.75 : 1)); s[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); }
+      var me = new THREE.Mesh(new THREE.ShapeGeometry(s), fxMat(l[1], 1, false));
+      me.material.depthTest = false; me.renderOrder = 20 + k; grp.add(me);
+    });
+    addEffect(grp, 0.3, 0, function (e, u) {
+      grp.scale.setScalar(size * (0.4 + 0.6 * easeOutCubic(clamp01(u * 2.5)))); grp.children.forEach(function (c) { c.material.opacity = 1 - easeInCubic(u); });
+    });
+    fxRingPulse(x, y, z, 0xffd25a, size * 1.3, 0.3, 0.03);
+  }
+
+  /* Naissance de la case laissée par KOGA. */
+  function fxGrave(x, z, type) {
+    var c = { fire: 0xff6a1c, heal: 0x5dff9b, speed: 0xffd94a, block: 0x9a5cff }[type] || 0xffd25a;
+    fxGroundSlam(x, z);
+    for (var i = 0; i < 3; i++) fxRingPulse(x, 0.15 + i * 0.12, z, c, 1.7 - i * 0.3, 0.6, 0.04, i * 0.1);
+    var geo = new THREE.CylinderGeometry(0.62, 0.4, 1.7, 24, 6, true), P = geo.attributes.position, col = [], cc = lin(c);
+    for (var v = 0; v < P.count; v++) { var f = Math.pow(1 - (P.getY(v) / 1.7 + 0.5), 1.8); col.push(cc.r * f, cc.g * f, cc.b * f); }   // s'éteint vers le haut
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    var beam = new THREE.Mesh(geo, fxMat(0xffffff, 0.5, true)), grp = new THREE.Group();
+    beam.material.vertexColors = true;
+    beam.position.set(x, 0.97, z); grp.add(beam);
+    addEffect(grp, 0.9, 0, function (e, u) { beam.scale.set(1 - 0.6 * u, easeOutCubic(clamp01(u * 3)), 1 - 0.6 * u); beam.material.opacity = 0.5 * (1 - u); });
+    fxParticles(x, 0.3, z, c, 22, 1.3, 2.6, 0.9, 0.06);
   }
 
   /* ---- miroirs et étoiles ---- */

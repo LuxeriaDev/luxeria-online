@@ -59,5 +59,22 @@ export const HEROES = {
     },
     scale: { head: 1.1, hand: 1.2, foot: 1.05 },
     tris: 25000, tex: 1024
+  },
+  koga: {
+    joints: {
+      hips: [0, .50, -.005], spine: [0, .575, -.005], chest: [0, .665, -.005], neck: [0, .79, -.012], head: [0, .815, -.005],
+      shoulder: [.045, .755, -.01], upperArm: [.105, .745, -.012], foreArm: [.235, .735, .002], hand: [.355, .728, .035],
+      thigh: [.062, .465, -.005], shin: [.10, .26, -.015], foot: [.125, .085, -.045], toe: [.135, .03, .05]
+    },
+    blend: {
+      spine: [.555, .035], chest: [.635, .035], neck: [.79, .010], head: [.81, .007],
+      shoulder: [.075, .025], upperArm: [.108, .026], foreArm: [.235, .028], hand: [.352, .018],
+      leg: [.435, .05], shin: [.265, .045], foot: [.085, .025], toe: [.045, .03]
+    },
+    armY: [.675, .80], lowHand: .64,
+    chin: { z: [.045, .06], drop: .012 },
+    /* pasteque et gantelet dore (main droite) legerement exageres */
+    scale: { head: 1.16, handL: 1.2, handR: 1.45, foot: 1.06 },
+    tris: 25000, tex: 1024
   }
 };

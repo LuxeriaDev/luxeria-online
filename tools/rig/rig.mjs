@@ -19,7 +19,7 @@ const LIMB = [['shoulder', 'chest'], ['upperArm', 'shoulder'], ['foreArm', 'uppe
 const bones = TREE.map(([n, p]) => ({ n, p, at: H.joints[n], s: H.scale[n] || 1 }));
 for (const S of ['L', 'R']) for (const [n, p] of LIMB) {
   const a = H.joints[n], par = LIMB.some((l) => l[0] === p) ? p + S : p;
-  bones.push({ n: n + S, p: par, at: [S === 'L' ? a[0] : -a[0], a[1], a[2]], s: H.scale[n] || 1 });
+  bones.push({ n: n + S, p: par, at: [S === 'L' ? a[0] : -a[0], a[1], a[2]], s: H.scale[n + S] || H.scale[n] || 1 });
 }
 if (H.skirt) for (const [n, at] of Object.entries(H.skirt.joints)) bones.push({ n, p: n.startsWith('train') ? n.replace('train', 'skirt') : 'hips', at, s: 1 });
 const ix = Object.fromEntries(bones.map((b, i) => [b.n, i]));
@@ -46,9 +46,9 @@ for (let i = 0; i < n; i++) {
   const add = (b, v) => { if (v > 1e-4) w[b] = (w[b] || 0) + v; };
   const chain = (k, v, total) => { let r = total; for (let q = 0; q < k.length; q++) { const nx = q + 1 < k.length ? k[q + 1][1](v) : 0; add(k[q][0], r * (1 - nx)); r *= nx; } };
   /* au-dela des mains de la tete, tout ce qui est lateral est un bras */
-  const inArm = y > H.armY[0] && (y < H.armY[1] || ax > .2);
+  const inArm = (y > H.armY[0] || (H.lowHand && ax > .13 && y > H.lowHand)) && (y < H.armY[1] || ax > .2);
   const hair = H.hair ? Math.max(ss(H.hair.y, .006, y) * (1 - ss(H.hair.z, .008, z)), ss(H.hair.top, .004, y) * ss(.07, .01, ax)) : 0;
-  const arm = inArm && hair < .5 ? ss(...B.shoulder, ax) * ss(H.armY[0] + .02, .02, y) : 0;
+  const arm = inArm && hair < .5 ? ss(...B.shoulder, ax) * Math.max(ss(H.armY[0] + .02, .02, y), ss(.14, .03, ax)) : 0;   // la main peut descendre sous l'aisselle
   const tail = H.tail && y > H.tail.y[0] && y < H.tail.y[1] ? 1 - ss(H.tail.z, .015, z) : 0;
   const leg = (1 - arm) * (1 - tail) * (1 - ss(...B.leg, y)) * (H.skirt ? legMask(ax, y, z) : 1);
   const cloth = H.skirt ? (1 - arm - leg) * (1 - ss(...H.skirt.top, y)) : 0, torso = 1 - arm - leg - cloth;

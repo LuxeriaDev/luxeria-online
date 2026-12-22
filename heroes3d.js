@@ -475,4 +475,148 @@
       return 0;
     }
   });
+
+  /* ------------------------------ KOGA ---------------------------------
+     Flâneur au casque de pastèque, gantelet d'or à la main droite. Rien ne
+     le presse : il dodeline sur sa musique. De loin il lance une tranche en
+     boomerang puis la croque ; de près, le gantelet. Saccage est passif : le
+     soin se voit à chaque coup, la case laissée à sa mort a sa cinématique. */
+
+  function swagger(u) {
+    var p = gait(u, 28, 48, 12, -4, 0, 0.012), a = u * PI2, c = cos(a), s = sin(a), b = cos(2 * a);
+    p.hips = [-3, -8 * c, 7 * s]; p.spine = [6 + 2 * b, 6 * c, -7 * s]; p.chest = [8 + 2 * b, 12 * c, -6 * s];
+    p.neck = [2, -4 * c, 3 * s]; p.head = [-4 + 6 * b, -6 * c, 5 * s];
+    p.sh = [0, 0, -2]; p.uaL = [16 * c, 0, -66]; p.uaR = [-26 * c + 4, 0, -62]; p.faL = [0, -16, 0]; p.faR = [0, -34 - 16 * max(0, c), 0]; p.ha = [0, 0, -8];
+    return p;
+  }
+  function hustle(u) {                                 /* court en tenant sa pastèque */
+    var p = gait(u, 46, 82, 18, 18, 40, 0.06), c = cos(u * PI2);
+    p.uaL = [-8, 0, 62]; p.faL = [0, -10, 78]; p.haL = [0, 0, 24];
+    p.uaR = [-52 * c, 0, -62]; p.faR = [0, -78, 0]; p.head = [-12, 0, 6 + 4 * c];
+    return p;
+  }
+
+  LuxAnim.define("koga", {
+    height: 1.52, drain: true,
+    speed: { walk: 1.6, run: 3.1 }, runFrom: 4,
+    stride: { walk: 1.27, run: 1.77 },
+    look: { metal: 0, rough: 0.7, saturation: 1.1, rim: [0.34, 0.38, 0.28], heat: [1.0, 0.72, 0.15], glow: 0xffc93a },
+    solids: [
+      { b: "foot", p: [0, -0.085, -0.055] }, { b: "toe", p: [0, -0.03, 0.055] }, { b: "shin", p: [0, 0, 0], r: 0.06 },
+      { b: "hand", p: [0.05, 0, 0], r: 0.02 }, { b: "foreArm", p: [0, 0, 0], r: 0.03 },
+      { b: "head", p: [0, 0.09, 0], r: 0.1 }, { b: "chest", p: [0, 0, 0], r: 0.07 }, { b: "hips", p: [0, 0, 0], r: 0.08 }
+    ],
+    stance: {
+      hips: [-4, 0, 3], spine: [7, 0, -2], chest: [9, 0, -1], neck: [4, 0, 0], head: [-8, 0, 0],
+      sh: [0, 0, -3], ua: [2, 0, -66], fa: [0, -18, 0], ha: [0, 0, -8], thL: [-10, 0, 3], thR: [-2, 0, 5], skL: [16, 0, 0], skR: [6, 0, 0], ft: 0
+    },
+    clips: {
+      /* dodeline sur 8 temps, tape du pied, claque son gantelet */
+      idle: { dur: 5.2, loop: true, fn: function (u) {
+        var b = Math.pow(0.5 + 0.5 * cos(u * PI2 * 8), 1.5), s = sin(u * PI2 * 2), g = Math.pow(max(0, sin(u * PI2 - 0.5)), 5);
+        return {
+          hips: [-4, 0, 3 * s], pos: [0.014 * s, 0, 0], spine: [7, 0, -3 * s], chest: [9 + 2 * b, 3 * s, -2 * s],
+          neck: [4 + 3 * b, 0, 2 * s], head: [-10 + 9 * b, 5 * s, 5 * s], sh: [0, 0, -3 + 2 * b],
+          uaL: [2, 0, -66 + 2 * b], uaR: [2 - 46 * g, -14 * g, -66 + 6 * g], faR: [0, -18 - 74 * g, 0], haR: [0, -14 * b * g, -8 + 10 * b * g],
+          thL: [-10 - 2 * b, 0, 3], skL: [16 + 4 * b, 0, 0], skR: [6 + 2 * b, 0, 0], thR: [-2 - b, 0, 5], ftL: -16 * b
+        };
+      } },
+      walk: { dur: 1, loop: true, fn: swagger },
+      run: { dur: 0.55, loop: true, fn: hustle },
+
+      /* Gantelet : pas glissé, crochet d'or en revers complet */
+      attack: { dur: 1.3, marks: { contact: 0.46, absorb: 0.95 }, keys: [
+        { t: 0 },
+        { t: 0.26, ease: "out", root: -0.1, hips: [2, -32, 0], spine: [8, -14, 0], chest: [6, -32, 0], neck: [0, 34, 0], head: [-6, 36, 0],
+          uaR: [44, 0, -34], faR: [0, -96, 0], uaL: [-44, -20, -44], faL: [0, -70, 0], thL: [-24, 0, 6], skL: [34, 0, 0], thR: [-10, 0, 8], skR: [40, 0, 0] },
+        { t: 0.46, ease: "in", root: 1, hips: [14, 30, 0], spine: [12, 18, 0], chest: [8, 38, 0], neck: [-8, -36, 0], head: [-10, -36, 0],
+          uaR: [0, -84, 4], faR: [0, -12, 0], haR: [0, 0, 0], uaL: [40, 0, -50], faL: [0, -70, 0], thL: [-48, 0, 6], skL: [46, 0, 0], thR: [26, 0, 6], skR: [20, 0, 0], ftR: 30 },
+        { t: 0.62, ease: "out", root: 1, hips: [16, 38, 0], spine: [14, 20, 0], chest: [10, 44, 0], neck: [-10, -40, 0], head: [-10, -40, 0],
+          uaR: [0, -104, -4], faR: [0, -26, 0], haR: [0, 0, 0], uaL: [44, 0, -50], faL: [0, -76, 0], thL: [-52, 0, 6], skL: [54, 0, 0], thR: [26, 0, 6], skR: [26, 0, 0], ftR: 32 },
+        { t: 0.95, root: 0.1, hips: [-6, 0, 3], spine: [2, 0, 0], chest: [-4, 0, 0], neck: [0, 0, 0], head: [-14, 0, 0], ua: [-10, 0, -52], fa: [0, -62, 0], thL: [-10, 0, 3], skL: [16, 0, 0] },
+        { t: 1.3, root: 0 }
+      ] },
+
+      /* Tranche boomerang (main gauche), rattrapée puis croquée */
+      far: { dur: 1.6, marks: { throw: 0.34, bite: 1.14 }, keys: [
+        { t: 0 },
+        { t: 0.20, ease: "out", hips: [-2, 34, 0], spine: [4, 12, 0], chest: [4, 30, 0], neck: [0, -34, 0], head: [-6, -36, 0], uaL: [10, 34, -8], faL: [0, -96, 0], uaR: [-30, -20, -48], faR: [0, -40, 0], thL: [-4, 0, 6], skL: [22, 0, 0], thR: [-26, 0, 6], skR: [32, 0, 0] },
+        { t: 0.34, ease: "in", hips: [6, -24, 0], spine: [8, -12, 0], chest: [6, -30, 0], neck: [-4, 28, 0], head: [-8, 30, 0], uaL: [0, -62, 4], faL: [0, -8, 0], haL: [0, 0, 10], uaR: [26, 0, -52], faR: [0, -30, 0], thL: [12, 0, 6], skL: [14, 0, 0], ftL: 20, thR: [-36, 0, 6], skR: [38, 0, 0] },
+        { t: 0.48, ease: "out", hips: [8, -30, 0], spine: [8, -14, 0], chest: [6, -34, 0], neck: [-4, 32, 0], head: [-8, 34, 0], uaL: [0, -92, -6], faL: [0, -30, 0], uaR: [26, 0, -52], faR: [0, -30, 0], thL: [12, 0, 6], skL: [18, 0, 0], ftL: 22, thR: [-38, 0, 6], skR: [42, 0, 0] },
+        { t: 0.86, ease: "io", hips: [-4, 0, 3], spine: [4, 0, 0], chest: [2, 0, 0], neck: [0, 0, 0], head: [-6, 0, 0], uaL: [-10, -46, 6], faL: [0, -34, 0], haL: [0, 0, 16], uaR: [2, 0, -62] },
+        { t: 1.04, ease: "out", hips: [-6, 0, 3], spine: [6, 0, 0], chest: [6, 0, 0], neck: [6, 0, 0], head: [6, 6, 0], uaL: [-44, -34, -26], faL: [0, -124, 0], haL: [0, -20, 0] },
+        { t: 1.14, ease: "in", hips: [-6, 0, 3], spine: [6, 0, 0], chest: [8, 0, 0], neck: [8, 0, 0], head: [14, 6, 0], uaL: [-46, -34, -22], faL: [0, -128, 0], haL: [0, -20, 0] },
+        { t: 1.28, hips: [-6, 0, 3], chest: [2, 0, 0], neck: [0, 0, 0], head: [-14, 4, -4], uaL: [-30, -20, -44], faL: [0, -96, 0] },
+        { t: 1.6 }
+      ] },
+
+      /* Capacité passive : il toque sur son casque, l'air de dire « déjà actif » */
+      special: { dur: 1.5, keys: [
+        { t: 0 },
+        { t: 0.35, ease: "out", head: [0, -8, 8], neck: [4, 0, 4], uaR: [-14, 0, 40], faR: [0, -20, 82], haR: [0, 0, 20] },
+        { t: 0.47, head: [4, -8, 2], uaR: [-14, 0, 48], faR: [0, -20, 92], haR: [0, 0, 30] },
+        { t: 0.60, head: [0, -8, 8], uaR: [-14, 0, 40], faR: [0, -20, 82], haR: [0, 0, 20] },
+        { t: 0.72, head: [4, -8, 2], uaR: [-14, 0, 48], faR: [0, -20, 92], haR: [0, 0, 30] },
+        { t: 1.05, head: [-10, 0, -6], ua: [-20, 0, -44], fa: [0, -70, 0], ha: [0, 0, 26], sh: [0, 0, 12] },
+        { t: 1.5 }
+      ] },
+
+      hit: { dur: 0.6, keys: [
+        { t: 0 },
+        { t: 0.10, ease: "out", pos: [0, 0, -0.07], hips: [-10, 14, 0], spine: [-10, 6, 0], chest: [-10, 12, 0], neck: [12, -10, 0], head: [22, -24, 14], ua: [-24, 0, -20], fa: [0, -40, 0], thL: [-34, 0, 5], skL: [34, 0, 0], thR: [-6, 0, 5], skR: [34, 0, 0], ft: 8 },
+        { t: 0.30, pos: [0, 0, -0.05], hips: [6, 6, 0], spine: [10, 0, 0], chest: [10, 0, 0], head: [-4, -6, -8], uaL: [-10, 0, 40], faL: [0, -20, 84], uaR: [-20, 0, -50], faR: [0, -60, 0], thL: [-30, 0, 5], skL: [46, 0, 0], thR: [-18, 0, 5], skR: [40, 0, 0] },
+        { t: 0.6 }
+      ] },
+
+      /* Saccage : dernier haussement d'épaules, poing d'or au sol, puis la chute */
+      defeat: { dur: 3.2, looseFeet: true, marks: { raise: 0.95, seed: 1.5 }, keys: [
+        { t: 0 },
+        { t: 0.28, ease: "out", hips: [-6, 12, 0], spine: [-6, 0, 0], chest: [-8, 0, 0], head: [16, -14, 12], ua: [-20, 0, -26], fa: [0, -40, 0], thL: [-26, 0, 5], skL: [34, 0, 0], thR: [-4, 0, 5], skR: [26, 0, 0] },
+        { t: 0.62, hips: [-2, 0, -4], spine: [6, 0, 3], chest: [6, 0, 3], neck: [2, 0, 4], head: [-6, 0, 14], sh: [0, 0, 16], ua: [-20, 0, -48], fa: [0, -76, 0], ha: [0, 0, 30] },
+        { t: 0.82, ease: "lin", hips: [-2, 0, -4], spine: [6, 0, 3], chest: [6, 0, 3], neck: [2, 0, 4], head: [-4, 0, 16], sh: [0, 0, 17], ua: [-20, 0, -48], fa: [0, -76, 0], ha: [0, 0, 32] },
+        { t: 1.18, ease: "out", hips: [-8, -14, 0], spine: [-10, -6, 0], chest: [-14, -12, 0], neck: [-4, 8, 0], head: [-10, 8, 0], uaR: [-20, 0, 74], faR: [0, -20, 16], haR: [0, 0, 0], uaL: [-20, 0, -40], faL: [0, -30, 0], thL: [-20, 0, 5], skL: [26, 0, 0], thR: [8, 0, 5], skR: [10, 0, 0] },
+        { t: 1.50, ease: "in", hips: [34, 10, 0], spine: [32, 6, 0], chest: [22, 14, 0], neck: [-30, -8, 0], head: [-28, -10, 0], uaR: [-58, 0, -76], faR: [0, -6, 0], uaL: [44, 0, -44], faL: [0, -30, 0], thL: [-100, 0, 14], skL: [104, 0, 0], thR: [-24, 0, 8], skR: [112, 0, 0], ftR: 40, ftL: -36 },
+        { t: 2.05, ease: "lin", hips: [36, 10, 0], spine: [34, 6, 0], chest: [22, 14, 0], neck: [-28, -8, 0], head: [-22, -10, 0], uaR: [-58, 0, -78], faR: [0, -6, 0], uaL: [40, 0, -48], faL: [0, -30, 0], thL: [-102, 0, 14], skL: [106, 0, 0], thR: [-26, 0, 8], skR: [114, 0, 0], ftR: 40, ftL: -38 },
+        { t: 2.50, ease: "in", hips: [10, 10, -60], spine: [10, 0, -6], chest: [8, 0, -4], neck: [4, 0, 4], head: [8, 0, 10], uaR: [-30, 0, 20], faR: [0, -30, 0], uaL: [-30, 0, -40], faL: [0, -40, 0], thL: [-50, 0, 0], skL: [70, 0, 0], thR: [-24, 0, 4], skR: [60, 0, 0], ft: 20 },
+        { t: 2.85, ease: "in", hips: [0, 10, -86], spine: [6, 0, 0], chest: [6, 0, 0], neck: [2, 0, 2], head: [6, 0, 6], uaR: [-20, 0, 66], faR: [0, -24, 0], uaL: [-50, 0, -46], faL: [0, -30, 0], thL: [-46, 0, 0], skL: [64, 0, 0], thR: [-20, 0, 4], skR: [44, 0, 0], ft: 24 },
+        { t: 3.2, hips: [0, 10, -87], spine: [6, 0, 0], chest: [6, 0, 0], neck: [2, 0, 2], head: [8, 0, 2], uaR: [-20, 0, 70], faR: [0, -24, 0], uaL: [-52, 0, -48], faL: [0, -30, 0], thL: [-48, 0, 0], skL: [66, 0, 0], thR: [-20, 0, 4], skR: [44, 0, 0], ft: 24 }
+      ] },
+
+      /* Petite danse : deux pas à gauche, deux à droite, poing d'or au ciel */
+      victory: { dur: 3.2, loop: true, fn: function (u) {
+        var s = sin(u * PI2 * 2), b = Math.abs(sin(u * PI2 * 4)), d = u < 0.5 ? 1 : -1, e = Math.min(1, 6 * Math.abs(sin(u * PI2))), up = e * (d > 0 ? 1 : 0), dn = e * (d < 0 ? 1 : 0);
+        return {
+          hips: [-2, 10 * s, 9 * s], pos: [0.05 * s, 0, 0], air: 0.03 * b, spine: [4, 0, -9 * s], chest: [4 + 4 * b, 8 * s, -6 * s], neck: [0, 0, 4 * s], head: [-10 + 10 * b, 0, 9 * s],
+          uaR: [-10 * dn, -20 * dn, -56 + 130 * up], faR: [0, -30 - 50 * dn, 14 * up], uaL: [-30 * up, -20 * up, -60 + 24 * up], faL: [0, -40 - 50 * (up + dn), 0],
+          thL: [-16 - 16 * b, 0, 7], thR: [-16 - 16 * b, 0, 7], skL: [28 + 26 * b, 0, 0], skR: [28 + 26 * b, 0, 0]
+        };
+      } }
+    },
+
+    attack: function (k, m, a) {
+      if (a.cells > 1) {
+        return { clip: "far", lunge: 0, marks: { throw: function () {
+          k.slice(m, "handL", a.x, 0.85, a.z, 0.52, 0.80, function () { k.land(a); k.juice(a.x, 0.85, a.z, 18, 1); k.shake(0.04); k.stop(0.04); });
+        }, bite: function () { var h = k.handPos(m, "handL"); k.juice(h.x, h.y, h.z, 7, 0.5); k.absorb(m); } } };
+      }
+      var L = max(0, a.dist - 0.68), x = a.x - a.dx * 0.22, z = a.z - a.dz * 0.22;
+      return { clip: "attack", lunge: L, marks: {
+        contact: function () {
+          k.land(a); k.fist(x, 0.95, z, 0.46); k.juice(x, 0.9, z, 12, 0.9); k.stop(0.08); k.shake(0.09);
+          if (k.draining(m)) k.sip(m, a.x, 0.9, a.z, 0.55);
+        },
+        absorb: function () { k.absorb(m); }
+      } };
+    },
+    special: function () { return { clip: "special", marks: {} }; },
+    legacy: function (k, m, type) {
+      var x = m.tx, z = m.tz, name = { fire: "case en feu", heal: "case soin", speed: "case de vitesse", block: "case vide" }[type];
+      m.lastGlow = 0;
+      return { cine: { title: name ? "Saccage : " + name : "Saccage", color: "#ffc93a", at: 1.05, dur: 2.9 }, marks: {
+        raise: function () { m.lastGlow = 1.2; },
+        seed: function () { m.lastGlow = 0; k.reveal(m); k.burst(x, z, type); k.juice(x, 0.3, z, 16, 1.2); k.shake(0.18); k.stop(0.1); if (type === "block") m.sink = 1.5; }
+      } };
+    },
+    aura: function (tok, m, a) { return a && a.kind === "attack" && a.wait && !a.wait.done && a.cells <= 1 ? 0.7 : 0; }
+  });
 })();
