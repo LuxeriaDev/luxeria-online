@@ -9698,6 +9698,9 @@ function renderHomeStats() {
   const g = s.lastGame || s;
   const el = (id) => document.getElementById(id);
   if (el("stat-attacks")) el("stat-attacks").textContent = g.attacks || 0;
+  /* Aucune partie jouée : le menu affiche des tirets à la place des zéros. */
+  const panel = el("home-stats");
+  if (panel) panel.classList.toggle("no-game", !(g.turns || g.attacks || s.lastWinner || g.winner));
   if (el("stat-heals")) el("stat-heals").textContent = g.heals || 0;
   if (el("stat-abilities")) el("stat-abilities").textContent = g.abilities || 0;
   if (el("stat-turns")) el("stat-turns").textContent = g.turns || 0;
@@ -9784,12 +9787,11 @@ var GAME_MODES = [
 var selectedGameMode = "local";
 function refreshGameMode() {
   const mode = GAME_MODES.find((m) => m.id === selectedGameMode) || GAME_MODES[0];
-  const icon = document.getElementById("mode-select-icon");
   const label = document.getElementById("mode-select-label");
-  if (icon) icon.textContent = mode.icon;
   if (label) label.textContent = mode.label;
   const btn = document.getElementById("home-mode-select");
   if (btn) btn.title = "Mode de jeu : " + mode.label + " (cliquer pour changer)";
+  if (btn) btn.dataset.mode = mode.id;
 }
 function cycleGameMode() {
   const i = GAME_MODES.findIndex((m) => m.id === selectedGameMode);
