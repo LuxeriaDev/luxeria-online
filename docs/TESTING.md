@@ -1,0 +1,36 @@
+# Vérification de Luxeria
+
+## Avant chaque changement
+
+```bash
+npm ci
+npm test
+npm start
+```
+
+Ouvrir `http://localhost:3000` dans un navigateur Chromium récent. Les tests automatiques vérifient la syntaxe, les données essentielles, l'ordre de chargement, les ressources GLB et la configuration. Ils ne remplacent pas la vérification visuelle et interactive ci-dessous.
+
+## Parcours manuel minimal
+
+1. Accueil : changer Local/IA/En ligne, version V0.1/V1/V1.X, difficulté et côté droitier/gaucher ; recharger la page et vérifier la persistance attendue.
+2. Terrains : ouvrir Vallée, Royaume, Forêt et Arène ; vérifier l'aperçu, les zones de départ et les cases spéciales. Créer puis exporter/importer une carte utilisateur sans altérer une carte officielle.
+3. Objectif : créer deux équipes de 5 classes distinctes, choisir trois titulaires, placer objectifs et champions, se déplacer, attaquer, annuler, remplacer un champion tombé et terminer un tour.
+4. Rampage : vérifier l'absence de réserve/objectifs, l'élimination d'équipe et le premier palier de feu.
+5. 4 Joueurs : vérifier les équipes A/B/C/D, les deux activations, le saut d'une équipe éliminée, le soin de cohésion et le feu carré.
+6. Capacités : vérifier au moins une capacité à cible, une à effet différé, une à soin et une passive ; contrôler cooldown, journal, dégâts/soins, élimination et undo.
+7. 3D : activer l'accueil 3D et ses quatre boutons, ouvrir le plateau 3D, sélectionner, déplacer, attaquer, utiliser une capacité, passer en vue de haut et revenir en 2D. Les règles et le journal doivent rester identiques.
+8. En ligne : dans deux profils de navigateur distincts, créer/rejoindre un salon Objectif ; vérifier A/B, la composition, le draft ou l'aléatoire, le placement, une action distante et le départ d'un joueur. Pour le mode Quad, répéter avec quatre profils ou compléter les places par IA.
+
+## Quand une règle évolue
+
+Vérifier explicitement les trois surfaces :
+
+- plateau 2D ;
+- plateau 3D, qui doit rendre le même `state` sans implémenter la règle ;
+- partie en ligne, où l'hôte applique l'action puis synchronise l'état.
+
+Ajouter un test sans navigateur si une convention de données, un ordre de chargement, une ressource ou une configuration serveur peut être vérifié automatiquement. Documenter les essais manuels additionnels dans ce fichier.
+
+## Limites connues de la couverture automatisée
+
+Les tests actuels ne pilotent pas un navigateur WebGL et ne démarrent pas le serveur WebSocket. Ils protègent les contrats les plus stables et rapides. Les parcours 3D, animations, WebRTC et synchronisation multi-clients restent donc à valider manuellement après toute modification correspondante.
