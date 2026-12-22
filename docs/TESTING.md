@@ -41,3 +41,4 @@ Les tests actuels ne pilotent pas un navigateur WebGL et ne démarrent pas le se
 - La barre de PV et la chute de la cible doivent coïncider avec l'impact visible.
 - Cinématique : un clic la passe ; elle est désactivée si le système demande moins d'animations.
 - Annuler pendant un déplacement : le héros revient sur sa case et reprend sa posture d'attente.
+- SCRAB : éclat de glace à distance, pointes au contact, attente du choix de la cible de Gel (et annulation), cinématique, prison de glace tant que la cible est gelée, puis dégel.

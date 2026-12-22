@@ -111,7 +111,8 @@ test("chaque héros animé possède son modèle et toutes ses animations", () =>
     ["idle", "walk", "run", "attack", "special", "hit", "victory", "defeat"].forEach((clip) => {
       assert.ok(def.clips[clip], `${id} : animation absente : ${clip}`);
     });
-    assert.ok(def.clips.attack.marks.contact > 0, `${id} : l'attaque doit marquer l'instant de l'impact.`);
+    assert.equal(typeof def.attack, "function", `${id} : chorégraphie d'attaque absente.`);
+    assert.equal(typeof def.special, "function", `${id} : chorégraphie de capacité absente.`);
     assert.ok(fs.existsSync(file(`models/${id}-rig.glb`)), `${id} : modèle articulé absent.`);
   });
   [...read("game3d.js").matchAll(/"([a-z]+-(?:rig|light)\.glb)"/g)].forEach(([, glb]) => {

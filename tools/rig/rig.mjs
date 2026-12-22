@@ -33,7 +33,8 @@ for (let i = 0; i < n; i++) {
   /* au-dela des mains de la tete, tout ce qui est lateral est un bras */
   const inArm = y > H.armY[0] && (y < H.armY[1] || ax > .2);
   const arm = inArm ? ss(...B.shoulder, ax) * ss(H.armY[0] + .02, .02, y) : 0;
-  const leg = (1 - arm) * (1 - ss(...B.leg, y)), torso = 1 - arm - leg;
+  const tail = H.tail && y > H.tail.y[0] && y < H.tail.y[1] ? 1 - ss(H.tail.z, .015, z) : 0;
+  const leg = (1 - arm) * (1 - tail) * (1 - ss(...B.leg, y)), torso = 1 - arm - leg;
   if (arm) chain([['shoulder' + S], ['upperArm' + S, (v) => ss(...B.upperArm, v)], ['foreArm' + S, (v) => ss(...B.foreArm, v)], ['hand' + S, (v) => ss(...B.hand, v)]], ax, arm);
   if (leg) for (const [T, part] of [['L', ss(0, .03, x)], ['R', 1 - ss(0, .03, x)]]) if (part > 0) {
     const down = (k) => (v) => 1 - ss(...B[k], v);

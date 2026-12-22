@@ -229,11 +229,11 @@
   var loadingModels = {};   // charId -> boolean
 
   /* Mapping champion -> fichier GLB */
-  var MODEL_VERSION = 3;   // a incrementer quand les GLB sont remplaces (cache navigateur)
+  var MODEL_VERSION = 4;   // a incrementer quand les GLB sont remplaces (cache navigateur)
   var MODEL_MAP = {
     braut: "braut-rig.glb",
     ad: "ad-light.glb",
-    scrab: "scrab-light.glb",
+    scrab: "scrab-rig.glb",
     xixz: "xixz-light.glb",
     cazou: "cazou-light.glb",
     vini: "vini-light.glb",
@@ -870,7 +870,7 @@
     g.add(ring);
     /* halo des poings, visible tant que la capacité est chargée */
     actor.glows = ["handL", "handR"].map(function (b) {
-      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex(), color: lin(0xff6a14), toneMapped: false, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex(), color: lin(actor.def.look.glow || 0xffffff), toneMapped: false, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
       sp.position.set(b === "handL" ? 0.05 : -0.05, 0, 0.01);
       sp.visible = false;
       actor.bones[b].add(sp);
@@ -2345,7 +2345,7 @@
     return true;
   }
   function attacking(m) {
-    return (m.act && m.act.kind === "attack") || m.queue.some(function (q) { return q.kind === "attack"; });
+    return !!(m.act && m.act.wait) || m.queue.some(function (q) { return !!q.wait; });
   }
   function resolveWait(w) {
     w.done = true;
@@ -2376,21 +2376,33 @@
       if (pts.length > 1) m.queue.push({ kind: "move", pts: roundPath(pts), cells: pts.length - 1 });
       return true;
     }
+    var tok = tokenById(d.id);
     if (d.kind === "attack") {
       if (d.tx === undefined) return true;
-      var tok = tokenById(d.id), tp = cellPos(d.tx, d.ty);
-      var target = (state.tokens || []).find(function (t) { return !t.dead && t.x === d.tx && t.y === d.ty; });
-      var tm = target && tokenMeshes[target.id];
-      var w = { done: false, at: performance.now(), then: [] };
-      if (tm && tm !== m) { if (tm.wait) resolveWait(tm.wait); tm.wait = w; }
-      m.queue.push({ kind: "attack", x: tp.x, z: tp.z, wait: w, target: tm, heavy: !!(tok && tok.buffs && tok.buffs.braut) });
+      m.queue.push(aimed(m, { kind: "attack", tok: tok, cells: tok ? Math.max(Math.abs(d.tx - tok.x), Math.abs(d.ty - tok.y)) : 1 }, d));
       return true;
     }
-    if (d.kind === "special" && d.phase !== "release") {
-      m.queue.push({ kind: "special" });
-      return true;
+    if (d.kind === "special") {
+      /* capacité ciblée : préparation au clic, cinématique au choix de la cible */
+      if (m.actor.def.aimed) {
+        if (d.phase === "release" && d.tx !== undefined) m.queue.push(aimed(m, { kind: "special" }, d));
+        else m.queue.push({ kind: "charge" });
+        return true;
+      }
+      if (d.phase !== "release") { m.queue.push({ kind: "special", x: m.g.position.x, z: m.g.position.z }); return true; }
     }
     return false;   // soins et libérations : effets génériques
+  }
+
+  /* Action visant une case : la cible retient sa réaction jusqu'à l'impact. */
+  function aimed(m, a, d) {
+    var tp = cellPos(d.tx, d.ty);
+    var target = (state.tokens || []).find(function (t) { return !t.dead && t.x === d.tx && t.y === d.ty; });
+    var tm = target && tokenMeshes[target.id];
+    a.x = tp.x; a.z = tp.z; a.target = tm;
+    a.wait = { done: false, at: performance.now(), then: [] };
+    if (tm && tm !== m) { if (tm.wait) resolveWait(tm.wait); tm.wait = a.wait; }
+    return a;
   }
 
   function reactHit(m, d) {
@@ -2421,47 +2433,33 @@
       for (var i = 1; i < a.pts.length; i++) a.len += Math.hypot(a.pts[i].x - a.pts[i - 1].x, a.pts[i].z - a.pts[i - 1].z);
       a.gait = a.cells >= A.def.runFrom ? "run" : "walk";
       A.play(a.gait, { fade: 0.14 });
-    } else if (a.kind === "attack") {
-      m.yaw = yawTo(m, a.x, a.z);
+    } else if (a.kind === "charge") {
+      m.charging = true;
+      m.act = null;
+    } else if (a.kind === "attack" || a.kind === "special") {
+      m.charging = false;
+      a.px = px; a.pz = pz;
       var dist = Math.hypot(a.x - px, a.z - pz);
-      a.lunge = Math.max(0, dist - A.def.reach);
-      a.dx = (a.x - px) / (dist || 1); a.dz = (a.z - pz) / (dist || 1);
-      var heavy = a.heavy;
-      A.play(heavy ? "slam" : "attack", { fade: 0.08, onMark: function (k) {
-        if (k === "swing" && !heavy) fxClaws(px + a.dx * (a.lunge + 0.42), 0.86, pz + a.dz * (a.lunge + 0.42));
-        if (k !== "contact") return;
-        if (a.target) a.target.hitFrom = { x: px, z: pz };
-        resolveWait(a.wait);
-        if (a.target) a.target.wait = null;
-        if (heavy) {
-          fxGroundSlam(px + a.dx * (a.lunge + 0.45), pz + a.dz * (a.lunge + 0.45));
-          hitStop = 0.11; shake(0.2);
-        } else {
-          fxRingPulse(a.x, 0.7, a.z, 0xffd9a0, 0.7, 0.28, 0.03);
-          fxDust(px + a.dx * a.lunge, pz + a.dz * a.lunge, 5, 0.4);
-          hitStop = 0.06; shake(0.05);
-        }
-        lastSync = 0;                      // PV et élimination visibles tout de suite
-      } });
-    } else if (a.kind === "special") {
-      startCine(m, "Frappe dévastatrice", "#ff7a22");
-      A.play("special", { fade: 0.12, onMark: function (k) {
-        var y = m.g.position;
-        if (k === "roar") {
-          a.lit = true;
-          shake(0.13);
-          for (var q = 0; q < 3; q++) fxRingPulse(y.x, 0.9 - q * 0.05, y.z, q % 2 ? 0xffd27a : 0xff6a1c, 2.4, 0.6, 0.03, q * 0.13);
-          fxRingPulse(y.x, 0.13, y.z, 0xff7a22, 2.6, 0.8, 0.05);
-          fxFlames(m, 26, 1.1);
-          fxDust(y.x, y.z, 9, 0.9);
-        } else {
-          shake(0.035);
-          fxRingPulse(y.x + Math.sin(m.yaw) * 0.25, 1.0, y.z + Math.cos(m.yaw) * 0.25, 0xffb060, 0.55, 0.22, 0.02);
-        }
-      } });
+      a.dist = dist;
+      a.dx = dist ? (a.x - px) / dist : 0; a.dz = dist ? (a.z - pz) / dist : 0;
+      if (dist > 0.01) m.yaw = yawTo(m, a.x, a.z);
+      /* chorégraphie écrite par le héros : { clip, lunge, marks, cine } */
+      var ch = A.def[a.kind](KIT, m, a);
+      a.lunge = Math.max(0, ch.lunge || 0);
+      if (ch.cine) startCine(m, a, ch.cine, A.clips[ch.clip].dur);
+      A.play(ch.clip, { fade: ch.fade || 0.09, onMark: function (k) { if (ch.marks[k]) ch.marks[k](); } });
     } else if (a.kind === "hit") {
       A.play("hit", { fade: 0.05, restart: true });
     }
+  }
+
+  /* Le coup porte : PV, réaction et chute de la cible deviennent visibles. */
+  function land(a) {
+    if (a.wait.done) return;
+    if (a.target) { a.target.hitFrom = { x: a.px, z: a.pz }; }
+    resolveWait(a.wait);
+    if (a.target) a.target.wait = null;
+    lastSync = 0;
   }
 
   function animateHero(m, id, dt, now) {
@@ -2522,27 +2520,28 @@
     /* choix de l'animation de fond */
     if (!a) {
       if (state.winner && state.winner === m.player) A.play("victory", { fade: 0.3 });
-      else A.play(dist > 0.012 ? "walk" : "idle", { fade: 0.22 });
+      else {
+        if (m.charging && !(typeof pendingAbility !== "undefined" && pendingAbility && pendingAbility.tokenId === id)) m.charging = false;
+        A.play(dist > 0.012 ? "walk" : m.charging && A.clips.cast ? "cast" : "idle", { fade: 0.22 });
+      }
     }
-    A.update(dt, dist);
-    if (a && a.kind !== "move" && A.done) m.act = null;
+    A.update(m.iced && !a ? 0 : dt, dist);      // gelé : l'animation se fige
+    if (a && a.kind !== "move" && A.done) { if (a.wait) land(a); m.act = null; }
 
     /* orientation : toujours par le plus court chemin */
     var pv = m.body, dy = m.yaw - pv.rotation.y;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     if (!m.faced) { pv.rotation.y = m.yaw; m.faced = true; }
-    else pv.rotation.y += dy * Math.min(1, dt * (a && a.kind === "attack" ? 20 : 11));
+    else pv.rotation.y += dy * Math.min(1, dt * (a && a.wait ? 20 : 11));
 
-    if (a && a.kind === "attack") pv.position.set(a.dx * a.lunge * A.rootF, 0, a.dz * a.lunge * A.rootF);
+    if (a && a.lunge) pv.position.set(a.dx * a.lunge * A.rootF, 0, a.dz * a.lunge * A.rootF);
     else pv.position.multiplyScalar(Math.max(0, 1 - dt * 14));
     pv.position.y = 0.1;
     g.position.y = 0;
 
-    /* fureur : visible tant que le bonus est actif dans l'état du jeu */
-    var tok = tokenById(id), hot = !!(tok && tok.buffs && tok.buffs.braut);
-    if (a && a.kind === "special" && !a.lit) hot = false;
-    if (a && a.kind === "attack" && a.heavy && !a.wait.done) hot = true;
-    A.u.uHeat.value = decayTo(A.u.uHeat.value, hot ? (a && a.lit ? 1.5 : 0.8) : 0, 7, dt);
+    /* aura : chaque héros dit quand elle brille, d'après l'état du jeu */
+    var tok = tokenById(id), aura = A.def.aura ? A.def.aura(tok, m, a) : 0;
+    A.u.uHeat.value = decayTo(A.u.uHeat.value, aura, 7, dt);
     A.u.uFlash.value = Math.max(0, A.u.uFlash.value - dt * 5);
     m.hitFlash = 0;
     var heat = A.u.uHeat.value;
@@ -2552,7 +2551,7 @@
       sp.material.opacity = Math.min(0.85, heat * 0.8);
       sp.scale.setScalar(0.19 + 0.03 * Math.sin(now * 0.02 + i * 2));
     }
-    if (hot && !(a && a.kind === "special") && now - (m.emberAt || 0) > 240 && effects.length < 40) { m.emberAt = now; fxFlames(m, 1, 0.7); }
+    if (A.def.tick) A.def.tick(KIT, m, a, aura, now);
   }
 
   /* ---------------- effets propres aux héros ---------------- */
@@ -2671,6 +2670,150 @@
     });
   }
 
+  /* Boîte à outils offerte aux chorégraphies de heroes3d.js. */
+  var KIT = {
+    land: land, shake: shake,
+    stop: function (s) { hitStop = s; },
+    ring: function (x, y, z, c, r, dur, tube, delay) { fxRingPulse(x, y, z, c, r, dur, tube, delay); },
+    sparks: function () { fxParticles.apply(null, arguments); },
+    dust: function () { fxDust.apply(null, arguments); },
+    flames: function () { fxFlames.apply(null, arguments); },
+    claws: function () { fxClaws.apply(null, arguments); },
+    slam: function () { fxGroundSlam.apply(null, arguments); },
+    shard: function () { fxShard.apply(null, arguments); },
+    iceBurst: function () { fxShatter.apply(null, arguments); },
+    spikes: function () { fxSpikes.apply(null, arguments); },
+    frostZone: function () { fxFrostZone.apply(null, arguments); },
+    snow: function () { fxSnow.apply(null, arguments); },
+    busy: function () { return effects.length > 40; },
+    handPos: function (m, b) { var v = new THREE.Vector3(); m.actor.bones[b].getWorldPosition(v); return v; }
+  };
+
+  /* ---- glace ---- */
+
+  function iceMat(op) {
+    return new THREE.MeshStandardMaterial({ color: lin(0x46b4f0), emissive: lin(0x1f8fe0), emissiveIntensity: 0.5, roughness: 0.25, metalness: 0,
+      transparent: true, opacity: op, flatShading: true });
+  }
+
+  /* Éclat lancé : vitesse constante, donc la durée dépend de la distance. */
+  function fxShard(from, x, y, z, onHit) {
+    var grp = new THREE.Group(), to = new THREE.Vector3(x, y, z), d = from.distanceTo(to), last = 0;
+    var ice = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), iceMat(0.95));
+    ice.scale.set(0.75, 0.75, 2.6);
+    var core = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), fxMat(0xffffff, 0.95, false));
+    core.scale.z = 3;
+    grp.add(ice, core);
+    var glow = soft(0x39b8ff, true, 0.5); glow.material.opacity = 0.7; grp.add(glow);
+    grp.position.copy(from); grp.lookAt(to);
+    addEffect(grp, Math.max(0.1, d / 9), 0, function (e, u) {
+      grp.position.lerpVectors(from, to, u);
+      grp.position.y += Math.sin(u * Math.PI) * 0.08 * d;
+      ice.rotation.z = core.rotation.z = u * 14;
+      if (u - last > 0.16) { last = u; fxSnow(grp.position.x, grp.position.y, grp.position.z, 2, 0.05, 0.4); }
+    }, onHit);
+  }
+
+  function fxShatter(x, y, z, n, force) {
+    var grp = new THREE.Group(), l = [], geo = new THREE.OctahedronGeometry(0.06), mat = iceMat(0.9);
+    for (var i = 0; i < n; i++) {
+      var s = new THREE.Mesh(geo, mat), an = Math.random() * 6.28, v = force * (0.5 + Math.random());
+      s.position.set(x, y, z); s.scale.set(0.6 + Math.random() * 0.5, 1 + Math.random() * 1.4, 0.6);
+      grp.add(s);
+      l.push({ s: s, vx: Math.cos(an) * v, vz: Math.sin(an) * v, vy: 0.6 + Math.random() * 2 * force, w: Math.random() * 14 - 7 });
+    }
+    addEffect(grp, 0.75, 0, function (e, u, dt) {
+      l.forEach(function (p) {
+        p.vy -= 7.5 * dt; p.s.position.x += p.vx * dt; p.s.position.y += p.vy * dt; p.s.position.z += p.vz * dt;
+        if (p.s.position.y < 0.13) { p.s.position.y = 0.13; p.vy *= -0.35; p.vx *= 0.6; p.vz *= 0.6; }
+        p.s.rotation.x += p.w * dt; p.s.rotation.z += p.w * dt;
+      });
+      mat.opacity = 0.9 * (1 - easeInCubic(u));
+    });
+    fxRingPulse(x, y, z, 0xbff3ff, 0.75, 0.3, 0.03);
+    fxSnow(x, y, z, 6, 0.3, 0.6);
+  }
+
+  /* Pointes de glace jaillissant du sol, de la main vers la cible. */
+  function fxSpikes(x0, z0, x1, z1) {
+    var grp = new THREE.Group(), l = [], mat = iceMat(0.92), geo = new THREE.ConeGeometry(0.09, 0.5, 5);
+    geo.translate(0, 0.25, 0);
+    for (var i = 0; i < 11; i++) {
+      var u = Math.min(1, i / 6), end = i > 5, s = new THREE.Mesh(geo, mat), an = i * 2.4;
+      s.position.set(x0 + (x1 - x0) * u + Math.cos(an) * (end ? 0.27 : 0.07), 0.1, z0 + (z1 - z0) * u + Math.sin(an) * (end ? 0.27 : 0.07));
+      s.rotation.set(Math.sin(an) * (end ? 0.35 : 0.15), 0, -Math.cos(an) * (end ? 0.35 : 0.15));
+      s.castShadow = true; s.scale.setScalar(0.01); grp.add(s);
+      l.push({ s: s, d: u * 0.09, h: 0.55 + u * 0.75 + Math.random() * 0.3 });
+    }
+    addEffect(grp, 0.95, 0, function (e, u) {
+      l.forEach(function (p) {
+        var q = clamp01((u - p.d) / 0.12), o = clamp01((u - 0.7) / 0.3);
+        p.s.scale.set(0.8 + p.h * 0.4, Math.max(0.01, easeOutBack(q) * p.h * (1 - o)), 0.8 + p.h * 0.4);
+      });
+      mat.opacity = 0.92 * (1 - easeInCubic(u));
+    });
+    fxSnow(x1, 0.4, z1, 8, 0.4, 0.7);
+  }
+
+  function fxSnow(x, y, z, n, spread, dur) {
+    var l = [];
+    for (var i = 0; i < n; i++) {
+      var s = soft(i % 3 ? 0xdff8ff : 0x5cc8ff, i % 3 === 0, 0.1), an = Math.random() * 6.28, r = Math.random() * spread;
+      s.position.set(x + Math.cos(an) * r, y + (Math.random() - 0.5) * spread, z + Math.sin(an) * r);
+      l.push({ s: s, vx: Math.cos(an) * 0.5, vz: Math.sin(an) * 0.5, k: 0.06 + Math.random() * 0.09, p: Math.random() * 6 });
+    }
+    spriteCloud(l, dur, function (p, u, dt) {
+      p.s.position.x += (p.vx + Math.sin(u * 8 + p.p) * 0.2) * dt; p.s.position.z += p.vz * dt; p.s.position.y -= 0.35 * dt;
+      p.s.scale.setScalar(p.k); p.s.material.opacity = 0.95 * (1 - u * u);
+    });
+  }
+
+  /* Givre gagnant case après case toute la zone de Gel (carré de rayon r). */
+  function fxFrostZone(x, z, r, dur) {
+    var cells = [], o = new THREE.Object3D();
+    for (var i = -r; i <= r; i++) for (var j = -r; j <= r; j++) {
+      var cx = x + i, cz = z + j;
+      if (Math.abs(cx) <= (cur.cols - 1) / 2 + 0.01 && Math.abs(cz) <= (cur.rows - 1) / 2 + 0.01) cells.push([cx, cz, Math.max(Math.abs(i), Math.abs(j))]);
+    }
+    var geo = new THREE.PlaneGeometry(0.9, 0.9); geo.rotateX(-Math.PI / 2);
+    var inst = new THREE.InstancedMesh(geo, fxMat(0x8fe4ff, 0.6, false), cells.length), grp = new THREE.Group();
+    inst.frustumCulled = false; grp.add(inst);
+    addEffect(grp, dur, 0, function (e, u) {
+      cells.forEach(function (c, k) {
+        var s = Math.max(0.001, easeOutBack(clamp01((u * dur - c[2] * 0.09) / 0.2)));
+        o.position.set(c[0], 0.126, c[1]); o.scale.set(s, 1, s); o.updateMatrix(); inst.setMatrixAt(k, o.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      inst.material.opacity = 0.6 * (1 - easeInCubic(u));
+    });
+  }
+
+  /* Prison de glace : présente tant que l'état du jeu dit « gelé ». */
+  function syncIce(m, t, dt) {
+    var byRapido = t && t.rapidoStunnedBy && t.rapidoStunnedTurn >= state.turnCount - 1;
+    var on = !!(t && t.stunned && !byRapido) && !waiting(m) && !m.dying;
+    if (on && !m.iced) {
+      var g = new THREE.Group(), mat = iceMat(0.62), geo = new THREE.OctahedronGeometry(0.3);
+      for (var i = 0; i < 7; i++) {
+        var c = new THREE.Mesh(geo, mat), an = i / 6 * 6.28, mid = i === 6;
+        c.position.set(mid ? 0 : Math.cos(an) * 0.3, mid ? 0.72 : 0.38 + (i % 2) * 0.12, mid ? 0 : Math.sin(an) * 0.3);
+        c.scale.set(mid ? 1.35 : 0.7, mid ? 2.5 : 1.5 + (i % 3) * 0.35, mid ? 1.35 : 0.7);
+        c.rotation.set(mid ? 0 : Math.sin(an) * 0.28, an, mid ? 0 : -Math.cos(an) * 0.28);
+        g.add(c);
+      }
+      g.userData.k = 0; m.g.add(g); m.iced = g;
+    } else if (!on && m.iced) {
+      fxShatter(m.g.position.x, 0.7, m.g.position.z, 16, 1.3);
+      m.g.remove(m.iced);
+      m.iced.children[0].geometry.dispose(); m.iced.children[0].material.dispose();
+      m.iced = null;
+    }
+    if (m.iced && m.iced.userData.k < 1) {
+      m.iced.userData.k = Math.min(1, m.iced.userData.k + dt * 5);
+      m.iced.scale.setScalar(Math.max(0.01, easeOutBack(m.iced.userData.k)));
+    }
+  }
+
   function fxGroundSlam(x, z) {
     var grp = new THREE.Group();
     var crack = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3), new THREE.MeshBasicMaterial({ map: crackTex(), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -2703,7 +2846,7 @@
 
   /* ---------------- cinématique de capacité ---------------- */
 
-  function startCine(m, title, color) {
+  function startCine(m, a, o, dur) {
     if (calmMotion) return;
     var P = m.g.position, best = null;
     var from = new THREE.Vector3(P.x, 0.95, P.z), dir = new THREE.Vector3(), rc = new THREE.Raycaster();
@@ -2724,15 +2867,15 @@
     });
     /* tout est bouché : on passe par-dessus les murs */
     if (!best) best = { an: m.yaw + 0.5, y: 1.5 };
-    cine = { m: m, t: 0, dur: 2.7, w: 0, an: best.an, y: best.y, side: Math.sign(Math.sin(best.an - m.yaw)) || 1 };
+    cine = { m: m, t: 0, dur: dur, at: o.at, pan: o.pan || 0, tx: a.x, tz: a.z, w: 0, an: best.an, y: best.y, side: Math.sign(Math.sin(best.an - m.yaw)) || 1 };
     var box = el("b3d-cine"), nm = el("b3d-cine-name"), host = el("board3d");
-    if (nm) nm.textContent = title;
-    if (box) { box.style.setProperty("--cine", color); box.classList.add("on"); }
+    if (nm) nm.textContent = o.title;
+    if (box) { box.style.setProperty("--cine", o.color); box.classList.add("on"); }
     if (host) host.classList.add("cine");
     document.body.classList.add("b3d-cine-on");
   }
 
-  function cineSkip() { if (cine && cine.t < cine.dur - 0.45) cine.t = cine.dur - 0.45; }
+  function cineSkip() { if (cine && cine.t < cine.dur - 0.55) cine.t = cine.dur - 0.55; }
 
   function cineStep(dt) {
     shakeAmp = Math.max(0, shakeAmp - dt * 0.42);
@@ -2753,9 +2896,12 @@
   function applyCine() {
     var look = cam.target;
     if (cine) {
-      var P = cine.m.g.position, t = cine.t, roar = easeInOutSine(clamp01((t - 1.35) / 0.4));
-      var R = 2.75 - 0.35 * clamp01(t / 1.4) + 0.35 * roar, an = cine.an + cine.side * (0.12 - t * 0.09);
-      var pos = new THREE.Vector3(P.x + Math.sin(an) * R, 1.05 - 0.5 * roar + cine.y, P.z + Math.cos(an) * R);
+      var H = cine.m.g.position, t = cine.t, roar = easeInOutSine(clamp01((t - cine.at) / 0.4));
+      /* certaines capacités montrent ensuite la cible */
+      var pan = cine.pan ? easeInOutSine(clamp01((t - cine.pan) / 0.3)) : 0;
+      var P = { x: H.x + (cine.tx - H.x) * pan, z: H.z + (cine.tz - H.z) * pan };
+      var R = 2.75 - 0.35 * clamp01(t / 1.4) + 0.35 * roar + 0.5 * pan, an = cine.an + cine.side * (0.12 - t * 0.09);
+      var pos = new THREE.Vector3(P.x + Math.sin(an) * R, 1.05 - 0.5 * roar * (1 - pan) + cine.y + 0.75 * pan, P.z + Math.cos(an) * R);
       look = cam.target.clone().lerp(new THREE.Vector3(P.x, 0.9 + 0.08 * roar, P.z), cine.w);
       /* on tourne autour du héros au lieu de le traverser */
       var a0 = Math.atan2(camera.position.x - P.x, camera.position.z - P.z), da = Math.atan2(Math.sin(an - a0), Math.cos(an - a0));
@@ -2797,6 +2943,7 @@
       if (!m) return;
       var cfg = animCfg(m.charId);
 
+      syncIce(m, tokenById(id), dt);
       if (m.actor) { animateHero(m, id, dt, now); return; }
 
       var moved = 0;
@@ -2885,7 +3032,7 @@
           var ld = { x: wdx * c + wdz * s, z: -wdx * s + wdz * c };
           pose = sampleWalk(m, cfg, m.walkPhase, ld);
         } else {
-          pose = sampleIdle(cfg.style, t, m.phase, cfg);
+          pose = m.iced ? defPose() : sampleIdle(cfg.style, t, m.phase, cfg);
         }
       }
 

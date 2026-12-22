@@ -18,5 +18,21 @@ export const HEROES = {
     /* Proportions cartoon : tete, mains et pieds renforces */
     scale: { head: 1.16, hand: 1.28, foot: 1.06, chest: 1.05 },
     tris: 25000, tex: 1024
+  },
+  scrab: {
+    joints: {
+      hips: [0, .43, 0], spine: [0, .50, 0], chest: [0, .585, 0], neck: [0, .70, -.005], head: [0, .73, -.01],
+      shoulder: [.04, .66, -.005], upperArm: [.088, .655, -.005], foreArm: [.20, .652, -.002], hand: [.278, .652, 0],
+      thigh: [.058, .405, .005], shin: [.077, .235, .003], foot: [.10, .075, -.015], toe: [.115, .025, .04]
+    },
+    blend: {
+      spine: [.475, .035], chest: [.555, .035], neck: [.70, .010], head: [.722, .010],
+      shoulder: [.07, .022], upperArm: [.10, .024], foreArm: [.205, .022], hand: [.282, .016],
+      leg: [.40, .045], shin: [.235, .035], foot: [.085, .03], toe: [.035, .025]
+    },
+    armY: [.585, .712],
+    tail: { z: -.075, y: [.31, .47] },   // pan arriere du t-shirt : suit le bassin, pas les jambes
+    scale: { head: 1.14, hand: 1.3, foot: 1.12 },
+    tris: 25000, tex: 1024
   }
 };
