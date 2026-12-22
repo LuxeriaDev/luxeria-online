@@ -467,8 +467,9 @@
         if ((map.voidCells || []).some(function (v) { return v[0] === x && v[1] === y; })) return "void";
         if (graveHidden(x, y)) return null;            // révélée plus tard
         /* vide posé en cours de partie (KOGA, CALIX) */
-        if ((state.specialCells || []).some(function (c) { return c.type === "block" && c.x === x && c.y === y; })) return "block";
-        return isFire(x, y) ? "fire" : isHealCell(x, y) ? "heal" : isSpeedCell(x, y) ? "speed" : null;
+        var sp = (state.specialCells || []).filter(function (c) { return c.x === x && c.y === y; })[0];
+        if (sp && sp.type === "block") return "block";
+        return isFire(x, y) ? "fire" : isHealCell(x, y) || (sp && sp.type === "heal") ? "heal" : isSpeedCell(x, y) ? "speed" : null;
       },
       occupied: function (x, y) { return state.tokens.some(function (t) { return !t.dead && t.x === x && t.y === y; }); },
       zones: activeTeams3d().map(function (p) { return { cells: ((map.startZones || {})[p] || []).filter(Boolean), color: teamColor3d(p) }; }),
