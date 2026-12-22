@@ -1,0 +1,99 @@
+"use strict";
+
+/*
+ * Tests sans dépendance d'exécution externe.
+ *
+ * Ils protègent les contrats structurels les plus faciles à casser dans ce
+ * projet navigateur monolithique : ordre de chargement, catalogue de jeu,
+ * cartes officielles, ressources 3D et configuration de lancement.
+ */
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+const test = require("node:test");
+const vm = require("node:vm");
+
+const ROOT = path.resolve(__dirname, "..");
+const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
+const file = (name) => path.join(ROOT, name);
+
+test("les sources JavaScript principales sont syntaxiquement valides", () => {
+  ["data.js", "maps.js", "app.js", "game3d.js", "home3d.js", "server.js"].forEach((source) => {
+    const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
+    assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
+  });
+});
+
+test("le catalogue et les cartes officielles conservent leurs contrats", () => {
+  const context = vm.createContext({ console, Set, Array, Object, Math });
+  vm.runInContext(read("data.js"), context, { filename: "data.js" });
+  vm.runInContext(read("maps.js"), context, { filename: "maps.js" });
+  vm.runInContext("this.__gameForTest = GAME;", context);
+  const game = context.__gameForTest;
+
+  assert.equal(game.characters.length, 20, "Le roster V1.X doit contenir 20 champions.");
+  assert.equal(new Set(game.characters.map((champion) => champion.id)).size, 20, "Chaque champion doit avoir un id unique.");
+  ["assassin", "colosse", "expert", "ravageur", "soutien"].forEach((role) => {
+    assert.ok(game.characters.some((champion) => champion.role === role), `Classe absente : ${role}`);
+  });
+  ["map1", "map2", "map4"].forEach((mapId) => {
+    assert.ok(game.maps[mapId], `Carte officielle absente : ${mapId}`);
+  });
+  assert.equal(game.maps.map4.cols, 15);
+  assert.equal(game.maps.map4.rows, 15);
+  ["A", "B", "C", "D"].forEach((team) => {
+    assert.equal(game.maps.map4.startZones[team].length, 15, `La zone ${team} de l'arène doit faire 5×3.`);
+  });
+});
+
+test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
+  const html = read("index.html");
+  const position = (needle) => html.indexOf(needle);
+  const scripts = ["data.js", "maps.js", "app.js", "game3d.js", "home3d.js"];
+  scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
+  for (let index = 1; index < scripts.length; index += 1) {
+    assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
+  }
+  [
+    "home-play-main",
+    "home3d-screen",
+    "tab-board",
+    "tab-board3d",
+    "tab-library",
+    "tab-maps",
+    "online-dialog",
+    "starter-dialog"
+  ].forEach((id) => assert.ok(html.includes(`id=\"${id}\"`), `Élément UI critique manquant : #${id}`));
+
+  const home3d = read("home3d.js");
+  assert.ok(home3d.includes('el("home-play-main")'), "L'accueil 3D doit déléguer au bouton Jouer actuel.");
+  assert.ok(home3d.includes("window.openOnlineLobby"), "L'accueil 3D doit ouvrir le salon en ligne actuel.");
+  assert.ok(home3d.includes("[data-tab=\""), "L'accueil 3D doit atteindre les onglets existants.");
+});
+
+test("les ressources 3D référencées sont présentes et la configuration serveur est cohérente", () => {
+  const modelFiles = [
+    "abyss-tripo.glb", "ad-tripo.glb", "braut-tripo.glb", "cazou-tripo.glb", "jay-tripo.glb",
+    "koga-tripo.glb", "prince-tripo.glb", "scrab-tripo.glb", "vini-tripo.glb", "xixz-tripo.glb"
+  ];
+  modelFiles.forEach((model) => {
+    const modelPath = path.join(ROOT, "models", model);
+    assert.ok(fs.existsSync(modelPath), `Modèle 3D manquant : models/${model}`);
+    assert.ok(fs.statSync(modelPath).size > 1024, `Modèle 3D vide ou incomplet : models/${model}`);
+  });
+
+  const pkg = JSON.parse(read("package.json"));
+  assert.equal(pkg.engines.node, ">=18");
+  assert.equal(pkg.scripts.start, "node server.js");
+  assert.ok(pkg.scripts.test, "La commande npm test doit être définie.");
+  assert.equal(pkg.dependencies.ws, "^8.18.0");
+
+  const render = read("render.yaml");
+  assert.match(render, /buildCommand:\s*npm install/);
+  assert.match(render, /startCommand:\s*npm start/);
+  assert.match(read("server.js"), /WebSocketServer/);
+  assert.match(read("server.js"), /\.glb.*model\/gltf-binary/);
+  assert.match(read(".gitignore"), /\.env/);
+});

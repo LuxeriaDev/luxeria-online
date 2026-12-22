@@ -601,13 +601,23 @@
     var back = el("home3d-back");
     if (back) back.addEventListener("click", close);
 
-    /* Chaque mode de l'accueil 3D déclenche le bouton équivalent de l'accueil 2D :
-       une seule source de vérité pour les modes. */
-    var map = { play: "home-play", online: "home-online", maps: "home-create", library: "home-maps" };
+    /* Chaque mode de l'accueil 3D délègue à l'action actuelle de l'accueil 2D :
+       une seule source de vérité pour les modes et aucune logique de jeu dupliquée.
+       Les anciens identifiants home-play/home-online/home-create/home-maps ne sont
+       plus présents dans index.html ; ne pas les réintroduire. */
     Array.prototype.forEach.call(document.querySelectorAll("[data-h3d]"), function (btn) {
       btn.addEventListener("click", function () {
-        var target = el(map[btn.getAttribute("data-h3d")]);
-        if (target) target.click();
+        var action = btn.getAttribute("data-h3d");
+        if (action === "play") {
+          var play = el("home-play-main");
+          if (play) play.click();
+        } else if (action === "online") {
+          if (typeof window.openOnlineLobby === "function") window.openOnlineLobby();
+        } else if (action === "maps" || action === "library") {
+          if (typeof window.hideHome === "function") window.hideHome();
+          var tab = document.querySelector('[data-tab="' + (action === "maps" ? "maps" : "library") + '"]');
+          if (tab) tab.click();
+        }
       });
     });
 

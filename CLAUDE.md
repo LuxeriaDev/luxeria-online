@@ -1,0 +1,172 @@
+# Luxeria — guide de développement pour Claude Code
+
+## But du dépôt
+
+Luxeria est un jeu de plateau tactique tour par tour, jouable localement, contre l'IA et en ligne. L'interface et les règles sont en français. Le client est une application navigateur sans étape de compilation ; le serveur Node sert les fichiers et relaie les salons WebSocket.
+
+Base préparée : commit public `a69ada7` (branche `main` au moment de la préparation). Toute évolution doit préserver les règles de jeu existantes avant d'ajouter une fonction.
+
+## Démarrage rapide
+
+Prérequis : Node.js 18 ou plus récent et npm.
+
+```bash
+npm ci
+npm test
+npm start
+```
+
+Ouvrir ensuite `http://localhost:3000`. Ne pas ouvrir `index.html` avec `file://` : le serveur WebSocket et certains comportements en ligne ne fonctionneraient pas.
+
+Commandes utiles :
+
+```bash
+npm run check       # syntaxe de toutes les sources JS
+npm run test:smoke  # contrats structurels sans navigateur ni dépendance externe
+npm test            # les deux vérifications
+```
+
+Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm start`. Le port est fourni par `PORT` et vaut `3000` en local.
+
+## Architecture à ne pas casser
+
+| Fichier | Responsabilité |
+| --- | --- |
+| `index.html` | DOM de l'accueil, plateau 2D/3D, dialogues, ordre de chargement des scripts et import map Three.js. |
+| `data.js` | Objet global `GAME` : catalogue des champions et cartes de base. |
+| `maps.js` | Enrichit `GAME.maps` avec les murs, cases spéciales et l'arène 4 équipes officielle. |
+| `app.js` | Moteur des règles, état, UI 2D, cartes, IA, LAN WebRTC historique, multijoueur WebSocket, sauvegarde locale et statistiques. |
+| `game3d.js` | Vue 3D jouable : rend l'état et délègue les clics à `cellClick(x, y)` ; elle ne possède aucune règle. |
+| `home3d.js` | Accueil 3D décoratif, qui délègue aux actions de l'accueil courant. |
+| `style.css` / `style3d.css` | Présentation et animations CSS des vues 2D/3D. |
+| `server.js` | Fichiers statiques autorisés, WebSocket, salons, rôles A/B/C/D et relais de messages. |
+| `models/*.glb` | Dix modèles de champions pour le rendu 3D, avec repli visuel en bouteille quand un modèle manque ou échoue. |
+
+### Ordre d'exécution obligatoire
+
+`index.html` charge, dans cet ordre : `data.js` → `maps.js` → `app.js` → `game3d.js` → `home3d.js`.
+
+Ces fichiers partagent volontairement des globals (`GAME`, `state`, `cellClick`, `useAbility`, `activeTeams`, etc.). Ne les convertir ni en modules ni en fichiers réordonnés dans une petite modification : cela casserait les vues et la synchronisation. Si une modularisation est souhaitée, elle doit être une migration dédiée, testée intégralement.
+
+### État et persistance
+
+`app.js` conserve l'état de partie dans `localStorage` sous `boardgame_tracker_v2`. Les cartes utilisateur et les réglages utilisent notamment :
+
+- `boardgame_map_fixed_v1`, `boardgame_map_custom_v1`, `boardgame_map_new_v1` ;
+- `luxeriaVersion`, `luxeriaDifficulty`, `luxeriaMode`, `luxeriaGameMode`, `luxeria.prefer3D` ;
+- les statistiques sont gérées par `loadGameStats` / `saveGameStats`.
+
+L'état central contient les decks, titulaires, réserve, pions, objectifs, murs, zones de GUARD, cases spéciales, tours, cooldowns, phase de placement et victoire. Pour une nouvelle propriété persistante, prévoir une valeur par défaut dans `defaultState()` et une migration tolérante dans `load()`/la normalisation de l'état. Une sauvegarde ancienne ne doit jamais empêcher l'ouverture du jeu.
+
+## Règles et flux de jeu
+
+### Règles transversales
+
+- Classes : `assassin`, `colosse`, `expert`, `ravageur`, `soutien`. Une équipe ne peut avoir qu'un champion de chaque classe ; les doublons entre équipes sont autorisés.
+- Attaque normale : ligne horizontale ou verticale, portée du champion, ligne de vue non obstruée. `hasClearLoS`, les murs de bord, les murs d'ARK, les zones de GUARD et les occupants sont les références à conserver.
+- Une activation mélange déplacement, attaque ou capacité selon les validations de `moveToken`, `attackAt` et `useAbility`. Le mode 4 équipes autorise deux activations par tour.
+- `applyDamageToToken`, `healToken`, `checkTeamWipe` et `endPlayerTurn` sont les points critiques : ne dupliquer ni les dégâts, ni les soins, ni les éliminations ailleurs.
+- Le feu inflige 1 dégât par case traversée et au début du tour si le pion y reste ; une case soin rend 1 PV à l'arrêt ; la vitesse double le mouvement restant de ce tour ; le vide est impraticable. Tout soin réussi dissipe le poison de RANIUM, sauf les restrictions explicites.
+- Purple Rain bloque les soins. Les dégâts de feu et poison ne sont pas des soins et restent actifs.
+
+### Modes
+
+| Mode | Équipes / deck | Objectif de victoire | Particularités |
+| --- | --- | --- | --- |
+| `classic` (Objectif) | A contre B, 5 champions, 3 titulaires et une réserve | Détruire l'objectif adverse à 20 PV ou éliminer l'équipe | Feu de bordure : paliers aux manches 7, 14, 21, 28, 35 et 42. |
+| `rampage` | A contre B, 3 champions, sans réserve ni objectif | Éliminer tous les adversaires | Feu dès la manche 3 puis toutes les 3 manches. Lors d'une élimination, le code applique actuellement +3 PV aux alliés vivants (le commentaire historique mentionne 75 % : ne pas « corriger » sans validation produit). |
+| `quad` | A/B/C/D, 4 champions par équipe, sans réserve ni objectif | Dernière équipe vivante | Arène 15×15 obligatoire, deux activations par tour, équipes éliminées sautées, +2 PV aux alliés lors de la mort d'un coéquipier si les soins ne sont pas bloqués. Le feu rétrécit le carré aux manches 3, 7, 11… |
+
+Les modes Objectif et Rampage en ligne ont exactement 2 joueurs ; `quad` en a exactement 4. Le client **et** `server.js` doivent conserver cette validation.
+
+### Cartes
+
+- `map1` : Vallée, 15×10.
+- `map2` : Royaume, 15×10.
+- `user-1790786227257` : Forêt, ajoutée dans `maps.js`.
+- `map4` : Arène officielle, 15×15, 4 zones de départ de 5×3 (A en haut, B à droite, C en bas, D à gauche).
+
+Les cartes officielles ne doivent pas dépendre de surcharges locales : la migration actuelle les purge pour garantir que tous les appareils utilisent la même géométrie. Les cartes créées/importées par l'utilisateur restent locales et sont synchronisées dans le snapshot de partie en ligne. Toute nouvelle carte doit avoir des tuiles valides, des zones de départ adaptées au mode et des objectifs A/B si elle est jouable en Objectif.
+
+## Champions (V1.X)
+
+Les valeurs ci-dessous sont une carte de lecture ; `data.js` et les branches de `useAbility`/`resolvePendingOnCell` restent la source de vérité. Les valeurs sont `PV / Attaque / Mouvement / Portée`.
+
+| Champion | Classe · stats | Capacité implémentée |
+| --- | --- | --- |
+| ARK | Colosse · 14/3/2/2 | Mur, Cd 5 : pose un mur de bord adjacent avec 1 PV, bloquant trajet, vue et attaque. |
+| FAKIE | Expert · 10/3/3/3 | Permutation, Cd 6 : paie 2 PV, échange avec un ennemi et lui inflige 2 dégâts ; ignore les murs, pas le dôme de GUARD. |
+| KOGA | Assassin · 10/2/4/2 | Passif Saccage : +1 PV après une attaque ; à sa mort crée au hasard vide/soin/feu. |
+| JAY | Soutien · 9/2/3/2 | Aura de soin : 8 tours, soigne les alliés dans un rayon Chebyshev 2, puis Cd 3. |
+| BRAUT | Ravageur · 11/4/3/1 | Frappe dévastatrice : prépare la prochaine attaque ; 7 dégâts à un Colosse, 6 sinon ; Cd 4 à la consommation. |
+| SCRAB | Assassin · 8/3/4/2 | Gel, Cd 3 : cible dans un carré 7×7, 1 dégât et gel du prochain tour adverse. |
+| A.D. | Soutien · 9/2/4/3 | Soin, Cd 5 : +4 PV à soi ou un allié en ligne, portée 4, vue dégagée. |
+| BETTA | Soutien · 8/2/5/2 | Enchantement : 2 charges, soin de 1 au début du tour de la cible pendant 8 manches ; charge rendue à l'échéance, perdue à la mort de la cible. |
+| ABYSS | Colosse · 13/4/2/1 | Solidification, Cd 6 : réduit de moitié la prochaine attaque reçue. |
+| CAZOU | Expert · 10/3/3/1 | Manipulation, Cd 6 : paie 3 PV, prend un ennemi dans 5×5 et le dépose librement dans 9×9. |
+| PRINCE | Expert · 10/3/3/2 | Purple Rain : bloque les soins jusqu'à une élimination ; le Cd 7 démarre alors. |
+| DICRUM | Assassin · 8/3/4/2 | Tir précis, Cd 6 : 8 dégâts exactement à 5 cases en ligne avec vue dégagée. |
+| VINI | Ravageur · 10/4/3/1 | Reflet, Cd 5 : la prochaine attaque reçue est répercutée à l'attaquant. |
+| GUARD | Colosse · 14/4/2/1 | Dôme de Verre, Cd 5 : 3×3 imperméable pendant 3 manches ; GUARD est immobilisé. |
+| RAPIDO | Ravageur · 9/3/3/1 | Déferlement, Cd 6 : deux attaques de 3 ; doit être lancé avant le mouvement, se redéplace entre les attaques, la seconde paralyse. |
+| CALIX | Expert · 11/3/4/2 | Création, Cd 4 : pose à portée une case vide/feu/soin/vitesse, avec quotas 1/2/1/1 ; ses cases disparaissent à sa mort. |
+| RANIUM | Assassin · 8/3/3/1 | Empoisonnement, Cd 4 : cible adjacente en ligne, ajoute une couche de 1 dégât au début de son tour. |
+| MOM'S | Soutien · 13/2/3/2 | Transfusion, Cd 4 : donne 1 à 8 PV à un allié blessé à portée 2. Passif : se régénère jusqu'à 10 PV si ses alliés sont au maximum. |
+| SE7EN | Ravageur · 11/4/3/1 | Le Dé, Cd 4 : 1–2 se blesse, 3–4 attaque à 4, 5 à 6, 6 à 7 ; 1 % de chance de 30 dégâts. |
+| XIXZ | Colosse · 12/3/2/2 | Pacif passif : alliés (pas XIXZ) dans son carré 3×3 reçoivent 1 dégât d'attaque de moins. |
+
+Versions de roster : V0.1 contient les 10 champions initiaux ; V1 ajoute SE7EN, MOM'S, ARK, CALIX et DICRUM ; V1.X ajoute RAPIDO, BETTA, FAKIE, GUARD et RANIUM. Le choix de version filtre `GAME.characters` au chargement ; une modification du roster doit mettre à jour les listes `VERSION_*_CHAMPIONS` et les tests si le nombre attendu change.
+
+## Interfaces et animations
+
+- Accueil : sélection Local/IA/En ligne, accessibilité droitier/gaucher, difficulté (30 s débutant ou 15 s expert), versions de roster, aperçu des cartes et fiches champion.
+- Plateau 2D : grille, sélection, trajet, cases atteignables/attaquables, roster, historique, annulation, plein écran, chronomètre, éditeur et import/export JSON des cartes.
+- Bibliothèque : recherche et filtre de rôle, construction libre ou draft.
+- Dialogue en ligne : création/rejoindre un code de 5 caractères, affichage A/B/C/D, remplissage IA par l'hôte et démarrage.
+- `app.js` produit les événements `luxeria:anim` et les effets 2D (projectiles, impacts, bannières, sons Web Audio). Ne jamais faire dépendre une règle de la fin d'une animation.
+
+### Vue 3D
+
+`game3d.js` est une projection de l'état 2D : elle lit `state` et `GAME`, puis transfère les choix au moteur via `cellClick`. Elle dispose d'une caméra orbitale, zoom, vue tactique verticale, recentrage, plein écran, HUD, surbrillances, VFX et animations procédurales. Le moteur Three.js local est `three.min.js`; `GLTFLoader` et `MeshoptDecoder` arrivent via l'import map CDN. Sans chargeur/modèle, la vue conserve un repli visuel en bouteille.
+
+Modèles GLB présents : ABYSS, A.D., BRAUT, CAZOU, JAY, KOGA, PRINCE, SCRAB, VINI et XIXZ. Leur correspondance est `MODEL_MAP` dans `game3d.js`; incrémenter `MODEL_VERSION` seulement lors du remplacement volontaire de modèles afin d'invalider le cache. Les modèles statiques sont animés par une enveloppe (position, rotation, échelle), pas par un squelette.
+
+`home3d.js` reste décoratif et délègue désormais Jouer, En ligne, Terrains et Champions aux éléments/actions actuels de l'accueil. Ne pas réintroduire les anciens identifiants `home-play`, `home-online`, `home-create` ou `home-maps` : ils n'existent plus dans `index.html`.
+
+## Multijoueur et serveur
+
+- `server.js` autorise uniquement les extensions connues, refuse les chemins cachés, `..`, `node_modules` et les fichiers de configuration ; ne relâcher cette liste qu'après un besoin explicite.
+- Les salons sont en mémoire : un code de 5 caractères, A puis B/C/D, et suppression quand le dernier joueur part. Un redémarrage perd les salons, ce qui est volontaire dans l'état actuel.
+- Le serveur ne simule pas les règles. Il relaie les messages de jeu ; l'hôte client reste l'autorité qui applique les actions distantes, puis diffuse l'état. Préserver ce protocole ou planifier une refonte serveur complète, jamais un changement partiel.
+- Le mode LAN WebRTC historique partage les mêmes helpers de relais. Le multijoueur WebSocket réutilise ces mécanismes avec `onlineMode`.
+- Aucun secret, clé API, base de données ou compte payant n'est nécessaire. Ne jamais ajouter de secret dans le dépôt ; `.env` est ignoré.
+
+## Procédure sûre pour une modification
+
+1. Lire les fonctions existantes et identifier le point d'entrée de règle unique.
+2. Modifier le minimum de fichiers : règles dans `app.js`, données dans `data.js`/`maps.js`, rendu dans les vues, jamais l'inverse.
+3. Si la donnée est persistante ou synchronisée, traiter valeur par défaut, anciennes sauvegardes, snapshot en ligne, IA et vue 3D.
+4. Ajouter ou adapter un test structurel si le contrat est vérifiable sans navigateur ; compléter la checklist manuelle de `docs/TESTING.md` si nécessaire.
+5. Exécuter `npm test`, puis faire les scénarios manuels concernés en 2D et 3D. Tester à deux sessions séparées tout changement en ligne.
+
+### Checklist spécialisée
+
+| Changement | Points obligatoires |
+| --- | --- |
+| Champion | `data.js`, versions du roster, validations dans `useAbility`/`resolvePendingOnCell`, cooldowns, dégâts/soins, IA, fiches, effets, mapping/animation 3D éventuel, test de roster. |
+| Règle de combat | État, annulation, tours, élimination, journal, IA, synchronisation en ligne, 2D et 3D. |
+| Carte | Dimensions, tuiles, murs, zones de départ, objectifs, compatibilité de mode, aperçu/éditeur, snapshot en ligne et rendu 3D. |
+| Interface | IDs utilisés par les scripts, navigation droitier/gaucher, clavier, mobile, mode plein écran et la vue 3D si l'action y est exposée. |
+| Serveur/protocole | Validation côté serveur, rétrocompatibilité des messages, deux clients, reconnexion/départ et aucun fichier sensible servi. |
+
+## Interdits pour éviter les régressions
+
+- Ne pas déplacer de règles vers `game3d.js` ou `home3d.js`, ni ajouter une seconde vérité de l'état.
+- Ne pas modifier les cartes officielles avec `localStorage` ; garder le contenu livré identique pour tous.
+- Ne pas supprimer les protections de ligne de vue, d'activation, de réserve, de zones de GUARD ou de rôle unique pour contourner un cas particulier.
+- Ne pas exposer `server.js`, `package*.json`, `.env`, `node_modules` ou un fichier hors liste par le serveur statique.
+- Ne pas changer les tailles autorisées des salons (2 pour Objectif/Rampage, 4 pour Quad) uniquement dans le client ou uniquement dans le serveur.
+- Ne pas changer les CDN/versions Three.js et Meshopt sans vérifier le chargement des GLB dans un navigateur réel.
+- Ne pas valider une modification seulement via la vue 3D : le plateau 2D et les tests sont la référence des règles.
+
+Consulter `docs/TESTING.md` pour les scénarios manuels de non-régression.
