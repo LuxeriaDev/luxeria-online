@@ -1221,4 +1221,149 @@
     },
     aura: function (tok, m, a) { return a && a.kind === "special" ? (a.lit ? 0.7 : 0.25) : m.armor ? 0.35 : 0; }
   });
+
+  /* ------------------------------ PRINCE -------------------------------
+     Rock star. Ne tient pas en place : bat la mesure, roule des épaules.
+     Sa guitare apparaît dans un éclat violet dès qu'il en a besoin. */
+
+  /* main gauche sur le manche, main droite sur les cordes */
+  var NECK = { ua: [33, 27, -80], fa: [25, -132, 23], ha: [-2, -25, 40] }, PICK = { ua: [18, -44, -20], fa: [0, -83, 0], ha: [-4, 4, -12] };
+  function strut(u, A, K, k0, lean, arm, bob) {
+    var p = gait(u, A, K, k0, lean, arm, bob), s = sin(u * PI2), c = cos(u * PI2);
+    p.hips = [lean * 0.4, -12 * c, 6 * s]; p.chest = [lean * 0.5 - 4, 14 * c, -8 * s]; p.sh = [0, 0, 3 * Math.abs(c)];
+    p.head = [-lean * 0.8 + 3 * cos(u * PI2 * 2), -7 * c, 5 * s]; p.haL = [0, 0, 16 + 10 * c]; p.haR = [0, 0, 16 - 10 * c];
+    return p;
+  }
+
+  LuxAnim.define("prince", {
+    height: 1.56,
+    speed: { walk: 1.7, run: 3.0 }, runFrom: 4,
+    stride: { walk: 1.34, run: 1.82 },
+    look: { metal: 0, rough: 0.5, saturation: 1.15, rim: [0.62, 0.42, 0.95], heat: [0.65, 0.2, 1.0], glow: 0xb45cff },
+    axe: function (name, t, dur) {
+      if (name === "attack") return t > 0.03 && t < dur - 0.3 ? "swing" : null;
+      if (name === "far") return t < dur - 0.22 ? "play" : null;
+      if (name === "special") return t > 0.26 && t < dur - 0.3 ? "play" : null;
+      return name === "victory" ? "play" : null;
+    },
+    solids: [
+      { b: "foot", p: [0, -0.085, -0.06] }, { b: "toe", p: [0, -0.03, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.045 },
+      { b: "hand", p: [0.05, 0, 0], r: 0.02 }, { b: "foreArm", p: [0, 0, 0], r: 0.035 },
+      { b: "head", p: [0, 0.09, 0], r: 0.1 }, { b: "chest", p: [0, 0, 0], r: 0.08 }, { b: "hips", p: [0, 0, 0], r: 0.075 }
+    ],
+    cloth: [
+      { b: "lockB", tip: [0, -0.22, -0.02], k: 90, c: 5, max: 28 },
+      { b: "lockL", tip: [0.02, -0.2, -0.01], k: 90, c: 5, max: 28 },
+      { b: "lockR", tip: [-0.02, -0.2, -0.01], k: 90, c: 5, max: 28 }
+    ],
+    stance: {
+      hips: [0, -14, 3], spine: [0, 0, -3], chest: [-4, 4, -2], neck: [0, 4, 0], head: [2, 6, 2],
+      sh: [0, 0, 0], uaL: [4, 0, -62], faL: [0, -28, 0], haL: [0, 0, 8], uaR: [-4, 0, -60], faR: [0, -42, 0], haR: [0, 0, 8],
+      thL: [-14, 0, 7], skL: [18, 0, 0], thR: [0, 0, 5], skR: [4, 0, 0], ft: 0
+    },
+    clips: {
+      /* bat la mesure du talon et de la tête, claque des doigts */
+      idle: { dur: 4.8, loop: true, fn: function (u) {
+        var b = sin(u * PI2 * 6), s = sin(u * PI2), e = Math.pow(max(0, b), 2), n = Math.pow(max(0, sin(u * PI2 - 0.7)), 3);
+        return {
+          hips: [0, -14 + 2 * s, 3 + 2.5 * s], pos: [0.01 * s, 0, 0], spine: [0, 0, -3 - 2 * s], chest: [-4, 4 + 3 * s, -2 - 2 * b], neck: [2 * e, 4, 0], head: [2 + 7 * e, 6 + 10 * n, 2 + 3 * s], sh: [0, 0, 2.5 * e],
+          uaL: [4, 0, -62 + 2 * b], faL: [0, -28 - 4 * e, 0], uaR: [-4 - 24 * n, -18 * n, -60 + 8 * n], faR: [0, -42 - 50 * n, 0], haR: [0, 0, 8 + 22 * n * e],
+          thL: [-14 - 5 * e, 0, 7], skL: [18 + 5 * e, 0, 0], ftL: 14 * e
+        };
+      } },
+      walk: { dur: 1, loop: true, fn: function (u) { return strut(u, 29, 46, 6, 4, 20, 0); } },
+      run: { dur: 0.58, loop: true, fn: function (u) { return strut(u, 46, 82, 14, 22, 44, 0.06); } },
+
+      /* Coup de guitare, à deux mains, tour de hanches */
+      attack: { dur: 1.15, marks: { swing: 0.34, contact: 0.48 }, keys: [
+        { t: 0 },
+        { t: 0.26, ease: "out", root: -0.1, hips: [4, -38, 0], spine: [2, -20, 0], chest: [-2, -34, 0], neck: [0, 40, 0], head: [2, 42, 0], uaR: [30, 0, 22], faR: [0, -50, 40], haR: [0, 0, 10], uaL: [-30, -72, 10], faL: [0, -76, 20], thL: [-34, 0, 8], skL: [40, 0, 0], thR: [-8, 0, 8], skR: [34, 0, 0] },
+        { t: 0.48, ease: "in", root: 1, hips: [8, 26, 0], spine: [6, 16, 0], chest: [4, 30, 0], neck: [-4, -26, 0], head: [-4, -28, 0], uaR: [-6, -14, -4], faR: [0, -10, 0], haR: [0, -4, 0], uaL: [-20, -50, -30], faL: [0, -70, 0], thL: [-44, 0, 6], skL: [44, 0, 0], thR: [22, 0, 6], skR: [18, 0, 0], ftR: 26 },
+        { t: 0.66, ease: "out", root: 1, hips: [8, 40, 0], spine: [6, 24, 0], chest: [4, 44, 0], neck: [-4, -34, 0], head: [-4, -36, 0], uaR: [-10, -96, -20], faR: [0, -30, 0], haR: [0, -10, 0], uaL: [10, 0, -40], faL: [0, -40, 0], thL: [-46, 0, 6], skL: [48, 0, 0], thR: [22, 0, 6], skR: [22, 0, 0], ftR: 28 },
+        { t: 0.92, root: 0.25, hips: [2, 0, 0], chest: [-2, 6, 0], uaR: [-14, -30, -40], faR: [0, -50, 0] },
+        { t: 1.15, root: 0 }
+      ] },
+
+      /* Accord : moulinet du bras droit, l'onde part à l'attaque des cordes */
+      far: { dur: 1.15, marks: { strum: 0.34 }, keys: [
+        { t: 0 },
+        { t: 0.18, ease: "out", hips: [-4, -6, 0], spine: [-6, 0, 0], chest: [-10, -10, 0], neck: [2, 6, 0], head: [0, 6, 0], uaL: NECK.ua, faL: NECK.fa, haL: NECK.ha, uaR: [0, 0, 62], faR: [0, -16, 20], haR: [0, 0, 10], thL: [-28, 0, 12], skL: [26, 0, 0], thR: [4, 0, 12], skR: [14, 0, 0] },
+        { t: 0.34, ease: "in", hips: [8, 8, 0], spine: [8, 0, 0], chest: [4, 8, 0], neck: [2, -6, 0], head: [8, -8, 0], uaL: NECK.ua, faL: NECK.fa, haL: NECK.ha, uaR: PICK.ua, faR: PICK.fa, haR: PICK.ha, thL: [-38, 0, 12], skL: [42, 0, 0], thR: [2, 0, 12], skR: [26, 0, 0] },
+        { t: 0.50, ease: "out", hips: [6, 12, 0], spine: [6, 0, 0], chest: [2, 12, 0], neck: [0, -8, 0], head: [2, -12, 0], uaL: NECK.ua, faL: NECK.fa, haL: NECK.ha, uaR: [30, -30, -34], faR: [0, -66, 0], haR: [0, 0, 6], thL: [-36, 0, 12], skL: [40, 0, 0], thR: [2, 0, 12], skR: [26, 0, 0] },
+        { t: 0.86, uaL: [18, 14, -70], faL: [12, -90, 12] },
+        { t: 1.15 }
+      ] },
+
+      /* Purple Rain : claque des doigts, moulinet, solo, puis à genoux face au ciel */
+      special: { dur: 3.7, marks: { snap: 0.2, chord: 0.98, lick1: 1.3, lick2: 1.56, lick3: 1.82, rain: 2.24 }, keys: [
+        { t: 0 },
+        { t: 0.20, ease: "out", hips: [0, -14, 5], chest: [-8, 0, -4], head: [-6, 10, 6], uaR: [-10, 0, 56], faR: [0, -20, 20], haR: [0, 0, 26], uaL: [6, 0, -56], faL: [0, -30, 0] },
+        { t: 0.55, hips: [4, 0, 0], spine: [4, 0, 0], chest: [2, 0, 0], neck: [4, 0, 0], head: [14, 0, 0], uaL: NECK.ua, faL: NECK.fa, haL: NECK.ha, uaR: PICK.ua, faR: PICK.fa, haR: PICK.ha, thL: [-20, 0, 14], skL: [22, 0, 0], thR: [-10, 0, 14], skR: [22, 0, 0] },
+        { t: 0.82, ease: "io", hips: [-6, 0, 0], spine: [-6, 0, 0], chest: [-12, 0, 0], neck: [-2, 0, 0], head: [-8, 0, 0], uaL: NECK.ua, faL: NECK.fa, haL: NECK.ha, uaR: [0, 0, 72], faR: [0, -10, 10], haR: [0, 0, 16], thL: [-14, 0, 15], skL: [16, 0, 0], thR: [-2, 0, 15], skR: [12, 0, 0] },
+        { t: 0.98, ease: "in", hips: [12, 0, 0], spine: [10, 0, 0], chest: [6, 0, 0], neck: [4, 0, 0], head: [14, 0, 0], uaL: NECK.ua, faL: NECK.fa, haL: NECK.ha, uaR: PICK.ua, faR: PICK.fa, haR: PICK.ha, thL: [-38, 0, 15], skL: [46, 0, 0], thR: [-30, 0, 15], skR: [46, 0, 0] },
+        { t: 1.30, hips: [-4, -10, 6], spine: [-6, 0, -4], chest: [-10, -6, -4], neck: [-4, 0, 0], head: [-12, 6, 10], uaL: NECK.ua, faL: [25, -124, 23], haL: NECK.ha, uaR: [22, -44, -22], faR: [0, -87, 0], thL: [-22, 0, 14], skL: [30, 0, 0], thR: [-2, 0, 12], skR: [14, 0, 0] },
+        { t: 1.56, hips: [-4, 10, -6], spine: [-6, 0, 4], chest: [-10, 6, 4], neck: [-4, 0, 0], head: [-12, -6, -10], uaL: NECK.ua, faL: [25, -116, 23], haL: NECK.ha, uaR: [12, -44, -18], faR: [0, -79, 0], thL: [-10, 0, 12], skL: [14, 0, 0], thR: [-22, 0, 14], skR: [32, 0, 0] },
+        { t: 1.82, hips: [-4, -8, 5], spine: [-8, 0, -4], chest: [-12, -6, -4], neck: [-4, 0, 0], head: [-16, 4, 8], uaL: NECK.ua, faL: [25, -134, 23], haL: NECK.ha, uaR: [22, -44, -22], faR: [0, -87, 0], thL: [-22, 0, 14], skL: [30, 0, 0], thR: [-2, 0, 12], skR: [14, 0, 0] },
+        { t: 2.04, ease: "in", hips: [-6, 0, 0], spine: [-8, 0, 0], chest: [-12, 0, 0], neck: [-4, 0, 0], head: [-12, 0, 0], uaL: NECK.ua, faL: NECK.fa, haL: NECK.ha, uaR: [0, 0, 70], faR: [0, -10, 10], haR: [0, 0, 16], thL: [-30, 0, 14], skL: [84, 0, 0], thR: [-20, 0, 14], skR: [80, 0, 0], ft: 30 },
+        { t: 2.24, ease: "in", hips: [-20, 0, 0], spine: [-12, 0, 0], chest: [-14, 0, 0], neck: [-6, 0, 0], head: [-18, 0, 0], uaL: NECK.ua, faL: NECK.fa, haL: NECK.ha, uaR: PICK.ua, faR: PICK.fa, haR: PICK.ha, thL: [6, 0, 14], skL: [102, 0, 0], thR: [8, 0, 14], skR: [100, 0, 0], ft: 40 },
+        { t: 2.42, ease: "out", hips: [-24, 0, 0], spine: [-14, 0, 0], chest: [-16, 0, 0], neck: [-6, 0, 0], head: [-20, 0, 0], uaL: NECK.ua, faL: NECK.fa, haL: NECK.ha, uaR: [0, 0, 40], faR: [0, -14, 14], haR: [0, 0, 24], thL: [10, 0, 14], skL: [102, 0, 0], thR: [12, 0, 14], skR: [100, 0, 0], ft: 40 },
+        { t: 3.05, ease: "lin", hips: [-26, 0, 0], spine: [-14, 0, 0], chest: [-18, 0, 0], neck: [-6, 0, 0], head: [-22, 0, 4], uaL: NECK.ua, faL: NECK.fa, haL: NECK.ha, uaR: [0, 0, 50], faR: [0, -14, 14], haR: [0, 0, 28], thL: [12, 0, 14], skL: [102, 0, 0], thR: [14, 0, 14], skR: [100, 0, 0], ft: 40 },
+        { t: 3.7 }
+      ] },
+
+      hit: { dur: 0.62, keys: [
+        { t: 0 },
+        { t: 0.10, ease: "out", pos: [0, 0, -0.08], hips: [-8, 10, 0], spine: [-10, 0, 0], chest: [-14, 16, 0], neck: [8, -10, 0], head: [14, -30, 10], uaL: [-20, 0, -20], uaR: [-30, 0, -10], fa: [0, -60, 0], ha: [0, 0, 24], thL: [-28, 0, 6], skL: [22, 0, 0] },
+        { t: 0.30, pos: [0, 0, -0.05], hips: [12, 2, 0], spine: [12, 0, 0], chest: [8, 4, 0], neck: [2, 0, 0], head: [10, -6, -6], ua: [-30, -26, -50], fa: [0, -84, 0], thL: [-36, 0, 6], skL: [48, 0, 0], thR: [-20, 0, 6], skR: [36, 0, 0] },
+        { t: 0.62 }
+      ] },
+
+      /* dernier rappel : à genoux, bras vers le public, puis le rideau tombe */
+      defeat: { dur: 2.3, looseFeet: true, marks: { last: 0.7, fall: 1.62 }, keys: [
+        { t: 0 },
+        { t: 0.24, ease: "out", hips: [8, 12, 0], spine: [12, 0, 0], chest: [10, 6, 0], neck: [6, 0, 0], head: [16, -8, 0], ua: [-34, -40, -46], fa: [0, -96, 0], thL: [-30, 0, 6], skL: [44, 0, 0], thR: [-14, 0, 6], skR: [34, 0, 0] },
+        { t: 0.62, ease: "in", hips: [0, 0, 0], spine: [4, 0, 0], chest: [2, 0, 0], neck: [2, 0, 0], head: [8, 0, 0], ua: [-14, 0, -40], fa: [0, -40, 0], thL: [-8, 0, 8], skL: [104, 0, 0], thR: [-6, 0, 8], skR: [102, 0, 0], ft: 40 },
+        { t: 0.96, ease: "out", hips: [-10, 0, 0], spine: [-10, 0, 0], chest: [-14, 0, 0], neck: [-4, 0, 0], head: [-16, 0, 0], ua: [-10, 0, 32], fa: [0, -20, 14], ha: [0, 0, 24], thL: [2, 0, 8], skL: [104, 0, 0], thR: [4, 0, 8], skR: [102, 0, 0], ft: 40 },
+        { t: 1.24, ease: "lin", hips: [-10, 0, 3], spine: [-10, 0, 0], chest: [-14, 0, 0], neck: [-4, 0, 0], head: [-14, 0, 8], ua: [-8, 0, 26], fa: [0, -24, 12], ha: [0, 0, 16], thL: [2, 0, 8], skL: [104, 0, 0], thR: [4, 0, 8], skR: [102, 0, 0], ft: 40 },
+        { t: 1.62, ease: "in", hips: [2, 0, 80], spine: [6, 0, 4], chest: [4, 0, 2], neck: [2, 0, -4], head: [8, 0, -10], uaR: [0, -70, 6], faR: [0, -30, 0], uaL: [-10, -60, -10], faL: [0, -40, 0], thL: [-30, 0, -8], skL: [62, 0, 0], thR: [-40, 0, 0], skR: [70, 0, 0], ft: 34 },
+        { t: 2.3, ease: "out", hips: [4, 0, 86], spine: [8, 0, 0], chest: [6, 0, 0], neck: [4, 0, -2], head: [10, 0, -4], uaR: [0, -86, 10], faR: [0, -24, 0], uaL: [0, -80, -42], faL: [0, -30, 0], thL: [-46, 0, -16], skL: [58, 0, 0], thR: [-20, 0, 4], skR: [66, 0, 0], ft: 36 }
+      ] },
+
+      /* solo de victoire : saute, gratte, tourne sur lui-même */
+      victory: { dur: 3.2, loop: true, fn: function (u) {
+        var b = sin(u * PI2 * 8), s = sin(u * PI2 * 2), j = u > 0.08 && u < 0.24 ? sin((u - 0.08) / 0.16 * Math.PI) : 0, T = u < 0.55 ? 0 : (1 - cos(Math.min(1, (u - 0.55) / 0.35) * Math.PI)) / 2;
+        return {
+          hips: [-4 + 6 * j, 360 * T, 4 * s], air: 0.34 * j, spine: [-5, 0, -3 * s], chest: [-8, 0, -4 * s], neck: [-2, 0, 0], head: [-6 + 6 * b * (1 - j), 0, 8 * s],
+          uaL: NECK.ua, faL: [25, -124 + 9 * s, 23], haL: NECK.ha, uaR: [18 + 6 * b, -44, -20], faR: [0, -83 - 4 * b, 0], haR: PICK.ha,
+          thL: [-18 - 40 * j, 0, 12], skL: [20 + 66 * j, 0, 0], thR: [-6 - 26 * j - 14 * T * (1 - T) * 4, 0, 12], skR: [14 + 70 * j + 40 * T * (1 - T) * 4, 0, 0], ft: 30 * j
+        };
+      } }
+    },
+
+    attack: function (k, m, a) {
+      if (a.dist < 1.2) return { clip: "attack", lunge: 0.22, marks: {
+        contact: function () { k.land(a); k.ring(a.x, 0.85, a.z, 0xffd45a, 0.8, 0.28, 0.035); k.ring(a.x, 0.85, a.z, 0xb45cff, 1.1, 0.36, 0.03, 0.04); k.notes(a.x - a.dx * 0.25, 0.9, a.z - a.dz * 0.25, 7, 1.0); k.stop(0.07); k.shake(0.08); }
+      } };
+      return { clip: "far", lunge: 0, marks: {
+        strum: function () { k.notes(a.px + a.dx * 0.6, 0.85, a.pz + a.dz * 0.6, 3, 0.4); k.chord(m, a.x, 0.85, a.z, function () { k.land(a); k.notes(a.x, 0.95, a.z, 6, 0.9); k.ring(a.x, 0.85, a.z, 0xb45cff, 0.9, 0.3, 0.035); k.stop(0.05); k.shake(0.05); }); }
+      } };
+    },
+    special: function (k, m, a) {
+      function at() { return [a.px + sin(m.yaw) * 0.35, a.pz + cos(m.yaw) * 0.35]; }
+      function lick() { var p = at(); k.notes(p[0], 1.0, p[1], 3, 0.6); k.ring(p[0], 0.95, p[1], 0xb45cff, 0.7, 0.3, 0.025); }
+      return { clip: "special", fade: 0.12, cine: { title: "Purple Rain", color: "#a83dff", at: 2.2, tall: 0.6 }, marks: {
+        snap: function () { var h = k.handPos(m, "handR"); k.sparks(h.x, h.y, h.z, 0xffd45a, 7, 0.6, 0.6, 0.35, 0.035); },
+        chord: function () { var p = at(); k.clouds(a.px, a.pz, 2.6); k.notes(p[0], 1.0, p[1], 6, 0.9); k.ring(p[0], 0.95, p[1], 0xffd45a, 1.2, 0.4, 0.035); k.ring(p[0], 0.95, p[1], 0xb45cff, 1.7, 0.5, 0.03, 0.06); k.shake(0.07); },
+        lick1: lick, lick2: lick, lick3: lick,
+        rain: function () { a.lit = true; k.notes(a.px, 1.0, a.pz, 9, 1.3); k.ring(a.px, 0.14, a.pz, 0xb45cff, 2.6, 0.8, 0.05); k.ring(a.px, 0.14, a.pz, 0xe9ccff, 3.4, 1.0, 0.035, 0.12); k.dust(a.px, a.pz, 5, 0.4); k.shake(0.12); }
+      } };
+    },
+    defeat: function (k, m) {
+      return { marks: {
+        last: function () { k.notes(m.tx, 1.0, m.tz, 5, 0.6); },
+        fall: function () { k.dust(m.tx, m.tz, 7, 0.5); }
+      } };
+    },
+    aura: function (tok, m, a) { return a && a.kind === "special" ? (a.lit ? 0.8 : 0.3) : tok && tok.rainActive && state.healingBlocked ? 0.22 : 0; }
+  });
 })();

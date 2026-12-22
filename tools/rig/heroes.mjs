@@ -179,5 +179,25 @@ export const HEROES = {
     },
     scale: { head: 1.10, hand: 1.30, foot: 1.05 },
     tris: 25000, tex: 1024
+  },
+  prince: {
+    joints: {
+      hips: [0, .50, .01], spine: [0, .575, .015], chest: [0, .65, .012], neck: [0, .775, 0], head: [0, .80, .005],
+      shoulder: [.045, .71, 0], upperArm: [.105, .708, -.003], foreArm: [.235, .706, -.005], hand: [.378, .692, -.003],
+      thigh: [.055, .455, .012], shin: [.08, .27, 0], foot: [.095, .085, -.01], toe: [.11, .03, .06]
+    },
+    blend: {
+      spine: [.57, .025], chest: [.63, .03], neck: [.775, .010], head: [.797, .009],
+      shoulder: [.09, .022], upperArm: [.112, .022], foreArm: [.235, .03], hand: [.378, .010],
+      leg: [.455, .03], shin: [.27, .04], foot: [.075, .02], toe: [.055, .03]
+    },
+    armY: [.645, .757],
+    chin: { z: [.055, .08], drop: .015 },
+    hair: { y: .785, z: .005, top: .803 },
+    /* Longue criniere : libre dans le dos, sous la nuque */
+    locks: { rx: .13, rz: .075, z: .015, r: [1.15, .05], low: .555, top: [.80, .04], arm: [.64, .775, -.055], side: [.05, .03] },
+    extra: { lockB: ['chest', [0, .80, -.07]], lockL: ['chest', [.075, .80, -.06]], lockR: ['chest', [-.075, .80, -.06]] },
+    scale: { head: 1.13, hand: 1.30, foot: 1.06 },
+    tris: 25000, tex: 1024
   }
 };

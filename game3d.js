@@ -229,7 +229,7 @@
   var loadingModels = {};   // charId -> boolean
 
   /* Mapping champion -> fichier GLB */
-  var MODEL_VERSION = 10;   // a incrementer quand les GLB sont remplaces (cache navigateur)
+  var MODEL_VERSION = 11;   // a incrementer quand les GLB sont remplaces (cache navigateur)
   var MODEL_MAP = {
     braut: "braut-rig.glb",
     ad: "ad-rig.glb",
@@ -240,7 +240,7 @@
     koga: "koga-rig.glb",
     jay: "jay-rig.glb",
     abyss: "abyss-rig.glb",
-    prince: "prince-light.glb"
+    prince: "prince-rig.glb"
   };
 
   function ensureGLTFLoader(cb) {
@@ -2784,6 +2784,9 @@
     tide: function () { fxTide.apply(null, arguments); },
     vortex: function () { fxVortex.apply(null, arguments); },
     splash: function () { fxSplash.apply(null, arguments); },
+    chord: function () { fxChord.apply(null, arguments); },
+    notes: function () { fxNotes.apply(null, arguments); },
+    clouds: function () { fxClouds.apply(null, arguments); },
     iceBurst: function () { fxShatter.apply(null, arguments); },
     spikes: function () { fxSpikes.apply(null, arguments); },
     frostZone: function () { fxFrostZone.apply(null, arguments); },
@@ -3137,6 +3140,142 @@
       m.mirrors.rotation.y += dt * (0.7 + 6 * (1 - k));
       m.mirrors.children.forEach(function (p, i) { p.position.y = 0.72 + 0.05 * Math.sin(now * 0.0022 + i * 1.3); });
     }
+  }
+
+  /* ---- guitare et Purple Rain (PRINCE) ---- */
+
+  /* Guitare électrique : corps à deux cornes, manche vers +X. Unités du modèle. */
+  function guitarMesh() {
+    var g = new THREE.Group(), s = new THREE.Shape();
+    s.moveTo(-0.13, 0.0); s.bezierCurveTo(-0.135, 0.09, -0.06, 0.10, -0.03, 0.062); s.bezierCurveTo(-0.005, 0.045, 0.02, 0.06, 0.075, 0.105);
+    s.bezierCurveTo(0.075, 0.06, 0.055, 0.04, 0.05, 0.02); s.lineTo(0.05, -0.02); s.bezierCurveTo(0.055, -0.035, 0.06, -0.05, 0.05, -0.08);
+    s.bezierCurveTo(0.015, -0.055, -0.005, -0.045, -0.03, -0.06); s.bezierCurveTo(-0.06, -0.10, -0.135, -0.09, -0.13, 0.0);
+    var body = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1, curveSegments: 6 }),
+      new THREE.MeshStandardMaterial({ color: lin(0x9a3dff), emissive: lin(0x6a14e0), emissiveIntensity: 0.5, roughness: 0.25, metalness: 0.1 }));
+    body.position.z = -0.011;
+    var gold = std(0xf5c542, { roughness: 0.35, metalness: 0.3 }), dark = std(0x2a1a3c, { roughness: 0.6 }), white = std(0xf6ecff, { roughness: 0.5 });
+    function box(w, h, d, x, y, z, m) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; }
+    g.add(body);
+    box(0.30, 0.024, 0.014, 0.18, 0, 0.012, dark); box(0.06, 0.044, 0.014, 0.355, 0.006, 0.010, body.material);
+    box(0.012, 0.05, 0.012, 0.01, 0, 0.022, white); box(0.012, 0.05, 0.012, -0.025, 0, 0.022, white); box(0.014, 0.044, 0.014, -0.075, 0, 0.022, gold);
+    for (var i = 0; i < 3; i++) { box(0.42, 0.002, 0.002, 0.135, (i - 1) * 0.008, 0.03, gold); box(0.009, 0.014, 0.009, 0.34 + i * 0.016, 0.034, 0.010, gold); }
+    g.traverse(function (o) { o.castShadow = true; o.raycast = function () {}; });
+    return g;
+  }
+
+  /* La guitare n'existe que le temps d'une animation : `def.axe(nom, temps, durée)`. */
+  function syncAxe(m, dt) {
+    var A = m.actor, want = A && A.def.axe && !m.dying ? A.def.axe(A.name, A.t, A.clips[A.name].dur) : null;
+    if (!m.axe && !want) return;
+    if (!m.axe) { m.axe = { g: guitarMesh(), k: 0, mode: null }; m.prop = m.axe.g; }
+    var X = m.axe;
+    if (want && X.mode !== want && (X.k < 0.05 || !X.mode)) {
+      X.mode = want;
+      if (want === "swing") { A.bones.handR.add(X.g); X.g.position.set(-0.30, 0.012, 0.012); X.g.rotation.set(0.5, 0, 0); X.size = 0.8; }
+      else { A.bones.chest.add(X.g); X.g.position.set(-0.035, -0.105, 0.125); X.g.rotation.set(-0.12, 0.10, 0.5); X.size = 1; }
+      var P = new THREE.Vector3(); X.g.getWorldPosition(P); fxParticles(P.x, P.y, P.z, 0xd9a6ff, 8, 0.5, 0.8, 0.4, 0.04);
+    }
+    X.k = Math.max(0, Math.min(1, X.k + (want === X.mode && want ? dt / 0.14 : -dt / 0.12)));
+    X.g.scale.setScalar(Math.max(0.001, easeOutBack(X.k) * (X.size || 1)));
+    X.g.visible = X.k > 0;
+    if (!X.k && !want) X.mode = null;
+  }
+
+  var NOTE = null;
+  function noteShape() {
+    if (NOTE) return NOTE;
+    var s = new THREE.Shape(); s.absellipse(0, 0, 0.055, 0.04, 0, Math.PI * 2, false, 0.35);
+    var t = new THREE.Shape(); t.moveTo(0.036, 0.01); t.lineTo(0.052, 0.01); t.lineTo(0.052, 0.15); t.quadraticCurveTo(0.11, 0.12, 0.10, 0.06); t.quadraticCurveTo(0.085, 0.10, 0.052, 0.105); t.lineTo(0.052, 0.19); t.lineTo(0.036, 0.19);
+    return (NOTE = [s, t]);
+  }
+  /* Notes de musique qui s'envolent face à la caméra. */
+  function fxNotes(x, y, z, n, force) {
+    var grp = new THREE.Group(), l = [];
+    for (var i = 0; i < n; i++) {
+      var me = new THREE.Mesh(new THREE.ShapeGeometry(noteShape(), 6), fxMat([0xb45cff, 0xffd45a, 0xff8fe0][i % 3], 1, false)), a = Math.random() * 6.28, v = force * (0.5 + Math.random() * 0.7);
+      me.position.set(x, y, z); grp.add(me); l.push({ me: me, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 0.7 + Math.random() * 0.8, r: Math.random() - 0.5, p: Math.random() * 6 });
+    }
+    addEffect(grp, 0.95, 0, function (e, u, dt) {
+      l.forEach(function (p) {
+        p.me.position.x += p.vx * dt * (1 - u); p.me.position.z += p.vz * dt * (1 - u); p.me.position.y += p.vy * dt * (1 - u * 0.6);
+        p.me.quaternion.copy(camera.quaternion); p.me.rotateZ(p.r + Math.sin(u * 9 + p.p) * 0.3);
+        p.me.scale.setScalar(1.15 * easeOutBack(clamp01(u * 5))); p.me.material.opacity = 1 - easeInCubic(u);
+      });
+    });
+  }
+
+  /* Accord : trois croissants sonores filent vers la cible. */
+  function fxChord(m, x, y, z, onHit) {
+    var P = m.g.position, yaw = Math.atan2(x - P.x, z - P.z), d = Math.hypot(x - P.x, z - P.z), fly = Math.max(0.13, d / 13), dur = fly + 0.3, hit = false, grp = new THREE.Group(), l = [];
+    [0xffd45a, 0xb45cff, 0xff8fe0].forEach(function (c, i) {
+      var h = new THREE.Group(), geo = new THREE.TorusGeometry(0.34, 0.035 - i * 0.006, 5, 18, 2.1); geo.rotateZ(Math.PI / 2 - 1.05); geo.rotateX(Math.PI / 2);
+      for (var k = -1; k < 2; k++) { var me = new THREE.Mesh(geo, fxMat(c, 0.95, false)); me.position.y = k * 0.15; me.scale.setScalar(1 - Math.abs(k) * 0.3); h.add(me); }
+      h.rotation.y = yaw; grp.add(h); l.push(h);
+    });
+    addEffect(grp, dur, 0, function (e, u) {
+      var t = u * dur;
+      l.forEach(function (h, i) {
+        var q = clamp01((t - i * 0.06) / fly), o = clamp01((t - i * 0.06 - fly) / 0.16), r = 0.3 + (d - 0.45) * q;
+        h.visible = t >= i * 0.06; h.position.set(P.x + Math.sin(yaw) * r, y, P.z + Math.cos(yaw) * r);
+        h.scale.setScalar(0.55 + 0.6 * q + 0.7 * o); h.children.forEach(function (c) { c.material.opacity = 0.95 * (1 - o); });
+      });
+      if (t >= fly && !hit) { hit = true; onHit(); }
+    }, function () { if (!hit) onHit(); });
+  }
+
+  /* Nuages sombres qui s'amassent au-dessus du héros. */
+  function fxClouds(x, z, dur) {
+    var l = [];
+    for (var i = 0; i < 16; i++) { var a = i * 2.4, r = 0.25 + (i % 5) * 0.28, s = soft(i % 3 ? 0x43207e : 0x7a3fd0, false, 1.0); s.position.set(x + Math.cos(a) * r * 2, 2.75 + (i % 3) * 0.12, z + Math.sin(a) * r * 2); l.push({ s: s, a: a, r: r }); }
+    spriteCloud(l, dur, function (p, u) { var k = easeOutCubic(clamp01(u / 0.35)), R = p.r * (2.4 - 1.4 * k); p.s.position.x = x + Math.cos(p.a + u * 0.9) * R; p.s.position.z = z + Math.sin(p.a + u * 0.9) * R; p.s.scale.setScalar(0.7 + 0.5 * k); p.s.material.opacity = 0.62 * k * (1 - easeInCubic(clamp01((u - 0.7) / 0.3))); });
+  }
+
+  /* Purple Rain : visible tant que `state.healingBlocked` est vrai, pour tous.
+     Deux nappes de gouttes identiques défilent, sans calcul par goutte. */
+  var rain = null, RAIN_H = 5;
+  function buildRain() {
+    var cols = GAME.map.cols, rows = GAME.map.rows, c0 = cellPos(0, 0), n = Math.round(cols * rows * 1.5), pos = [], idx = [], g = new THREE.Group(), v = 0;
+    for (var i = 0; i < n; i++) {
+      var x = c0.x - 0.5 + Math.random() * cols, z = c0.z - 0.5 + Math.random() * rows, y = Math.random() * RAIN_H, h = 0.22 + Math.random() * 0.22, w = 0.009 + Math.random() * 0.006;
+      [[w, 0], [0, w]].forEach(function (o) { pos.push(x - o[0], y, z - o[1], x + o[0], y, z + o[1], x + 0.02, y + h, z); idx.push(v, v + 1, v + 2); v += 3; });
+    }
+    var geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+    var mat = fxMat(0xb673ff, 0, false), a = new THREE.Mesh(geo, mat), b = new THREE.Mesh(geo, mat), rm = fxMat(0xc79bff, 0, false);
+    var rip = new THREE.InstancedMesh(new THREE.RingGeometry(0.8, 1, 14).rotateX(-Math.PI / 2), rm, 80), L = [];
+    for (i = 0; i < 80; i++) L.push({ t: Math.random(), x: 0, z: 0, s: 0 });
+    [a, b, rip].forEach(function (o) { o.frustumCulled = false; o.raycast = function () {}; g.add(o); });
+    scene.add(g);
+    var hemi = null; scene.children.forEach(function (o) { if (o.isHemisphereLight) hemi = o; });
+    return { g: g, a: a, b: b, rip: rip, L: L, mat: mat, rm: rm, k: 0, y: 0, key: cols + "x" + rows, c0: c0, cols: cols, rows: rows, hemi: hemi, base: hemi && hemi.color.clone(), tint: lin(0xb06bff) };
+  }
+  function syncRain(dt) {
+    var on = !!(state && state.healingBlocked);
+    if (!rain && !on) return;
+    var ids = Object.keys(tokenMeshes);
+    /* attend le solo de PRINCE ; et ne cesse qu'une fois l'élimination vue */
+    var soon = !rain && ids.some(function (i) { var m = tokenMeshes[i]; return m.charId === "prince" && m.actor && ((m.act && m.act.kind === "special" && !m.act.lit) || m.queue.some(function (q) { return q.kind === "special"; })); });
+    if (soon) return;
+    if (!on && rain.k > 0 && ids.some(function (i) { return waiting(tokenMeshes[i]); })) on = true;
+    if (rain && rain.key !== GAME.map.cols + "x" + GAME.map.rows) { dropRain(); if (!on) return; }
+    if (!rain) rain = buildRain();
+    var R = rain, M = new THREE.Matrix4();
+    R.k = Math.max(0, Math.min(1, R.k + (on ? dt / 0.7 : -dt / 1.1)));
+    if (!R.k && !on) { dropRain(); return; }
+    R.y = (R.y + dt * (calmMotion ? 2.2 : 6.5)) % RAIN_H;
+    R.a.position.y = 0.1 - R.y; R.b.position.y = 0.1 - R.y + RAIN_H;
+    R.mat.opacity = 0.62 * R.k; R.rm.opacity = 0.7 * R.k;
+    R.L.forEach(function (p, i) {
+      p.t += dt / 0.55;
+      if (p.t >= 1 || !p.s) { p.t = p.s ? 0 : p.t; p.s = 0.10 + Math.random() * 0.13; p.x = R.c0.x - 0.5 + Math.random() * R.cols; p.z = R.c0.z - 0.5 + Math.random() * R.rows; }
+      var s = p.s * easeOutCubic(clamp01(p.t)) * (p.t > 0.8 ? (1 - p.t) * 5 : 1); M.makeScale(Math.max(0.0001, s), 1, Math.max(0.0001, s)); M.setPosition(p.x, 0.135, p.z); R.rip.setMatrixAt(i, M);
+    });
+    R.rip.instanceMatrix.needsUpdate = true;
+    if (R.hemi) R.hemi.color.copy(R.base).lerp(R.tint, 0.85 * R.k);
+  }
+  function dropRain() {
+    if (!rain) return;
+    if (rain.hemi) rain.hemi.color.copy(rain.base);
+    scene.remove(rain.g); rain.a.geometry.dispose(); rain.rip.geometry.dispose(); rain.rip.dispose(); rain.mat.dispose(); rain.rm.dispose(); rain = null;
   }
 
   /* ---- marée et carapace de cristal (ABYSS) ---- */
@@ -3804,6 +3943,7 @@
       syncGarden(m, tokenById(id), dt, now);
       syncLeash(m, id);
       syncArmor(m, tokenById(id), dt, now);
+      syncAxe(m, dt);
       if (m.actor) { animateHero(m, id, dt, now); return; }
 
       var moved = 0;
@@ -3945,6 +4085,7 @@
       }
     });
     Object.keys(tokenMeshes).forEach(function (id) { applyCarry(tokenMeshes[id]); });
+    syncRain(dt);
   }
 
 
@@ -4114,6 +4255,7 @@
       return n;
     },
     get cine() { return cine; },
+    get rain() { return rain; },
     effectsCount: function () { return effects.length; },
     playAnim: function (kind, detail) {
       detail = detail || {};
