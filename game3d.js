@@ -229,10 +229,10 @@
   var loadingModels = {};   // charId -> boolean
 
   /* Mapping champion -> fichier GLB */
-  var MODEL_VERSION = 7;   // a incrementer quand les GLB sont remplaces (cache navigateur)
+  var MODEL_VERSION = 8;   // a incrementer quand les GLB sont remplaces (cache navigateur)
   var MODEL_MAP = {
     braut: "braut-rig.glb",
-    ad: "ad-light.glb",
+    ad: "ad-rig.glb",
     scrab: "scrab-rig.glb",
     xixz: "xixz-light.glb",
     cazou: "cazou-light.glb",
@@ -2308,7 +2308,15 @@
       reactHit(m, d);
       return;
     }
-    if (d.kind === "heal") m.healedAt = performance.now();
+    if (d.kind === "heal") {
+      m.healedAt = performance.now();
+      /* soin lancé (A.D.) : l'effet attend que le sérum arrive */
+      if (waiting(m) && !d.late) {
+        m.wait.healed = d.amount || 1;
+        m.wait.then.push(function () { handleAnimEvent(Object.assign({}, d, { late: true })); });
+        return;
+      }
+    }
     if (m.actor && heroEvent(m, d)) return;
     /* Périmètre : seuls les champions dotés d'un modèle 3D sont animés.
        Les autres restent des bouteilles inchangées. */
@@ -2456,7 +2464,7 @@
     var tm = target && tokenMeshes[target.id];
     a.x = tp.x; a.z = tp.z; a.target = tm;
     a.wait = { done: false, at: performance.now(), then: [] };
-    if (tm && tm !== m) { if (tm.wait) resolveWait(tm.wait); tm.wait = a.wait; }
+    if (tm) { if (tm.wait) resolveWait(tm.wait); tm.wait = a.wait; }
     return a;
   }
 
@@ -2511,7 +2519,7 @@
   /* Le coup porte : PV, réaction et chute de la cible deviennent visibles. */
   function land(a) {
     if (a.wait.done) return;
-    if (a.target) { a.target.hitFrom = { x: a.px, z: a.pz }; }
+    if (a.target && !a.gentle) { a.target.hitFrom = { x: a.px, z: a.pz }; }
     resolveWait(a.wait);
     if (a.target) a.target.wait = null;
     lastSync = 0;
@@ -2530,6 +2538,7 @@
       if (A.done && !m.fadeAt) m.fadeAt = now;
       A.update(dt, 0);
       if (m.hpBar) m.hpBar.visible = false;
+      if (m.prop) m.prop.visible = false;
       A.u.uFlash.value = Math.max(0, A.u.uFlash.value - dt * 4);
       A.u.uHeat.value = decayTo(A.u.uHeat.value, m.lastGlow || 0, 6, dt);
       A.glows.forEach(function (s) { s.visible = false; });
@@ -2754,6 +2763,11 @@
     ray: function () { fxRay.apply(null, arguments); },
     eye: function () { fxEye.apply(null, arguments); },
     bloom: function () { fxBloom.apply(null, arguments); },
+    hold: function () { holdSyringe.apply(null, arguments); },
+    dart: function () { fxDart.apply(null, arguments); },
+    serum: function () { fxSerum.apply(null, arguments); },
+    mend: function () { fxMend.apply(null, arguments); },
+    squirt: function () { fxSquirt.apply(null, arguments); },
     iceBurst: function () { fxShatter.apply(null, arguments); },
     spikes: function () { fxSpikes.apply(null, arguments); },
     frostZone: function () { fxFrostZone.apply(null, arguments); },
@@ -3106,6 +3120,98 @@
       m.mirrors.rotation.y += dt * (0.7 + 6 * (1 - k));
       m.mirrors.children.forEach(function (p, i) { p.position.y = 0.72 + 0.05 * Math.sin(now * 0.0022 + i * 1.3); });
     }
+  }
+
+  /* ---- infirmerie : seringue, sérum, croix de soin (A.D.) ---- */
+
+  /* Seringue le long de +Z, aiguille devant ; userData.push enfonce le piston. */
+  function syringeMesh(color) {
+    var g = new THREE.Group(), steel = std(0xdfe6ee, { roughness: 0.35 }), dark = std(0x3a3440, { roughness: 0.6 });
+    function cyl(r0, r1, l, z, mat, n) { var m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, l, n || 12), mat); m.rotation.x = Math.PI / 2; m.position.z = z; g.add(m); return m; }
+    var liquid = cyl(0.036, 0.036, 0.17, 0.01, std(color, { roughness: 0.3, emissive: color, emissiveIntensity: 0.55 }));
+    cyl(0.046, 0.046, 0.2, 0, new THREE.MeshStandardMaterial({ color: lin(0xe9f6ff), roughness: 0.15, transparent: true, opacity: 0.32, depthWrite: false }));
+    cyl(0.052, 0.052, 0.018, 0.1, steel); cyl(0.07, 0.07, 0.016, -0.1, dark);
+    cyl(0.012, 0.024, 0.04, 0.125, steel, 8); cyl(0.003, 0.007, 0.13, 0.2, steel, 6);
+    var rod = new THREE.Group(); g.add(rod);
+    [[0.012, 0.13, -0.165, steel], [0.045, 0.016, -0.235, dark]].forEach(function (p) { var m = cyl(p[0], p[0], p[1], p[2], p[3]); rod.add(m); });
+    g.userData.push = function (k) { rod.position.z = 0.11 * k; liquid.scale.y = 1 - 0.75 * k; liquid.position.z = 0.01 + 0.064 * k; };
+    return g;
+  }
+
+  /* Seringue tenue : { size, dir: "fwd" | "up", color, push } ou null pour la ranger. */
+  function holdSyringe(m, h, now) {
+    if (!h && !m.prop) return;
+    if (h && m.prop && m.prop.userData.color !== h.color) { m.g.remove(m.prop); disposeToken(m.prop); m.prop = null; }
+    if (!m.prop) { m.prop = syringeMesh(h.color); m.prop.userData.color = h.color; m.prop.userData.s = 0; m.prop.userData.at = now; m.prop.userData.k = 0; m.g.add(m.prop); }
+    var P = m.prop, U = P.userData, dt = Math.min(0.1, (now - U.at) / 1000), hand = KIT.handPos(m, "handR"), yaw = m.body.rotation.y;
+    U.at = now;
+    U.s = decayTo(U.s, h ? h.size : 0, h ? 13 : 20, dt);
+    if (!h && U.s < 0.06) { m.g.remove(P); disposeToken(P); m.prop = null; return; }
+    U.k = decayTo(U.k, h ? h.push || 0 : U.k, 14, dt); U.push(U.k);
+    if (h) U.dir = h.dir;
+    var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(U.dir === "up" ? -1.35 : 0, yaw, 0, "YXZ"));
+    if (U.on) P.quaternion.slerp(q, Math.min(1, dt * 16)); else { P.quaternion.copy(q); U.on = true; }
+    P.scale.setScalar(Math.max(0.01, U.s));
+    P.position.set(0, 0, 0.05 * U.s).applyQuaternion(P.quaternion).add(hand).sub(m.g.position);
+    P.traverse(function (o) { o.raycast = function () {}; });
+  }
+
+  function propTip(m) {
+    return m.prop ? m.prop.localToWorld(new THREE.Vector3(0, 0, 0.27)) : KIT.handPos(m, "handR");
+  }
+
+  /* Fléchette : file droit, se plante, puis tombe en poussière. */
+  function fxDart(m, x, y, z, onHit) {
+    var g = syringeMesh(0xe8154a); g.scale.setScalar(1.35); var from = KIT.handPos(m, "handR"), to = new THREE.Vector3(x, y, z), d = from.distanceTo(to), fly = Math.max(0.14, d / 10), dur = fly + 0.42, hit = false;
+    var dir = to.clone().sub(from).normalize(), stop = to.clone().addScaledVector(dir, -0.36), look = to.clone().addScaledVector(dir, 2);
+    addEffect(g, dur, 0, function (e, u) {
+      var t = u * dur, q = clamp01(t / fly);
+      g.position.lerpVectors(from, stop, q); g.position.y += Math.sin(q * Math.PI) * 0.06 * d; g.lookAt(look);
+      if (q < 1) { g.rotateZ(t * 26); return; }
+      if (!hit) { hit = true; onHit(); }
+      var s = (t - fly) / 0.42; g.userData.push(clamp01(s * 2.2)); g.rotateY(Math.sin(s * 40) * 0.12 * (1 - s)); g.scale.setScalar(Math.max(0.01, 1.35 * (1 - easeInCubic(s))));
+    });
+  }
+
+  /* Petit jet à la pointe de l'aiguille. */
+  function fxSquirt(m, color, n) {
+    var T = propTip(m), l = [];
+    for (var i = 0; i < n; i++) { var s = soft(color, false, 0.05 + Math.random() * 0.06), a = Math.random() * 6.28; l.push({ s: s, vx: Math.cos(a) * 0.35, vz: Math.sin(a) * 0.35, vy: 1.4 + Math.random() * 1.1 }); s.position.copy(T); }
+    spriteCloud(l, 0.6, function (p, u, dt) { p.vy -= 6 * dt; p.s.position.x += p.vx * dt; p.s.position.y += p.vy * dt; p.s.position.z += p.vz * dt; p.s.material.opacity = 1 - u * u; });
+  }
+
+  /* Bille de sérum en cloche, suivie de ses gouttes. */
+  function fxSerum(m, x, y, z, dur, onHit) {
+    var from = propTip(m), to = new THREE.Vector3(x, y, z), h = 0.55 + from.distanceTo(to) * 0.16, l = [], i;
+    for (i = 0; i < 12; i++) l.push({ s: i ? soft(i % 3 ? 0x35e06a : 0xc8ffd6, i % 2 > 0, 0.34 * (1 - i / 14)) : soft(0xeafff0, true, 0.3), lag: i * 0.022 });
+    l.push({ s: soft(0x2bff74, true, 0.85), lag: 0, halo: true });
+    var grp = new THREE.Group(); l.forEach(function (p) { grp.add(p.s); });
+    addEffect(grp, dur, 0, function (e, u) {
+      l.forEach(function (p) {
+        var q = clamp01(u - p.lag);
+        p.s.position.lerpVectors(from, to, q); p.s.position.y += Math.sin(q * Math.PI) * h;
+        p.s.material.opacity = u > p.lag ? (p.halo ? 0.55 : 0.95) : 0;
+      });
+    }, onHit);
+  }
+
+  function crossMesh(s, mat) {
+    var g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.34, s * 0.2), mat), new THREE.Mesh(new THREE.BoxGeometry(s * 0.34, s, s * 0.2), mat));
+    return g;
+  }
+
+  /* Soin reçu : croix verte, petites croix montantes. Sans effet : simple bouffée. */
+  function fxMend(x, z, healed) {
+    if (!healed) { fxDust(x, z, 8, 0.4); fxRingPulse(x, 0.9, z, 0xb9c4cc, 0.7, 0.4, 0.02); return; }
+    var grp = new THREE.Group(), big = std(0x25d65f, { emissive: 0x19c653, emissiveIntensity: 0.7, transparent: true, roughness: 0.4 }), small = fxMat(0x5dff93, 0.95, false), l = [], i;
+    var main = crossMesh(0.5, big); main.position.set(x, 1.5, z); grp.add(main);
+    for (i = 0; i < 12; i++) { var c = crossMesh(0.12, small), a = i / 12 * 6.28; c.position.set(x + Math.cos(a) * (0.3 + (i % 3) * 0.12), 0.15, z + Math.sin(a) * (0.3 + (i % 3) * 0.12)); grp.add(c); l.push({ s: c, v: 0.9 + Math.random() * 0.9, d: (i % 4) * 0.09 }); }
+    addEffect(grp, 1.35, 0, function (e, u, dt) {
+      main.scale.setScalar(Math.max(0.01, easeOutBack(clamp01(u * 4)))); main.rotation.y = u * 6.5; main.position.y = 1.5 + u * 0.35; big.opacity = 1 - easeInCubic(u);
+      l.forEach(function (p) { if (u > p.d) p.s.position.y += p.v * dt; p.s.rotation.y += dt * 3; p.s.visible = u > p.d; }); small.opacity = 1 - easeInCubic(u);
+    });
+    for (i = 0; i < 3; i++) fxRingPulse(x, 0.14 + i * 0.1, z, 0x2ee06a, 1.3 - i * 0.2, 0.7, 0.035, i * 0.1);
   }
 
   /* ---- forêt : feuilles, rayon de l'œil, jardin de JAY ---- */

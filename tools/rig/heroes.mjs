@@ -99,5 +99,29 @@ export const HEROES = {
     },
     scale: { head: 1.05, hand: 1.18, foot: 1.0 },
     tris: 25000, tex: 1024
+  },
+  ad: {
+    joints: {
+      hips: [0, .50, .008], spine: [0, .58, .015], chest: [0, .645, .015], neck: [0, .748, .005], head: [0, .778, .005],
+      shoulder: [.036, .70, .005], upperArm: [.082, .695, .003], foreArm: [.20, .69, 0], hand: [.322, .688, .01],
+      thigh: [.052, .455, .01], shin: [.07, .285, .012], foot: [.09, .105, -.022], toe: [.105, .03, .045]
+    },
+    blend: {
+      spine: [.56, .03], chest: [.625, .03], neck: [.752, .010], head: [.778, .009],
+      shoulder: [.066, .02], upperArm: [.088, .022], foreArm: [.20, .028], hand: [.324, .008],
+      leg: [.45, .03], shin: [.285, .04], foot: [.115, .025], toe: [.04, .025]
+    },
+    armY: [.622, .738],
+    chin: { z: [.048, .06], drop: .045 },              // menton et meches de devant
+    hair: { y: .772, z: -.038, top: .772 },
+    /* Blouse : pans souples sous les hanches ; l'etui de la seringue reste solidaire du bassin */
+    skirt: {
+      top: [.475, .03], axis: .01, bare: .378, legs: [[.38, .058, .012], [.42, .056, .012], [.48, .05, .01]], r: .043,
+      panels: [['skirtB', -180], ['skirtR', -100], ['skirtFR', -36], ['skirtFL', 36], ['skirtL', 100], ['skirtB', 180]],
+      joints: { skirtB: [0, .50, -.05], skirtL: [.085, .50, .01], skirtR: [-.085, .50, .01], skirtFL: [.04, .50, .085], skirtFR: [-.04, .50, .085] },
+      low: [0, .01]
+    },
+    scale: { head: 1.13, hand: 1.3, foot: 1.05 },
+    tris: 25000, tex: 1024
   }
 };
