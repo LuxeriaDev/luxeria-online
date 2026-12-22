@@ -123,5 +123,33 @@ export const HEROES = {
     },
     scale: { head: 1.13, hand: 1.3, foot: 1.05 },
     tris: 25000, tex: 1024
+  },
+  cazou: {
+    joints: {
+      hips: [0, .475, .005], spine: [0, .55, .008], chest: [0, .625, .005], neck: [0, .75, -.005], head: [0, .79, 0],
+      shoulder: [.05, .675, 0], upperArm: [.105, .655, 0], foreArm: [.19, .655, 0], hand: [.277, .655, 0],
+      thigh: [.058, .435, .015], shin: [.085, .27, .008], foot: [.092, .095, -.01], toe: [.115, .03, .055]
+    },
+    blend: {
+      spine: [.54, .03], chest: [.61, .03], neck: [.752, .018], head: [.797, .010],
+      shoulder: [0, .01], upperArm: [0, .01], foreArm: [.19, .022], hand: [.277, .012],
+      leg: [.45, .03], shin: [.265, .045], foot: [.108, .025], toe: [.05, .03]
+    },
+    armY: [2, 2],
+    /* Modele bras le long du corps : `edge` = [y, |x|] de la frontiere avec le
+       manteau, `y` = fondu a l'epaule, `z` = tranche du bras sous la pelerine. */
+    hang: { at: [.105, .655, 0], tip: [.147, .40, .05], y: [.625, .035], low: .394, z: [-.042, .048],
+      edge: [[.394, .1365], [.42, .1335], [.44, .1225], [.46, .1145], [.49, .103], [.52, .0885], [.56, .0803], [.60, .0785], [.70, .08]] },
+    chin: { z: [.04, .06], drop: .01 },
+    skirt: {
+      top: [.475, .03], axis: .01, bare: .222,
+      legs: [[.222, .09, .005, .10], [.28, .085, .006, .086], [.33, .065, .012, .072], [.40, .056, .018, .062], [.52, .045, .02, .055]], r: .06,
+      panels: [['skirtB', -180], ['skirtR', -105], ['skirtFR', -32], ['skirtFL', 32], ['skirtL', 105], ['skirtB', 180]],
+      joints: { skirtB: [0, .50, -.06], skirtL: [.095, .50, .005], skirtR: [-.095, .50, .005], skirtFL: [.045, .50, .085], skirtFR: [-.045, .50, .085],
+        trainB: [0, .37, -.095], trainL: [.135, .37, -.02], trainR: [-.135, .37, -.02] },
+      low: [.355, .045]
+    },
+    scale: { head: 1.12, hand: 1.35, foot: 1.05 },
+    tris: 25000, tex: 1024
   }
 };

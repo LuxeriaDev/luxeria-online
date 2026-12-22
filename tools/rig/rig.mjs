@@ -24,13 +24,14 @@ for (const S of ['L', 'R']) for (const [n, p] of LIMB) {
 if (H.skirt) for (const [n, at] of Object.entries(H.skirt.joints)) bones.push({ n, p: n.startsWith('train') ? n.replace('train', 'skirt') : 'hips', at, s: 1 });
 const ix = Object.fromEntries(bones.map((b, i) => [b.n, i]));
 
+const ss = (c, w, v) => { const t = Math.min(1, Math.max(0, (v - c + w) / (2 * w))); return t * t * (3 - 2 * t); };
 /* Robe : appartenance a une jambe, puis repartition entre les pans voisins. */
 const legMask = (ax, y, z) => {
   if (H.skirt.bare && y < H.skirt.bare) return 1;   // jambes nues sous l'ourlet
   if (y < .165) return ax < .17 && z > -.04 ? 1 : 0;
   const L = H.skirt.legs; let k = 0; while (k < L.length - 2 && y > L[k + 1][0]) k++;
   const u = Math.min(1, Math.max(0, (y - L[k][0]) / (L[k + 1][0] - L[k][0]))), at = (q) => L[k][q] + (L[k + 1][q] - L[k][q]) * u;
-  return 1 - ss(H.skirt.r, .006, Math.hypot(ax - at(1), z - at(2)));
+  return 1 - ss(L[k][3] ? at(3) : H.skirt.r, .006, Math.hypot(ax - at(1), z - at(2)));
 };
 const addSkirt = (add, x, y, z, v) => {
   const K = H.skirt, a = Math.atan2(x, z - K.axis) * 180 / Math.PI, low = 1 - ss(...K.low, y);
@@ -40,21 +41,48 @@ const addSkirt = (add, x, y, z, v) => {
 };
 
 /* ---- poids : produits de transitions douces le long de chaque chaine ---- */
-const ss = (c, w, v) => { const t = Math.min(1, Math.max(0, (v - c + w) / (2 * w))); return t * t * (3 - 2 * t); };
+/* Bras le long du corps : on les redresse a l'horizontale, comme les autres
+   modeles. Le calcul inverse exactement la deformation du squelette, donc bras
+   baisses le personnage retrouve sa forme d'origine. */
+const hang = H.hang && new Float32Array(m.pos.length / 3), P0 = H.hang ? m.pos.slice() : m.pos;
+if (hang) {
+  const G = H.hang, d = G.tip.map((v, k) => v - G.at[k]), len = Math.hypot(...d), [dx, dy, dz] = d.map((v) => v / len);
+  /* rotation minimale qui amene d sur +X (Rodrigues, axe d x X) */
+  const ax = [0, dz, -dy], sn = Math.hypot(...ax), u = ax.map((v) => v / sn), cs = dx, t = 1 - cs;
+  const R = [[cs + u[0] * u[0] * t, u[0] * u[1] * t - u[2] * sn, u[0] * u[2] * t + u[1] * sn], [u[1] * u[0] * t + u[2] * sn, cs + u[1] * u[1] * t, u[1] * u[2] * t - u[0] * sn], [u[2] * u[0] * t - u[1] * sn, u[2] * u[1] * t + u[0] * sn, cs + u[2] * u[2] * t]];
+  const inv = (M) => { const [[a, b, c], [e, f, g], [h, i, j]] = M, D = a * (f * j - g * i) - b * (e * j - g * h) + c * (e * i - f * h);
+    return [[f * j - g * i, c * i - b * j, b * g - c * f], [g * h - e * j, a * j - c * h, c * e - a * g], [e * i - f * h, b * h - a * i, a * f - b * e]].map((r) => r.map((v) => v / D)); };
+  const mul = (M, v) => M.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+  for (let i = 0; i < hang.length; i++) {
+    const s = m.pos[i * 3] < 0 ? -1 : 1, p = [m.pos[i * 3] * s, m.pos[i * 3 + 1], m.pos[i * 3 + 2]], y = p[1];
+    if (y < G.low || y > G.y[0] + G.y[1]) continue;
+    let k = 0; while (k < G.edge.length - 2 && y > G.edge[k + 1][0]) k++;
+    const [y0, x0] = G.edge[k], [y1, x1] = G.edge[k + 1];
+    if (p[0] < x0 + (x1 - x0) * (y - y0) / (y1 - y0) || (y > .57 && (p[2] < G.z[0] || p[2] > G.z[1]))) continue;
+    const a = hang[i] = 1 - ss(...G.y, y);
+    const M = inv([0, 1, 2].map((r) => [0, 1, 2].map((c) => (r === c ? 1 - a : 0) + a * R[c][r])));
+    const q = mul(M, p.map((v, c) => v - G.at[c])), nn = mul(M, [m.nor[i * 3] * s, m.nor[i * 3 + 1], m.nor[i * 3 + 2]]), l = Math.hypot(...nn) || 1;
+    m.pos.set([(q[0] + G.at[0]) * s, q[1] + G.at[1], q[2] + G.at[2]], i * 3); m.nor.set([nn[0] / l * s, nn[1] / l, nn[2] / l], i * 3);
+  }
+  /* coupe les facettes qui soudaient le bras au manteau */
+  const keep = []; let cut = 0;
+  for (let t = 0; t < m.idx.length; t += 3) { const q = [0, 1, 2].map((k) => hang[m.idx[t + k]]); if (Math.max(...q) - Math.min(...q) > .6) cut++; else keep.push(m.idx[t], m.idx[t + 1], m.idx[t + 2]); }
+  m.idx = new Uint32Array(keep); console.log('bras redresses,', cut, 'facettes de contact coupees');
+}
 const n = m.pos.length / 3, J = new Uint8Array(n * 4), W = new Float32Array(n * 4), B = H.blend;
 for (let i = 0; i < n; i++) {
-  const x = m.pos[i * 3], y = m.pos[i * 3 + 1], z = m.pos[i * 3 + 2], ax = Math.abs(x), S = x >= 0 ? 'L' : 'R', w = {};
+  const x = P0[i * 3], y = P0[i * 3 + 1], z = P0[i * 3 + 2], ax = Math.abs(x), S = x >= 0 ? 'L' : 'R', w = {};
   const add = (b, v) => { if (v > 1e-4) w[b] = (w[b] || 0) + v; };
   const chain = (k, v, total) => { let r = total; for (let q = 0; q < k.length; q++) { const nx = q + 1 < k.length ? k[q + 1][1](v) : 0; add(k[q][0], r * (1 - nx)); r *= nx; } };
   /* au-dela des mains de la tete, tout ce qui est lateral est un bras */
   const inArm = (y > H.armY[0] || (H.lowHand && ax > .13 && y > H.lowHand)) && (y < H.armY[1] || ax > .2);
   const hair = H.hair ? Math.max(ss(H.hair.y, .006, y) * (1 - ss(H.hair.z, .008, z)), ss(H.hair.top, .004, y) * ss(.07, .01, ax)) : 0;
-  const arm = inArm && hair < .5 ? ss(...B.shoulder, ax) * Math.max(ss(H.armY[0] + .02, .02, y), ss(.14, .03, ax)) : 0;   // la main peut descendre sous l'aisselle
+  const arm = hang ? hang[i] : inArm && hair < .5 ? ss(...B.shoulder, ax) * Math.max(ss(H.armY[0] + .02, .02, y), ss(.14, .03, ax)) : 0;   // la main peut descendre sous l'aisselle
   const tail = H.tail && y > H.tail.y[0] && y < H.tail.y[1] ? 1 - ss(H.tail.z, .015, z) : 0;
   const leg = (1 - arm) * (1 - tail) * (1 - ss(...B.leg, y)) * (H.skirt ? legMask(ax, y, z) : 1);
   const cloth = H.skirt ? (1 - arm - leg) * (1 - ss(...H.skirt.top, y)) : 0, torso = 1 - arm - leg - cloth;
   if (cloth) addSkirt(add, x, y, z, cloth);
-  if (arm) chain([['shoulder' + S], ['upperArm' + S, (v) => ss(...B.upperArm, v)], ['foreArm' + S, (v) => ss(...B.foreArm, v)], ['hand' + S, (v) => ss(...B.hand, v)]], ax, arm);
+  if (arm) chain([['shoulder' + S], ['upperArm' + S, (v) => ss(...B.upperArm, v)], ['foreArm' + S, (v) => ss(...B.foreArm, v)], ['hand' + S, (v) => ss(...B.hand, v)]], hang ? Math.abs(m.pos[i * 3]) : ax, arm);
   if (leg) for (const [T, part] of [['L', ss(0, .03, x)], ['R', 1 - ss(0, .03, x)]]) if (part > 0) {
     const down = (k) => (v) => 1 - ss(...B[k], v);
     const ankle = leg * part * (1 - ss(...B.foot, y)), toe = ss(B.toe[0], B.toe[1], z);

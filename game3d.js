@@ -229,13 +229,13 @@
   var loadingModels = {};   // charId -> boolean
 
   /* Mapping champion -> fichier GLB */
-  var MODEL_VERSION = 8;   // a incrementer quand les GLB sont remplaces (cache navigateur)
+  var MODEL_VERSION = 9;   // a incrementer quand les GLB sont remplaces (cache navigateur)
   var MODEL_MAP = {
     braut: "braut-rig.glb",
     ad: "ad-rig.glb",
     scrab: "scrab-rig.glb",
     xixz: "xixz-light.glb",
-    cazou: "cazou-light.glb",
+    cazou: "cazou-rig.glb",
     vini: "vini-rig.glb",
     koga: "koga-rig.glb",
     jay: "jay-rig.glb",
@@ -2427,7 +2427,12 @@
     if (d.kind === "special") {
       /* capacité ciblée : préparation au clic, cinématique au choix de la cible */
       if (m.actor.def.aimed) {
-        if (d.phase === "release" && d.tx !== undefined) m.queue.push(aimed(m, { kind: "special" }, d));
+        if (d.phase === "release" && d.tx !== undefined) {
+          var sp = aimed(m, { kind: "special" }, d);
+          /* cible déplacée (CAZOU) : elle reste sur place jusqu'à être emportée */
+          if (m.actor.def.carries && sp.target) { var o = sp.target.g.position; sp.from = { x: o.x, z: o.z }; sp.target.carry = { x: o.x, y: 0, z: o.z, sway: 0, wait: sp.wait }; sp.target.tx = sp.x; sp.target.tz = sp.z; }
+          m.queue.push(sp);
+        }
         else m.queue.push({ kind: "charge" });
         return true;
       }
@@ -2568,12 +2573,12 @@
       a.done += dist;
       m.stepAcc += dist;
       var half = A.def.stride[a.gait] / 2;
-      if (m.stepAcc > half) { m.stepAcc -= half; fxDust(g.position.x, g.position.z, a.gait === "run" ? 3 : 2, 0.18); }
+      if (m.stepAcc > half) { m.stepAcc -= half; if (A.def.glide) fxWisp(g.position.x, 0.25, g.position.z, 3); else fxDust(g.position.x, g.position.z, a.gait === "run" ? 3 : 2, 0.18); }
       if (!m.pathQueue.length) { m.pathQueue = null; m.act = a = null; m.stepAcc = 0; }
     } else if (!a) {
       /* hors événement (annulation, permutation, mise à jour réseau) */
       var ox = m.tx - g.position.x, oz = m.tz - g.position.z, od = Math.hypot(ox, oz);
-      if (od > 0.002) {
+      if (od > 0.002 && !m.carry) {
         var st = Math.min(1, dt * 7);
         g.position.x += ox * st; g.position.z += oz * st;
         dist = od * st;
@@ -2768,6 +2773,11 @@
     serum: function () { fxSerum.apply(null, arguments); },
     mend: function () { fxMend.apply(null, arguments); },
     squirt: function () { fxSquirt.apply(null, arguments); },
+    face: function (m, x, z) { m.yaw = yawTo(m, x, z); },
+    lash: function () { fxLash.apply(null, arguments); },
+    puppet: function () { fxPuppet.apply(null, arguments); },
+    cut: function () { fxCut.apply(null, arguments); },
+    wisp: function () { fxWisp.apply(null, arguments); },
     iceBurst: function () { fxShatter.apply(null, arguments); },
     spikes: function () { fxSpikes.apply(null, arguments); },
     frostZone: function () { fxFrostZone.apply(null, arguments); },
@@ -3122,6 +3132,128 @@
     }
   }
 
+  /* ---- fils et main d'ombre (CAZOU) ---- */
+
+  /* Fil tendu entre deux points, redessiné à chaque image. */
+  function threadSet(n, w) {
+    var geo = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true), grp = new THREE.Group(), l = [];
+    geo.translate(0, 0.5, 0); geo.rotateX(Math.PI / 2);
+    var core = fxMat(0xe9ccff, 0.95, false), halo = fxMat(0x8b3dff, 0.4, true);
+    for (var i = 0; i < n; i++) {
+      var p = new THREE.Group(), a = new THREE.Mesh(geo, core), b = new THREE.Mesh(geo, halo);
+      a.scale.set(w, w, 1); b.scale.set(w * 3.2, w * 3.2, 1); a.raycast = b.raycast = function () {};
+      p.add(a, b); p.visible = false; grp.add(p); l.push(p);
+    }
+    return { grp: grp, core: core, halo: halo,
+      set: function (i, from, to) { var p = l[i]; p.visible = true; p.position.copy(from); p.lookAt(to); p.scale.z = Math.max(0.001, from.distanceTo(to)); },
+      fade: function (o) { core.opacity = 0.95 * o; halo.opacity = 0.4 * o; } };
+  }
+  /* cinq points d'attache sur un pion, animé ou non */
+  function gripPoint(tm, i) {
+    var P = tm.g.position, y = P.y + [1.25, 0.95, 0.95, 0.6, 0.6][i], a = tm.body ? tm.body.rotation.y : 0, s = [0, 0.3, -0.3, 0.17, -0.17][i];
+    if (tm.actor && i) return KIT.handPos(tm, ["", "handL", "handR", "shinL", "shinR"][i]);
+    return new THREE.Vector3(P.x + Math.cos(a) * s, y, P.z - Math.sin(a) * s);
+  }
+
+  function fxWisp(x, y, z, n) {
+    if (effects.length > 60) return;
+    var l = [];
+    for (var i = 0; i < n; i++) { var s = soft(i % 2 ? 0x5a22b8 : 0x2a1050, false, 0.24), a = Math.random() * 6.28; s.position.set(x + Math.cos(a) * 0.14, y, z + Math.sin(a) * 0.14); l.push({ s: s, a: a, k: 0.5 + Math.random() }); }
+    spriteCloud(l, 0.7, function (p, u, dt) { p.s.position.x += Math.cos(p.a) * dt * 0.25; p.s.position.z += Math.sin(p.a) * dt * 0.25; p.s.position.y += p.k * dt * 0.5; p.s.scale.setScalar(0.24 * (1 + u)); p.s.material.opacity = 0.6 * (1 - u); });
+  }
+
+  /* Coup de fils : jaillissent des deux mains, mordent, lacèrent. */
+  function fxLash(m, tm, x, z, onHit) {
+    var T = threadSet(6, 0.011), hit = false, dur = 0.5, end = new THREE.Vector3(), aim = [];
+    for (var i = 0; i < 6; i++) aim.push(new THREE.Vector3(x + (Math.random() - 0.5) * 0.4, 0.55 + i * 0.13, z + (Math.random() - 0.5) * 0.4));
+    addEffect(T.grp, dur, 0, function (e, u) {
+      var k = clamp01(u / 0.16), back = clamp01((u - 0.55) / 0.45);
+      aim.forEach(function (p, i) {
+        var h = KIT.handPos(m, i % 2 ? "handL" : "handR"); h.y += (i - 2.5) * 0.02;
+        end.lerpVectors(h, p, k * (1 - easeInCubic(back))); T.set(i, h, end);
+      });
+      T.fade(1 - easeInCubic(back));
+      if (k >= 1 && !hit) { hit = true; onHit(); fxSlashes(x, 0.9, z); }
+    });
+  }
+  function fxSlashes(x, y, z) {
+    var grp = new THREE.Group(), l = [];
+    grp.position.set(x, y, z); grp.quaternion.copy(camera.quaternion);
+    [0.75, -0.6, 0.1].forEach(function (a, i) {
+      var s = new THREE.Shape(); s.moveTo(-0.62, 0); s.quadraticCurveTo(0, 0.07, 0.62, 0); s.quadraticCurveTo(0, -0.07, -0.62, 0);
+      [[1, 0x8b3dff], [0.55, 0xf6eaff]].forEach(function (c) { var me = new THREE.Mesh(new THREE.ShapeGeometry(s), fxMat(c[1], 1, false)); me.material.depthTest = false; me.renderOrder = 20; me.rotation.z = a; me.scale.y = c[0]; me.userData = { d: i * 0.12, y: c[0] }; grp.add(me); l.push(me); });
+    });
+    addEffect(grp, 0.38, 0, function (e, u) { l.forEach(function (q) { var k = clamp01((u - q.userData.d) / 0.6); q.scale.set(0.01 + easeOutCubic(k), q.userData.y * (1 - k * 0.7), 1); q.material.opacity = k > 0 ? 1 - easeInCubic(k) : 0; }); });
+  }
+
+  /* Main d'ombre géante, doigts vers le bas. */
+  function shadowHand() {
+    var g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: lin(0x2b1452), emissive: lin(0x6a24d8), emissiveIntensity: 0.55, roughness: 0.5, transparent: true, opacity: 0.94, flatShading: true });
+    var tips = [];
+    function part(w, h, d, x, y, z, rz, rx, par) { var p = new THREE.Group(), me = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.5, w * 0.4, h, 7), mat); me.scale.z = d / w; me.position.y = -h / 2; p.position.set(x, y, z); p.rotation.set(rx, 0, rz); p.add(me); (par || g).add(p); return p; }
+    part(0.52, 0.42, 0.24, 0, 0.42, 0, 0, 0); part(0.34, 0.4, 0.22, 0, 0.78, 0, 0, 0);
+    [[-0.2, 0.30], [-0.07, 0.36], [0.07, 0.35], [0.2, 0.28]].forEach(function (f, i) {
+      var a = part(0.12, f[1] * 0.62, 0.12, f[0], 0.04, 0, f[0] * 0.9, -0.35), b = part(0.1, f[1] * 0.6, 0.1, 0, -f[1] * 0.6, 0, 0, 0.75, a), t = new THREE.Object3D();
+      t.position.y = -f[1] * 0.6; b.add(t); tips.push({ a: a, b: b, t: t });
+    });
+    var th = part(0.13, 0.2, 0.13, 0.25, 0.28, 0.05, 0.95, 0), t2 = part(0.11, 0.18, 0.11, 0, -0.19, 0, -0.8, 0, th), tt = new THREE.Object3D(); tt.position.y = -0.18; t2.add(tt); tips.push({ a: th, b: t2, t: tt });
+    g.userData = { mat: mat, tips: tips };
+    return g;
+  }
+
+  /* Manipulation : la main saisit la cible, la soulève, la balance et la dépose. */
+  function fxPuppet(m, tm, from, to, onLand) {
+    var grp = new THREE.Group(), H = shadowHand(), T = threadSet(7, 0.012), landed = false, dur = 2.5, K = tm.carry;
+    var A = new THREE.Vector3(), B = new THREE.Vector3(), dist = Math.hypot(to.x - from.x, to.z - from.z), yaw = Math.atan2(to.x - from.x, to.z - from.z);
+    grp.add(H, T.grp); H.scale.setScalar(1.25);
+    addEffect(grp, dur, 0, function (e, u) {
+      var t = u * dur, q = easeInOutSine(clamp01((t - 0.8) / 0.85)), up = easeInOutSine(clamp01((t - 0.35) / 0.45)), down = easeInCubic(clamp01((t - 1.68) / 0.16)), out = clamp01((t - 1.95) / 0.5);
+      var x = from.x + (to.x - from.x) * q, z = from.z + (to.z - from.z) * q, y = (1.0 + Math.sin(q * Math.PI) * (0.35 + dist * 0.05)) * up * (1 - down), sw = up * (1 - down) * (Math.sin(t * 7) * 0.12 - Math.sin(q * Math.PI) * 0.25);
+      if (tm.carry && tm.carry === K) { K.x = x; K.y = y; K.z = z; K.sway = sw; }
+      H.position.set(x + Math.sin(yaw) * Math.sin(q * Math.PI) * 0.25, y + 2.25 + 0.9 * (1 - easeOutCubic(clamp01(t / 0.35))) + out * 0.7, z + Math.cos(yaw) * Math.sin(q * Math.PI) * 0.25);
+      H.rotation.set(0, yaw + Math.PI / 2, Math.sin(q * Math.PI) * 0.3);
+      H.userData.mat.opacity = 0.94 * clamp01(t / 0.25) * (1 - out);
+      H.userData.tips.forEach(function (f, i) { var c = Math.sin(t * 9 + i * 1.7) * 0.16 * (1 - down); f.b.rotation.x = (i < 4 ? 0.75 : 0) + c - out * 0.6; });
+      H.updateWorldMatrix(true, true);
+      var g = clamp01((t - 0.15) / 0.2);
+      for (var i = 0; i < 5; i++) { H.userData.tips[i].t.getWorldPosition(A); B.copy(gripPoint(tm, i)); B.lerpVectors(A, B, g); if (g > 0) T.set(i, A, B); }
+      /* lien discret entre ses propres mains et la main d'ombre */
+      A.copy(H.position); A.y += 0.9; ["handL", "handR"].forEach(function (h, i) { B.lerpVectors(KIT.handPos(m, h), A, clamp01(t / 0.2)); T.set(5 + i, KIT.handPos(m, h), B); });
+      T.fade(1 - clamp01((t - 1.84) / 0.18));
+      if (t >= 1.84 && !landed) { landed = true; if (tm.carry === K) tm.carry = null; onLand(); }
+    }, function () { if (!landed) { if (tm.carry === K) tm.carry = null; onLand(); } });
+  }
+
+  /* Position imposée aux pions emportés, puis remise à zéro. */
+  function applyCarry(m) {
+    if (m.carry && (m.carry.wait.done || performance.now() - m.carry.wait.at > 5200)) m.carry = null;
+    if (m.carry) { m.g.position.set(m.carry.x, m.carry.y, m.carry.z); if (m.body) m.body.rotation.z = m.carry.sway; m.hung = true; }
+    else if (m.hung) { m.hung = false; m.g.position.set(m.tx, 0, m.tz); if (m.body) m.body.rotation.z = 0; }
+  }
+
+  /* Cible choisie : des fils la relient à CAZOU en attendant la case d'arrivée. */
+  function syncLeash(m, id) {
+    var pa = typeof pendingAbility !== "undefined" ? pendingAbility : null;
+    var tm = pa && pa.type === "cazou" && pa.tokenId === id && pa.selected && m.actor && !m.dying ? tokenMeshes[pa.selected] : null;
+    if (!tm) { if (m.leash) { gTokens.remove(m.leash.grp); disposeTree(m.leash.grp); m.leash = null; } return; }
+    if (!m.leash) { m.leash = threadSet(5, 0.009); gTokens.add(m.leash.grp); }
+    for (var i = 0; i < 5; i++) m.leash.set(i, KIT.handPos(m, i % 2 ? "handL" : "handR"), gripPoint(tm, i));
+    m.leash.fade(0.75 + 0.25 * Math.sin(performance.now() * 0.008));
+  }
+
+  /* Fils coupés : retombent d'en haut (défaite de CAZOU). */
+  function fxCut(m) {
+    var T = threadSet(4, 0.011), l = [], P = m.g.position;
+    for (var i = 0; i < 4; i++) l.push({ a: gripPoint(m, i + (i > 2 ? 1 : 0)), dx: (i - 1.5) * 0.12 });
+    addEffect(T.grp, 0.8, 0, function (e, u) {
+      l.forEach(function (p, i) {
+        var f = easeInCubic(clamp01((u - 0.25) / 0.6)), lo = new THREE.Vector3(p.a.x + p.dx * u, p.a.y - f * 0.9 + (u > 0.25 ? 0.15 : 0), p.a.z), hi = new THREE.Vector3(P.x + p.dx, 3.4 - f * 3.0, P.z);
+        T.set(i, lo, hi);
+      });
+      T.fade(1 - clamp01((u - 0.55) / 0.45));
+    });
+  }
+
   /* ---- infirmerie : seringue, sérum, croix de soin (A.D.) ---- */
 
   /* Seringue le long de +Z, aiguille devant ; userData.push enfonce le piston. */
@@ -3461,7 +3593,12 @@
     });
     /* tout est bouché : on passe par-dessus les murs */
     if (!best) best = { an: m.yaw + 0.5, y: 1.5 };
-    cine = { m: m, t: 0, dur: dur, at: o.at, pan: o.pan || 0, tx: a.x, tz: a.z, w: 0, an: best.an, y: best.y, side: Math.sign(Math.sin(best.an - m.yaw)) || 1 };
+    /* plan large en hauteur, de côté : le lanceur et la cible emportée restent visibles */
+    if (o.follow) {
+      var F = o.follow.g.position, side = Math.atan2(F.x - P.x, F.z - P.z) + Math.PI / 2, now = Math.atan2(camera.position.x - P.x, camera.position.z - P.z);
+      best = { an: Math.cos(side - now) < 0 ? side + Math.PI : side, y: 0 };
+    }
+    cine = { m: m, t: 0, dur: dur, at: o.at, pan: o.pan || 0, tx: a.x, tz: a.z, w: 0, follow: o.follow || null, an: best.an, y: best.y, side: Math.sign(Math.sin(best.an - m.yaw)) || 1 };
     var box = el("b3d-cine"), nm = el("b3d-cine-name"), host = el("board3d");
     if (nm) nm.textContent = o.title;
     if (box) { box.style.setProperty("--cine", o.color); box.classList.add("on"); }
@@ -3496,7 +3633,13 @@
       var P = { x: H.x + (cine.tx - H.x) * pan, z: H.z + (cine.tz - H.z) * pan };
       var R = 2.75 - 0.35 * clamp01(t / 1.4) + 0.35 * roar + 0.5 * pan, an = cine.an + cine.side * (0.12 - t * 0.09);
       var pos = new THREE.Vector3(P.x + Math.sin(an) * R, 1.05 - 0.5 * roar * (1 - pan) + cine.y + 0.75 * pan, P.z + Math.cos(an) * R);
-      look = cam.target.clone().lerp(new THREE.Vector3(P.x, 0.9 + 0.08 * roar, P.z), cine.w);
+      var ly = 0.9 + 0.08 * roar;
+      if (cine.follow) {
+        var V = cine.follow.g.position, k = 0.5 + 0.3 * pan;
+        P = { x: H.x + (V.x - H.x) * k, z: H.z + (V.z - H.z) * k };
+        R = 4.9 + 0.45 * Math.hypot(V.x - H.x, V.z - H.z); ly = 1.5 + 0.5 * V.y; pos.y = 2.9 + 0.3 * V.y;
+      }
+      look = cam.target.clone().lerp(new THREE.Vector3(P.x, ly, P.z), cine.w);
       /* on tourne autour du héros au lieu de le traverser */
       var a0 = Math.atan2(camera.position.x - P.x, camera.position.z - P.z), da = Math.atan2(Math.sin(an - a0), Math.cos(an - a0));
       var r0 = Math.hypot(camera.position.x - P.x, camera.position.z - P.z), rr = r0 + (R - r0) * cine.w, aa = a0 + da * cine.w;
@@ -3540,6 +3683,7 @@
       syncIce(m, tokenById(id), dt);
       syncMirrors(m, tokenById(id), dt, now);
       syncGarden(m, tokenById(id), dt, now);
+      syncLeash(m, id);
       if (m.actor) { animateHero(m, id, dt, now); return; }
 
       var moved = 0;
@@ -3680,6 +3824,7 @@
         }
       }
     });
+    Object.keys(tokenMeshes).forEach(function (id) { applyCarry(tokenMeshes[id]); });
   }
 
 
