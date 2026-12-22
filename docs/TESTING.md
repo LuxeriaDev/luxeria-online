@@ -34,3 +34,10 @@ Ajouter un test sans navigateur si une convention de données, un ordre de charg
 ## Limites connues de la couverture automatisée
 
 Les tests actuels ne pilotent pas un navigateur WebGL et ne démarrent pas le serveur WebSocket. Ils protègent les contrats les plus stables et rapides. Les parcours 3D, animations, WebRTC et synchronisation multi-clients restent donc à valider manuellement après toute modification correspondante.
+
+## Héros animés (vue 3D)
+
+- BRAUT : attente, marche avec virage, course (4 cases ou plus), griffe, frappe chargée, capacité, coup reçu, victoire, défaite.
+- La barre de PV et la chute de la cible doivent coïncider avec l'impact visible.
+- Cinématique : un clic la passe ; elle est désactivée si le système demande moins d'animations.
+- Annuler pendant un déplacement : le héros revient sur sa case et reprend sa posture d'attente.

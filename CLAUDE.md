@@ -37,6 +37,9 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 | `maps.js` | Enrichit `GAME.maps` avec les murs, cases spéciales et l'arène 4 équipes officielle. |
 | `app.js` | Moteur des règles, état, UI 2D, cartes, IA, LAN WebRTC historique, multijoueur WebSocket, sauvegarde locale et statistiques. |
 | `game3d.js` | Vue 3D jouable : rend l'état et délègue les clics à `cellClick(x, y)` ; elle ne possède aucune règle. |
+| `anim3d.js` | Moteur d'animation squelettique (visuel seulement) : poses, contact au sol, transitions, matière cartoon. |
+| `heroes3d.js` | Définition de chaque héros animé : posture, vitesse, animations, instants d'impact. |
+| `tools/rig/` | Outils hors jeu : squelette (`rig.mjs`) et allègement (`light.mjs`) des GLB. Dépendances séparées. |
 | `home3d.js` | Accueil 3D décoratif, qui délègue aux actions de l'accueil courant. |
 | `style.css` / `style3d.css` | Présentation et animations CSS des vues 2D/3D. |
 | `server.js` | Fichiers statiques autorisés, WebSocket, salons, rôles A/B/C/D et relais de messages. |
@@ -44,7 +47,7 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 
 ### Ordre d'exécution obligatoire
 
-`index.html` charge, dans cet ordre : `data.js` → `maps.js` → `app.js` → `game3d.js` → `home3d.js`.
+`index.html` charge, dans cet ordre : `data.js` → `maps.js` → `app.js` → `anim3d.js` → `heroes3d.js` → `game3d.js` → `home3d.js`.
 
 Ces fichiers partagent volontairement des globals (`GAME`, `state`, `cellClick`, `useAbility`, `activeTeams`, etc.). Ne les convertir ni en modules ni en fichiers réordonnés dans une petite modification : cela casserait les vues et la synchronisation. Si une modularisation est souhaitée, elle doit être une migration dédiée, testée intégralement.
 
@@ -129,7 +132,11 @@ Versions de roster : V0.1 contient les 10 champions initiaux ; V1 ajoute SE7EN, 
 
 `game3d.js` est une projection de l'état 2D : elle lit `state` et `GAME`, puis transfère les choix au moteur via `cellClick`. Elle dispose d'une caméra orbitale, zoom, vue tactique verticale, recentrage, plein écran, HUD, surbrillances, VFX et animations procédurales. Le moteur Three.js local est `three.min.js`; `GLTFLoader` et `MeshoptDecoder` arrivent via l'import map CDN. Sans chargeur/modèle, la vue conserve un repli visuel en bouteille.
 
-Modèles GLB présents : ABYSS, A.D., BRAUT, CAZOU, JAY, KOGA, PRINCE, SCRAB, VINI et XIXZ. Leur correspondance est `MODEL_MAP` dans `game3d.js`; incrémenter `MODEL_VERSION` seulement lors du remplacement volontaire de modèles afin d'invalider le cache. Les modèles statiques sont animés par une enveloppe (position, rotation, échelle), pas par un squelette.
+Modèles GLB présents : ABYSS, A.D., BRAUT, CAZOU, JAY, KOGA, PRINCE, SCRAB, VINI et XIXZ. Leur correspondance est `MODEL_MAP` dans `game3d.js`; incrémenter `MODEL_VERSION` seulement lors du remplacement volontaire de modèles afin d'invalider le cache. Trois familles de fichiers : `*-tripo.glb` (sources haute définition, jamais chargées en jeu), `*-light.glb` (allégés, animés par une simple enveloppe) et `*-rig.glb` (articulés, animés par `anim3d.js`).
+
+Animer un nouveau héros : 1) `node profile.mjs <id> vue.png` puis placer ses articulations dans `tools/rig/heroes.mjs` ; 2) `node rig.mjs <id>` ; 3) `LuxAnim.define("<id>", …)` dans `heroes3d.js` ; 4) `<id>-rig.glb` dans `MODEL_MAP` et `MODEL_VERSION` + 1 ; 5) effets propres dans `startAct` (`game3d.js`). Un héros animé rejoue les événements en file : les PV, la réaction et la chute de la cible attendent l'impact visible, mais la règle, elle, est déjà résolue.
+
+Couleurs : passer par `lin()` ou `std()`. Three r149 prend les codes hexadécimaux pour des valeurs linéaires et les délave.
 
 `home3d.js` reste décoratif et délègue désormais Jouer, En ligne, Terrains et Champions aux éléments/actions actuels de l'accueil. Ne pas réintroduire les anciens identifiants `home-play`, `home-online`, `home-create` ou `home-maps` : ils n'existent plus dans `index.html`.
 

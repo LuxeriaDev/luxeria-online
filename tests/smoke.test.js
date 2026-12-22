@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "game3d.js", "home3d.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "game3d.js", "home3d.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "game3d.js", "home3d.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "game3d.js", "home3d.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -96,4 +96,25 @@ test("les ressources 3D référencées sont présentes et la configuration serve
   assert.match(read("server.js"), /WebSocketServer/);
   assert.match(read("server.js"), /\.glb.*model\/gltf-binary/);
   assert.match(read(".gitignore"), /\.env/);
+});
+
+test("chaque héros animé possède son modèle et toutes ses animations", () => {
+  const defs = {};
+  const context = vm.createContext({ window: {}, Math, Object });
+  vm.runInContext(read("anim3d.js"), context, { filename: "anim3d.js" });
+  const define = context.window.LuxAnim.define;
+  context.window.LuxAnim.define = (id, def) => { defs[id] = def; define(id, def); };
+  context.LuxAnim = context.window.LuxAnim;
+  vm.runInContext(read("heroes3d.js"), context, { filename: "heroes3d.js" });
+  assert.ok(Object.keys(defs).includes("braut"), "BRAUT est le héros animé de référence.");
+  Object.entries(defs).forEach(([id, def]) => {
+    ["idle", "walk", "run", "attack", "special", "hit", "victory", "defeat"].forEach((clip) => {
+      assert.ok(def.clips[clip], `${id} : animation absente : ${clip}`);
+    });
+    assert.ok(def.clips.attack.marks.contact > 0, `${id} : l'attaque doit marquer l'instant de l'impact.`);
+    assert.ok(fs.existsSync(file(`models/${id}-rig.glb`)), `${id} : modèle articulé absent.`);
+  });
+  [...read("game3d.js").matchAll(/"([a-z]+-(?:rig|light)\.glb)"/g)].forEach(([, glb]) => {
+    assert.ok(fs.statSync(file(`models/${glb}`)).size < 1.5e6, `${glb} : modèle absent ou trop lourd.`);
+  });
 });

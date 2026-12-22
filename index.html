@@ -6,7 +6,7 @@
   <title>Suivi de Partie — Jeu de Plateau</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500&family=Cinzel+Decorative:wght@400;700&display=swap">
   <link rel="stylesheet" href="style.css?v=20261204d">
-  <link rel="stylesheet" href="style3d.css?v=11">
+  <link rel="stylesheet" href="style3d.css?v=12">
   <script type="importmap">
   {
     "imports": {
@@ -271,6 +271,7 @@
         </div>
 
         <div class="b3d-hint"><b>Glisser</b> tourner · <b>Molette</b> zoom · <b>Clic droit</b> déplacer · <b>Clic</b> jouer</div>
+        <div id="b3d-cine" class="b3d-cine" aria-hidden="true"><span id="b3d-cine-name"></span></div>
         <div id="b3d-message"></div>
       </div>
     </section>
@@ -380,7 +381,9 @@
   <script src="data.js?v=20261204e"></script>
   <script src="maps.js?v=20261125a"></script>
   <script src="app.js?v=20261204e"></script>
-  <script src="game3d.js?v=104"></script>
+  <script src="anim3d.js?v=1"></script>
+  <script src="heroes3d.js?v=1"></script>
+  <script src="game3d.js?v=105"></script>
   <script src="home3d.js?v=11"></script>
   <script type="module">
     import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js';

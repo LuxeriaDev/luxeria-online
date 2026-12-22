@@ -765,3 +765,14 @@ body.bigscreen3d .b3d-hint {
 body.bigscreen3d .h3d-panel {
   /* no-op pour l'accueil */
 }
+
+/* ---------- cinématique de capacité (vue 3D) ---------- */
+.b3d-cine { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; }
+.b3d-cine::before, .b3d-cine::after { content: ""; position: absolute; left: 0; right: 0; height: 11%; background: #05070b; transition: transform .32s ease; }
+.b3d-cine::before { top: 0; transform: translateY(-101%); }
+.b3d-cine::after { bottom: 0; transform: translateY(101%); }
+.b3d-cine.on::before, .b3d-cine.on::after { transform: none; }
+.b3d-cine span { position: absolute; left: 6%; bottom: 15%; font-family: "Cinzel", Georgia, serif; font-size: clamp(20px, 4vw, 42px); font-weight: 700; color: #fff; text-shadow: 0 2px 0 #000, 0 0 24px var(--cine, #ff7a22); opacity: 0; transform: translateX(-40px); transition: opacity .3s, transform .45s cubic-bezier(.2, 1.2, .4, 1); }
+.b3d-cine.on span { opacity: 1; transform: none; }
+#board3d.cine #b3d-hud, #board3d.cine .b3d-legend, #board3d.cine .b3d-hint { opacity: 0; pointer-events: none; transition: opacity .25s; }
+body.b3d-cine-on .ability-banner { display: none; }   /* le titre est déjà dans la cinématique */
