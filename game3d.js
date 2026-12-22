@@ -229,7 +229,7 @@
   var loadingModels = {};   // charId -> boolean
 
   /* Mapping champion -> fichier GLB */
-  var MODEL_VERSION = 9;   // a incrementer quand les GLB sont remplaces (cache navigateur)
+  var MODEL_VERSION = 10;   // a incrementer quand les GLB sont remplaces (cache navigateur)
   var MODEL_MAP = {
     braut: "braut-rig.glb",
     ad: "ad-rig.glb",
@@ -239,7 +239,7 @@
     vini: "vini-rig.glb",
     koga: "koga-rig.glb",
     jay: "jay-rig.glb",
-    abyss: "abyss-light.glb",
+    abyss: "abyss-rig.glb",
     prince: "prince-light.glb"
   };
 
@@ -2473,6 +2473,9 @@
     return a;
   }
 
+  /* carapace encore en place (ABYSS) : le héros encaisse sans broncher */
+  function hitClip(m) { return m.armor && m.actor.clips.block ? "block" : "hit"; }
+
   function reactHit(m, d) {
     var x = m.g.position.x, z = m.g.position.z, big = (d.dmg || 0) >= 6;
     m.hitFlash = 1;
@@ -2484,7 +2487,7 @@
       if (m.dying) return;
       if (m.act || m.queue.length) { m.queue.push({ kind: "hit" }); return; }
       if (src) m.yaw = yawTo(m, src.x, src.z);
-      m.actor.play("hit", { fade: 0.04, restart: true });
+      m.actor.play(hitClip(m), { fade: 0.04, restart: true });
       m.act = { kind: "hit" };
     } else if (src) {
       var dx = x - src.x, dz = z - src.z, l = Math.hypot(dx, dz) || 1;
@@ -2517,7 +2520,7 @@
       if (ch.cine) startCine(m, a, ch.cine, A.clips[ch.clip].dur);
       A.play(ch.clip, { fade: ch.fade || 0.09, onMark: function (k) { if (ch.marks[k]) ch.marks[k](); } });
     } else if (a.kind === "hit") {
-      A.play("hit", { fade: 0.05, restart: true });
+      A.play(a.clip || hitClip(m), { fade: 0.05, restart: true });
     }
   }
 
@@ -2778,6 +2781,9 @@
     puppet: function () { fxPuppet.apply(null, arguments); },
     cut: function () { fxCut.apply(null, arguments); },
     wisp: function () { fxWisp.apply(null, arguments); },
+    tide: function () { fxTide.apply(null, arguments); },
+    vortex: function () { fxVortex.apply(null, arguments); },
+    splash: function () { fxSplash.apply(null, arguments); },
     iceBurst: function () { fxShatter.apply(null, arguments); },
     spikes: function () { fxSpikes.apply(null, arguments); },
     frostZone: function () { fxFrostZone.apply(null, arguments); },
@@ -2811,8 +2817,8 @@
     }, onHit);
   }
 
-  function fxShatter(x, y, z, n, force) {
-    var grp = new THREE.Group(), l = [], geo = new THREE.OctahedronGeometry(0.06), mat = iceMat(0.9);
+  function fxShatter(x, y, z, n, force, own) {
+    var grp = new THREE.Group(), l = [], geo = new THREE.OctahedronGeometry(0.06), mat = own || iceMat(0.9);
     for (var i = 0; i < n; i++) {
       var s = new THREE.Mesh(geo, mat), an = Math.random() * 6.28, v = force * (0.5 + Math.random());
       s.position.set(x, y, z); s.scale.set(0.6 + Math.random() * 0.5, 1 + Math.random() * 1.4, 0.6);
@@ -2827,6 +2833,7 @@
       });
       mat.opacity = 0.9 * (1 - easeInCubic(u));
     });
+    if (own) return;
     fxRingPulse(x, y, z, 0xbff3ff, 0.75, 0.3, 0.03);
     fxSnow(x, y, z, 6, 0.3, 0.6);
   }
@@ -3130,6 +3137,116 @@
       m.mirrors.rotation.y += dt * (0.7 + 6 * (1 - k));
       m.mirrors.children.forEach(function (p, i) { p.position.y = 0.72 + 0.05 * Math.sin(now * 0.0022 + i * 1.3); });
     }
+  }
+
+  /* ---- marée et carapace de cristal (ABYSS) ---- */
+
+  function fxSplash(x, y, z, n, force) {
+    fxParticles(x, y, z, 0x4fdcff, n, force, 2.0, 0.6, 0.055);
+    fxParticles(x, y, z, 0xeafcff, Math.ceil(n / 2), force * 0.8, 2.6, 0.55, 0.04);
+  }
+
+  /* Vague : une crête enroulée qui grossit, déferle et s'écrase sur la cible. */
+  function fxTide(x0, z0, x1, z1, onHit) {
+    var prof = [[-0.42, 0, 0], [-0.26, 0.2, 0.15], [-0.1, 0.45, 0.4], [0.06, 0.62, 0.62], [0.22, 0.64, 0.9], [0.32, 0.54, 1], [0.32, 0.43, 0.8], [0.22, 0.46, 0.6], [0.12, 0.38, 0.35], [0.05, 0.2, 0.1], [0.04, 0, 0]];
+    var N = 9, P = prof.length, pos = [], col = [], idx = [], deep = lin(0x0f4fb8), mid = lin(0x23c4ec), foam = lin(0xb9efff), c = new THREE.Color();
+    for (var i = 0; i < N; i++) {
+      var s = i / (N - 1) * 2 - 1, h = 1 - 0.55 * s * s;
+      prof.forEach(function (p) {
+        pos.push(s * 0.58, p[1] * h, p[0] * h - 0.16 * s * s);
+        if (p[2] < 0.6) c.copy(deep).lerp(mid, p[2] / 0.6); else c.copy(mid).lerp(foam, (p[2] - 0.6) / 0.4);
+        col.push(c.r, c.g, c.b);
+      });
+    }
+    for (i = 0; i < N - 1; i++) for (var j = 0; j < P - 1; j++) { var a = i * P + j, b = a + P; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx);
+    geo = geo.toNonIndexed(); geo.computeVertexNormals();
+    var mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0, emissive: lin(0x0a5fa0), emissiveIntensity: 0.25, transparent: true, opacity: 0.94, side: THREE.DoubleSide, flatShading: true });
+    var w = new THREE.Mesh(geo, mat), grp = new THREE.Group(), hit = false, last = 0;
+    grp.add(w); w.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+    addEffect(grp, 0.55, 0, function (e, u) {
+      var t = u * 0.55, k = clamp01(t / 0.13), o = clamp01((t - 0.13) / 0.36), g = k + o * 0.3;
+      w.position.set(x0 + (x1 - x0) * g, 0.1, z0 + (z1 - z0) * g);
+      w.scale.set(0.75 + 0.35 * k + 0.25 * o, (0.45 + 1.0 * easeOutCubic(k)) * (1 - 0.9 * easeInOutSine(o)), 0.8 + 0.35 * k + 0.4 * o);
+      mat.opacity = 0.94 * (1 - easeInCubic(o));
+      if (t - last > 0.05 && k < 1) { last = t; fxSplash(w.position.x, 0.7, w.position.z, 3, 0.5); }
+      if (k >= 1 && !hit) { hit = true; onHit(); fxSplash(x1, 0.7, z1, 16, 1.2); fxRingPulse(x1, 0.14, z1, 0x7fe9ff, 1.5, 0.45, 0.045); }
+    });
+  }
+
+  /* Deux filets d'eau montent en spirale autour du héros. */
+  function fxVortex(m, dur) {
+    var grp = new THREE.Group(), P = m.g.position, l = [];
+    [0, Math.PI].forEach(function (a0, i) {
+      var pts = [];
+      for (var k = 0; k <= 36; k++) { var u = k / 36, a = a0 + u * 9, r = 0.62 - 0.22 * u; pts.push(new THREE.Vector3(Math.cos(a) * r, u * 1.7, Math.sin(a) * r)); }
+      var g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 70, 0.035, 5), me = new THREE.Mesh(g, fxMat(i ? 0x9a5cff : 0x2fd2f5, 0.85, false));
+      grp.add(me); l.push({ me: me, n: g.index.count });
+    });
+    grp.position.set(P.x, 0.1, P.z);
+    addEffect(grp, dur, 0, function (e, u) {
+      grp.rotation.y = -u * 9;
+      l.forEach(function (q) { var a = clamp01((u - 0.45) / 0.55), b = clamp01(u / 0.6), s = Math.floor(q.n * a / 3) * 3; q.me.geometry.setDrawRange(s, Math.max(0, Math.floor(q.n * b / 3) * 3 - s)); });
+    });
+  }
+
+  /* Cristaux fixés aux os : [os, x, y, z, direction, taille]. */
+  var SHELL = [
+    ["upperArm", 0.02, 0.035, 0.0, [0.1, 1, 0], 0.17], ["upperArm", 0.07, 0.03, 0.03, [0.5, 1, 0.6], 0.12], ["upperArm", 0.07, 0.03, -0.03, [0.5, 1, -0.6], 0.12], ["upperArm", -0.015, 0.035, 0.04, [-0.3, 1, 0.7], 0.10],
+    ["foreArm", 0.03, 0.022, 0, [-0.5, 1, 0], 0.11], ["foreArm", 0.04, 0.006, -0.022, [-0.4, 0.3, -1], 0.10], ["foreArm", 0.075, 0.022, -0.012, [-0.4, 1, -0.4], 0.09], ["foreArm", 0.075, 0.01, 0.022, [-0.4, 0.4, 1], 0.08],
+    ["shin", 0.0, 0.0, 0.018, [0, 0.8, 1], 0.10], ["shin", 0.012, -0.02, 0.0, [1, 0.8, 0.2], 0.085], ["shin", 0.0, -0.05, 0.012, [0.1, 0.8, 1], 0.08],
+    ["chest", 0.05, 0.05, 0.075, [0.4, 0.7, 1], 0.10], ["chest", 0.045, -0.01, 0.09, [0.5, 0.2, 1], 0.09], ["chest", 0.085, 0.09, 0.03, [0.6, 1, 0.3], 0.11]
+  ];
+  function buildShell(m) {
+    var mat = new THREE.MeshStandardMaterial({ color: lin(0x5fd4ff), emissive: lin(0x3a5cff), emissiveIntensity: 0.4, roughness: 0.12, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.93 });
+    var by = {}, up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), M = new THREE.Matrix4(), d = new THREE.Vector3(), parts = [];
+    ["L", "R"].forEach(function (S) {
+      SHELL.forEach(function (c) {
+        var s = S === "L" ? 1 : -1, n = c[0] === "chest" ? "chest" : c[0] + S, g = new THREE.CylinderGeometry(0.0, 0.34, 0.62, 5, 1).toNonIndexed(), b = new THREE.CylinderGeometry(0.34, 0.26, 0.38, 5, 1).toNonIndexed();
+        g.translate(0, 0.5, 0);
+        q.setFromUnitVectors(up, d.set(c[4][0] * s, c[4][1], c[4][2]).normalize());
+        M.compose(new THREE.Vector3(c[1] * s, c[2], c[3]), q, new THREE.Vector3(c[5], c[5], c[5]));
+        [g, b].forEach(function (x) { x.applyMatrix4(M); (by[n] = by[n] || []).push.apply(by[n], Array.from(x.attributes.position.array)); x.dispose(); });
+      });
+    });
+    Object.keys(by).forEach(function (n) {
+      var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(by[n], 3)); g.computeVertexNormals();
+      var me = new THREE.Mesh(g, mat); me.castShadow = true; me.raycast = function () {}; me.scale.setScalar(0.001);
+      m.actor.bones[n].add(me); parts.push({ me: me, d: /shin/.test(n) ? 0 : n === "chest" ? 0.3 : /fore/.test(n) ? 0.45 : 0.6 });
+    });
+    return { parts: parts, mat: mat, k: 0 };
+  }
+  function dropShell(m) {
+    m.armor.parts.forEach(function (p) { p.me.parent.remove(p.me); p.me.geometry.dispose(); });
+    m.armor.mat.dispose(); m.armor = null;
+  }
+
+  /* La carapace suit l'état réel (buffs.abyss) : elle pousse, reste, puis éclate. */
+  function syncArmor(m, t, dt, now) {
+    if (!m.armor && !(t && t.buffs && t.buffs.abyss && m.actor && m.actor.def.shell)) return;
+    var on = !!(t && !m.dying && t.buffs && t.buffs.abyss), cd = t ? t.cd || 0 : 0;
+    var soon = (m.act && m.act.kind === "special" && !m.act.lit) || m.queue.some(function (q) { return q.kind === "special"; });
+    if (on && !m.armor && !soon) { m.armor = buildShell(m); m.armorCd = cd; }
+    if (!m.armor) return;
+    var A = m.armor;
+    if (!on && !waiting(m)) {
+      /* recharge effacée d'un coup : l'action a été annulée, rien n'a été encaissé */
+      var undone = t && m.armorCd - cd > 1, P = new THREE.Vector3();
+      if (!undone) {
+        var mat = A.mat.clone();
+        A.parts.forEach(function (p, i) { p.me.getWorldPosition(P); fxShatter(P.x, P.y, P.z, i % 2 ? 4 : 5, 1.1, i ? mat.clone() : mat); });
+        fxRingPulse(m.g.position.x, 0.9, m.g.position.z, 0x8fe8ff, 1.3, 0.35, 0.04);
+        shake(0.08);
+        if (t && !m.dying && !m.act && !m.queue.length) m.queue.push({ kind: "hit", clip: "block" });
+      }
+      dropShell(m);
+      return;
+    }
+    if (on) m.armorCd = cd;
+    A.k = Math.min(1, A.k + dt / 0.6);
+    A.parts.forEach(function (p) { p.me.scale.setScalar(Math.max(0.001, easeOutBack(clamp01((A.k - p.d * 0.6) / 0.4)))); });
+    A.mat.emissiveIntensity = 0.4 + 0.18 * Math.sin(now * 0.003);
   }
 
   /* ---- fils et main d'ombre (CAZOU) ---- */
@@ -3598,7 +3715,7 @@
       var F = o.follow.g.position, side = Math.atan2(F.x - P.x, F.z - P.z) + Math.PI / 2, now = Math.atan2(camera.position.x - P.x, camera.position.z - P.z);
       best = { an: Math.cos(side - now) < 0 ? side + Math.PI : side, y: 0 };
     }
-    cine = { m: m, t: 0, dur: dur, at: o.at, pan: o.pan || 0, tx: a.x, tz: a.z, w: 0, follow: o.follow || null, an: best.an, y: best.y, side: Math.sign(Math.sin(best.an - m.yaw)) || 1 };
+    cine = { m: m, t: 0, dur: dur, at: o.at, pan: o.pan || 0, tx: a.x, tz: a.z, w: 0, tall: o.tall || 0, follow: o.follow || null, an: best.an, y: best.y, side: Math.sign(Math.sin(best.an - m.yaw)) || 1 };
     var box = el("b3d-cine"), nm = el("b3d-cine-name"), host = el("board3d");
     if (nm) nm.textContent = o.title;
     if (box) { box.style.setProperty("--cine", o.color); box.classList.add("on"); }
@@ -3631,9 +3748,11 @@
       /* certaines capacités montrent ensuite la cible */
       var pan = cine.pan ? easeInOutSine(clamp01((t - cine.pan) / 0.3)) : 0;
       var P = { x: H.x + (cine.tx - H.x) * pan, z: H.z + (cine.tz - H.z) * pan };
-      var R = 2.75 - 0.35 * clamp01(t / 1.4) + 0.35 * roar + 0.5 * pan, an = cine.an + cine.side * (0.12 - t * 0.09);
+      var R = 2.75 - 0.35 * clamp01(t / 1.4) + 0.35 * roar + 0.5 * pan + cine.tall, an = cine.an + cine.side * (0.12 - t * 0.09);
       var pos = new THREE.Vector3(P.x + Math.sin(an) * R, 1.05 - 0.5 * roar * (1 - pan) + cine.y + 0.75 * pan, P.z + Math.cos(an) * R);
-      var ly = 0.9 + 0.08 * roar;
+      var ly = 0.9 + 0.08 * roar + cine.tall * 0.35;
+      /* grand gabarit : caméra plus loin, donc au-dessus des murs */
+      if (cine.tall) pos.y = 2.35 - 0.3 * roar;
       if (cine.follow) {
         var V = cine.follow.g.position, k = 0.5 + 0.3 * pan;
         P = { x: H.x + (V.x - H.x) * k, z: H.z + (V.z - H.z) * k };
@@ -3684,6 +3803,7 @@
       syncMirrors(m, tokenById(id), dt, now);
       syncGarden(m, tokenById(id), dt, now);
       syncLeash(m, id);
+      syncArmor(m, tokenById(id), dt, now);
       if (m.actor) { animateHero(m, id, dt, now); return; }
 
       var moved = 0;

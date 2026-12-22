@@ -151,5 +151,33 @@ export const HEROES = {
     },
     scale: { head: 1.12, hand: 1.35, foot: 1.05 },
     tris: 25000, tex: 1024
+  },
+  abyss: {
+    joints: {
+      hips: [0, .43, .01], spine: [0, .51, .015], chest: [0, .60, .01], neck: [0, .745, .02], head: [0, .775, .025],
+      shoulder: [.055, .69, 0], upperArm: [.135, .69, 0], foreArm: [.28, .685, 0], hand: [.415, .668, .01],
+      thigh: [.082, .385, .01], shin: [.10, .215, .012], foot: [.115, .075, -.02], toe: [.125, .03, .07]
+    },
+    blend: {
+      spine: [.50, .04], chest: [.585, .04], neck: [.748, .014], head: [.772, .012],
+      shoulder: [.115, .03], upperArm: [.15, .03], foreArm: [.28, .035], hand: [.415, .018],
+      leg: [.40, .045], shin: [.215, .035], foot: [.085, .03], toe: [.075, .03]
+    },
+    armY: [.59, .775],
+    chin: { z: [.05, .09], drop: .02 },
+    peg: 'L',                                   // jambe de bois : pas de cheville
+    /* Tresses : hors de l'ellipse du manteau, dans le dos ; racines sur la tete */
+    locks: { rx: .15, rz: .105, z: .01, r: [1.12, .06], low: .405, top: [.745, .035], arm: [.58, .765, -.078], side: [.075, .04] },
+    extra: { lockB: ['chest', [0, .74, -.09]], lockL: ['chest', [.12, .74, -.07]], lockR: ['chest', [-.12, .74, -.07]], antL: ['head', [.045, .925, .045]], antR: ['head', [-.045, .925, .045]] },
+    antenna: { y: [.945, .02], x: [.033, .008] },
+    skirt: {
+      top: [.455, .035], axis: .01, bare: .20,
+      legs: [[.20, .10, .02, .125], [.30, .088, .012, .115], [.335, .085, .01, .11], [.352, .085, .01, .086], [.40, .06, .01, .075], [.50, .045, .01, .06]],
+      panels: [['skirtB', -180], ['skirtR', -95], ['skirtFR', -42], ['skirtF', -20], ['skirtF', 20], ['skirtFL', 42], ['skirtL', 95], ['skirtB', 180]],
+      joints: { skirtB: [0, .48, -.09], skirtL: [.145, .48, .01], skirtR: [-.145, .48, .01], skirtFL: [.12, .48, .10], skirtFR: [-.12, .48, .10], skirtF: [0, .48, .13] },
+      low: [0, .01]
+    },
+    scale: { head: 1.10, hand: 1.30, foot: 1.05 },
+    tris: 25000, tex: 1024
   }
 };

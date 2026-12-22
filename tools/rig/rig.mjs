@@ -22,6 +22,7 @@ for (const S of ['L', 'R']) for (const [n, p] of LIMB) {
   bones.push({ n: n + S, p: par, at: [S === 'L' ? a[0] : -a[0], a[1], a[2]], s: H.scale[n + S] || H.scale[n] || 1 });
 }
 if (H.skirt) for (const [n, at] of Object.entries(H.skirt.joints)) bones.push({ n, p: n.startsWith('train') ? n.replace('train', 'skirt') : 'hips', at, s: 1 });
+for (const [n, [p, at]] of Object.entries(H.extra || {})) bones.push({ n, p, at, s: 1 });
 const ix = Object.fromEntries(bones.map((b, i) => [b.n, i]));
 
 const ss = (c, w, v) => { const t = Math.min(1, Math.max(0, (v - c + w) / (2 * w))); return t * t * (3 - 2 * t); };
@@ -41,6 +42,13 @@ const addSkirt = (add, x, y, z, v) => {
 };
 
 /* ---- poids : produits de transitions douces le long de chaque chaine ---- */
+/* Tresses libres : part de cheveux dans le dos, entre la tete et la pointe. */
+const lockMask = (x, y, z) => {
+  const K = H.locks, ax = Math.abs(x);
+  if (!K || y < K.low || (y > K.arm[0] && y < K.arm[1] && ax > .13 && z > K.arm[2])) return 0;
+  const g = 1 + Math.max(0, .5 - y) * 1.2;
+  return ss(...K.r, Math.hypot(x / K.rx, (z - K.z) / K.rz) / g) * ss(.01, .02, -z);
+};
 /* Bras le long du corps : on les redresse a l'horizontale, comme les autres
    modeles. Le calcul inverse exactement la deformation du squelette, donc bras
    baisses le personnage retrouve sa forme d'origine. */
@@ -77,15 +85,20 @@ for (let i = 0; i < n; i++) {
   /* au-dela des mains de la tete, tout ce qui est lateral est un bras */
   const inArm = (y > H.armY[0] || (H.lowHand && ax > .13 && y > H.lowHand)) && (y < H.armY[1] || ax > .2);
   const hair = H.hair ? Math.max(ss(H.hair.y, .006, y) * (1 - ss(H.hair.z, .008, z)), ss(H.hair.top, .004, y) * ss(.07, .01, ax)) : 0;
-  const arm = hang ? hang[i] : inArm && hair < .5 ? ss(...B.shoulder, ax) * Math.max(ss(H.armY[0] + .02, .02, y), ss(.14, .03, ax)) : 0;   // la main peut descendre sous l'aisselle
+  const lock = lockMask(x, y, z);
+  const arm = hang ? hang[i] : inArm && hair < .5 ? ss(...B.shoulder, ax) * Math.max(ss(H.armY[0] + .02, .02, y), ss(.14, .03, ax)) * (1 - lock) : 0;   // la main peut descendre sous l'aisselle
   const tail = H.tail && y > H.tail.y[0] && y < H.tail.y[1] ? 1 - ss(H.tail.z, .015, z) : 0;
-  const leg = (1 - arm) * (1 - tail) * (1 - ss(...B.leg, y)) * (H.skirt ? legMask(ax, y, z) : 1);
-  const cloth = H.skirt ? (1 - arm - leg) * (1 - ss(...H.skirt.top, y)) : 0, torso = 1 - arm - leg - cloth;
+  const leg = (1 - arm) * (1 - lock) * (1 - tail) * (1 - ss(...B.leg, y)) * (H.skirt ? legMask(ax, y, z) : 1);
+  const hairPart = (1 - arm - leg) * lock;
+  if (hairPart) { const K = H.locks, up = ss(...K.top, y), sd = ss(...K.side, ax); add('head', hairPart * up); add('lockB', hairPart * (1 - up) * (1 - sd)); add('lock' + S, hairPart * (1 - up) * sd); }
+  const cloth = H.skirt ? (1 - arm - leg - hairPart) * (1 - ss(...H.skirt.top, y)) : 0;
+  let torso = 1 - arm - leg - hairPart - cloth;
+  if (H.antenna) { const t = torso * ss(...H.antenna.y, y) * ss(...H.antenna.x, ax); add('ant' + S, t); torso -= t; }
   if (cloth) addSkirt(add, x, y, z, cloth);
   if (arm) chain([['shoulder' + S], ['upperArm' + S, (v) => ss(...B.upperArm, v)], ['foreArm' + S, (v) => ss(...B.foreArm, v)], ['hand' + S, (v) => ss(...B.hand, v)]], hang ? Math.abs(m.pos[i * 3]) : ax, arm);
   if (leg) for (const [T, part] of [['L', ss(0, .03, x)], ['R', 1 - ss(0, .03, x)]]) if (part > 0) {
     const down = (k) => (v) => 1 - ss(...B[k], v);
-    const ankle = leg * part * (1 - ss(...B.foot, y)), toe = ss(B.toe[0], B.toe[1], z);
+    const ankle = H.peg === T ? 0 : leg * part * (1 - ss(...B.foot, y)), toe = ss(B.toe[0], B.toe[1], z);
     chain([['thigh' + T], ['shin' + T, down('shin')]], y, leg * part - ankle);
     add('foot' + T, ankle * (1 - toe)); add('toe' + T, ankle * toe);
   }
