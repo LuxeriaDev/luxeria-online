@@ -5341,7 +5341,7 @@ button:hover, .btn-random-inline:hover {
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  background: #ffd21e;
+  background: #e5231b;
   border: 5px solid #141414;
   border-radius: 20px 13px 22px 15px / 14px 21px 13px 20px;
   color: #0d0d0d;
@@ -5356,7 +5356,7 @@ button:hover, .btn-random-inline:hover {
 }
 .home-play-main:hover {
   transform: rotate(0deg) scale(1.035);
-  background: #ffdb4a;
+  background: #ff3b30;
   box-shadow: 8px 9px 0 rgba(0, 0, 0, 0.3);
 }
 .home-play-main:active { transform: rotate(0deg) scale(0.98); box-shadow: 3px 4px 0 rgba(0, 0, 0, 0.3); }
@@ -5700,6 +5700,138 @@ button:hover, .btn-random-inline:hover {
   transform: translateY(-50%) rotate(-2deg);
 }
 .home-layout.gaucher #menu-next:hover { transform: translateY(-50%) rotate(0deg) scale(1.08); }
+
+/* ==========================================================
+   MENU 1 — fond bleu + disposition de la maquette (base 1920 x 1080)
+   ".on-main" est posé par setHomeMenu() quand le menu 1 est affiché.
+   ========================================================== */
+.home-layout::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: url("menu-bg.png") center center / cover no-repeat;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.home-layout.on-main::before { opacity: 1; }
+
+.home-main-title,
+.home-profile {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  background: rgba(8, 12, 18, 0.82);
+  border: 4px solid #fff;
+  border-radius: 14px 20px 12px 18px / 18px 12px 20px 14px;
+  box-shadow: 4px 4px 0 rgba(255, 255, 255, 0.32), 0 10px 26px rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-family: "Permanent Marker", "Comic Sans MS", cursive;
+  white-space: nowrap;
+}
+.home-main-title {
+  left: 2.9%;
+  top: 4.8%;
+  width: 19%;
+  height: 6.6%;
+  justify-content: center;
+  font-size: min(1.75vw, 3.4vh);
+}
+.home-profile {
+  right: max(8.8%, calc(3% + 66px));
+  top: 4.4%;
+  width: 21.4%;
+  height: 10.8%;
+  gap: 6%;
+  padding: 0 1.2%;
+  font-size: min(2vw, 4vh);
+}
+.home-profile-avatar {
+  flex: 0 0 auto;
+  height: 66%;
+  aspect-ratio: 1;
+  border-radius: 10px 7px 12px 8px;
+  background: rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.home-profile-avatar::before {
+  content: "";
+  width: 62%;
+  height: 70%;
+  background: #ffd21e;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.home-profile-name { font-family: "Permanent Marker", "Comic Sans MS", cursive; overflow: hidden; text-overflow: ellipsis; }
+
+.home-layout.on-main .home-menu-indicator { top: 5.4%; }
+.home-layout.on-main .home-mode-wrap { top: 6.4%; }
+.home-layout.on-main .menu-arrow { top: 47.3%; width: 2.6vw; height: 5.6vw; }
+
+.home-layout .home-stats-panel {
+  left: 3.3%;
+  top: 25%;
+  width: 19.9%;
+  height: 50%;
+  display: flex;
+  flex-direction: column;
+  padding: 1.2vh 1.3vw;
+}
+.home-layout .home-stats-panel.hidden { display: none; }
+.home-stats-panel .home-panel-title { font-size: min(1.05vw, 2vh); }
+.home-stats-panel .stat-row {
+  flex: 1 1 0;
+  padding: 0;
+  font-size: min(1.02vw, 2vh);
+}
+
+.home-layout .home-play-main-wrap { left: 3.3%; top: 77%; width: 15.2%; height: 10.5%; }
+.home-layout .home-play-main { font-size: min(3.2vw, 6.4vh); }
+.home-layout .home-mode-select {
+  left: 19.3%;
+  top: 77%;
+  width: 5.6%;
+  height: 10.5%;
+  aspect-ratio: auto;
+  gap: 2px;
+  padding: 2px;
+  transform: rotate(-2deg);
+}
+.home-layout .home-mode-select:hover { transform: rotate(0deg) scale(1.06); }
+.home-layout .home-mode-select:active { transform: rotate(0deg) scale(0.97); }
+.home-layout .mode-select-icon { font-size: min(2.2vw, 4.4vh); }
+.home-layout .mode-select-label { font-size: min(0.82vw, 1.7vh); letter-spacing: 0; white-space: nowrap; }
+
+/* Gaucher : la même disposition, en miroir */
+.home-layout.gaucher .home-main-title { left: auto; right: 2.9%; }
+.home-layout.gaucher .home-profile { right: auto; left: max(8.8%, calc(3% + 66px)); }
+.home-layout.gaucher .home-stats-panel { left: auto; right: 3.3%; }
+.home-layout.gaucher .home-play-main-wrap { left: auto; right: 3.3%; }
+.home-layout.gaucher .home-mode-select { left: auto; right: 19.3%; }
+
+/* Écrans étroits ou verticaux : mêmes emplacements, éléments élargis */
+@media (max-aspect-ratio: 5/4) {
+  .home-main-title { width: 32%; font-size: 3vw; }
+  .home-profile { width: 26%; height: 7.5%; font-size: 3.4vw; }
+  .home-layout.on-main .home-menu-indicator { left: 45%; gap: 6px; }
+  .home-layout.on-main.gaucher .home-menu-indicator { left: 55%; }
+  .home-layout.on-main .menu-dot { width: clamp(14px, 2.7vw, 22px); height: clamp(14px, 2.7vw, 22px); }
+  .home-layout.on-main .menu-arrow { width: 5vw; height: 10vw; }
+  .home-layout .home-stats-panel { left: 6.5%; width: 40%; }
+  .home-stats-panel .home-panel-title,
+  .home-stats-panel .stat-row { font-size: 2.1vw; }
+  .home-layout .home-play-main-wrap { left: 6.5%; width: 28%; }
+  .home-layout .home-play-main { font-size: 6vw; }
+  .home-layout .home-mode-select { left: 36.5%; width: 12%; }
+  .home-layout .mode-select-icon { font-size: 4.4vw; }
+  .home-layout .mode-select-label { font-size: 1.8vw; }
+  .home-layout.gaucher .home-stats-panel,
+  .home-layout.gaucher .home-play-main-wrap { left: auto; right: 6.5%; }
+  .home-layout.gaucher .home-mode-select { left: auto; right: 36.5%; }
+}
 
 /* ---------- Mode 4 joueurs (A/B/C/D) ---------- */
 :root {

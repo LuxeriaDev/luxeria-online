@@ -9810,6 +9810,8 @@ function setHomeMenu(idx) {
   const stats = document.getElementById("home-stats");
   const detailSpace = document.getElementById("home-detail-space");
   if (center) center.classList.toggle("hidden", next !== 1);
+  const layout = document.getElementById("home-layout");
+  if (layout) layout.classList.toggle("on-main", next === 1);
   if (left) left.classList.toggle("active", next === 0);
   if (right) right.classList.toggle("active", next === 2);
   if (stats) stats.classList.toggle("hidden", next !== 1);
