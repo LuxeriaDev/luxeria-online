@@ -16,6 +16,7 @@
    ft : inclinaison du pied par rapport au sol (0 = à plat).
    pos : décalage du bassin. air : hauteur de saut. root : avancée (0 à 1).
    Les pieds sont recalés au sol automatiquement à chaque image.
+   cloth : pans de tissu simulés (ressorts), voir `swing` plus bas.
    ========================================================================= */
 (function () {
   "use strict";
@@ -132,6 +133,50 @@
     return m;
   }
 
+  /* ---- tissu : chaque pan est un pendule à ressort, poussé par les jambes ----
+     { b: os, tip: [x,y,z] vers l'ourlet, legs: "LR", push: fn(cuisse, genou) -> degrés d'ouverture,
+       k: raideur, c: amorti, max: écart maximal en degrés }. L'inertie du
+     déplacement et des vrilles fait voler la robe sans animation dédiée. */
+  function makeCloth(THREE, actor) {
+    var V = THREE.Vector3;
+    return (actor.def.cloth || []).map(function (c) {
+      var tip = new V().fromArray(c.tip), out = new V(tip.x, 0, tip.z).normalize();
+      if (c.out) out.fromArray(c.out).normalize();
+      return { c: c, b: actor.bones[c.b], len: tip.length(), dir: tip.clone().normalize(), ax: new V(0, -1, 0).cross(out).normalize(),
+        p: new V(), v: new V(), on: false, t: new V(), w: new V(), q: new THREE.Quaternion(), q2: new THREE.Quaternion() };
+    });
+  }
+
+  function swing(actor, dt) {
+    var B = actor.bones, R2D = 114.592;
+    B.hips.updateWorldMatrix(true, false);
+    var floor = actor.root.matrixWorld.elements[13] + 0.03;
+    actor.cloth.forEach(function (s) {
+      var par = s.b.parent, open = 0;
+      par.updateWorldMatrix(false, false);
+      (s.c.legs || "").split("").forEach(function (S) {
+        var th = B["thigh" + S].quaternion, sk = B["shin" + S].quaternion;
+        open = Math.max(open, s.c.push(Math.asin(Math.max(-1, Math.min(1, th.x))) * R2D, Math.asin(Math.max(-1, Math.min(1, sk.x))) * R2D));
+      });
+      s.q.setFromAxisAngle(s.ax, open * D2R);
+      s.t.copy(s.dir).applyQuaternion(s.q).multiplyScalar(s.len).add(s.b.position).applyMatrix4(par.matrixWorld);
+      if (!s.on || s.p.distanceTo(s.t) > 0.9) { s.p.copy(s.t); s.v.set(0, 0, 0); s.on = true; }
+      for (var left = Math.min(dt, 0.1); left > 1e-5; left -= 0.017) {
+        var h = Math.min(left, 0.017);
+        s.w.copy(s.t).sub(s.p).multiplyScalar((s.c.k || 150) * h);
+        s.v.add(s.w).multiplyScalar(Math.exp(-(s.c.c || 11) * h));
+        s.p.addScaledVector(s.v, h);
+      }
+      if (s.p.y < floor) s.p.y = floor;
+      s.w.copy(s.p); par.worldToLocal(s.w); s.w.sub(s.b.position).normalize();
+      s.t.copy(s.dir).applyQuaternion(s.q);
+      s.q2.setFromUnitVectors(s.t, s.w);                       // écart dû à l'inertie, borné
+      var a = 2 * Math.acos(Math.min(1, Math.abs(s.q2.w))), m = (s.c.max || 35) * D2R;
+      if (a > m) s.q2.slerp(s.q2.clone().identity(), 1 - m / a);
+      s.b.quaternion.copy(s.q2).multiply(s.q);
+    });
+  }
+
   /* ---- acteur : une copie animable d'un héros ---- */
   function Actor(THREE, source, id) {
     var def = DEFS[id], self = this, bones = {}, mat = null;
@@ -160,6 +205,7 @@
     var N = this.order.length;
     this.from = new Float32Array(N * 4); this.now = new Float32Array(N * 4);
     this.hFrom = [0, 0, 0]; this.hNow = [0, 0, 0];
+    this.cloth = makeCloth(THREE, this);
     this.update(0);
   }
 
@@ -206,6 +252,7 @@
     }
     this.bones.hips.position.set(this.rest.x + this.hNow[0], this.rest.y + this.hNow[1], this.rest.z + this.hNow[2]);
     this.rootF = c.root[f] * (1 - u) + c.root[f + 1] * u;
+    if (this.cloth.length) swing(this, dt);
     this.u.uTime.value += dt;
   };
 

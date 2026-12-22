@@ -21,7 +21,22 @@ for (const S of ['L', 'R']) for (const [n, p] of LIMB) {
   const a = H.joints[n], par = LIMB.some((l) => l[0] === p) ? p + S : p;
   bones.push({ n: n + S, p: par, at: [S === 'L' ? a[0] : -a[0], a[1], a[2]], s: H.scale[n] || 1 });
 }
+if (H.skirt) for (const [n, at] of Object.entries(H.skirt.joints)) bones.push({ n, p: n.startsWith('train') ? n.replace('train', 'skirt') : 'hips', at, s: 1 });
 const ix = Object.fromEntries(bones.map((b, i) => [b.n, i]));
+
+/* Robe : appartenance a une jambe, puis repartition entre les pans voisins. */
+const legMask = (ax, y, z) => {
+  if (y < .165) return ax < .17 && z > -.04 ? 1 : 0;
+  const L = H.skirt.legs; let k = 0; while (k < L.length - 2 && y > L[k + 1][0]) k++;
+  const u = Math.min(1, Math.max(0, (y - L[k][0]) / (L[k + 1][0] - L[k][0]))), at = (q) => L[k][q] + (L[k + 1][q] - L[k][q]) * u;
+  return 1 - ss(H.skirt.r, .006, Math.hypot(ax - at(1), z - at(2)));
+};
+const addSkirt = (add, x, y, z, v) => {
+  const K = H.skirt, a = Math.atan2(x, z - K.axis) * 180 / Math.PI, low = 1 - ss(...K.low, y);
+  let i = 0; while (i < K.panels.length - 2 && a > K.panels[i + 1][1]) i++;
+  const [A, a0] = K.panels[i], [C, a1] = K.panels[i + 1], u = ss(.5, .5, (a - a0) / (a1 - a0));
+  for (const [p, s] of [[A, 1 - u], [C, u]]) { const t = K.joints[p.replace('skirt', 'train')] ? low : 0; add(p, v * s * (1 - t)); add(p.replace('skirt', 'train'), v * s * t); }
+};
 
 /* ---- poids : produits de transitions douces le long de chaque chaine ---- */
 const ss = (c, w, v) => { const t = Math.min(1, Math.max(0, (v - c + w) / (2 * w))); return t * t * (3 - 2 * t); };
@@ -32,9 +47,12 @@ for (let i = 0; i < n; i++) {
   const chain = (k, v, total) => { let r = total; for (let q = 0; q < k.length; q++) { const nx = q + 1 < k.length ? k[q + 1][1](v) : 0; add(k[q][0], r * (1 - nx)); r *= nx; } };
   /* au-dela des mains de la tete, tout ce qui est lateral est un bras */
   const inArm = y > H.armY[0] && (y < H.armY[1] || ax > .2);
-  const arm = inArm ? ss(...B.shoulder, ax) * ss(H.armY[0] + .02, .02, y) : 0;
+  const hair = H.hair ? Math.max(ss(H.hair.y, .006, y) * (1 - ss(H.hair.z, .008, z)), ss(H.hair.top, .004, y) * ss(.07, .01, ax)) : 0;
+  const arm = inArm && hair < .5 ? ss(...B.shoulder, ax) * ss(H.armY[0] + .02, .02, y) : 0;
   const tail = H.tail && y > H.tail.y[0] && y < H.tail.y[1] ? 1 - ss(H.tail.z, .015, z) : 0;
-  const leg = (1 - arm) * (1 - tail) * (1 - ss(...B.leg, y)), torso = 1 - arm - leg;
+  const leg = (1 - arm) * (1 - tail) * (1 - ss(...B.leg, y)) * (H.skirt ? legMask(ax, y, z) : 1);
+  const cloth = H.skirt ? (1 - arm - leg) * (1 - ss(...H.skirt.top, y)) : 0, torso = 1 - arm - leg - cloth;
+  if (cloth) addSkirt(add, x, y, z, cloth);
   if (arm) chain([['shoulder' + S], ['upperArm' + S, (v) => ss(...B.upperArm, v)], ['foreArm' + S, (v) => ss(...B.foreArm, v)], ['hand' + S, (v) => ss(...B.hand, v)]], ax, arm);
   if (leg) for (const [T, part] of [['L', ss(0, .03, x)], ['R', 1 - ss(0, .03, x)]]) if (part > 0) {
     const down = (k) => (v) => 1 - ss(...B[k], v);
@@ -42,7 +60,8 @@ for (let i = 0; i < n; i++) {
     chain([['thigh' + T], ['shin' + T, down('shin')]], y, leg * part - ankle);
     add('foot' + T, ankle * (1 - toe)); add('toe' + T, ankle * toe);
   }
-  if (torso) { const d = H.chin ? H.chin.drop * ss((H.chin.z[0] + H.chin.z[1]) / 2, (H.chin.z[1] - H.chin.z[0]) / 2, z) : 0;
+  if (torso && hair > .5) add('head', torso);
+  else if (torso) { const d = H.chin ? H.chin.drop * ss((H.chin.z[0] + H.chin.z[1]) / 2, (H.chin.z[1] - H.chin.z[0]) / 2, z) : 0;
     chain([['hips'], ['spine', (v) => ss(...B.spine, v)], ['chest', (v) => ss(...B.chest, v)], ['neck', (v) => ss(B.neck[0] - d, B.neck[1], v)], ['head', (v) => ss(B.head[0] - d, B.head[1], v)]], y, torso); }
   const top = Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((a, t) => a + t[1], 0);
   top.forEach(([b, v], k) => { J[i * 4 + k] = ix[b]; W[i * 4 + k] = v / sum; });

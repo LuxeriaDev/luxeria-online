@@ -314,4 +314,165 @@
       if (m.charging && now - (m.emberAt || 0) > 160 && !k.busy()) { m.emberAt = now; var h = k.handPos(m, "handR"); k.snow(h.x, h.y, h.z, 2, 0.25, 0.6); }
     }
   });
+
+  /* ------------------------------ VINI ---------------------------------
+     Diva aux étoiles, perchée sur ses talons : port de tête haut, main sur
+     la hanche, démarche de défilé. Frappe d'une pirouette du talon. Reflet :
+     des miroirs l'entourent, puis renvoient le coup en arc-en-ciel. */
+
+  var HIP = { ua: [24, 0, -46], fa: [0, -14, -84], ha: [0, 0, 20] };        // main sur la hanche
+  function catwalk(u) {
+    var a = u * PI2, c = cos(a), s = sin(a);
+    return {
+      hips: [0, -14 * c, 8 * s], pos: [0.02 * s, 0, 0], air: 0.008 * Math.abs(s),
+      spine: [-2, 7 * c, -6 * s], chest: [-4, 13 * c, -6 * s], neck: [0, -3 * c, 2 * s], head: [2, -4 * c, 3 * s],
+      thL: [-29 * c - 3 - 14 * max(0, -s), 0, -4], thR: [29 * c - 3 - 14 * max(0, s), 0, -4],
+      skL: [7 + 46 * max(0, -s), 0, 0], skR: [7 + 46 * max(0, s), 0, 0],
+      ftL: 28 * max(0, -c) * (0.5 + 0.5 * max(0, -s)) - 6 * max(0, c), ftR: 28 * max(0, c) * (0.5 + 0.5 * max(0, s)) - 6 * max(0, -c),
+      uaL: [22 * c, 0, -60], uaR: [-22 * c, 0, -60], fa: [0, -20, 0], ha: [0, 0, 26]
+    };
+  }
+  function flounce(u) {                                /* course légère, bras en ailes */
+    var a = u * PI2, c = cos(a), s = sin(a);
+    return {
+      hips: [10, -10 * c, 6 * s], pos: [0.012 * s, 0, 0], air: 0.07 * Math.abs(s), spine: [4, 6 * c, -4 * s], chest: [0, 10 * c, -4 * s],
+      neck: [-6, 0, 0], head: [-6, -4 * c, 5 * s],
+      thL: [-44 * c - 10 - 16 * max(0, -s), 0, 2], thR: [44 * c - 10 - 16 * max(0, s), 0, 2],
+      skL: [12 + 84 * max(0, -s), 0, 0], skR: [12 + 84 * max(0, s), 0, 0],
+      ftL: 34 * max(0, -c), ftR: 34 * max(0, c), uaL: [26 + 12 * c, 0, -36], uaR: [26 - 12 * c, 0, -36], fa: [0, -24, 0], ha: [0, 0, 36]
+    };
+  }
+  function lift(k, from) { return function (th) { return max(0, -th - from) * k; }; }
+
+  LuxAnim.define("vini", {
+    height: 1.46, reflect: true,
+    speed: { walk: 1.7, run: 3.0 }, runFrom: 4,
+    stride: { walk: 1.1, run: 1.54 },
+    look: { metal: 0, rough: 0.55, saturation: 1.08, rim: [1.0, 0.6, 0.85], heat: [1.0, 0.45, 0.85], glow: 0xff7ac8 },
+    solids: [
+      { b: "foot", p: [0, -0.09, -0.012] }, { b: "toe", p: [0, -0.03, 0.045] }, { b: "shin", p: [0, 0, 0], r: 0.035 },
+      { b: "hand", p: [0.03, 0, 0], r: 0.015 }, { b: "foreArm", p: [0, 0, 0], r: 0.025 },
+      { b: "head", p: [0, 0.10, -0.03], r: 0.13 }, { b: "chest", p: [0, 0, 0], r: 0.07 }, { b: "hips", p: [0, 0, 0], r: 0.09 }
+    ],
+    cloth: [
+      { b: "skirtFL", tip: [0.05, -0.17, 0.04], out: [0.25, 0, 1], legs: "L", push: lift(0.95, 14), k: 260, c: 15 },
+      { b: "skirtFR", tip: [-0.05, -0.17, 0.04], out: [-0.25, 0, 1], legs: "R", push: lift(0.95, 14), k: 260, c: 15 },
+      { b: "skirtL", tip: [0.09, -0.19, 0.015], legs: "L", push: lift(0.22, 20), k: 150, c: 10 },
+      { b: "skirtR", tip: [-0.09, -0.19, 0.015], legs: "R", push: lift(0.22, 20), k: 150, c: 10 },
+      { b: "skirtB", tip: [0, -0.19, -0.07], legs: "LR", push: function (th) { return max(0, th - 4) * 0.7; }, k: 150, c: 10 },
+      { b: "trainB", tip: [0, -0.18, -0.05], legs: "LR", push: function (th, sk) { return max(0, th + sk - 22) * 0.45; }, k: 90, c: 7, max: 45 },
+      { b: "trainL", tip: [0.07, -0.18, 0.03], k: 80, c: 5, max: 50 },
+      { b: "trainR", tip: [-0.07, -0.18, 0.03], k: 80, c: 5, max: 50 }
+    ],
+    stance: {
+      hips: [0, -10, 4], spine: [-2, 0, -4], chest: [-4, 4, -3], neck: [0, 4, 1], head: [2, 4, 2],
+      sh: [0, 0, -2], uaL: HIP.ua, faL: HIP.fa, haL: HIP.ha, uaR: [6, 0, -62], faR: [0, -22, 0], haR: [0, 0, 26],
+      thL: [-12, 0, 4], thR: [2, 0, 2], skL: [16, 0, 0], skR: [3, 0, 0], ft: 0
+    },
+    clips: {
+      /* hanche qui balance, tête haute, elle rejette ses boucles */
+      idle: { dur: 5, loop: true, fn: function (u) {
+        var s = sin(u * PI2), b = sin(u * PI2 * 2), f = Math.pow(max(0, sin(u * PI2 - 0.8)), 6);
+        return {
+          hips: [0, -10 + 3 * s, 4 + 3 * s], pos: [0.012 * s, 0, 0], spine: [-2, 0, -4 - 2 * s], chest: [-4 - 2 * b, 4, -3 - 2 * s],
+          neck: [0, 4 - 8 * f, 1], head: [2 - 10 * f, 4 - 22 * f, 2 + 12 * f], sh: [0, 0, -2 + 2 * b],
+          uaL: [24, 0, -46 + 1.5 * b], uaR: [6 - 4 * s, 0, -60 + 3 * b], faR: [0, -24 - 8 * max(0, s), 0], haR: [0, 0, 26 + 8 * b],
+          thL: [-12 - 2 * s, 0, 4], skL: [16 + 4 * s, 0, 0]
+        };
+      } },
+      walk: { dur: 1, loop: true, fn: catwalk },
+      run: { dur: 0.55, loop: true, fn: flounce },
+
+      /* Pirouette puis coup de talon, retour en révérence */
+      attack: { dur: 1.2, marks: { sweep: 0.36, contact: 0.5 }, keys: [
+        { t: 0 },
+        { t: 0.18, ease: "out", root: 0, hips: [4, 46, 0], spine: [4, 14, 0], chest: [2, 26, 0], neck: [-2, -34, 0], head: [-2, -36, 0], ua: [-30, -30, -20], fa: [0, -84, 0], ha: [0, 0, 0], th: [-34, 0, 4], sk: [54, 0, 0] },
+        { t: 0.36, ease: "in", root: 0.7, hips: [-4, -150, 0], spine: [-2, 0, 0], chest: [-2, -10, 0], neck: [0, 0, 0], head: [0, -20, 0], ua: [0, 0, 6], fa: [0, -20, 0], ha: [0, 0, 20], thL: [-4, 0, 2], skL: [8, 0, 0], ftL: 30, thR: [-58, 0, 26], skR: [88, 0, 0], ftR: 0 },
+        { t: 0.50, ease: "out", root: 1, hips: [-20, -326, 0], spine: [2, -6, 0], chest: [4, -10, 0], neck: [6, -10, 0], head: [10, -14, 0], uaL: [10, 0, 14], uaR: [40, 0, -12], fa: [0, -12, 0], ha: [0, 0, 26], thL: [16, 0, 0], skL: [6, 0, 0], ftL: 24, thR: [-82, 0, 12], skR: [4, 0, 0], ftR: -58 },
+        { t: 0.68, ease: "lin", root: 1, hips: [-20, -340, 0], spine: [2, -4, 0], chest: [4, -8, 0], neck: [6, -4, 0], head: [10, -8, 0], uaL: [10, 0, 16], uaR: [40, 0, -10], fa: [0, -12, 0], ha: [0, 0, 30], thL: [16, 0, 0], skL: [6, 0, 0], ftL: 22, thR: [-80, 0, 10], skR: [8, 0, 0], ftR: -54 },
+        { t: 0.90, root: 0.3, hips: [2, -366, 0], spine: [2, 0, 0], chest: [0, 0, 0], uaL: [10, 0, -10], faL: [0, -20, -20], uaR: [10, 0, -30], thR: [-26, 0, 3], skR: [34, 0, 0], thL: [-8, 0, 3], skL: [18, 0, 0] },
+        { t: 1.2, root: 0, hips: [0, -370, 4] }
+      ] },
+
+      /* Reflet : salut, vrille bras au ciel, pose de star — les miroirs naissent */
+      special: { dur: 3.0, marks: { gather: 0.25, rise: 1.0, shine: 1.42 }, keys: [
+        { t: 0 },
+        { t: 0.42, ease: "out", hips: [14, 0, 0], spine: [12, 0, 0], chest: [8, 0, 0], neck: [6, 0, 0], head: [16, 0, 0], ua: [0, 0, -24], fa: [0, -10, 0], ha: [0, 0, 34], thL: [-46, 0, 4], skL: [66, 0, 0], thR: [-6, 0, 2], skR: [58, 0, 0], ftR: 38 },
+        { t: 0.66, hips: [10, 0, 0], spine: [8, 0, 0], chest: [4, 0, 0], neck: [2, 0, 0], head: [8, 0, 0], ua: [-46, -46, -34], fa: [0, -92, 0], ha: [0, 0, 0], th: [-36, 0, 3], sk: [58, 0, 0] },
+        { t: 1.06, ease: "lin", hips: [-2, 420, 0], spine: [-4, 0, 0], chest: [-8, 0, 0], neck: [-4, 0, 0], head: [-14, 0, 0], ua: [-10, 0, 50], fa: [0, -14, 16], ha: [0, 0, 14], thL: [0, 0, 1], skL: [2, 0, 0], ftL: 30, thR: [-40, 0, 16], skR: [92, 0, 0], ftR: 40 },
+        { t: 1.42, ease: "out", hips: [0, 706, 7], spine: [-4, 0, -6], chest: [-8, 8, -6], neck: [0, 4, 2], head: [0, 2, 8], uaR: [-14, 0, 48], faR: [0, -8, 14], haR: [0, 0, 12], uaL: HIP.ua, faL: HIP.fa, haL: HIP.ha, thL: [-20, 0, 5], skL: [26, 0, 0], thR: [3, 0, 3], skR: [2, 0, 0], ft: 0 },
+        { t: 2.05, ease: "lin", hips: [0, 712, 8], spine: [-4, 0, -6], chest: [-9, 8, -7], neck: [0, 4, 2], head: [-2, 2, 10], uaR: [-14, 0, 51], faR: [0, -8, 14], haR: [0, 0, 12], uaL: HIP.ua, faL: HIP.fa, haL: HIP.ha, thL: [-22, 0, 5], skL: [28, 0, 0], thR: [3, 0, 3], skR: [2, 0, 0] },
+        { t: 2.45, hips: [0, 712, 5], chest: [-4, 6, -4], head: [2, 6, 10], uaR: [-52, -26, -40], faR: [0, -122, 0], haR: [0, 0, 20] },
+        { t: 3.0, hips: [0, 710, 4] }
+      ] },
+
+      /* Renvoi : elle encaisse, croise les bras, ouvre les paumes */
+      reflect: { dur: 1.05, marks: { flash: 0.2, fire: 0.34 }, keys: [
+        { t: 0 },
+        { t: 0.18, ease: "out", pos: [0, 0, -0.05], hips: [8, 0, 0], spine: [10, 0, 0], chest: [6, 0, 0], neck: [0, 0, 0], head: [8, 0, 0], ua: [-54, -44, -30], fa: [0, -78, 0], ha: [0, 0, 0], thL: [-36, 0, 4], thR: [-20, 0, 4], sk: [44, 0, 0] },
+        { t: 0.34, ease: "in", pos: [0, 0, 0.03], hips: [2, 0, 0], spine: [-2, 0, 0], chest: [-6, 0, 0], neck: [0, 0, 0], head: [-6, 0, 0], ua: [0, -74, 2], fa: [0, -6, 0], ha: [0, 0, 40], thL: [-36, 0, 4], skL: [34, 0, 0], thR: [18, 0, 3], skR: [12, 0, 0], ftR: 18 },
+        { t: 0.62, ease: "lin", pos: [0, 0, 0.03], hips: [2, 0, 0], spine: [-3, 0, 0], chest: [-8, 0, 0], neck: [0, 0, 0], head: [-8, 0, 0], ua: [0, -70, 4], fa: [0, -8, 0], ha: [0, 0, 44], thL: [-36, 0, 4], skL: [34, 0, 0], thR: [18, 0, 3], skR: [12, 0, 0], ftR: 18 },
+        { t: 1.05 }
+      ] },
+
+      hit: { dur: 0.65, keys: [
+        { t: 0 },
+        { t: 0.10, ease: "out", pos: [0, 0, -0.07], hips: [-10, 16, 0], spine: [-10, 6, 0], chest: [-14, 12, 0], neck: [10, 10, 0], head: [10, 34, 14], uaL: [-24, 0, -4], faL: [0, -50, 0], uaR: [-10, 0, 10], faR: [0, -60, 0], ha: [0, 0, 30], thL: [-28, 0, 4], skL: [24, 0, 0], thR: [-6, 0, 3], skR: [28, 0, 0], ft: 12 },
+        { t: 0.34, pos: [0, 0, -0.05], hips: [6, 6, 0], spine: [8, 0, 0], chest: [6, 0, 0], neck: [4, 0, 0], head: [8, 14, 6], uaL: [10, 0, -36], faL: [0, -30, 0], uaR: [-44, -40, -42], faR: [0, -104, 0], thL: [-34, 0, 4], thR: [-22, 0, 3], sk: [46, 0, 0] },
+        { t: 0.65 }
+      ] },
+
+      /* Évanouissement de tragédienne : main au front, genoux, puis au sol */
+      defeat: { dur: 2.3, looseFeet: true, keys: [
+        { t: 0 },
+        { t: 0.45, ease: "out", hips: [-6, 10, 4], spine: [-8, 0, 0], chest: [-12, 0, 0], neck: [-6, 0, 0], head: [-16, 0, 10], uaR: [-52, -34, 22], faR: [0, -128, 0], haR: [0, 0, 10], uaL: [10, 0, -10], faL: [0, -10, 0], haL: [0, 0, 24], thL: [-6, 0, 3], skL: [12, 0, 0], thR: [4, 0, 3], skR: [6, 0, 0] },
+        { t: 0.80, ease: "lin", hips: [-6, -10, -5], spine: [-8, 0, 0], chest: [-12, 0, 0], neck: [-6, 0, 0], head: [-18, 0, -10], uaR: [-52, -34, 22], faR: [0, -128, 0], haR: [0, 0, 10], uaL: [10, 0, -4], faL: [0, -10, 0], haL: [0, 0, 24], thL: [-10, 0, 3], skL: [20, 0, 0], thR: [-2, 0, 3], skR: [14, 0, 0] },
+        { t: 1.16, ease: "in", hips: [-4, 0, 0], spine: [4, 0, 4], chest: [2, 0, 4], neck: [0, 0, 0], head: [6, 0, 12], uaR: [-50, -34, 14], faR: [0, -124, 0], uaL: [14, 0, -40], faL: [0, -10, 0], thL: [-14, 0, 5], skL: [110, 0, 0], thR: [-10, 0, 5], skR: [108, 0, 0], ft: 30 },
+        { t: 1.36, hips: [0, 0, 6], spine: [8, 0, 6], chest: [6, 0, 6], neck: [4, 0, 4], head: [12, 0, 12], uaR: [-44, -34, 0], faR: [0, -118, 0], uaL: [14, 0, -44], faL: [0, -10, 0], thL: [-16, 0, 5], skL: [112, 0, 0], thR: [-12, 0, 5], skR: [110, 0, 0], ft: 30 },
+        { t: 1.82, ease: "in", hips: [0, 0, -82], spine: [6, 0, -4], chest: [6, 0, 0], neck: [4, 0, 6], head: [6, 0, 14], uaR: [-30, -10, 64], faR: [0, -50, 0], uaL: [-50, 0, -40], faL: [0, -40, 0], thL: [-44, 0, -2], skL: [66, 0, 0], thR: [-26, 0, 2], skR: [58, 0, 0], ft: 26 },
+        { t: 2.30, ease: "out", hips: [0, 0, -86], spine: [8, 0, 0], chest: [8, 0, 0], neck: [6, 0, 2], head: [10, 0, 4], uaR: [-20, 0, 80], faR: [0, -36, 0], uaL: [-62, 0, -44], faL: [0, -36, 0], thL: [-52, 0, -3], skL: [72, 0, 0], thR: [-28, 0, 2], skR: [60, 0, 0], ft: 30 }
+      ] },
+
+      /* Pirouette, baiser soufflé, pose */
+      victory: { dur: 3.4, loop: true, keys: [
+        { t: 0 },
+        { t: 0.3, ease: "out", hips: [4, -40, 0], ua: [-20, -20, -36], fa: [0, -60, 0], ha: [0, 0, 0], th: [-28, 0, 3], sk: [46, 0, 0] },
+        { t: 0.9, ease: "io", hips: [-2, 350, 0], spine: [-4, 0, 0], chest: [-6, 0, 0], head: [-6, 0, 0], ua: [0, 0, 60], fa: [0, -20, 14], ha: [0, 0, 14], thL: [0, 0, 1], skL: [2, 0, 0], ftL: 30, thR: [-36, 0, 14], skR: [84, 0, 0], ftR: 36 },
+        { t: 1.35, ease: "out", hips: [2, 356, 6], spine: [2, 0, -4], chest: [0, 0, -4], head: [4, 0, 6], uaR: [-46, -34, -30], faR: [0, -132, 0], haR: [0, 0, 10], uaL: HIP.ua, faL: HIP.fa, haL: HIP.ha },
+        { t: 1.75, ease: "io", hips: [8, 356, 6], spine: [6, 0, -4], chest: [2, 10, -4], head: [-4, 0, 8], uaR: [-8, -62, 0], faR: [0, -16, 0], haR: [0, 0, 44], uaL: HIP.ua, faL: HIP.fa, haL: HIP.ha, thL: [-16, 0, 4], skL: [18, 0, 0], thR: [8, 0, 3], skR: [40, 0, 0], ftR: 40 },
+        { t: 2.3, ease: "lin", hips: [6, 356, 6], spine: [4, 0, -4], chest: [0, 10, -4], head: [-4, 0, 10], uaR: [-8, -54, 8], faR: [0, -18, 0], haR: [0, 0, 44], uaL: HIP.ua, faL: HIP.fa, haL: HIP.ha, thL: [-16, 0, 4], skL: [18, 0, 0], thR: [8, 0, 3], skR: [40, 0, 0], ftR: 40 },
+        { t: 3.4, hips: [0, 350, 4] }
+      ] }
+    },
+
+    attack: function (k, m, a) {
+      var L = max(0, a.dist - 0.7), x = a.px + a.dx * L, z = a.pz + a.dz * L;
+      return { clip: "attack", lunge: L, marks: {
+        sweep: function () { k.ribbon(x, z, Math.atan2(a.dx, a.dz), 0.72, 0.42, 0.92); },
+        contact: function () { k.land(a); k.stars(a.x - a.dx * 0.2, 0.8, a.z - a.dz * 0.2, 12, 1.1); k.ring(a.x, 0.75, a.z, 0xffc2e6, 0.7, 0.28, 0.03); k.stop(0.06); k.shake(0.06); }
+      } };
+    },
+    special: function (k, m, a) {
+      return { clip: "special", fade: 0.14, cine: { title: "Reflet", color: "#ff8fd0", at: 1.3 }, marks: {
+        gather: function () { k.ring(a.px, 0.14, a.pz, 0xffb3e0, 1.3, 0.7, 0.03); k.stars(a.px, 0.25, a.pz, 8, 0.8, 0.9); },
+        rise: function () { k.stars(a.px, 0.9, a.pz, 10, 0.9, 0.9); },
+        shine: function () { a.lit = true; k.shake(0.05); k.ring(a.px, 0.14, a.pz, 0xc9a6ff, 1.9, 0.6, 0.04); k.stars(a.px, 1.3, a.pz, 18, 1.5, 1.0); }
+      } };
+    },
+    reflect: function (k, m, a) {
+      return { clip: "reflect", fade: 0.06, marks: {
+        flash: function () { k.ring(a.px + a.dx * 0.4, 0.95, a.pz + a.dz * 0.4, 0xffffff, 0.6, 0.2, 0.03); },
+        fire: function () {
+          a.lit = true;
+          var h = k.handPos(m, "handL").add(k.handPos(m, "handR")).multiplyScalar(0.5);
+          k.prism(h, a.x, 0.85, a.z, function () { k.land(a); k.mirrorBurst(a.x, 0.8, a.z, 8, 1); k.stop(0.06); k.shake(0.08); });
+        }
+      } };
+    },
+    aura: function (tok, m, a) {
+      if (a && a.kind === "special") return a.lit ? 0.7 : 0.25;
+      if (a && a.kind === "reflect") return 0.9;
+      return 0;
+    }
+  });
 })();

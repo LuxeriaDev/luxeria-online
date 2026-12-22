@@ -229,14 +229,14 @@
   var loadingModels = {};   // charId -> boolean
 
   /* Mapping champion -> fichier GLB */
-  var MODEL_VERSION = 4;   // a incrementer quand les GLB sont remplaces (cache navigateur)
+  var MODEL_VERSION = 5;   // a incrementer quand les GLB sont remplaces (cache navigateur)
   var MODEL_MAP = {
     braut: "braut-rig.glb",
     ad: "ad-light.glb",
     scrab: "scrab-rig.glb",
     xixz: "xixz-light.glb",
     cazou: "cazou-light.glb",
-    vini: "vini-light.glb",
+    vini: "vini-rig.glb",
     koga: "koga-light.glb",
     jay: "jay-light.glb",
     abyss: "abyss-light.glb",
@@ -2390,6 +2390,19 @@
         return true;
       }
       if (d.phase !== "release") { m.queue.push({ kind: "special", x: m.g.position.x, z: m.g.position.z }); return true; }
+      /* riposte : part une fois le coup encaissé ; l'attaquant attend le rayon */
+      if (m.actor.def.reflect && d.tx !== undefined) {
+        var back = aimed(m, { kind: "reflect" }, d);
+        m.riposte = true;
+        var go = function () {
+          if (m.act && m.act.kind === "hit") m.act = null;
+          m.queue = m.queue.filter(function (q) { return q.kind !== "hit"; });
+          back.wait.at = performance.now();
+          m.queue.unshift(back);
+        };
+        if (waiting(m)) m.wait.then.push(go); else go();
+        return true;
+      }
     }
     return false;   // soins et libérations : effets génériques
   }
@@ -2436,7 +2449,7 @@
     } else if (a.kind === "charge") {
       m.charging = true;
       m.act = null;
-    } else if (a.kind === "attack" || a.kind === "special") {
+    } else if (a.kind === "attack" || a.kind === "special" || a.kind === "reflect") {
       m.charging = false;
       a.px = px; a.pz = pz;
       var dist = Math.hypot(a.x - px, a.z - pz);
@@ -2681,6 +2694,10 @@
     claws: function () { fxClaws.apply(null, arguments); },
     slam: function () { fxGroundSlam.apply(null, arguments); },
     shard: function () { fxShard.apply(null, arguments); },
+    mirrorBurst: function () { fxMirrorBurst.apply(null, arguments); },
+    prism: function () { fxPrism.apply(null, arguments); },
+    ribbon: function () { fxRibbon.apply(null, arguments); },
+    stars: function () { fxStars.apply(null, arguments); },
     iceBurst: function () { fxShatter.apply(null, arguments); },
     spikes: function () { fxSpikes.apply(null, arguments); },
     frostZone: function () { fxFrostZone.apply(null, arguments); },
@@ -2814,6 +2831,132 @@
     }
   }
 
+  /* ---- miroirs et étoiles ---- */
+
+  var PRISM = [0xff5fa2, 0xffb347, 0xfff07a, 0x6ee7b7, 0x5cc8ff, 0xb98cff];
+
+  function starShape(r) {
+    var s = new THREE.Shape();
+    for (var i = 0; i < 10; i++) {
+      var a = i / 10 * 6.2832 + 1.5708, q = i % 2 ? r * 0.45 : r;
+      s[i ? "lineTo" : "moveTo"](Math.cos(a) * q, Math.sin(a) * q);
+    }
+    return new THREE.ShapeGeometry(s);
+  }
+
+  function fxStars(x, y, z, n, force, dur) {
+    var grp = new THREE.Group(), geo = starShape(1), l = [];
+    for (var i = 0; i < n; i++) {
+      var s = new THREE.Mesh(geo, fxMat(i % 3 === 0 ? 0xfff2b8 : PRISM[i % 6], 1, false)), an = Math.random() * 6.28, v = force * (0.4 + Math.random() * 0.8);
+      s.position.set(x, y, z); grp.add(s);
+      l.push({ s: s, vx: Math.cos(an) * v, vz: Math.sin(an) * v, vy: 0.5 + Math.random() * 1.5 * force, k: 0.035 + Math.random() * 0.055, w: Math.random() * 10 - 5, r: Math.random() * 6 });
+    }
+    addEffect(grp, dur || 0.7, 0, function (e, u, dt) {
+      l.forEach(function (p) {
+        p.vy -= 2.6 * dt; p.s.position.x += p.vx * dt; p.s.position.y += p.vy * dt; p.s.position.z += p.vz * dt;
+        p.r += p.w * dt; p.s.quaternion.copy(camera.quaternion); p.s.rotateZ(p.r);
+        p.s.scale.setScalar(p.k * (1 - easeInCubic(u))); p.s.material.opacity = 1 - u * u * u;
+      });
+    });
+  }
+
+  /* Ruban arc-en-ciel laissé par le coup de talon, autour du héros. */
+  function fxRibbon(x, z, yaw, R, y0, y1) {
+    var grp = new THREE.Group(), seg = 30, arcs = [];
+    grp.position.set(x, 0, z); grp.rotation.y = yaw;
+    PRISM.forEach(function (c, i) {
+      var pos = [], idx = [], r = R - i * 0.01;
+      for (var k = 0; k <= seg; k++) {
+        var u = k / seg, a = -2.5 + u * 2.7, h = 0.036 * Math.pow(Math.sin(u * Math.PI), 0.6), y = y0 + (y1 - y0) * u * u - i * h;
+        pos.push(Math.sin(a) * r, y, Math.cos(a) * r, Math.sin(a) * r, y - h, Math.cos(a) * r);
+        if (k < seg) idx.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2);
+      }
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+      var me = new THREE.Mesh(geo, fxMat(c, 0.95, false)); me.material.depthTest = false; me.renderOrder = 20; grp.add(me); arcs.push(me);
+    });
+    addEffect(grp, 0.5, 0, function (e, u) {
+      var head = easeOutCubic(clamp01(u / 0.4)), tail = easeInCubic(clamp01((u - 0.3) / 0.7));
+      arcs.forEach(function (m) {
+        var a = Math.floor(tail * seg) * 6, b = Math.floor(head * seg) * 6;
+        m.geometry.setDrawRange(a, Math.max(0, b - a)); m.material.opacity = 0.95 * (1 - u * u);
+      });
+    });
+  }
+
+  function mirrorMat(op) {
+    return new THREE.MeshStandardMaterial({ color: lin(0xcdb8ff), emissive: lin(0xb06ee8), emissiveIntensity: 0.45, roughness: 0.08, metalness: 0.25,
+      transparent: true, opacity: op, flatShading: true, side: THREE.DoubleSide, depthWrite: false });
+  }
+
+  function fxMirrorBurst(x, y, z, n, force) {
+    var grp = new THREE.Group(), l = [], geo = new THREE.CircleGeometry(0.09, 3), mat = mirrorMat(0.95);
+    for (var i = 0; i < n; i++) {
+      var s = new THREE.Mesh(geo, mat), an = i / n * 6.28 + Math.random() * 0.4, v = force * (0.6 + Math.random() * 0.8);
+      s.position.set(x + Math.cos(an) * 0.35, y + Math.random() * 0.5 - 0.25, z + Math.sin(an) * 0.35);
+      s.rotation.set(Math.random() * 6, Math.random() * 6, 0); s.scale.set(0.5 + Math.random() * 0.8, 0.6 + Math.random(), 1); grp.add(s);
+      l.push({ s: s, vx: Math.cos(an) * v, vz: Math.sin(an) * v, vy: 0.4 + Math.random() * 1.6, w: Math.random() * 16 - 8 });
+    }
+    addEffect(grp, 0.8, 0, function (e, u, dt) {
+      l.forEach(function (p) {
+        p.vy -= 5.5 * dt; p.s.position.x += p.vx * dt; p.s.position.y = Math.max(0.13, p.s.position.y + p.vy * dt); p.s.position.z += p.vz * dt;
+        p.s.rotation.x += p.w * dt; p.s.rotation.y += p.w * 0.7 * dt;
+      });
+      mat.opacity = 0.95 * (1 - easeInCubic(u));
+    });
+    fxStars(x, y, z, 8, force, 0.6);
+  }
+
+  /* Rayon renvoyé : lumière blanche décomposée en arc-en-ciel. */
+  function fxPrism(from, x, y, z, onHit) {
+    var grp = new THREE.Group(), to = new THREE.Vector3(x, y, z), d = Math.max(0.2, from.distanceTo(to)), fly = Math.max(0.12, d / 11), dur = fly + 0.35, rays = [], hit = false;
+    grp.position.copy(from); grp.lookAt(to);
+    var geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0, 0.5);
+    [0xffffff].concat(PRISM).forEach(function (c, i) {
+      var r = new THREE.Mesh(geo, fxMat(c, 0.95, false)), an = i / 6 * 6.28;
+      if (i) { r.position.set(Math.cos(an) * 0.05, Math.sin(an) * 0.05, 0); r.userData.an = an; }
+      grp.add(r); rays.push(r);
+    });
+    addEffect(grp, dur, 0, function (e, u) {
+      var t = u * dur, len = clamp01(t / fly) * d, off = clamp01((t - fly) / 0.35);
+      rays.forEach(function (r, i) {
+        var w = (i ? 0.028 : 0.05) * (1 - off);
+        if (i) { var a = r.userData.an + t * 16; r.position.x = Math.cos(a) * 0.065; r.position.y = Math.sin(a) * 0.065; }
+        r.scale.set(Math.max(0.001, w), Math.max(0.001, w), Math.max(0.01, len)); r.material.opacity = 0.95 * (1 - off * off);
+      });
+      if (!hit && t >= fly) { hit = true; onHit(); }
+    }, function () { if (!hit) { hit = true; onHit(); } });
+  }
+
+  /* Miroirs de « Reflet » : en orbite tant que l'état du jeu garde l'effet. */
+  function syncMirrors(m, t, dt, now) {
+    var busy = m.act && (m.act.kind === "special" || m.act.kind === "reflect") ? m.act : null;
+    var on = !!(t && t.buffs && t.buffs.vini) && !(busy && busy.kind === "special" && !busy.lit) && !m.queue.some(function (q) { return q.kind === "special"; });
+    if (!on && m.mirrors && m.riposte && (waiting(m) || attacking(m)) && !(busy && busy.lit)) on = true;   // jusqu'au renvoi visible
+    if (m.dying) on = false;
+    if (on && !m.mirrors) {
+      var g = new THREE.Group(), geo = new THREE.CircleGeometry(0.17, 6), rim = new THREE.RingGeometry(0.165, 0.195, 6), mat = mirrorMat(0.5), gold = fxMat(0xffd98a, 0.95, false);
+      geo.scale(0.8, 1.25, 1); rim.scale(0.8, 1.25, 1);
+      for (var i = 0; i < 5; i++) {
+        var p = new THREE.Group(), an = i / 5 * 6.2832;
+        p.add(new THREE.Mesh(geo, mat), new THREE.Mesh(rim, gold));
+        p.position.set(Math.sin(an) * 0.52, 0.72, Math.cos(an) * 0.52); p.rotation.y = an; g.add(p);
+      }
+      g.userData.k = 0; m.g.add(g); m.mirrors = g;
+    } else if (!on && m.mirrors) {
+      if (!m.dying) fxMirrorBurst(m.g.position.x, 0.8, m.g.position.z, 14, 1.2);
+      m.g.remove(m.mirrors);
+      m.mirrors.children[0].children.forEach(function (c) { c.geometry.dispose(); c.material.dispose(); });
+      m.mirrors = null; m.riposte = false;
+    }
+    if (m.mirrors) {
+      var k = m.mirrors.userData.k = Math.min(1, m.mirrors.userData.k + dt * 2.5);
+      m.mirrors.scale.setScalar(Math.max(0.01, easeOutBack(k)));
+      m.mirrors.rotation.y += dt * (0.7 + 6 * (1 - k));
+      m.mirrors.children.forEach(function (p, i) { p.position.y = 0.72 + 0.05 * Math.sin(now * 0.0022 + i * 1.3); });
+    }
+  }
+
   function fxGroundSlam(x, z) {
     var grp = new THREE.Group();
     var crack = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3), new THREE.MeshBasicMaterial({ map: crackTex(), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -2944,6 +3087,7 @@
       var cfg = animCfg(m.charId);
 
       syncIce(m, tokenById(id), dt);
+      syncMirrors(m, tokenById(id), dt, now);
       if (m.actor) { animateHero(m, id, dt, now); return; }
 
       var moved = 0;

@@ -34,5 +34,30 @@ export const HEROES = {
     tail: { z: -.075, y: [.31, .47] },   // pan arriere du t-shirt : suit le bassin, pas les jambes
     scale: { head: 1.14, hand: 1.3, foot: 1.12 },
     tris: 25000, tex: 1024
+  },
+  vini: {
+    joints: {
+      hips: [0, .47, .025], spine: [0, .56, .025], chest: [0, .635, .025], neck: [0, .737, .02], head: [0, .768, .025],
+      shoulder: [.036, .685, .025], upperArm: [.08, .685, .027], foreArm: [.19, .685, .028], hand: [.272, .67, .03],
+      thigh: [.052, .42, .045], shin: [.085, .25, .03], foot: [.097, .09, .015], toe: [.102, .03, .085]
+    },
+    blend: {
+      spine: [.545, .025], chest: [.615, .025], neck: [.737, .010], head: [.762, .008],
+      shoulder: [.06, .018], upperArm: [.082, .02], foreArm: [.19, .022], hand: [.272, .014],
+      leg: [.385, .03], shin: [.25, .035], foot: [.105, .025], toe: [.075, .025]
+    },
+    armY: [.625, .757],
+    hair: { y: .742, z: -.018, top: .757 },    // chignon et boucles d'oreilles : suivent la tete
+    /* Robe : cinq pans autour des hanches, puis traine et rubans.
+       `legs` = axe [y, x, z] des jambes sous le tissu, rayon r. */
+    skirt: {
+      top: [.50, .045], axis: .03, legs: [[.18, .09, .025], [.26, .083, .027], [.30, .07, .038], [.38, .055, .045]], r: .052,
+      panels: [['skirtB', -180], ['skirtR', -100], ['skirtFR', -36], ['skirtFL', 36], ['skirtL', 100], ['skirtB', 180]],
+      joints: { skirtB: [0, .545, -.03], skirtL: [.065, .545, .02], skirtR: [-.065, .545, .02], skirtFL: [.04, .545, .085], skirtFR: [-.04, .545, .085],
+        trainB: [0, .36, -.10], trainL: [.155, .36, .035], trainR: [-.155, .36, .035] },
+      low: [.355, .04]
+    },
+    scale: { head: 1.1, hand: 1.2, foot: 1.05 },
+    tris: 25000, tex: 1024
   }
 };

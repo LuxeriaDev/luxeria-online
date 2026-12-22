@@ -42,3 +42,4 @@ Les tests actuels ne pilotent pas un navigateur WebGL et ne démarrent pas le se
 - Cinématique : un clic la passe ; elle est désactivée si le système demande moins d'animations.
 - Annuler pendant un déplacement : le héros revient sur sa case et reprend sa posture d'attente.
 - SCRAB : éclat de glace à distance, pointes au contact, attente du choix de la cible de Gel (et annulation), cinématique, prison de glace tant que la cible est gelée, puis dégel.
+- VINI : robe souple (marche, pirouette), coup de talon, cinématique Reflet, miroirs présents tant que l'effet est actif. Attaquée : les miroirs éclatent, le rayon part, et les PV de l'attaquant baissent à son arrivée. Vérifier aussi une VINI tuée par le coup qu'elle renvoie.
