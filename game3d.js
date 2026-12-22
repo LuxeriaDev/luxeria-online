@@ -23,20 +23,11 @@
 
   var COL = {
     bg: 0x1b2636,
-    floor: 0x18212f,
-    tileA: 0x3b4a5e,
-    tileB: 0x47586e,
-    blocked: 0x334155,
-    wall: 0x35425a,
     wallCap: 0xf6c24b,
     teamA: 0x4f8cff,
     teamB: 0xff6b6b,
     teamC: 0x43d9a3,
     teamD: 0xffc857,
-    fire: 0xff7a2f,
-    heal: 0x39d98a,
-    speed: 0x4fd1ff,
-    void: 0x8a5cff,
     white: 0xf4f8ff,
     reach: 0x35d0a0,
     attack: 0xff4d4d,
@@ -93,6 +84,8 @@
   var camera = null;
   var world = null;
   var gStatic = null;
+  var scenery = null, board = null;   // décor (board3d.js) : île et ciel / cases et murs
+  var mood = {}, lamps = [];          // lumières de la carte ; nombre fixe de lampes
   var gTokens = null;
   var gHi = null;
   var cellPlane = null;
@@ -133,7 +126,7 @@
         var mats = Array.isArray(o.material) ? o.material : [o.material];
         mats.forEach(function (m) {
           if (m.userData && m.userData.shared) return;
-          if (m.map) m.map.dispose();
+          if (m.map && !(m.map.userData && m.map.userData.shared)) m.map.dispose();
           m.dispose();
         });
       }
@@ -399,7 +392,8 @@
     raycaster = new THREE.Raycaster();
     ndc = new THREE.Vector2();
 
-    scene.add(new THREE.HemisphereLight(0xb9d2ff, 0x3a3346, 0.62));
+    mood.hemi = new THREE.HemisphereLight(0xb9d2ff, 0x3a3346, 0.62);
+    scene.add(mood.hemi);
 
     var key = new THREE.DirectionalLight(0xfff2dd, 1.45);
     key.position.set(10, 16, 8);
@@ -414,10 +408,13 @@
     key.shadow.bias = -0.0007;
     key.shadow.radius = 3;
     scene.add(key);
+    mood.key = key;
 
     var fill = new THREE.DirectionalLight(0x7fb2ff, 0.5);
     fill.position.set(-9, 7, -8);
     scene.add(fill);
+    mood.fill = fill;
+    for (var li = 0; li < 5; li++) { var lamp = new THREE.PointLight(0xffffff, 0, 4, 2); lamps.push(lamp); scene.add(lamp); }
 
     world = new THREE.Group();
     scene.add(world);
@@ -426,15 +423,6 @@
     gTokens = new THREE.Group();
     gHi = new THREE.Group();
     world.add(gStatic, gTokens, gHi);
-
-    var floor = new THREE.Mesh(
-      new THREE.CircleGeometry(50, 64),
-      std(COL.floor, { roughness: 0.95, metalness: 0.05 })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -0.55;
-    floor.receiveShadow = true;
-    scene.add(floor);
 
     bindInput();
     mounted = true;
@@ -460,136 +448,53 @@
 
     cur.cols = map.cols || 15;
     cur.rows = map.rows || 10;
-    cur.rows = map.rows || 10;
     cur.ox = -(cur.cols - 1) / 2;
     cur.oz = -(cur.rows - 1) / 2;
     cur.mapId = state.mapName;
 
     if (gStatic) {
       world.remove(gStatic);
-      disposeTree(gStatic);
+      if (board) board.dispose();
+      board = null;
     }
     gStatic = new THREE.Group();
     world.add(gStatic);
 
-    /* socle */
-    var base = new THREE.Mesh(
-      new THREE.BoxGeometry(cur.cols + 0.8, 0.55, cur.rows + 0.8),
-      std(0x2a3546, { roughness: 0.85, metalness: 0.1 })
-    );
-    base.position.y = -0.275;
-    base.receiveShadow = true;
-    gStatic.add(base);
-
-    var rim = new THREE.Mesh(
-      new THREE.BoxGeometry(cur.cols + 1.05, 0.06, cur.rows + 1.05),
-      std(0x1a2432, { roughness: 0.5, metalness: 0.6, emissive: 0x123048, emissiveIntensity: 0.6 })
-    );
-    rim.position.y = -0.52;
-    gStatic.add(rim);
-
-    var tileGeo = new THREE.BoxGeometry(0.94, 0.1, 0.94);
-    var matA = std(COL.tileA, { roughness: 0.85, metalness: 0 });
-    var matB = std(COL.tileB, { roughness: 0.8, metalness: 0 });
-
-    for (var y = 0; y < cur.rows; y++) {
-      for (var x = 0; x < cur.cols; x++) {
-        var p = cellPos(x, y);
-
-        /* case infranchissable du terrain */
-        if (map.tiles && map.tiles[y] && map.tiles[y][x] === 1) {
-          var rock = new THREE.Mesh(
-            new THREE.BoxGeometry(0.9, 1.1, 0.9),
-            std(COL.blocked, { roughness: 0.55, metalness: 0.45 })
-          );
-          rock.position.set(p.x, 0.55, p.z);
-          rock.castShadow = true;
-          rock.receiveShadow = true;
-          gStatic.add(rock);
-          continue;
-        }
-
-        /* Le vide : aucune case, rien d'autre (pas d'effet). */
-        var isVoid = (map.voidCells || []).some(function (v) { return v[0] === x && v[1] === y; });
-        if (isVoid) {
-          continue;
-        }
-        /* vide posé en cours de partie (KOGA, CALIX) : puits bien visible */
-        if (!graveHidden(x, y) && (state.specialCells || []).some(function (s) { return s.type === "block" && s.x === x && s.y === y; })) {
-          addVoid(p);
-          continue;
-        }
-
-        var tile = new THREE.Mesh(tileGeo, ((x + y) % 2 === 0) ? matA : matB);
-        tile.position.set(p.x, 0.05, p.z);
-        tile.receiveShadow = true;
-        gStatic.add(tile);
-
-        /* --- cases spéciales --- */
-        if (graveHidden(x, y)) {
-          /* révélée plus tard */
-        } else if (isFire(x, y)) {
-          addFire(p, x, y);
-        } else if (isHealCell(x, y)) {
-          addHeal(p);
-        } else if (isSpeedCell(x, y)) {
-          addSpeed(p);
-        }
-      }
+    var ctx = {
+      THREE: THREE, lin: lin, softTex: softTex, label: makeLabel, id: state.mapName, cols: cur.cols, rows: cur.rows,
+      kind: function (x, y) {
+        if (map.tiles && map.tiles[y] && map.tiles[y][x] === 1) return "rock";
+        if ((map.voidCells || []).some(function (v) { return v[0] === x && v[1] === y; })) return "void";
+        if (graveHidden(x, y)) return null;            // révélée plus tard
+        /* vide posé en cours de partie (KOGA, CALIX) */
+        if ((state.specialCells || []).some(function (c) { return c.type === "block" && c.x === x && c.y === y; })) return "block";
+        return isFire(x, y) ? "fire" : isHealCell(x, y) ? "heal" : isSpeedCell(x, y) ? "speed" : null;
+      },
+      occupied: function (x, y) { return state.tokens.some(function (t) { return !t.dead && t.x === x && t.y === y; }); },
+      zones: activeTeams3d().map(function (p) { return { cells: ((map.startZones || {})[p] || []).filter(Boolean), color: teamColor3d(p) }; }),
+      edges: map.edgesWalls || [],
+      ark: (state.arkWalls || []).filter(function (w) { return w && w.key; }).map(function (w) { return w.key; }),
+      crates: (state.walls || []).filter(Boolean),
+      domes: (state.guardZones || []).filter(Boolean).map(function (z) { return { x: z.x, y: z.y, color: teamColor3d(z.player) }; }),
+      /* objectifs : aucun en mode sans réserve ; ailleurs, seulement une fois posés */
+      objectives: typeof noReserveMode === "function" && noReserveMode() ? [] : activeTeams3d().filter(function (p) { return state.objectivePos && state.objectivePos[p]; }).map(function (p) {
+        return { team: p, x: state.objectivePos[p].x, y: state.objectivePos[p].y, color: teamColor3d(p), css: p === "A" ? "#9fc8ff" : "#ffb3b3", hp: state.objectives && typeof state.objectives[p] === "number" ? state.objectives[p] : 20 };
+      })
+    };
+    var key = state.mapName + "," + cur.cols + "x" + cur.rows;
+    if (!scenery || scenery.key !== key) {
+      if (scenery) { scene.remove(scenery.group); scenery.dispose(); }
+      scenery = LuxBoard.scenery(ctx); scenery.key = key; scene.add(scenery.group);
+      applyMood(scenery.theme);
     }
-
-    /* zones de départ */
-    activeTeams3d().forEach(function (p) {
-      ((map.startZones || {})[p] || []).forEach(function (c) { addZone(c, teamColor3d(p)); });
+    board = LuxBoard.cells(ctx);
+    gStatic.add(board.group);
+    var picked = LuxBoard.pickLights(board.lights, lamps.length);
+    lamps.forEach(function (l, i) {
+      var q = picked[i];
+      l.intensity = q ? q.i : 0;
+      if (q) { l.color.copy(lin(q.c)); l.distance = q.d; l.position.set(q.x, q.y, q.z); }
     });
-
-    /* murs du terrain */
-    (map.edgesWalls || []).forEach(function (edge) { addEdgeWall(edge, COL.wallCap, 0); });
-
-    /* murs destructibles posés pendant la partie */
-    (state.walls || []).forEach(function (w) {
-      if (!w) return;
-      var p = cellPos(w.x, w.y);
-      var box = new THREE.Mesh(
-        new THREE.BoxGeometry(0.8, 0.8, 0.8),
-        std(0x6b4a2a, { roughness: 0.7, metalness: 0.2 })
-      );
-      box.position.set(p.x, 0.42, p.z);
-      box.castShadow = true;
-      box.receiveShadow = true;
-      gStatic.add(box);
-
-      var lbl = makeLabel("MUR", "#ffd9a0", w.hp + " PV");
-      lbl.position.set(p.x, 1.15, p.z);
-      lbl.scale.set(1.1, 0.4, 1);
-      gStatic.add(lbl);
-    });
-
-    /* murs d'ARK */
-    (state.arkWalls || []).forEach(function (w) {
-      if (!w || !w.key) return;
-      addEdgeWall(w.key, 0xffa94d, 1);
-    });
-
-    /* dômes de GUARD */
-    (state.guardZones || []).forEach(function (z) {
-      if (!z) return;
-      var p = cellPos(z.x, z.y);
-      var dome = new THREE.Mesh(
-        new THREE.SphereGeometry(1.55, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
-        std(teamColor3d(z.player), {
-          transparent: true, opacity: 0.16, roughness: 0.1, metalness: 0.1,
-          emissive: teamColor3d(z.player), emissiveIntensity: 0.6, depthWrite: false
-        })
-      );
-      dome.position.set(p.x, 0.02, p.z);
-      gStatic.add(dome);
-    });
-
-    /* objectifs (aucun en mode sans réserve) */
-    if (!(typeof noReserveMode === "function" && noReserveMode())) {
-      activeTeams3d().forEach(function (p) { addObjective(p); });
-    }
 
     /* plan de détection des clics */
     if (cellPlane) {
@@ -609,254 +514,15 @@
     if (nameEl) nameEl.textContent = (map.name || state.mapName) + " · " + cur.cols + "×" + cur.rows;
   }
 
-  function addZone(cell, color) {
-    if (!cell) return;
-    var p = cellPos(cell[0], cell[1]);
-    var ov = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.92, 0.92),
-      new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.16, depthWrite: false })
-    );
-    ov.rotation.x = -Math.PI / 2;
-    ov.position.set(p.x, 0.112, p.z);
-    gStatic.add(ov);
-  }
-
-  function addEdgeWall(edge, capColor, kind) {
-    if (typeof edge !== "string") return;
-    var parts = edge.split("-");
-    if (parts.length !== 2) return;
-    var a = parts[0].split(","), b = parts[1].split(",");
-    var x1 = +a[0], y1 = +a[1], x2 = +b[0], y2 = +b[1];
-    if (isNaN(x1) || isNaN(y1) || isNaN(x2) || isNaN(y2)) return;
-
-    var w, d, px, pz;
-    if (y1 === y2) {
-      px = (x1 + x2) / 2 + cur.ox;
-      pz = y1 + cur.oz;
-      w = 0.14; d = 1.0;
-    } else if (x1 === x2) {
-      px = x1 + cur.ox;
-      pz = (y1 + y2) / 2 + cur.oz;
-      w = 1.0; d = 0.14;
-    } else {
-      return;
-    }
-
-    var h = kind === 1 ? 1.15 : 1.0;
-    var wall = new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, d),
-      std(kind === 1 ? 0x4a3320 : COL.wall, { roughness: 0.7, metalness: 0.05 })
-    );
-    wall.position.set(px, h / 2, pz);
-    wall.castShadow = true;
-    wall.receiveShadow = true;
-    gStatic.add(wall);
-
-    var cap = new THREE.Mesh(
-      new THREE.BoxGeometry(w * 1.04, 0.055, d * 1.04),
-      std(capColor, { emissive: capColor, emissiveIntensity: 0.35, roughness: 0.5, metalness: 0 })
-    );
-    cap.position.set(px, h + 0.02, pz);
-    gStatic.add(cap);
-  }
-
-  function addFire(p, x, y) {
-    var pad = new THREE.Mesh(
-      new THREE.BoxGeometry(0.86, 0.04, 0.86),
-      std(COL.fire, { emissive: COL.fire, emissiveIntensity: 1.2, roughness: 0.4 })
-    );
-    pad.position.set(p.x, 0.1, p.z);
-    gStatic.add(pad);
-
-    /* base incandescente */
-    var base = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24, 0.32, 0.08, 16),
-      std(0xff4500, { emissive: 0xff4500, emissiveIntensity: 2.6, roughness: 0.3 })
-    );
-    base.position.set(p.x, 0.16, p.z);
-    gStatic.add(base);
-
-    /* flamme principale */
-    var flame1 = new THREE.Mesh(
-      new THREE.ConeGeometry(0.22, 0.78, 8),
-      std(0xff8c00, { emissive: COL.fire, emissiveIntensity: 2.4, transparent: true, opacity: 0.9 })
-    );
-    flame1.position.set(p.x, 0.52, p.z);
-    flame1.userData.anim = "flame";
-    flame1.userData.phase = Math.random() * 6.28;
-    flame1.userData.baseY = 0.52;
-    gStatic.add(flame1);
-
-    /* flamme secondaire */
-    var flame2 = new THREE.Mesh(
-      new THREE.ConeGeometry(0.13, 0.52, 6),
-      std(0xffd700, { emissive: 0xffd700, emissiveIntensity: 2.8, transparent: true, opacity: 0.75 })
-    );
-    flame2.position.set(p.x + 0.06, 0.42, p.z - 0.05);
-    flame2.userData.anim = "flame2";
-    flame2.userData.phase = Math.random() * 6.28;
-    flame2.userData.baseY = 0.42;
-    gStatic.add(flame2);
-
-    /* braises */
-    for (var i = 0; i < 5; i++) {
-      var ember = new THREE.Mesh(
-        new THREE.SphereGeometry(0.028, 6, 6),
-        std(0xffaa00, { emissive: 0xffaa00, emissiveIntensity: 3.2 })
-      );
-      ember.position.set(p.x + (Math.random() - 0.5) * 0.34, 0.22 + Math.random() * 0.32, p.z + (Math.random() - 0.5) * 0.34);
-      ember.userData.anim = "ember";
-      ember.userData.phase = Math.random() * 6.28;
-      ember.userData.baseY = ember.position.y;
-      gStatic.add(ember);
-    }
-
-    var light = new THREE.PointLight(COL.fire, 9, 3.8, 2);
-    light.position.set(p.x, 0.75, p.z);
-    gStatic.add(light);
-  }
-
-  function addHeal(p) {
-    var pad = new THREE.Mesh(
-      new THREE.BoxGeometry(0.86, 0.04, 0.86),
-      std(COL.heal, { emissive: COL.heal, emissiveIntensity: 1.3, roughness: 0.4 })
-    );
-    pad.position.set(p.x, 0.1, p.z);
-    gStatic.add(pad);
-
-    /* croix verte flottante */
-    var cross = new THREE.Group();
-    var m = std(0xffffff, { emissive: COL.heal, emissiveIntensity: 2.4, roughness: 0.3 });
-    var c1 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 0.14), m);
-    var c2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.46), m);
-    cross.add(c1, c2);
-    cross.position.set(p.x, 0.48, p.z);
-    cross.userData.anim = "healcross";
-    cross.userData.phase = Math.random() * 6.28;
-    cross.userData.baseY = 0.48;
-    gStatic.add(cross);
-
-    var light = new THREE.PointLight(COL.heal, 5, 3.0, 2);
-    light.position.set(p.x, 0.6, p.z);
-    gStatic.add(light);
-  }
-
-  function addSpeed(p) {
-    var pad = new THREE.Mesh(
-      new THREE.BoxGeometry(0.86, 0.04, 0.86),
-      std(COL.speed, { emissive: COL.speed, emissiveIntensity: 1.3, roughness: 0.4 })
-    );
-    pad.position.set(p.x, 0.1, p.z);
-    gStatic.add(pad);
-
-    /* éclair flottant */
-    var bolt = new THREE.Group();
-    var m = std(0xffffff, { emissive: COL.speed, emissiveIntensity: 2.6, roughness: 0.25 });
-    var segs = [
-      { x: 0.08, y: 0.62, rz: -0.55, w: 0.22, h: 0.07 },
-      { x: 0.16, y: 0.42, rz: 0.75, w: 0.07, h: 0.26 },
-      { x: -0.06, y: 0.22, rz: -0.55, w: 0.22, h: 0.07 },
-      { x: -0.14, y: 0.02, rz: 0.75, w: 0.07, h: 0.26 }
-    ];
-    segs.forEach(function (s) {
-      var box = new THREE.Mesh(new THREE.BoxGeometry(s.w, s.h, 0.06), m);
-      box.position.set(s.x, s.y, 0);
-      box.rotation.z = s.rz;
-      bolt.add(box);
-    });
-    bolt.position.set(p.x, 0, p.z);
-    bolt.userData.anim = "bolt";
-    bolt.userData.phase = Math.random() * 6.28;
-    bolt.userData.baseY = 0;
-    gStatic.add(bolt);
-
-    var light = new THREE.PointLight(COL.speed, 5, 3.0, 2);
-    light.position.set(p.x, 0.5, p.z);
-    gStatic.add(light);
-  }
-
-  /* Le vide : un trou dans la case (puits + halo violet). */
-  function addVoid(p) {
-    /* puits encastré */
-    var pit = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.42, 0.28, 0.95, 24, 1, true),
-      std(0x020408, { roughness: 1, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
-    );
-    pit.position.set(p.x, -0.38, p.z);
-    gStatic.add(pit);
-
-    var bottom = new THREE.Mesh(
-      new THREE.CircleGeometry(0.28, 24),
-      new THREE.MeshBasicMaterial({ color: 0x000000 })
-    );
-    bottom.rotation.x = -Math.PI / 2;
-    bottom.position.set(p.x, -0.83, p.z);
-    gStatic.add(bottom);
-
-    var hole = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), new THREE.MeshBasicMaterial({ color: 0x000000 }));
-    hole.rotation.x = -Math.PI / 2;
-    hole.position.set(p.x, 0.045, p.z);
-    gStatic.add(hole);
-
-    /* rebord lumineux */
-    var rim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.42, 0.04, 8, 32),
-      std(0xffffff, { emissive: COL["void"], emissiveIntensity: 2.4 })
-    );
-    rim.rotation.x = -Math.PI / 2;
-    rim.position.set(p.x, 0.06, p.z);
-    gStatic.add(rim);
-
-    /* halo flottant */
-    var halo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.5, 0.025, 8, 32),
-      std(0xffffff, { emissive: COL["void"], emissiveIntensity: 2, transparent: true, opacity: 0.6 })
-    );
-    halo.rotation.x = -Math.PI / 2;
-    halo.position.set(p.x, 0.2, p.z);
-    gStatic.add(halo);
-
-    var glow = new THREE.PointLight(COL["void"], 5, 3.2, 2);
-    glow.position.set(p.x, 0.4, p.z);
-    gStatic.add(glow);
-  }
-
-  function addObjective(team) {
-    /* En mode sans réserve (Rampage / 4 joueurs), rien à dessiner.
-       En mode Objectif, on n'affiche la structure qu'une fois réellement posée. */
-    if (typeof noReserveMode === "function" && noReserveMode()) return;
-    var pos = state.objectivePos && state.objectivePos[team];
-    if (!pos) return;
-    var p = cellPos(pos.x, pos.y);
-    var col = teamColor3d(team);
-    var hp = state.objectives && typeof state.objectives[team] === "number" ? state.objectives[team] : 20;
-
-    var pillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.31, 0.45, 1.2, 6),
-      std(0x141d29, { roughness: 0.4, metalness: 0.6, emissive: col, emissiveIntensity: 0.24 })
-    );
-    pillar.position.set(p.x, 0.62, p.z);
-    pillar.castShadow = true;
-    pillar.receiveShadow = true;
-    gStatic.add(pillar);
-
-    var crystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.28),
-      std(col, { emissive: col, emissiveIntensity: 2.2, roughness: 0.25, metalness: 0.1 })
-    );
-    crystal.position.set(p.x, 1.68, p.z);
-    crystal.userData.anim = "crystal";
-    crystal.userData.phase = team === "A" ? 0 : 2;
-    crystal.userData.baseY = 1.68;
-    gStatic.add(crystal);
-
-    var light = new THREE.PointLight(col, 8, 4.5, 2);
-    light.position.set(p.x, 1.55, p.z);
-    gStatic.add(light);
-
-    var lbl = makeLabel("OBJECTIF " + team, team === "A" ? "#9fc8ff" : "#ffb3b3", hp + " PV");
-    lbl.position.set(p.x, 2.35, p.z);
-    gStatic.add(lbl);
+  /* Lumière et brume de la carte. Une pluie en cours garde sa teinte : elle
+     mémorise la couleur du ciel, on la relance donc sur la nouvelle. */
+  function applyMood(T) {
+    dropRain();
+    mood.hemi.color.copy(lin(T.hemi[0])); mood.hemi.groundColor.copy(lin(T.hemi[1])); mood.hemi.intensity = T.hemi[2];
+    mood.key.color.copy(lin(T.key[0])); mood.key.intensity = T.key[1];
+    mood.fill.color.copy(lin(T.fill[0])); mood.fill.intensity = T.fill[1];
+    /* fond et brume sont appliqués après la conversion des couleurs : codes bruts */
+    scene.background = new THREE.Color(T.fog); scene.fog.color.set(T.fog);
   }
 
   /* ---------------- bouteilles (champions) ---------------- */
@@ -1232,6 +898,19 @@
     return sel + "#" + r + "#" + a + "#" + ab + "#" + h + "#" + ph + pl + "#" + state.turn;
   }
 
+  /* Case colorée : fond léger, bord net et arrondi. */
+  var cellTexture = null;
+  function cellTex() {
+    if (cellTexture) return cellTexture;
+    var c = document.createElement("canvas"); c.width = c.height = 128;
+    var g = c.getContext("2d");
+    function box(i, r) { g.beginPath(); if (g.roundRect) g.roundRect(i, i, 128 - 2 * i, 128 - 2 * i, r); else g.rect(i, i, 128 - 2 * i, 128 - 2 * i); }
+    g.fillStyle = "rgba(255,255,255,0.56)"; box(4, 16); g.fill();
+    g.strokeStyle = "rgba(255,255,255,1)"; g.lineWidth = 7; box(8, 14); g.stroke();
+    cellTexture = new THREE.CanvasTexture(c); cellTexture.encoding = THREE.sRGBEncoding; cellTexture.anisotropy = 4; cellTexture.userData = { shared: true };
+    return cellTexture;
+  }
+
   function rebuildHighlights() {
     if (gHi) {
       world.remove(gHi);
@@ -1240,17 +919,11 @@
     gHi = new THREE.Group();
     world.add(gHi);
 
-    var planeGeo = new THREE.PlaneGeometry(0.9, 0.9);
+    var groups = {};
 
     function flat(x, y, color, opacity, yPos) {
-      var m = new THREE.Mesh(planeGeo, new THREE.MeshBasicMaterial({
-        color: lin(color), toneMapped: false, transparent: true, opacity: opacity, depthWrite: false
-      }));
-      var p = cellPos(x, y);
-      m.rotation.x = -Math.PI / 2;
-      m.position.set(p.x, yPos || 0.118, p.z);
-      gHi.add(m);
-      return m;
+      var k = color + "/" + opacity + "/" + (yPos || 0.118);
+      (groups[k] = groups[k] || { color: color, opacity: opacity, y: yPos || 0.118, at: [] }).at.push(cellPos(x, y));
     }
 
     if (state.phase === "placement") {
@@ -1270,6 +943,16 @@
         flat(c[0], c[1], COL.attack, 0.55, 0.122);
       });
     }
+
+    Object.keys(groups).forEach(function (k) {
+      var G = groups[k], M = new THREE.Matrix4();
+      var me = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.93, 0.93).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
+        map: cellTex(), color: lin(G.color), toneMapped: false, transparent: true, opacity: Math.min(1, G.opacity * 2.3), depthWrite: false
+      }), G.at.length);
+      G.at.forEach(function (p, i) { me.setMatrixAt(i, M.makeTranslation(p.x, G.y, p.z)); });
+      me.frustumCulled = false;
+      gHi.add(me);
+    });
 
     /* champion sélectionné */
     var sel = typeof selectedTokenId !== "undefined" ? selectedTokenId : null;
@@ -1319,11 +1002,20 @@
     });
   }
 
+  /* Contenu de la carte : l'éditeur peut la modifier sans changer son nom. */
+  function mapSignature() {
+    var m = GAME.maps[state.mapName] || GAME.map || {};
+    return JSON.stringify([m.cols, m.rows, m.tiles, m.edgesWalls, m.fireCells, m.healCells, m.speedCells, m.voidCells, m.startZones]);
+  }
+
   function computeStaticSig() {
     return [
       state.mapName,
       state.phase,
       state.shrinkStep,
+      mapSignature(),
+      state.objectives ? state.objectives.A + "/" + state.objectives.B : "",
+      typeof noReserveMode === "function" && noReserveMode() ? "R" : "",
       activeTeams3d().map(function (p) {
         var o = state.objectivePos && state.objectivePos[p];
         return p + ":" + (o ? o.x + "," + o.y : "n");
@@ -1349,7 +1041,7 @@
 
     var mapChanged = (cur.mapId !== state.mapName);
     var sig = computeStaticSig();
-    if (force || sig !== staticSig) {
+    if (sig !== staticSig) {          // `force` ne reconstruit plus un décor inchangé
       staticSig = sig;
       buildStatic();
       hiSig = "";
@@ -1673,40 +1365,8 @@
   }
 
   function animateDecor(t) {
-    gStatic.traverse(function (o) {
-      var kind = o.userData && o.userData.anim;
-      if (!kind) return;
-      if (kind === "flame") {
-        var s = 0.85 + Math.sin(t * 7 + o.userData.phase) * 0.2;
-        o.scale.set(s, 0.9 + Math.sin(t * 9 + o.userData.phase) * 0.24, s);
-        o.position.y = o.userData.baseY + Math.sin(t * 5 + o.userData.phase) * 0.04;
-      } else if (kind === "flame2") {
-        var s2 = 0.8 + Math.sin(t * 8 + o.userData.phase) * 0.18;
-        o.scale.set(s2, 0.85 + Math.sin(t * 10 + o.userData.phase) * 0.2, s2);
-        o.position.y = o.userData.baseY + Math.sin(t * 6 + o.userData.phase) * 0.05;
-      } else if (kind === "ember") {
-        o.position.y = o.userData.baseY + Math.sin(t * 4 + o.userData.phase) * 0.12;
-        o.scale.setScalar(0.7 + Math.sin(t * 5 + o.userData.phase) * 0.3);
-      } else if (kind === "healcross") {
-        o.rotation.y = Math.sin(t * 0.8 + o.userData.phase) * 0.4;
-        o.position.y = o.userData.baseY + Math.sin(t * 1.6 + o.userData.phase) * 0.1;
-      } else if (kind === "bolt") {
-        o.position.y = 0.35 + Math.sin(t * 2.2 + o.userData.phase) * 0.12;
-        o.rotation.y = Math.sin(t * 1.2 + o.userData.phase) * 0.15;
-        o.scale.setScalar(1 + Math.sin(t * 3 + o.userData.phase) * 0.06);
-      } else if (kind === "pulse") {
-        o.position.y = o.userData.baseY + Math.sin(t * 2 + o.userData.phase) * 0.03;
-        o.scale.setScalar(1 + Math.sin(t * 2.4 + o.userData.phase) * 0.07);
-      } else if (kind === "spin") {
-        o.rotation.y = t * 0.9;
-      } else if (kind === "crystal") {
-        o.rotation.y = t * 0.8 + o.userData.phase;
-        o.position.y = o.userData.baseY + Math.sin(t * 1.4 + o.userData.phase) * 0.07;
-      } else if (kind === "void") {
-        o.rotation.z = t * 0.6 + o.userData.phase;
-        o.scale.setScalar(1 + Math.sin(t * 1.6 + o.userData.phase) * 0.05);
-      }
-    });
+    if (scenery) scenery.tick(t);
+    if (board) board.tick(t, camera.position);
   }
 
   /* ---------------- VFX procéduraux ---------------- */
@@ -3923,7 +3583,7 @@
       var an = m.yaw + o;
       dir.set(Math.sin(an), 0, Math.cos(an));
       rc.set(from, dir); rc.far = 2.9;
-      var blocked = rc.intersectObject(gStatic, true).some(function (h) { return h.object.isMesh && !(h.object.material && h.object.material.transparent); });
+      var blocked = (board ? rc.intersectObject(board.blockers, false).length > 0 : false);
       Object.keys(tokenMeshes).forEach(function (k) {
         var t = tokenMeshes[k]; if (t === m) return;
         var tx = t.g.position.x - P.x, tz = t.g.position.z - P.z, al = tx * dir.x + tz * dir.z;

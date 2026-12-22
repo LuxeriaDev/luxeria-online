@@ -36,6 +36,7 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 | `data.js` | Objet global `GAME` : catalogue des champions et cartes de base. |
 | `maps.js` | Enrichit `GAME.maps` avec les murs, cases spéciales et l'arène 4 équipes officielle. |
 | `app.js` | Moteur des règles, état, UI 2D, cartes, IA, LAN WebRTC historique, multijoueur WebSocket, sauvegarde locale et statistiques. |
+| `board3d.js` | Décor 3D : ambiance de chaque carte, île, ciel, cases, murs, effets de terrain et objectifs. Visuel seulement, aucun état lu. |
 | `game3d.js` | Vue 3D jouable : rend l'état et délègue les clics à `cellClick(x, y)` ; elle ne possède aucune règle. |
 | `anim3d.js` | Moteur d'animation squelettique (visuel seulement) : poses, contact au sol, transitions, matière cartoon. |
 | `heroes3d.js` | Définition de chaque héros animé : posture, vitesse, animations, instants d'impact. |
@@ -47,7 +48,7 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 
 ### Ordre d'exécution obligatoire
 
-`index.html` charge, dans cet ordre : `data.js` → `maps.js` → `app.js` → `anim3d.js` → `heroes3d.js` → `game3d.js` → `home3d.js`.
+`index.html` charge, dans cet ordre : `data.js` → `maps.js` → `app.js` → `anim3d.js` → `heroes3d.js` → `board3d.js` → `game3d.js` → `home3d.js`.
 
 Ces fichiers partagent volontairement des globals (`GAME`, `state`, `cellClick`, `useAbility`, `activeTeams`, etc.). Ne les convertir ni en modules ni en fichiers réordonnés dans une petite modification : cela casserait les vues et la synchronisation. Si une modularisation est souhaitée, elle doit être une migration dédiée, testée intégralement.
 
@@ -131,6 +132,8 @@ Versions de roster : V0.1 contient les 10 champions initiaux ; V1 ajoute SE7EN, 
 ### Vue 3D
 
 `game3d.js` est une projection de l'état 2D : elle lit `state` et `GAME`, puis transfère les choix au moteur via `cellClick`. Elle dispose d'une caméra orbitale, zoom, vue tactique verticale, recentrage, plein écran, HUD, surbrillances, VFX et animations procédurales. Le moteur Three.js local est `three.min.js`; `GLTFLoader` et `MeshoptDecoder` arrivent via l'import map CDN. Sans chargeur/modèle, la vue conserve un repli visuel en bouteille.
+
+Plateau : `buildStatic` (`game3d.js`) lit `state`/`GAME` et décrit chaque case à `LuxBoard` (`board3d.js`), qui la dessine. `THEMES` et `BY_MAP` fixent l'ambiance des cartes ; une carte personnelle en reçoit une d'après son identifiant. Le décor n'est reconstruit que si `computeStaticSig` change : y ajouter toute nouvelle donnée affichée. Garder le sol à y = 0,10, des cases de 1 unité, les couleurs de code (feu orange, soin vert, vitesse bleue, vide violet) et des lampes en nombre fixe. `blockers` contient les volumes simples que la caméra des cinématiques contourne.
 
 Modèles GLB présents : ABYSS, A.D., BRAUT, CAZOU, JAY, KOGA, PRINCE, SCRAB, VINI et XIXZ. Leur correspondance est `MODEL_MAP` dans `game3d.js`; incrémenter `MODEL_VERSION` seulement lors du remplacement volontaire de modèles afin d'invalider le cache. Trois familles de fichiers : `*-tripo.glb` (sources haute définition, jamais chargées en jeu), `*-light.glb` (allégés, animés par une simple enveloppe) et `*-rig.glb` (articulés, animés par `anim3d.js`).
 

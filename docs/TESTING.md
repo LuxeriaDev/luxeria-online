@@ -50,3 +50,12 @@ Les tests actuels ne pilotent pas un navigateur WebGL et ne démarrent pas le se
 - ABYSS : boite sur sa jambe de bois, vague au contact. Solidification : la carapace de cristal reste visible tant que la protection est active (déplacement et tours suivants compris), éclate au prochain dégât reçu et disparaît sans éclat si on annule ; tester aussi un dégât réduit à 0 et une attaque reçue pendant la cinématique.
 - PRINCE : coup de guitare au contact, accord à distance. Purple Rain : la pluie violette tombe sur tout le plateau tant que les soins sont bloqués (sauvegarde rechargée et arène 15×15 comprises), s'arrête après la première élimination et disparaît si on annule ; vérifier qu'un soin est bien refusé pendant la pluie.
 - XIXZ : bouclier écrasé au contact, lancé à distance. Pacif : le champ violet 3×3 suit ses déplacements et s'arrête au bord du plateau ; un allié attaqué dedans reçoit 1 dégât de moins et un bouclier apparaît, même si le dégât tombe à 0. Rien ne doit apparaître hors de la zone, pour le poison, le feu, ni quand XIXZ est lui-même touché.
+
+## Plateau 3D
+
+- Ouvrir les quatre cartes officielles et une carte personnelle : ambiance, murs et cases doivent correspondre au plateau 2D.
+- Vue de haut et phase de placement : cases posables, feu, soin, vitesse et vide restent identifiables.
+- Clics : la case choisie est celle visée, dans les coins comme au centre.
+- En partie : feu qui avance, case laissée par KOGA, murs d'ARK, caisses, dôme de GUARD et PV des objectifs se mettent à jour.
+- Cinématiques : ni mur ni flamme ne doit masquer le héros.
+- Changer plusieurs fois de carte : `__lux3d.stats()` doit rester stable (environ 80 appels de dessin avec quatre héros).
