@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js", "menufx.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js", "menufx.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -191,4 +191,13 @@ test("le personnage du chargement est léger et affiché dès l'ouverture", () =
   assert.match(read("index.html"), /rel="preload" as="image" href="loading-runner\.png"/);
   assert.match(read("style.css"), /url\("loading-runner\.png"\)/);
   assert.ok(fs.statSync(file("loading-runner.png")).size < 1e5, "loading-runner.png doit rester sous 100 Ko.");
+});
+
+test("le décor animé du menu a ses deux emplacements et ses trois couleurs", () => {
+  const html = read("index.html"), fx = read("menufx.js");
+  ["menu-fx", "settings-fx"].forEach((id) => {
+    assert.ok(html.includes(`id="${id}"`) && fx.includes(`"${id}"`), `Emplacement absent : #${id}`);
+  });
+  ["or", "magenta"].forEach((skin) => assert.match(fx, new RegExp(`^    ${skin}: +\\["#`, "m"), `Palette absente : ${skin}`));
+  assert.ok(fx.includes("prefers-reduced-motion"));
 });

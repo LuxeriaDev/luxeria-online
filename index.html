@@ -8,7 +8,7 @@
   <link rel="preload" as="image" href="loading-runner.png">
   <link rel="stylesheet" href="style.css?v=20261225a">
   <link rel="stylesheet" href="style3d.css?v=17">
-  <link rel="stylesheet" href="menu.css?v=3">
+  <link rel="stylesheet" href="menu.css?v=4">
 </head>
 <body>
   <div class="heartbeat" aria-hidden="true">
@@ -35,6 +35,8 @@
     <div class="home-layout" id="home-layout">
       <!-- Décor du menu Champions : une image par couleur de champion -->
       <div class="champ-bg" aria-hidden="true"><i data-bg=""></i><i data-bg="or"></i><i data-bg="magenta"></i></div>
+      <!-- Formes et particules animées, devant le décor -->
+      <div class="menu-fx" id="menu-fx" aria-hidden="true"><i class="fx-frame"></i><canvas></canvas></div>
 
       <!-- Héros en 3D sur le podium : le préféré à l'accueil, le champion consulté dans Champions -->
       <div class="menu-stage" id="menu-stage">
@@ -196,6 +198,7 @@
 
   <!-- Menu Style de jeu, accessible depuis le bouton paramètres -->
   <div id="game-settings-screen" class="game-settings-screen">
+    <div class="menu-fx" id="settings-fx" aria-hidden="true"><i class="fx-frame"></i><canvas></canvas></div>
     <div class="settings-panel">
       <button id="game-settings-back" class="settings-back">← Retour au menu</button>
       <h2 class="settings-title">RÉGLAGES</h2>
@@ -525,6 +528,7 @@
   <script src="hud3d.js?v=5"></script>
   <script src="home3d.js?v=14"></script>
   <script src="menu3d.js?v=3"></script>
+  <script src="menufx.js?v=1"></script>
   <!-- Moteur 3D et chargeur de modèles, servis avec le jeu : un seul exemplaire, aucun site tiers. -->
   <script src="three.min.js?v=1" defer></script>
   <script type="module" src="vendor/boot.js?v=1"></script>
