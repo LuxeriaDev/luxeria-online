@@ -231,7 +231,7 @@
     var sg = new THREE.SphereGeometry(110, 24, 16), sp = sg.attributes.position, sc = [], S = T.sky.map(function (x) { return new THREE.Color(x); });
     for (i = 0; i < sp.count; i++) { var h = sp.getY(i) / 110, col = h > 0 ? S[1].clone().lerp(S[0], Math.min(1, h * 1.4)) : S[1].clone().lerp(S[2], Math.min(1, -h * 1.15)); col.convertSRGBToLinear(); sc.push(col.r, col.g, col.b); }
     sg.setAttribute("color", new THREE.Float32BufferAttribute(sc, 3));
-    var sky = new THREE.Mesh(sg, glowMat({ side: THREE.BackSide, fog: false, depthWrite: false })); sky.renderOrder = -10; sky.raycast = function () {}; group.add(sky);
+    var sky = new THREE.Mesh(sg, glowMat({ side: THREE.BackSide, fog: false, depthWrite: false })); sky.renderOrder = 10;   /* après le décor : rien à peindre deux fois */ sky.raycast = function () {}; group.add(sky);
 
     /* mer de nuages sous l'île */
     var C = new Bag(), hi = lin(T.cloud[0]), lo = lin(T.cloud[1]);
@@ -239,7 +239,7 @@
       var ca = i * 2.4, cr = 9 + Math.sqrt(i / 26) * 30, cx2 = Math.sin(ca) * cr, cz2 = Math.cos(ca) * cr, cs = 1.3 + R() * 1.6;
       for (j = 0; j < 4; j++) C.blob(cx2 + (j - 1.5) * cs * 1.05, -9.5 + R() * 0.8 - (i % 3), cz2 + (R() - 0.5) * cs, cs * (j === 0 || j === 3 ? 0.7 : 1.05), hi, { sy: 0.55, bot: lo, detail: 1 });
     }
-    var clouds = C.mesh(glowMat({ toneMapped: false })); group.add(clouds);
+    var clouds = C.mesh(glowMat({ toneMapped: false })); clouds.renderOrder = 9; group.add(clouds);
 
     var fl = flames(fires); if (fl) group.add(fl.mesh);
     return {

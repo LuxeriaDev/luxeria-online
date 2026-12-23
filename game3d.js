@@ -278,6 +278,7 @@
         }
         loadedModels[charId] = model;
         delete loadingModels[charId];
+        if (isHero(charId)) queueLod(model);
         // remove existing bottle meshes for this charId so they get recreated as GLB
         Object.keys(tokenMeshes).forEach(function (id) {
           var m = tokenMeshes[id];
@@ -371,7 +372,7 @@
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = STEPS[perf.step].soft ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
     renderer.shadowMap.autoUpdate = false;       // cadencé par govern()
     hostEl.appendChild(renderer.domElement);
 
@@ -439,37 +440,93 @@
      pas. Un palier qui n'apporte rien (écran à 30 Hz, processeur limitant) est
      annulé : inutile de dégrader l'image pour rien. */
   var STEPS = [
-    { px: 2, shadow: 1, blur: true }, { px: 1.5, shadow: 1, blur: true }, { px: 1.25, shadow: 2, blur: true },
-    { px: 1, shadow: 2, blur: false }, { px: 0.8, shadow: 3, blur: false }, { px: 0.65, shadow: 4, blur: false }
+    { px: 2, shadow: 1, soft: true, blur: true }, { px: 1.5, shadow: 1, soft: true, blur: true }, { px: 1.25, shadow: 2, soft: true, blur: true },
+    { px: 1, shadow: 2, soft: true, blur: false }, { px: 0.8, shadow: 3, soft: false, blur: false }, { px: 0.65, shadow: 4, soft: false, blur: false }
   ];
-  var perf = { step: 0, floor: STEPS.length - 1, sum: 0, n: 0, good: 0, before: 0, wait: 0, up: 0, count: 0 };
+  /* base : dernier palier utile ; before : durée d'image à ce palier, tant qu'on cherche mieux plus bas */
+  var perf = { step: 0, base: 0, floor: STEPS.length - 1, sum: 0, n: 0, good: 0, before: 0, wait: 0, up: 0, count: 0 };
 
   function pixelRatio(i) { return Math.min(window.devicePixelRatio || 1, STEPS[i].px); }
-  function setStep(i) {
-    perf.step = i; perf.sum = perf.n = perf.good = 0; perf.wait = 20;
+  function applyStep(i) {
+    perf.step = i;
     if (Math.abs(renderer.getPixelRatio() - pixelRatio(i)) > 0.01) renderer.setPixelRatio(pixelRatio(i));
+    var type = STEPS[i].soft ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
+    if (renderer.shadowMap.type !== type) {
+      renderer.shadowMap.type = type;
+      scene.traverse(function (o) { if (o.receiveShadow && o.material) [].concat(o.material).forEach(function (m) { m.needsUpdate = true; }); });
+    }
+  }
+  function setStep(i) {
+    applyStep(i); perf.sum = perf.n = perf.good = 0; perf.wait = 700;
     try { localStorage.setItem("luxeriaQuality", String(i)); } catch (e) { /* stockage bloqué */ }
+  }
+  /* palier suivant qui change vraiment quelque chose sur cet écran */
+  function lower(i) {
+    var k = i + 1;
+    while (k < perf.floor && pixelRatio(k) === pixelRatio(i) && STEPS[k].shadow === STEPS[i].shadow) k++;
+    return k;
   }
   function govern(ms) {
     renderer.shadowMap.needsUpdate = ++perf.count % STEPS[perf.step].shadow === 0;
     if (!opts.autoQuality) return;
-    if (ms > 1500 || LuxView.loading().done < LuxView.loading().total) { perf.sum = perf.n = 0; perf.wait = 20; return; }
-    if (perf.wait > 0) { perf.wait--; return; }
-    perf.sum += ms;
-    if (++perf.n < 50 && !(perf.sum > 2000 && perf.n >= 6)) return;
+    if (ms > 1500 || LuxView.loading().done < LuxView.loading().total) { perf.sum = perf.n = 0; perf.wait = 700; return; }
+    if (perf.wait > 0) { perf.wait -= Math.min(ms, 250); return; }
+    perf.sum += ms; perf.n++;
+    if (perf.n < 50 && !(perf.sum > 1200 && perf.n >= 5)) return;
     var avg = perf.sum / perf.n, i = perf.step;
     perf.sum = perf.n = 0;
-    if (perf.before) {                                   // le dernier palier a-t-il servi ?
-      var gain = avg < perf.before * 0.93; perf.before = 0;
-      if (!gain) { perf.floor = Math.max(0, i - 1); setStep(perf.floor); return; }
+    if (perf.before) {                                   // la baisse en cours a-t-elle servi ?
+      if (avg < perf.before * 0.92) { perf.base = i; perf.before = 0; }
+      else if (i < perf.floor) { setStep(lower(i)); return; }        // pas encore : le palier suivant peut-être
+      else { perf.before = 0; perf.floor = perf.base; setStep(perf.base); return; }
     }
     if (avg > 23 && i < perf.floor) {
-      /* paliers sans effet sur cet écran (définition déjà basse) : sautés */
-      var k = Math.min(perf.floor, i + (avg > 55 ? 2 : 1));
-      while (k < perf.floor && pixelRatio(k) === pixelRatio(i) && STEPS[k].shadow === STEPS[i].shadow) k++;
-      perf.before = avg; setStep(k); perf.up = perf.up || 6;
-    } else if (avg < 17.6 && i > 0 && ++perf.good > (perf.up || 6)) { setStep(i - 1); perf.up = (perf.up || 6) * 3; }
+      perf.base = i; perf.before = avg; setStep(lower(i)); perf.up = perf.up || 6;
+    } else if (avg < 17.6 && i > 0 && ++perf.good > (perf.up || 6)) { setStep(i - 1); perf.base = i - 1; perf.up = (perf.up || 6) * 3; }
   }
+
+  /* ---------------- modèles vus de loin ----------------
+     En vue tactique un héros fait une centaine de pixels : le quart de ses
+     triangles suffit. Mêmes sommets, même squelette, même matière ; le modèle
+     complet revient dès que la caméra approche. */
+  var simplifier = null, lodQueue = [];
+  function lodGeometry(geo) {
+    var P = geo.attributes.position, N = geo.attributes.normal, n = P.count, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), i;
+    for (i = 0; i < n; i++) {
+      pos[i * 3] = P.getX(i); pos[i * 3 + 1] = P.getY(i); pos[i * 3 + 2] = P.getZ(i);
+      if (N) { nor[i * 3] = N.getX(i); nor[i * 3 + 1] = N.getY(i); nor[i * 3 + 2] = N.getZ(i); }
+    }
+    var src = new Uint32Array(geo.index.array), out = simplifier.simplifyWithAttributes(src, pos, 3, nor, 3, [0.3, 0.3, 0.3], null, Math.floor(src.length / 12) * 3, 0.03)[0];
+    if (!out.length || out.length > src.length * 0.7) return null;
+    var g = new THREE.BufferGeometry();
+    Object.keys(geo.attributes).forEach(function (k) { g.setAttribute(k, geo.attributes[k]); });
+    g.setIndex(new THREE.BufferAttribute(n > 65535 ? out : new Uint16Array(out), 1));
+    g.boundingBox = geo.boundingBox; g.boundingSphere = geo.boundingSphere;
+    return g;
+  }
+  function queueLod(model) {
+    model.traverse(function (o) { if (o.isSkinnedMesh && o.geometry.index) lodQueue.push(o.geometry); });
+    if (lodQueue.length > 1 && simplifier !== null) return;
+    simplifier = simplifier || false;
+    import("./vendor/meshopt_simplifier.js").then(function (M) { return M.MeshoptSimplifier.ready.then(function () { simplifier = M.MeshoptSimplifier; }); })
+      .catch(function () { lodQueue = []; });            // sans l'outil : modèles complets partout
+  }
+  /* un modèle par image au plus, hors action */
+  function stepLod() {
+    if (!simplifier || !lodQueue.length || cine) return;
+    var g = lodQueue.shift();
+    try { g.userData.lod = lodGeometry(g); } catch (e) { g.userData.lod = null; }
+  }
+  var lodV = null;
+  function syncLod(m) {
+    var o = m.actor.mesh, full = o.userData.full || (o.userData.full = o.geometry);
+    if (!full.userData.lod) return;
+    lodV = lodV || new THREE.Vector3();
+    var px = m.actor.def.height / Math.max(0.1, camera.position.distanceTo(m.g.getWorldPosition(lodV))) / (2 * Math.tan(camera.fov * Math.PI / 360)) * renderer.domElement.height;
+    var far = px < (o.geometry === full ? 190 : 230);
+    if (far !== (o.geometry !== full)) o.geometry = far ? full.userData.lod : full;
+  }
+
   /* Tout ce qui se compile ou s'alloue une seule fois l'est pendant l'entrée des
      champions, jamais au milieu d'un coup. Les cinématiques passent par une image
      intermédiaire, pour laquelle chaque matière a sa propre version. */
@@ -480,7 +537,7 @@
     if (cine || L.done < L.total || !L.total || prepared === key || !Object.keys(tokenMeshes).length) return;
     prepared = key;
     if (focusPass && STEPS[perf.step].blur) { focusPass.render(scene, camera, 20, 0); renderer.render(scene, camera); }
-    perf.wait = 20;
+    perf.wait = 700;
   }
   function setAutoQuality(on) {
     opts.autoQuality = on;
@@ -3293,7 +3350,7 @@
       syncArmor(m, tokenById(id), dt, now);
       syncAxe(m, dt);
       syncField(m, tokenById(id), dt, now);
-      if (m.actor) { animateHero(m, id, dt, now); return; }
+      if (m.actor) { syncLod(m); animateHero(m, id, dt, now); return; }
 
       var moved = 0;
       var isMoving = false;
@@ -3463,6 +3520,7 @@
       focusPass.render(scene, camera, Math.max(1.2, Math.hypot(camera.position.x - f.x, camera.position.y - 0.9, camera.position.z - f.z)), cine.follow ? cine.w * 0.5 : cine.w);
     } else renderer.render(scene, camera);
     if (portraits.length) drawPortrait();
+    stepLod();
     prepare();
   }
 
@@ -3537,7 +3595,7 @@
     loading: function () { var ids = neededModels(); return { total: ids.length, done: ids.filter(function (id) { return loadedModels[id] || failedModels[id]; }).length }; },
     show: function (id) { var t = tokenById(id); if (local(t)) setFollow(id); },
     autoQuality: setAutoQuality,
-    get quality() { return { step: perf.step, ratio: renderer ? renderer.getPixelRatio() : 0 }; }
+    get quality() { return { step: perf.step, ratio: renderer ? renderer.getPixelRatio() : 0, triangles: renderer ? renderer.info.render.triangles : 0 }; }
   };
 
   /* Point d'accès pour les tests et le debug (console navigateur). */
