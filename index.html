@@ -4,9 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Suivi de Partie — Jeu de Plateau</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500&family=Cinzel+Decorative:wght@400;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=20261223c">
-  <link rel="stylesheet" href="style3d.css?v=13">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap">
+  <link rel="stylesheet" href="style.css?v=20261223h">
+  <link rel="stylesheet" href="style3d.css?v=14">
+  <link rel="stylesheet" href="menu.css?v=1">
   <script type="importmap">
   {
     "imports": {
@@ -40,38 +41,33 @@
 
   <div id="home-screen">
     <div class="home-layout" id="home-layout">
-      <!-- Flèches blanches dessinées à la main, sur les bords -->
-      <button class="menu-arrow menu-arrow-left" id="menu-prev" title="Terrains (menu précédent)">
-        <svg class="arrow-main" viewBox="0 0 44.5 64.5" aria-hidden="true"><polygon points="25,12.7 32,12.7 17.5,32.2 32,51.4 25,51.4 10,32.2"/></svg>
-        <svg viewBox="0 0 80 140" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-          <path d="M60 16 Q 28 70 62 124" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
-          <path d="M10 70 L 52 72" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
-          <path d="M27 52 L 10 72 L 29 91" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </button>
-      <button class="menu-arrow menu-arrow-right" id="menu-next" title="Champions (menu suivant)">
-        <svg class="arrow-main" viewBox="0 0 44.5 64.5" aria-hidden="true"><polygon points="25,12.7 32,12.7 17.5,32.2 32,51.4 25,51.4 10,32.2"/></svg>
-        <svg viewBox="0 0 80 140" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-          <path d="M60 16 Q 28 70 62 124" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
-          <path d="M10 70 L 52 72" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
-          <path d="M27 52 L 10 72 L 29 91" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </button>
-
-      <!-- Trois carrés vides, plein centre : repère de position dans le menu -->
-      <div class="home-menu-indicator">
-        <span class="menu-dot" data-menu="0" title="Terrains"></span>
-        <span class="menu-dot active" data-menu="1" title="Accueil"></span>
-        <span class="menu-dot" data-menu="2" title="Champions"></span>
+      <!-- Héros en 3D sur le podium -->
+      <div class="menu-stage" id="menu-stage">
+        <button type="button" class="menu-stage-hit" id="menu-stage-hit" aria-label="Animer le champion"></button>
       </div>
 
-      <!-- Bouton menu jaune dessiné à la main, en haut à droite -->
+      <button class="menu-arrow menu-arrow-left" id="menu-prev" title="Terrains" aria-label="Menu précédent : Terrains">
+        <svg viewBox="0 0 44.5 64.5" aria-hidden="true"><polygon points="25,12.7 32,12.7 17.5,32.2 32,51.4 25,51.4 10,32.2"/></svg>
+      </button>
+      <button class="menu-arrow menu-arrow-right" id="menu-next" title="Champions" aria-label="Menu suivant : Champions">
+        <svg viewBox="0 0 44.5 64.5" aria-hidden="true"><polygon points="25,12.7 32,12.7 17.5,32.2 32,51.4 25,51.4 10,32.2"/></svg>
+      </button>
+
+      <!-- Onglets : position dans le menu et accès direct -->
+      <nav class="home-tabs" aria-label="Menus">
+        <button type="button" class="menu-dot" data-menu="0">Terrains</button>
+        <button type="button" class="menu-dot active" data-menu="1">Accueil</button>
+        <button type="button" class="menu-dot" data-menu="2">Champions</button>
+      </nav>
+
+      <!-- Menu des options, en haut à droite -->
       <div class="home-mode-wrap">
-        <button id="home-mode-toggle" class="home-mode-btn" title="Mode droitier / gaucher">
+        <button id="home-mode-toggle" class="home-mode-btn" title="Options" aria-label="Options" aria-haspopup="true" aria-expanded="false">
           <span></span><span></span><span></span>
         </button>
         <div id="home-mode-menu" class="home-mode-menu" style="display:none;">
-          <button id="game-settings-open" class="mode-btn">Accessibilité</button>
+          <button id="game-settings-open" class="mode-btn">Réglages</button>
+          <button id="home-fullscreen" class="mode-btn">Plein écran</button>
           <button id="home-mode-3d" class="mode-btn">Mode 3D</button>
         </div>
       </div>
@@ -85,43 +81,74 @@
         </div>
       </div>
 
-      <!-- Ancien panneau des statistiques de la dernière partie (menu 1 uniquement) -->
+      <!-- Statistiques de la dernière partie (menu 1 uniquement) -->
       <div class="home-stats-panel" id="home-stats">
         <h3 class="home-panel-title">Dernière partie</h3>
-        <div class="stat-row"><span>Attaques faites</span><span id="stat-attacks">0</span></div>
-        <div class="stat-row"><span>Soins prodigués</span><span id="stat-heals">0</span></div>
-        <div class="stat-row"><span>Capacités utilisées</span><span id="stat-abilities">0</span></div>
-        <div class="stat-row"><span>Champion le plus utilisé</span><span id="stat-most">-</span></div>
-        <div class="stat-row"><span>Tours joués</span><span id="stat-turns">0</span></div>
-        <div class="stat-row"><span>Vainqueur</span><span id="stat-winner">-</span></div>
+        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M19 3h-4L7 11l-1.500-1.500L4 11l2.500 2.500L3 17l2 2 3.500-3.500L11 18l1.500-1.500L11 15l8-8z"/></svg><span>Attaques faites</span><span id="stat-attacks">0</span></div>
+        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M9 3h4v6h6v4h-6v6H9v-6H3V9h6z"/></svg><span>Soins prodigués</span><span id="stat-heals">0</span></div>
+        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M12 2 5 12h5l-1 8 8-11h-5z"/></svg><span>Capacités utilisées</span><span id="stat-abilities">0</span></div>
+        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M11 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM3 19c0-4 3.500-6 8-6s8 2 8 6z"/></svg><span>Le plus joué</span><span id="stat-most">-</span></div>
+        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M11 2a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm-1 4v6l4 3 1-1.600-3-2.200V6z"/></svg><span>Tours joués</span><span id="stat-turns">0</span></div>
+        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M6 3h10v2h3c0 4-1.500 6-4 6.500-.6 1.500-1.600 2.300-3 2.600V17h3v2H7v-2h3v-2.900c-1.400-.3-2.400-1.100-3-2.600C4.500 11 3 9 3 5h3z"/></svg><span>Vainqueur</span><span id="stat-winner">-</span></div>
       </div>
 
       <!-- Bouton JOUER (menu 1) -->
       <div class="home-center" id="home-center">
-        <div class="home-main-title">MENU PRINCIPAL</div>
+        <div class="home-logo">
+          <h1>Luxeria</h1>
+          <svg viewBox="0 0 400 24" aria-hidden="true"><path d="M0 12 180 10.800v2.400zM400 12 220 10.800v2.400z"/><path d="M200 0l3.500 8.500L212 12l-8.500 3.500L200 24l-3.500-8.500L188 12l8.500-3.500z"/></svg>
+        </div>
         <button type="button" id="home-profile" class="home-profile" title="Modifier mon profil">
           <svg class="home-profile-avatar" viewBox="0 0 68 68" aria-hidden="true"><use id="home-profile-avatar" href="#avatar-bleu"/></svg>
           <span class="home-profile-name" id="home-profile-name">Nox</span>
           <span class="home-profile-line" aria-hidden="true"></span>
         </button>
-        <button id="home-mode-select" class="home-mode-select" title="Choisir le mode de jeu">
-          <svg class="mode-svg mode-svg-local" viewBox="0 0 104 114.5" aria-hidden="true">
-            <polygon points="72,16.7 59.3,22.3 39.3,53 46,58 67.7,31.3"/>
-            <polygon points="28.7,46.7 51.7,63.3 47.7,69.3 23.3,51.7"/>
-            <polygon points="35,59.7 44,66.3 26.3,85.3 19.3,80.3"/>
-          </svg>
-          <svg class="mode-svg mode-svg-ai" viewBox="0 0 104 114.5" aria-hidden="true">
-            <path fill-rule="evenodd" d="M49 20h6v11h22v44H27V31h22zM37 44v10h10V44zM57 44v10h10V44zM39 62v5h26v-5z"/>
-            <path d="M17 45h6v17h-6zM81 45h6v17h-6z"/>
-          </svg>
-          <svg class="mode-svg mode-svg-online" viewBox="0 0 104 114.5" aria-hidden="true">
-            <path d="M23 62h13v18H23zM45.5 45h13v35h-13zM68 26h13v54H68z"/>
-          </svg>
-          <span class="mode-select-label" id="mode-select-label">Local</span>
-        </button>
-        <div class="home-play-main-wrap">
-          <button id="home-play-main" class="home-play-main"><span>JOUER</span></button>
+        <div id="home-mode-select" class="home-mode-select" role="radiogroup" aria-label="Mode de jeu">
+          <button type="button" role="radio" data-game-mode="local">
+            <svg viewBox="18 10 70 78" aria-hidden="true">
+              <polygon points="72,16.7 59.3,22.3 39.3,53 46,58 67.7,31.3"/>
+              <polygon points="28.7,46.7 51.7,63.3 47.7,69.3 23.3,51.7"/>
+              <polygon points="35,59.7 44,66.3 26.3,85.3 19.3,80.3"/>
+            </svg><span>Local</span>
+          </button>
+          <button type="button" role="radio" data-game-mode="ai">
+            <svg viewBox="16 14 72 66" aria-hidden="true">
+              <path fill-rule="evenodd" d="M49 20h6v11h22v44H27V31h22zM37 44v10h10V44zM57 44v10h10V44zM39 62v5h26v-5z"/>
+              <path d="M17 45h6v17h-6zM81 45h6v17h-6z"/>
+            </svg><span>IA</span>
+          </button>
+          <button type="button" role="radio" data-game-mode="online">
+            <svg viewBox="18 20 68 66" aria-hidden="true">
+              <path d="M23 62h13v18H23zM45.500 45h13v35h-13zM68 26h13v54H68z"/>
+            </svg><span>En ligne</span>
+          </button>
         </div>
+        <button type="button" id="home-play-main" class="home-play-main">
+          <span class="play-label">JOUER</span>
+          <span class="play-sub" id="home-play-sub"></span>
+        </button>
+
+        <!-- Champion à l'honneur, celui du podium -->
+        <section class="home-hero" id="home-hero" aria-label="Champion à l'honneur" hidden>
+          <p class="hero-kicker"><span>Champion à l'honneur</span><span id="hero-count"></span></p>
+          <h2 id="hero-name"></h2>
+          <span class="hero-role" id="hero-role"></span>
+          <dl class="hero-stats">
+            <div><dt>PV</dt><dd id="hero-hp"></dd></div>
+            <div><dt>Attaque</dt><dd id="hero-atk"></dd></div>
+            <div><dt>Mobilité</dt><dd id="hero-mvt"></dd></div>
+            <div><dt>Portée</dt><dd id="hero-range"></dd></div>
+          </dl>
+          <div class="hero-ability"><strong id="hero-ability"></strong><p id="hero-desc"></p></div>
+          <div class="hero-actions">
+            <button type="button" id="hero-prev" aria-label="Champion précédent"><svg viewBox="0 0 44.5 64.5" aria-hidden="true"><polygon points="25,12.7 32,12.7 17.5,32.2 32,51.4 25,51.4 10,32.2"/></svg></button>
+            <button type="button" id="hero-sheet">Voir la fiche</button>
+            <button type="button" id="hero-next" aria-label="Champion suivant"><svg viewBox="0 0 44.5 64.5" aria-hidden="true"><polygon points="25,12.7 32,12.7 17.5,32.2 32,51.4 25,51.4 10,32.2"/></svg></button>
+          </div>
+        </section>
+
+        <p class="home-foot"><span>Zorax company</span><span id="home-version"></span></p>
+        <p class="home-keys" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> Naviguer <kbd>Entrée</kbd> Jouer</p>
       </div>
 
       <!-- Menus latéraux : terrains (0) et champions (2) -->
@@ -166,7 +193,7 @@
   <div id="game-settings-screen" class="game-settings-screen">
     <div class="settings-panel">
       <button id="game-settings-back" class="settings-back">← Retour au menu</button>
-      <h2 class="settings-title">ACCESSIBILITÉ</h2>
+      <h2 class="settings-title">RÉGLAGES</h2>
 
       <div class="settings-group">
         <h3>VERSION</h3>
@@ -450,15 +477,16 @@
 
   <script src="data.js?v=20261204e"></script>
   <script src="maps.js?v=20261125a"></script>
-  <script src="app.js?v=20261223f"></script>
+  <script src="app.js?v=20261223h"></script>
   <script src="anim3d.js?v=3"></script>
   <script src="heroes3d.js?v=10"></script>
   <script src="board3d.js?v=1"></script>
   <script src="camera3d.js?v=1"></script>
   <script src="play3d.js?v=1"></script>
-  <script src="game3d.js?v=118"></script>
+  <script src="game3d.js?v=120"></script>
   <script src="hud3d.js?v=2"></script>
   <script src="home3d.js?v=11"></script>
+  <script src="menu3d.js?v=1"></script>
   <script type="module">
     import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js';
     import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js';

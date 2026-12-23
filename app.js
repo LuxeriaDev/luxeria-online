@@ -8559,26 +8559,24 @@ function reloadGame() {
   try { location.reload(); } catch (e) { window.location.href = window.location.href; }
 }
 
-/* Mode de jeu affiché sur le menu 1 : local, IA ou en ligne. */
+/* Mode de jeu choisi sur le menu 1 : local, IA ou en ligne. */
 var GAME_MODES = [
-  { id: "local", icon: "👥", label: "Local" },
-  { id: "ai", icon: "🤖", label: "IA" },
-  { id: "online", icon: "📶", label: "En ligne" }
+  { id: "local", hint: "Sur le même écran" },
+  { id: "ai", hint: "Contre l'ordinateur" },
+  { id: "online", hint: "Avec un code de salon" }
 ];
 var selectedGameMode = "local";
-function refreshGameMode() {
-  const mode = GAME_MODES.find((m) => m.id === selectedGameMode) || GAME_MODES[0];
-  const label = document.getElementById("mode-select-label");
-  if (label) label.textContent = mode.label;
-  const btn = document.getElementById("home-mode-select");
-  if (btn) btn.title = "Mode de jeu : " + mode.label + " (cliquer pour changer)";
-  if (btn) btn.dataset.mode = mode.id;
-}
-function cycleGameMode() {
-  const i = GAME_MODES.findIndex((m) => m.id === selectedGameMode);
-  selectedGameMode = GAME_MODES[(i + 1) % GAME_MODES.length].id;
-  try { localStorage.setItem("luxeriaGameMode", selectedGameMode); } catch (e) {}
-  refreshGameMode();
+function setGameMode(id) {
+  const mode = GAME_MODES.find((m) => m.id === id) || GAME_MODES[0];
+  selectedGameMode = mode.id;
+  try { localStorage.setItem("luxeriaGameMode", mode.id); } catch (e) {}
+  document.querySelectorAll("[data-game-mode]").forEach((b) => {
+    const on = b.getAttribute("data-game-mode") === mode.id;
+    b.setAttribute("aria-checked", on ? "true" : "false");
+    b.tabIndex = on ? 0 : -1;
+  });
+  const sub = document.getElementById("home-play-sub");
+  if (sub) sub.textContent = mode.hint;
 }
 
 /* Navigation entre les 3 menus */
@@ -8602,13 +8600,16 @@ function setHomeMenu(idx) {
   const nextBtn = document.getElementById("menu-next");
   if (prevBtn) prevBtn.classList.toggle("hidden", next === 0);
   if (nextBtn) nextBtn.classList.toggle("hidden", next === 2);
-  if (detailSpace && next === 1) {
+  /* L'aperçu appartient à son menu : il se ferme dès qu'on en change. */
+  if (detailSpace) {
     detailSpace.classList.remove("open");
     const tp = document.getElementById("terrain-preview");
     if (tp) tp.style.display = "none";
   }
   document.querySelectorAll(".menu-dot").forEach((d) => {
-    d.classList.toggle("active", parseInt(d.getAttribute("data-menu"), 10) === next);
+    const on = parseInt(d.getAttribute("data-menu"), 10) === next;
+    d.classList.toggle("active", on);
+    if (on) d.setAttribute("aria-current", "page"); else d.removeAttribute("aria-current");
   });
 }
 function switchMenu(dir) { setHomeMenu(currentMenu + dir); }
@@ -8624,6 +8625,13 @@ function showTerrainPreview(key) {
   host.innerHTML = "";
   const head = document.createElement("div");
   head.className = "terrain-preview-head";
+  /* Sur écran vertical, l'aperçu recouvre la liste : ce bouton y ramène. */
+  const backBtn = document.createElement("button");
+  backBtn.type = "button";
+  backBtn.className = "terrain-edit-btn terrain-back-btn";
+  backBtn.textContent = "← Terrains";
+  backBtn.addEventListener("click", () => setHomeMenu(0));
+  head.appendChild(backBtn);
   const title = document.createElement("h3");
   title.className = "terrain-preview-title";
   title.textContent = m.name || key;
@@ -8736,7 +8744,8 @@ function renderHomeCards() {
       const m = GAME.maps[key];
       const b = document.createElement("button");
       b.className = "terrain-card";
-      b.innerHTML = "<strong>" + (m.name || key) + "</strong><small>" + (m.cols || "?") + "x" + (m.rows || "?") + "</small>";
+      b.innerHTML = "<strong>" + (m.name || key) + "</strong><small>" + (m.cols || "?") + "×" + (m.rows || "?") + " · " +
+        (mapFitsMode(m, "quad") ? "4 équipes" : "Objectif et Rampage") + "</small>";
       b.addEventListener("click", () => showTerrainPreview(key));
       tc.appendChild(b);
     });
@@ -8928,6 +8937,7 @@ function initHomeMenu() {
     modeToggle.addEventListener("click", (e) => {
       e.stopPropagation();
       modeMenu.style.display = (modeMenu.style.display === "none") ? "flex" : "none";
+      modeToggle.setAttribute("aria-expanded", modeMenu.style.display === "flex" ? "true" : "false");
     });
     document.addEventListener("click", (e) => {
       if (!modeMenu.contains(e.target) && e.target !== modeToggle) modeMenu.style.display = "none";
@@ -8993,16 +9003,65 @@ function initHomeMenu() {
   });
 
   /* Sélecteur de mode intégré à la page (local / IA / en ligne). */
-  try {
-    const savedMode = localStorage.getItem("luxeriaGameMode");
-    if (GAME_MODES.some((m) => m.id === savedMode)) selectedGameMode = savedMode;
-  } catch (e) {}
-  refreshGameMode();
-  const modeSelect = document.getElementById("home-mode-select");
-  if (modeSelect) modeSelect.addEventListener("click", (e) => {
-    e.stopPropagation();
-    cycleGameMode();
+  let savedMode = "local";
+  try { savedMode = localStorage.getItem("luxeriaGameMode"); } catch (e) {}
+  setGameMode(savedMode);
+  const modeButtons = Array.from(document.querySelectorAll("[data-game-mode]"));
+  modeButtons.forEach((b, i) => {
+    b.addEventListener("click", () => setGameMode(b.getAttribute("data-game-mode")));
+    b.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      const next = modeButtons[(i + step + modeButtons.length) % modeButtons.length];
+      setGameMode(next.getAttribute("data-game-mode"));
+      next.focus();
+    });
   });
+
+  const versionLabel = document.getElementById("home-version");
+  if (versionLabel) {
+    const active = document.querySelector("[data-version].active");
+    versionLabel.textContent = "Version " + (active ? active.textContent.trim().replace(/^V/, "") : "1.X");
+  }
+
+  /* Plein écran : absent sur les appareils qui ne le permettent pas (iPhone). */
+  const full = document.getElementById("home-fullscreen");
+  if (full && !document.fullscreenEnabled) full.hidden = true;
+  if (full) full.addEventListener("click", () => {
+    if (modeMenu) modeMenu.style.display = "none";
+    const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    if (done && done.catch) done.catch(() => {});
+  });
+  document.addEventListener("fullscreenchange", () => {
+    if (full) full.textContent = document.fullscreenElement ? "Quitter le plein écran" : "Plein écran";
+  });
+
+  /* Clavier du menu. La capture empêche aussi les raccourcis de la partie
+     (Espace, U, F…) d'agir derrière l'accueil. */
+  window.addEventListener("keydown", (e) => {
+    const home = document.getElementById("home-screen");
+    if (!home || !home.classList.contains("open") || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (document.querySelector("dialog[open]")) return;
+    const above = document.querySelector("#home3d-screen.open, #game-settings-screen.open");
+    const inMode = e.target && e.target.closest && e.target.closest("[data-game-mode]");
+    if (e.key === "Escape") {
+      if (modeMenu) modeMenu.style.display = "none";
+      if (settingsScreen) settingsScreen.classList.remove("open");
+      return;
+    }
+    if (!above && !inMode && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      e.preventDefault();
+      const mirrored = bound.classList.contains("gaucher");
+      switchMenu((e.key === "ArrowRight") !== mirrored ? 1 : -1);
+    }
+    if (!above && e.key === "Enter" && currentMenu === 1 && (e.target === document.body || inMode)) {
+      e.preventDefault();
+      document.getElementById("home-play-main").click();
+    }
+    if (!inMode) e.stopPropagation();
+  }, true);
 
   /* JOUER ne configure plus que la composition et le terrain du mode choisi. */
   const playMain = document.getElementById("home-play-main");

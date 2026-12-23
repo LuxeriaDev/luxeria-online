@@ -182,6 +182,12 @@
 
   /* ---------- champion choisi et actions ---------- */
 
+  /* hauteur réelle de la barre : les boutons de caméra se placent juste au-dessus sur téléphone */
+  if (window.ResizeObserver) new ResizeObserver(function () {
+    var h = $("hud-bar").offsetHeight;
+    if (h) $("hud").style.setProperty("--bar", h + "px");
+  }).observe($("hud-bar"));
+
   function slot(act, ic, label, key, o) {
     return '<button class="slot ' + (o.cls || "") + (o.on ? " on" : "") + '" data-act="' + act + '"' + (o.off ? ' aria-disabled="true"' : "") + ' title="' + esc(o.tip || label) + '"' + (o.on !== undefined ? ' aria-pressed="' + !!o.on + '"' : "") + ">" +
       icon(ic) + "<b>" + esc(label) + "</b>" + (o.cd ? '<i class="wait">' + o.cd + "</i>" : o.tag ? '<i class="tag">' + esc(o.tag) + "</i>" : "") + (key ? "<kbd>" + key + "</kbd>" : "") + "</button>";

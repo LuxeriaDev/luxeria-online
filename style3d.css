@@ -12,7 +12,7 @@
 /* ---------- interface de jeu : mêmes matières que le menu ---------- */
 #hud {
   --ink: rgba(9, 32, 53, .88); --edge: rgba(94, 214, 232, .38); --line: #4fe0ea; --gold: #ffcf4d; --cut: 10px;
-  position: absolute; inset: 0; pointer-events: none; color: #eaf6ff; font: 600 14px/1.25 Inter, "Segoe UI", system-ui, sans-serif;
+  position: absolute; inset: 0; pointer-events: none; color: #eaf6ff; font: 600 14px/1.25 var(--font);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); transition: opacity .25s;
 }
 #board3d.cine #hud { opacity: 0; }
@@ -26,12 +26,12 @@
 #hud button[disabled] { cursor: default; }
 #hud button[aria-pressed=true], #hud button[aria-expanded=true] { background: #1c6f8f; border-color: var(--line); }
 #hud .ic { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-#hud kbd { font: 700 10px/1 Inter, system-ui, sans-serif; padding: 3px 5px; border-radius: 4px; background: rgba(0, 0, 0, .35); color: #bfe3f2; }
+#hud kbd { font: 700 10px/1 var(--font); padding: 3px 5px; border-radius: 4px; background: rgba(0, 0, 0, .35); color: #bfe3f2; }
 .panel { background: var(--ink); border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 8px 26px rgba(3, 14, 26, .45); }
-#hud h3 { font: 700 17px/1.1 Cinzel, Georgia, serif; color: var(--c, #fff); letter-spacing: .03em; }
-#hud h3 small { font: 600 12px/1.2 Inter, system-ui, sans-serif; color: #a9cbdc; letter-spacing: 0; margin-left: 7px; }
+#hud h3 { font: 700 17px/1.1 var(--font); color: var(--c, #fff); letter-spacing: .03em; }
+#hud h3 small { font: 600 12px/1.2 var(--font); color: #a9cbdc; letter-spacing: 0; margin-left: 7px; }
 
-.face { position: relative; display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--c) 32%, #0b2239); font: 700 18px/1 Cinzel, serif; color: #fff; }
+.face { position: relative; display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--c) 32%, #0b2239); font: 700 18px/1 var(--font); color: #fff; }
 .face img { width: 100%; height: 100%; object-fit: cover; }
 .hp { display: block; height: 7px; border-radius: 4px; background: rgba(0, 0, 0, .55); overflow: hidden; }
 .hp i { display: block; height: 100%; background: linear-gradient(#6ff2a4, #27b86a); transform-origin: left; transition: transform .35s; }
@@ -43,12 +43,12 @@
 
 #hud-banner { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 7px 16px; background: var(--ink); border: 1px solid var(--edge); border-bottom: 3px solid var(--team); border-radius: 10px; }
 #hud-turn { display: grid; gap: 1px; text-align: center; white-space: nowrap; }
-#hud-turn strong { font: 700 18px/1.15 Cinzel, Georgia, serif; }
+#hud-turn strong { font: 700 18px/1.15 var(--font); }
 #hud-turn small { font-size: 12.5px; color: #b7d6e5; }
 #hud-banner.mine #hud-turn strong { color: var(--gold); }
 #hud-banner.pop { animation: hud-pop .5s ease-out; }
 @keyframes hud-pop { 0% { transform: translateX(-50%) scale(.92); filter: brightness(1.8); } 100% { transform: translateX(-50%); filter: none; } }
-.hud-timer { display: none; min-width: 48px; font: 800 20px/1 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; }
+.hud-timer { display: none; min-width: 48px; font: 800 20px/1 var(--font); font-variant-numeric: tabular-nums; text-align: center; }
 .hud-timer.show { display: block; }
 .hud-timer.urgent { color: #ff8d7a; animation: timer-pulse .6s ease-in-out infinite; }
 #hud-alerts { position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; white-space: nowrap; }
@@ -69,9 +69,9 @@
 #hud .mate.sel { border-color: var(--gold); background: rgba(76, 68, 30, .75); } #hud .mate.seen { border-color: #dff3ff; } #hud .mate.off .face { filter: grayscale(.8); }
 .mate .who { flex: 1; min-width: 0; display: grid; gap: 4px; } .mate .who b { font-size: 12.5px; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mate em { font-style: normal; font-weight: 800; min-width: 17px; text-align: right; font-variant-numeric: tabular-nums; }
-.mate .cd { position: absolute; left: 24px; bottom: 1px; min-width: 16px; padding: 2px 3px; border-radius: 5px; background: #06182a; font: 800 11px/1 Inter, sans-serif; text-align: center; color: #9fe8ff; }
+.mate .cd { position: absolute; left: 24px; bottom: 1px; min-width: 16px; padding: 2px 3px; border-radius: 5px; background: #06182a; font: 800 11px/1 var(--font); text-align: center; color: #9fe8ff; }
 .mate .dots { position: absolute; right: 30px; top: 4px; display: flex; gap: 3px; }
-.bench { display: flex; gap: 5px; } #hud .bench button { position: relative; padding: 2px; opacity: .85; } .bench .face { width: 30px; height: 30px; } .bench em { position: absolute; right: 0; bottom: 0; padding: 1px 3px; border-radius: 4px; background: #06182a; font: 800 10.5px/1.1 Inter, sans-serif; }
+.bench { display: flex; gap: 5px; } #hud .bench button { position: relative; padding: 2px; opacity: .85; } .bench .face { width: 30px; height: 30px; } .bench em { position: absolute; right: 0; bottom: 0; padding: 1px 3px; border-radius: 4px; background: #06182a; font: 800 10.5px/1.1 var(--font); }
 #hud .bench .ready { opacity: 1; border-color: var(--gold); animation: go 1.4s ease-in-out infinite; }
 
 #hud-views { position: absolute; left: calc(12px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom)); display: grid; gap: 5px; }
@@ -101,6 +101,7 @@
 .hud-hint.on { display: flex; } #hud .hud-hint button { padding: 5px 9px; background: rgba(0, 0, 0, .3); border-color: rgba(255, 224, 140, .55); white-space: nowrap; } .hud-hint .ic { color: var(--gold); }
 #hud-bar { display: flex; align-items: stretch; gap: 10px; padding: 8px; background: var(--ink); border: 1px solid var(--edge); border-radius: 12px; box-shadow: 0 8px 26px rgba(3, 14, 26, .45); }
 #hud-card { display: flex; gap: 10px; width: 250px; align-items: center; } #hud-card > div { flex: 1; min-width: 0; display: grid; gap: 5px; } #hud .big { padding: 2px; } .big .face { width: 66px; height: 66px; font-size: 30px; }
+#hud-card h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #hud-slots { display: flex; gap: 6px; } #hud.bare #hud-card, #hud.bare #hud-slots { display: none; }
 #hud .slot { position: relative; width: 88px; min-height: 76px; padding: 8px 4px 6px; display: grid; justify-items: center; align-content: center; gap: 5px; border-bottom: 4px solid #0a3550; }
 .slot b { font-size: 12px; line-height: 1.1; text-align: center; max-width: 100%; hyphens: auto; overflow-wrap: break-word; } #hud .slot .ic { width: 28px; height: 28px; } .slot kbd { position: absolute; left: 4px; top: 4px; }
@@ -108,7 +109,7 @@
 #hud .slot[aria-disabled=true] { background: #14344c; border-color: rgba(150, 190, 210, .25); border-bottom-color: #0c2436; color: #a8c0cd; opacity: 1; cursor: not-allowed; filter: none; } #hud .slot[aria-disabled=true] .ic { opacity: .45; color: inherit; } #hud .slot.dim .ic { opacity: .55; }
 #hud .slot.auto[aria-disabled=true] { background: #123f4a; color: #bff3f1; } #hud .slot.auto .ic { opacity: 1; }
 #hud .slot.on { box-shadow: 0 0 0 2px #fff, 0 0 18px var(--line); transform: translateY(-3px); }
-.slot .wait { position: absolute; inset: 0 0 22px; display: grid; place-items: center; font: 800 28px/1 Inter, sans-serif; color: #fff; text-shadow: 0 1px 5px #000; } .slot .tag { position: absolute; right: 4px; top: 4px; font: 800 11px/1 Inter, sans-serif; padding: 3px 5px; border-radius: 5px; background: #06182a; color: #fff; }
+.slot .wait { position: absolute; inset: 0 0 22px; display: grid; place-items: center; font: 800 28px/1 var(--font); color: #fff; text-shadow: 0 1px 5px #000; } .slot .tag { position: absolute; right: 4px; top: 4px; font: 800 11px/1 var(--font); padding: 3px 5px; border-radius: 5px; background: #06182a; color: #fff; }
 #hud .slot.cast { animation: cast .5s ease-out; } @keyframes cast { 30% { transform: scale(1.09); filter: brightness(1.7); } }
 #hud-turnbtns { display: flex; gap: 6px; } #hud-turnbtns button { min-width: 78px; min-height: 76px; padding: 8px; display: grid; justify-items: center; align-content: center; gap: 6px; font-size: 12px; }
 #hud.bare #hud-turnbtns button { min-height: 56px; grid-auto-flow: column; align-items: center; gap: 8px; padding: 8px 14px; }
@@ -120,9 +121,9 @@
 #hud-edit { display: none; position: absolute; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); transform: translateX(-50%); gap: 6px; padding: 7px; } #hud-edit.on { display: flex; } #hud-edit button { padding: 9px 13px; min-height: 40px; }
 
 #hud-tags { position: absolute; inset: 0; overflow: hidden; } #hud-tags > * { position: absolute; left: 0; top: 0; will-change: transform; }
-.tag3 { display: flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 6px; background: rgba(6, 22, 38, .82); border-bottom: 2px solid var(--team); } .tag3 b { font: 800 12.5px/1 Inter, sans-serif; min-width: 14px; text-align: center; font-variant-numeric: tabular-nums; } .tag3 .hp { width: 34px; height: 5px; } .tag3 > i { display: flex; gap: 2px; } #hud .tag3 u { width: 7px; height: 7px; }
-.tag3 em { font: 800 12.5px/1 Inter, sans-serif; padding: 2px 4px; border-radius: 4px; background: #d63a2f; color: #fff; } .tag3.aim { box-shadow: 0 0 0 2px #ff5a4a; } .tag3.ally em { background: #1b8450; } .tag3.aim.ally { box-shadow: 0 0 0 2px #5dff9e; }
-.float b { position: absolute; transform: translate(-50%, 0); font: 900 28px/1 Inter, sans-serif; white-space: nowrap; text-shadow: 0 2px 0 #06182a, 0 0 7px #06182a, 0 0 3px #06182a; animation: rise 1.25s ease-out forwards; } .float.bad b { color: #ff8674; } .float.good b { color: #7dffb0; }
+.tag3 { display: flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 6px; background: rgba(6, 22, 38, .82); border-bottom: 2px solid var(--team); } .tag3 b { font: 800 12.5px/1 var(--font); min-width: 14px; text-align: center; font-variant-numeric: tabular-nums; } .tag3 .hp { width: 34px; height: 5px; } .tag3 > i { display: flex; gap: 2px; } #hud .tag3 u { width: 7px; height: 7px; }
+.tag3 em { font: 800 12.5px/1 var(--font); padding: 2px 4px; border-radius: 4px; background: #d63a2f; color: #fff; } .tag3.aim { box-shadow: 0 0 0 2px #ff5a4a; } .tag3.ally em { background: #1b8450; } .tag3.aim.ally { box-shadow: 0 0 0 2px #5dff9e; }
+.float b { position: absolute; transform: translate(-50%, 0); font: 900 28px/1 var(--font); white-space: nowrap; text-shadow: 0 2px 0 #06182a, 0 0 7px #06182a, 0 0 3px #06182a; animation: rise 1.25s ease-out forwards; } .float.bad b { color: #ff8674; } .float.good b { color: #7dffb0; }
 @keyframes rise { 0% { transform: translate(-50%, 6px) scale(.5); opacity: 0; } 14% { transform: translate(-50%, -8px) scale(1.25); opacity: 1; } 30% { transform: translate(-50%, -14px) scale(1); } 75% { opacity: 1; } 100% { transform: translate(-50%, -46px); opacity: 0; } }
 
 /* messages du moteur */
@@ -144,9 +145,9 @@
   #hud-menu { right: calc(58px + env(safe-area-inset-right)); top: 8px; gap: 4px; } #hud-menu button { width: 34px; }
   #hud-left, #hud-right { top: 66px; } #hud-left { left: 8px; } #hud-right { right: 8px; justify-items: end; } .team { display: flex; flex-wrap: wrap; gap: 3px; width: min-content; min-width: 182px; } .team header { flex: 0 0 100%; } .bench { gap: 2px; } #hud .bench .face { width: 25px; height: 25px; font-size: 9px; } .bench em { display: none; }
   #hud-alerts { top: calc(100% + 60px); left: 0; transform: none; flex-wrap: wrap; } #hud-toasts { top: 200px; }
-  #hud-foot { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); transform: none; justify-items: stretch; } #hud-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; } #hud-card { width: auto; min-width: 0; } .num span { margin-left: 4px; } .big .face { width: 46px; height: 46px; }
+  #hud-foot { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); transform: none; justify-items: stretch; } #hud-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; } #hud-card { width: auto; min-width: 0; } #hud-card h3 small { display: none; } .num span { margin-left: 4px; } .big .face { width: 46px; height: 46px; }
   #hud-slots { grid-column: 1 / -1; grid-row: 2; } #hud .slot { flex: 1; width: auto; min-width: 0; min-height: 62px; } .slot b { font-size: 11px; } #hud-turnbtns button { min-width: 56px; min-height: 52px; font-size: 11px; padding: 5px; gap: 3px; } #hud.bare #hud-turnbtns { grid-column: 1 / -1; } #hud.bare #hud-turnbtns button { flex: 1; min-height: 44px; }
-  #hud-views { left: auto; right: 8px; bottom: 176px; grid-auto-flow: column; } #hud-foe { left: 8px; right: 8px; width: auto; bottom: 226px; } #hud-tip { bottom: 226px; font-size: 13px; } .hud-hint { position: absolute; bottom: calc(100% + 56px); left: 0; right: 0; justify-content: center; } #hud-edit { bottom: 74px; width: max-content; max-width: 96vw; } #hud-edit button { padding: 8px 9px; }
+  #hud-views { left: auto; right: 8px; bottom: calc(var(--bar, 160px) + 16px + env(safe-area-inset-bottom)); grid-auto-flow: column; } #hud-foe { left: 8px; right: 8px; width: auto; bottom: 226px; } #hud-tip { bottom: 226px; font-size: 13px; } .hud-hint { position: absolute; bottom: calc(100% + 56px); left: 0; right: 0; justify-content: center; } #hud-edit { bottom: 74px; width: max-content; max-width: 96vw; } #hud-edit button { padding: 8px 9px; }
   .drawer { max-height: calc(100% - 250px); }
 }
 @media (max-height: 520px) and (orientation: landscape) {
@@ -174,7 +175,7 @@
   gap: 7px;
   padding: 9px 16px;
   border-radius: 999px;
-  font-family: inherit;
+  font-family: var(--font);
   font-size: 0.82rem;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -240,7 +241,7 @@
 }
 
 .h3d-title {
-  font-family: "Cinzel Decorative", Cinzel, Georgia, serif;
+  font-family: var(--font);
   font-weight: 900;
   font-size: clamp(2rem, 4vw, 2.9rem);
   line-height: 1.05;
@@ -272,7 +273,7 @@
 }
 
 .h3d-btn {
-  font-family: inherit;
+  font-family: var(--font);
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -321,7 +322,7 @@
   z-index: 3;
   padding: 9px 16px;
   border-radius: 999px;
-  font-family: inherit;
+  font-family: var(--font);
   font-size: 0.82rem;
   font-weight: 700;
   color: var(--text);
@@ -384,7 +385,14 @@
 .b3d-cine::before { top: 0; transform: translateY(-101%); }
 .b3d-cine::after { bottom: 0; transform: translateY(101%); }
 .b3d-cine.on::before, .b3d-cine.on::after { transform: none; }
-.b3d-cine span { position: absolute; left: 6%; bottom: 15%; font-family: "Cinzel", Georgia, serif; font-size: clamp(20px, 4vw, 42px); font-weight: 700; color: #fff; text-shadow: 0 2px 0 #000, 0 0 24px var(--cine, #ff7a22); opacity: 0; transform: translateX(-40px); transition: opacity .3s, transform .45s cubic-bezier(.2, 1.2, .4, 1); }
+.b3d-cine span { position: absolute; left: 6%; bottom: 15%; font-family: var(--font); font-size: clamp(20px, 4vw, 42px); font-weight: 700; color: #fff; text-shadow: 0 2px 0 #000, 0 0 24px var(--cine, #ff7a22); opacity: 0; transform: translateX(-40px); transition: opacity .3s, transform .45s cubic-bezier(.2, 1.2, .4, 1); }
 .b3d-cine.on span { opacity: 1; transform: none; }
 body.b3d-cine-on .nav-menu-btn { opacity: 0; pointer-events: none; }
 body.b3d-cine-on .ability-banner { display: none; }   /* le titre est déjà dans la cinématique */
+
+/* La police Luxeria est large : les noms d'action courants tiennent sur une ligne. */
+#hud .slot:not([data-act="ability"]) b { white-space: nowrap; hyphens: none; font-size: 11.5px; letter-spacing: 0; }
+@media (max-width: 760px) { #hud .slot:not([data-act="ability"]) b { font-size: 10.5px; } }
+@media (max-height: 520px) { #hud .slot:not([data-act="ability"]) b, #hud #hud-turnbtns button { font-size: 9px; padding: 4px 2px; } }
+@media (max-width: 700px) and (max-height: 520px) { #hud .slot:not([data-act="ability"]) b { font-size: 7.8px; } }
+@media (max-width: 1100px) and (min-height: 521px) { #hud-turnbtns button { font-size: 10.5px; padding: 6px 3px; } }

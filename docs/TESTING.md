@@ -71,3 +71,11 @@ Les tests actuels ne pilotent pas un navigateur WebGL et ne démarrent pas le se
 - Écrans : ordinateur, téléphone vertical, téléphone horizontal ; les quatre coins du plateau restent visibles en vue tactique.
 - En ligne : l'invité voit les attaques animées, reçoit ses propres messages de refus et ne peut rien jouer hors de son tour.
 - Menu principal : identique, pixel pour pixel, avant et après une modification de `style.css`.
+
+## Menu principal
+
+- Le héros se tient sur le podium ; glisser le tourne, cliquer l'anime, les flèches de sa fiche en changent et le choix est gardé après rechargement.
+- Local, IA et En ligne lancent chacun le bon écran depuis JOUER ; Entrée fait de même.
+- Les flèches du clavier et les onglets passent de Terrains à Accueil puis Champions ; un aperçu ouvert se ferme en changeant de menu.
+- Espace, U ou F sur le menu n'agissent pas sur la partie en arrière-plan.
+- Contrôler PC, téléphone horizontal, téléphone vertical, puis le réglage Gaucher.

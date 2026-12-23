@@ -165,33 +165,43 @@
     c.height = 84 * dpr;
     var g = c.getContext("2d");
     g.scale(dpr, dpr);
-    g.textAlign = "center";
-    g.textBaseline = "middle";
 
-    g.font = "700 26px Cinzel, Georgia, serif";
-    var w = Math.min(244, Math.max(96, g.measureText(text).width + 30));
-    var x0 = 128 - w / 2;
+    function draw() {
+      g.clearRect(0, 0, 256, 84);
+      g.textAlign = "center";
+      g.textBaseline = "middle";
 
-    g.fillStyle = "rgba(8, 12, 18, 0.78)";
-    g.beginPath();
-    if (g.roundRect) g.roundRect(x0, 8, w, 46, 10); else g.rect(x0, 8, w, 46);
-    g.fill();
-    g.strokeStyle = "rgba(255,255,255,0.18)";
-    g.lineWidth = 1.5;
-    g.stroke();
+      g.font = "700 26px Luxeria, Cinzel, Georgia, serif";
+      var w = Math.min(244, Math.max(96, g.measureText(text).width + 30));
+      var x0 = 128 - w / 2;
 
-    g.fillStyle = cssColor;
-    g.fillText(text, 128, 26);
+      g.fillStyle = "rgba(8, 12, 18, 0.78)";
+      g.beginPath();
+      if (g.roundRect) g.roundRect(x0, 8, w, 46, 10); else g.rect(x0, 8, w, 46);
+      g.fill();
+      g.strokeStyle = "rgba(255,255,255,0.18)";
+      g.lineWidth = 1.5;
+      g.stroke();
 
-    if (sub) {
-      g.font = "600 15px Inter, system-ui, sans-serif";
-      g.fillStyle = "rgba(220,232,245,0.85)";
-      g.fillText(sub, 128, 45);
+      g.fillStyle = cssColor;
+      g.fillText(text, 128, 26);
+
+      if (sub) {
+        g.font = "700 15px Luxeria, Cinzel, Georgia, serif";
+        g.fillStyle = "rgba(220,232,245,0.85)";
+        g.fillText(sub, 128, 45);
+      }
     }
+    draw();
 
     var tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
     tex.anisotropy = 4;
+    // la police peut arriver après la construction du plateau : on redessine alors le texte
+    var font = "700 26px Luxeria";
+    if (document.fonts && !document.fonts.check(font)) {
+      document.fonts.load(font).then(function () { draw(); tex.needsUpdate = true; }, function () {});
+    }
     var sprite = new THREE.Sprite(new THREE.SpriteMaterial({
       map: tex, transparent: true, depthWrite: false, depthTest: false
     }));
@@ -3497,6 +3507,8 @@
 
   /* Point d'accès pour les tests et le debug (console navigateur). */
   window.__lux3d = {
+    /* Adresse d'un modèle, partagée avec le menu (menu3d.js) : même cache. */
+    modelUrl: function (id) { return MODEL_MAP[id] ? "models/" + MODEL_MAP[id] + "?v=" + MODEL_VERSION : null; },
     get mounted() { return mounted; },
     get scene() { return scene; },
     get renderer() { return renderer; },
