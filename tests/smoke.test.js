@@ -131,3 +131,12 @@ test("chaque héros animé possède son modèle et toutes ses animations", () =>
     assert.ok(fs.statSync(file(`models/${glb}`)).size < 1.5e6, `${glb} : modèle absent ou trop lourd.`);
   });
 });
+
+test("chaque équipe possède ses propres listes (réserve, deck, titulaires)", () => {
+  const source = read("app.js").match(/function teamMap\(value\) \{[\s\S]*?\n\}/);
+  assert.ok(source, "teamMap est introuvable dans app.js.");
+  const teamMap = new Function("TEAMS", source[0] + "; return teamMap;")(["A", "B", "C", "D"]);
+  const reserve = teamMap([]);
+  reserve.A.push("ark");
+  assert.deepEqual([reserve.A, reserve.B, reserve.C, reserve.D], [["ark"], [], [], []]);
+});

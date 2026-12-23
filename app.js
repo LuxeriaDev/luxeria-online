@@ -10,7 +10,11 @@ const TEAM_COLORS = {
 };
 function teamMap(value) {
   const out = {};
-  TEAMS.forEach((p) => { out[p] = typeof value === "function" ? value(p) : value; });
+  /* Une liste est copiée pour chaque équipe : partagée, un ajout chez l'une
+     apparaîtrait chez toutes (les réserves étaient ainsi mélangées). */
+  TEAMS.forEach((p) => {
+    out[p] = typeof value === "function" ? value(p) : Array.isArray(value) ? value.slice() : value;
+  });
   return out;
 }
 
