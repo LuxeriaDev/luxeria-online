@@ -65,7 +65,8 @@ Ces fichiers partagent volontairement des globals (`GAME`, `state`, `cellClick`,
 
 - `boardgame_map_fixed_v1`, `boardgame_map_custom_v1`, `boardgame_map_new_v1` ;
 - `luxeriaVersion`, `luxeriaDifficulty`, `luxeriaMode`, `luxeriaGameMode`, `luxeriaProfile` (pseudo et photo, propres à l'appareil), `luxeria.prefer3D` ;
-- les statistiques sont gérées par `loadGameStats` / `saveGameStats`.
+- les statistiques sont gérées par `loadGameStats` / `saveGameStats` (dernière partie) ;
+- `luxeriaCareer` : statistiques du joueur, affichées depuis « Mon profil ». `careerStart()` note l'équipe du joueur au début, `careerFinish()` compte la partie une seule fois à la fin ; sans équipe identifiable (plusieurs joueurs sur le même écran), ni victoire ni défaite.
 
 L'état central contient les decks, titulaires, réserve, pions, objectifs, murs, zones de GUARD, cases spéciales, tours, cooldowns, phase de placement et victoire. Pour une nouvelle propriété persistante, prévoir une valeur par défaut dans `defaultState()` et une migration tolérante dans `load()`/la normalisation de l'état. Une sauvegarde ancienne ne doit jamais empêcher l'ouverture du jeu.
 
