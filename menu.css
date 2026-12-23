@@ -397,6 +397,18 @@
 }
 .menu-stage-hit:hover { background: none; box-shadow: none; transform: none; filter: none; }
 .menu-stage-hit:active { cursor: grabbing; }
+/* sélection au clavier : un anneau sur le podium, pas un cadre autour du héros */
+.home-layout .menu-stage-hit:focus-visible { outline: none; }
+.menu-stage-hit:focus-visible::after {
+  content: "";
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  bottom: -1%;
+  height: 15%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 max(2px, calc(3 * var(--hs))) #8df1fb, 0 0 calc(26 * var(--hs)) rgba(100, 225, 238, 0.6);
+}
 /* attente du modèle : un anneau discret sur le podium */
 .menu-stage.loading::after, .draft-stage.loading::after {
   content: "";
