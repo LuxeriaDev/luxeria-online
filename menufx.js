@@ -232,10 +232,11 @@
   }
 
   function frame(now) {
+    var draft = document.getElementById("draft-screen").classList.contains("open");
     var home = document.getElementById("home-screen"), lay = document.getElementById("home-layout");
     var settings = document.getElementById("game-settings-screen").classList.contains("open");
     var intro = document.getElementById("intro-screen");
-    var seen = !document.hidden && (settings || home.classList.contains("open")) && !document.querySelector("#home3d-screen.open") &&
+    var seen = !document.hidden && (draft || settings || home.classList.contains("open")) && !document.querySelector("#home3d-screen.open") &&
       (!intro || getComputedStyle(intro).display === "none" || intro.classList.contains("fade"));
     if (!seen) { lastT = 0; setTimeout(function () { requestAnimationFrame(frame); }, 200); return; }
     /* animations réduites : un décor fixe, simplement tenu à jour */
@@ -245,7 +246,7 @@
     var dt = lastT && !CALM ? Math.min(0.05, (now - lastT) / 1000) : 0;
     lastT = now;
     time += dt;
-    var champs = !settings && lay.classList.contains("on-champs");
+    var champs = !settings && !draft && lay.classList.contains("on-champs");
     var want = PALETTES[champs ? lay.getAttribute("data-champ-skin") || "" : "home"] || PALETTES.home;
     /* la couleur glisse en même temps que le fond change */
     var k = CALM || !colors ? 1 : 1 - Math.exp(-dt * 8);
@@ -254,7 +255,7 @@
     eye.x += (mouse.x * mirror - eye.x) * e;
     eye.y += (mouse.y - eye.y) * e;
     /* Terrains garde son illustration : seulement les particules. */
-    draw(document.getElementById(settings ? "settings-fx" : "menu-fx"), dt, settings || champs || lay.classList.contains("on-main"), champs ? 0 : 400);
+    draw(document.getElementById(draft ? "draft-fx" : settings ? "settings-fx" : "menu-fx"), dt, draft || settings || champs || lay.classList.contains("on-main"), champs ? 0 : 400);
   }
 
   function wire() {

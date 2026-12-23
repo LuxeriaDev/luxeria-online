@@ -8,7 +8,8 @@
   <link rel="preload" as="image" href="loading-runner.png">
   <link rel="stylesheet" href="style.css?v=20261224b">
   <link rel="stylesheet" href="style3d.css?v=16">
-  <link rel="stylesheet" href="menu.css?v=4">
+  <link rel="stylesheet" href="menu.css?v=5">
+  <link rel="stylesheet" href="draft.css?v=1">
   <script type="importmap">
   {
     "imports": {
@@ -406,6 +407,35 @@
     </section>
   </main>
 
+  <!-- Écran de draft -->
+  <div id="draft-screen" class="draft-screen" role="region" aria-label="Draft">
+    <div class="menu-fx" id="draft-fx" aria-hidden="true"><i class="fx-frame"></i><canvas></canvas></div>
+    <div class="draft-head" id="draft-head">
+      <button type="button" class="draft-soft" id="draft-quit">← Quitter</button>
+      <div>
+        <p id="draft-count"></p>
+        <h1 id="draft-turn" role="status" aria-live="polite"></h1>
+        <div class="draft-pips" id="draft-pips" aria-hidden="true"></div>
+      </div>
+      <button type="button" class="draft-soft" id="draft-undo" title="Revenir au choix précédent (U)">↩ Annuler le choix</button>
+    </div>
+    <div class="draft-side" id="draft-left"></div>
+    <div class="draft-mid">
+      <div class="draft-focus">
+        <div class="draft-stage" id="draft-stage"><div class="draft-flat" id="draft-flat"></div></div>
+        <article class="draft-sheet">
+          <div class="draft-info" id="draft-info"></div>
+          <div class="draft-actions">
+            <button type="button" class="draft-ok" id="draft-ok"></button>
+            <button type="button" class="draft-soft" id="draft-random" title="Montrer un champion tiré au sort">Au hasard</button>
+          </div>
+        </article>
+      </div>
+      <div class="draft-roster" id="draft-roster"></div>
+    </div>
+    <div class="draft-side" id="draft-right"></div>
+  </div>
+
   <dialog id="starter-dialog">
     <h2>Choisir les titulaires</h2>
     <div id="starter-content"></div>
@@ -494,7 +524,7 @@
 
   <script src="data.js?v=20261204e"></script>
   <script src="maps.js?v=20261125a"></script>
-  <script src="app.js?v=20261224b"></script>
+  <script src="app.js?v=20261224c"></script>
   <script src="anim3d.js?v=5"></script>
   <script src="heroes3d.js?v=12"></script>
   <script src="board3d.js?v=1"></script>
@@ -503,8 +533,9 @@
   <script src="game3d.js?v=122"></script>
   <script src="hud3d.js?v=4"></script>
   <script src="home3d.js?v=13"></script>
-  <script src="menu3d.js?v=3"></script>
-  <script src="menufx.js?v=1"></script>
+  <script src="menu3d.js?v=4"></script>
+  <script src="menufx.js?v=2"></script>
+  <script src="draft.js?v=1"></script>
   <script type="module">
     import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js';
     import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js';

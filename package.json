@@ -6,9 +6,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check data.js && node --check maps.js && node --check app.js && node --check anim3d.js && node --check heroes3d.js && node --check board3d.js && node --check camera3d.js && node --check play3d.js && node --check game3d.js && node --check hud3d.js && node --check home3d.js && node --check menu3d.js && node --check menufx.js && node --check server.js",
+    "check": "node --check data.js && node --check maps.js && node --check app.js && node --check anim3d.js && node --check heroes3d.js && node --check board3d.js && node --check camera3d.js && node --check play3d.js && node --check game3d.js && node --check hud3d.js && node --check home3d.js && node --check menu3d.js && node --check menufx.js && node --check draft.js && node --check server.js",
     "test:smoke": "node --test tests/smoke.test.js",
-    "test": "node --check data.js && node --check maps.js && node --check app.js && node --check anim3d.js && node --check heroes3d.js && node --check board3d.js && node --check camera3d.js && node --check play3d.js && node --check game3d.js && node --check hud3d.js && node --check home3d.js && node --check menu3d.js && node --check menufx.js && node --check server.js && node --test tests/smoke.test.js"
+    "test": "node --check data.js && node --check maps.js && node --check app.js && node --check anim3d.js && node --check heroes3d.js && node --check board3d.js && node --check camera3d.js && node --check play3d.js && node --check game3d.js && node --check hud3d.js && node --check home3d.js && node --check menu3d.js && node --check menufx.js && node --check draft.js && node --check server.js && node --test tests/smoke.test.js"
   },
   "dependencies": {
     "ws": "^8.18.0"

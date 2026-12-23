@@ -87,3 +87,11 @@ Les tests actuels ne pilotent pas un navigateur WebGL et ne démarrent pas le se
 - Les pastilles changent la couleur du champion et le décor : bleu (origine), or, magenta.
 - « Choisir comme préféré » change le champion de l'accueil, couleur comprise, et le choix reste après rechargement. Consulter un autre champion ne change pas le préféré.
 - « Changer de champion », à l'accueil, ouvre la fiche du préféré.
+
+## Draft
+
+- Toucher un champion le montre (fiche, modèle 3D, aperçu dans l'équipe) sans le choisir ; « Choisir », Entrée ou un double-clic le valide.
+- Une classe déjà prise par l'équipe est grisée ; un champion pris par l'autre équipe reste disponible et porte sa lettre.
+- Contre l'IA : elle choisit après un court instant ; « Annuler le choix » reprend aussi ses choix et rend la main au joueur.
+- En ligne : chacun voit les choix de l'autre, ne peut rien choisir hors de son tour, et l'écran disparaît chez tous au début de la partie ou si un joueur part.
+- Objectif, Rampage et 4 équipes, sur PC, téléphone horizontal, téléphone vertical, et en mode gaucher.

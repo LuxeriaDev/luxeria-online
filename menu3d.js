@@ -21,6 +21,10 @@
 
   function el(id) { return document.getElementById(id); }
 
+  /* Le même rendu sert aussi à la draft (draft.js) quand elle est ouverte. */
+  function drafted() { return window.LuxDraft && window.LuxDraft.shown; }
+  function stage() { return el(drafted() ? "draft-stage" : "menu-stage"); }
+
   /* ---------------- fiche courte ---------------- */
 
   function setText(id, value) { var n = el(id); if (n) n.textContent = value; }
@@ -223,7 +227,7 @@
 
   function resize() {
     if (!renderer) return;
-    var host = el("menu-stage"), w = host.clientWidth, h = host.clientHeight;
+    var host = stage(), w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h, false);
@@ -237,13 +241,14 @@
 
   /* Appelé à chaque image : charge puis montre le champion du menu affiché. */
   function follow() {
-    var champs = onChamps(), w = champs ? view : fav, key = (champs ? "c:" : "h:") + w.id + ":" + w.skin;
+    var d = drafted(), champs = onChamps(), w = d || (champs ? view : fav), key = (d ? "d:" : champs ? "c:" : "h:") + w.id + ":" + w.skin;
+    if (renderer.domElement.parentNode !== stage()) { stage().insertBefore(renderer.domElement, stage().firstChild); resize(); }
     if (key === shown) return;
     if (!window.LuxAnim.has(w.id)) { clear(); shown = key; return; }
     if (!models[w.id]) { load(w.id); if (actor && actor.id !== w.id) clear(); return; }
     var was = shown.split(":");
     shown = key;
-    el("menu-stage").classList.remove("loading");
+    stage().classList.remove("loading");
     if (actor && actor.id === w.id && was[0] === key.charAt(0)) { actor.setSkin(w.skin); pop = Math.min(pop, 0.35); }
     else {
       clear();
@@ -258,12 +263,12 @@
   }
 
   function clear() {
-    el("menu-stage").classList.remove("loading");
+    stage().classList.remove("loading");
     if (actor) { spin.remove(actor.root); actor.dispose(); actor = null; }
   }
 
   function load(id) {
-    el("menu-stage").classList.toggle("loading", models[id] !== null);
+    stage().classList.toggle("loading", models[id] !== null);
     if (models[id] !== undefined) return;    // en cours (false) ou indisponible (null)
     models[id] = false;
     loader.load(window.__lux3d.modelUrl(id), function (gltf) { models[id] = gltf.scene; }, undefined, function (e) {
@@ -288,6 +293,7 @@
   /* ---------------- boucle ---------------- */
 
   function visible() {
+    if (drafted()) return !document.hidden;
     var home = el("home-screen"), lay = el("home-layout"), intro = el("intro-screen");
     return !document.hidden && home.classList.contains("open") && (lay.classList.contains("on-main") || onChamps()) &&
       !document.querySelector("#home3d-screen.open, #game-settings-screen.open") &&
