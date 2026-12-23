@@ -1,0 +1,260 @@
+/*
+ * Parties en ligne complètes, sans navigateur : de vrais salons, le vrai moteur,
+ * et des joueurs simulés qui n'envoient que des intentions.
+ */
+const { test } = require("node:test");
+const assert = require("node:assert");
+const vm = require("node:vm");
+const { createLobby } = require("../server/rooms");
+const { cleanMap } = require("../server/engine");
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, what, ms = 20000) {
+  const t0 = Date.now();
+  for (;;) {
+    const v = fn();
+    if (v) return v;
+    if (Date.now() - t0 > ms) throw new Error("Attendu en vain : " + (typeof what === "function" ? what() : what));
+    await wait(4);
+  }
+}
+
+function lobbyFor(t, options) {
+  const errors = [];
+  const lobby = createLobby(Object.assign({ speed: 40, onError: (...a) => errors.push(a.join(" ")) }, options));
+  t.after(() => lobby.dispose());
+  lobby.errors = errors;
+  return lobby;
+}
+
+class Player {
+  constructor(lobby, name) { this.lobby = lobby; this.name = name; this.n = 0; this.log = []; this.open(); }
+  open() {
+    this.ws = { readyState: 1, version: "v1x", send: (raw) => this.receive(JSON.parse(raw)), close() { this.readyState = 3; } };
+  }
+  send(msg) { this.lobby.onMessage(this.ws, JSON.parse(JSON.stringify(msg))); }
+  cut() { this.ws.readyState = 3; this.lobby.lost(this.ws); }
+  back() { this.open(); this.send({ type: "resume", code: this.code, token: this.token }); }
+  act(action) { action.n = ++this.n; this.send({ type: "action", action }); }
+  receive(msg) {
+    this.log.push(msg.type);
+    if (msg.type === "room") { this.room = msg; this.code = msg.code; if (msg.you) { this.team = msg.you; this.token = msg.token; } }
+    else if (msg.type === "state") { this.last = msg; this.state = msg.state; }
+    else if (msg.type === "ask") this.ask = msg;
+    else if (msg.type === "ask-done") this.ask = null;
+    else if (msg.type === "room-error") this.error = msg.message;
+    else this[msg.type.replace(/-./g, (x) => x[1].toUpperCase())] = msg;
+  }
+}
+
+const engineOf = (lobby, p) => lobby.rooms.get(p.code).engine;
+/* Zones calculées par le serveur : le joueur simulé vise des cases sensées. */
+const look = (lobby, p, code) => JSON.parse(vm.runInContext("JSON.stringify(" + code + ")", engineOf(lobby, p).context));
+
+async function open(lobby, players, mode, more) {
+  players[0].send(Object.assign({ type: "create", mode, profile: { name: players[0].name, avatar: "bleu" }, version: "v1x" }, more));
+  for (const p of players.slice(1)) p.send({ type: "join", code: players[0].code, profile: { name: p.name, avatar: "magie" } });
+}
+async function place(lobby, players) {
+  await until(() => players.every((p) => p.state), "premier état");
+  for (let i = 0; i < 60 && players[0].state.phase === "placement"; i++) {
+    for (const p of players) {
+      if (players[0].state.phase !== "placement" || p.state.placement[p.team]) continue;
+      const cells = look(lobby, p, `(function () { var o = []; for (var y = 0; y < GAME.map.rows; y++) for (var x = 0; x < GAME.map.cols; x++) if (inSpawnZone(${JSON.stringify(p.team)}, x, y) && cellPlaceable(x, y)) o.push([x, y]); return o; })()`);
+      if (cells.length) { const c = cells[Math.floor(Math.random() * cells.length)]; p.act({ kind: "cell", x: c[0], y: c[1] }); }
+    }
+    await wait(8);
+  }
+  await until(() => players[0].state.phase === "playing", "fin du placement");
+}
+const pick = (l) => l[Math.floor(Math.random() * l.length)];
+
+/* Joue jusqu'à la victoire : attaque dès que possible, sinon avance. */
+async function play(lobby, players, stats, limit = 60000) {
+  const t0 = Date.now();
+  let quiet = Date.now(), seen = "";
+  while (!players[0].state.winner) {
+    if (Date.now() - t0 > limit) throw new Error("Partie trop longue, manche " + players[0].state.turnCount);
+    const s = players[0].state, mark = s.turn + s.turnCount + s.log.length + (players[0].last.ack ? JSON.stringify(players[0].last.ack) : "");
+    if (mark !== seen) { seen = mark; quiet = Date.now(); }
+    if (Date.now() - quiet > 9000) throw new Error("Partie bloquée : " + JSON.stringify({ t: s.turn, c: players[0].last.choice, sp: players[0].last.spawn, p: players[0].last.pend, clock: players[0].last.clock }));
+    for (const p of players) {
+      if (p.ask) { const o = p.ask.desc.kind === "calix" ? p.ask.desc.avail : p.ask.desc.opts.options.map((x) => x.value); stats.asks++; p.send({ type: "answer", id: p.ask.id, value: pick(o) }); }
+      if (p.last.spawn && p.last.spawn.player === p.team) {
+        const cells = look(lobby, p, "pendingSpawn ? (function () { var o = []; for (var y = 0; y < GAME.map.rows; y++) for (var x = 0; x < GAME.map.cols; x++) if (spawnChoiceAt(x, y)) o.push([x, y]); return o; })() : []");
+        if (cells.length) { const c = pick(cells); stats.spawns++; p.act({ kind: "cell", x: c[0], y: c[1] }); }
+      }
+    }
+    const p = players.find((q) => q.team === players[0].state.turn);
+    if (p && !p.last.choice && !p.last.spawn && !look(lobby, p, "busy || !!state.winner")) {
+      const mine = p.state.tokens.filter((t) => t.player === p.team && !t.dead);
+      for (const t of mine) {
+        if (p.state.turn !== p.team || p.last.choice || p.last.spawn || look(lobby, p, "busy || !!state.winner")) break;
+        if (look(lobby, p, "selectedTokenId") !== t.id) p.act({ kind: "token", id: t.id });
+        const z = look(lobby, p, "{ r: reachable, a: attackCells.filter(function (c) { return canAttackAt(c[0], c[1]) && (state.tokens.some(function (t) { return !t.dead && t.player !== state.turn && t.x === c[0] && t.y === c[1]; }) || activeTeams().some(function (p) { var o = objectiveDef(p); return p !== state.turn && o.x === c[0] && o.y === c[1]; })); }), s: selectedTokenId }");
+        if (z.s !== t.id) continue;
+        if (Math.random() < 0.25 && !t.cd) {
+          p.act({ kind: "ability", id: t.id });
+          await wait(3);
+          if (p.ask) break;
+          if (look(lobby, p, "!!pendingAbility")) { const aim = pick(p.state.tokens.filter((x) => !x.dead)); stats.abilities++; p.act({ kind: "cell", x: aim.x, y: aim.y }); await wait(3); if (look(lobby, p, "!!pendingAbility")) p.act({ kind: "cancel" }); }
+          continue;
+        }
+        if (z.a.length) { const c = pick(z.a); stats.attacks++; p.act({ kind: "attack", x: c[0], y: c[1] }); await wait(3); }
+        else if (z.r.length) {
+          const foes = p.state.tokens.filter((x) => !x.dead && x.player !== p.team);
+          const far = (c) => Math.min(...foes.map((f) => Math.abs(f.x - c[0]) + Math.abs(f.y - c[1])));
+          const c = z.r.map((v) => (Array.isArray(v) ? v : [v.x, v.y])).sort((u, v) => far(u) - far(v))[0];
+          stats.moves++; p.act({ kind: "cell", x: c[0], y: c[1] }); await wait(3);
+        }
+      }
+      if (p.state.turn === p.team && !p.last.choice && !p.last.spawn && !p.ask) p.act({ kind: "end" });
+    }
+    await wait(3);
+  }
+  /* Tous les joueurs voient exactement la même fin. */
+  await wait(30);
+  for (const p of players) if (p.ws.readyState === 1) assert.deepStrictEqual(p.state, players[0].state);
+}
+
+for (const [mode, count, runs] of [["classic", 2, 4], ["rampage", 2, 3], ["quad", 4, 2]]) {
+  test(`parties complètes, mode ${mode}, ${count} joueurs`, async (t) => {
+    for (let r = 0; r < runs; r++) {
+      const lobby = lobbyFor(t), stats = { moves: 0, attacks: 0, abilities: 0, asks: 0, spawns: 0 };
+      const P = Array.from({ length: count }, (_, i) => new Player(lobby, "Joueur" + i));
+      await open(lobby, P, mode);
+      assert.deepStrictEqual(P.map((p) => p.team), ["A", "B", "C", "D"].slice(0, count));
+      P[0].send({ type: "start", mapName: "", method: "random" });
+      await place(lobby, P);
+      await play(lobby, P, stats);
+      assert.ok(stats.moves && stats.attacks, "des coups ont été joués");
+      assert.deepStrictEqual(lobby.errors, []);
+      t.diagnostic(`gagnant ${P[0].state.winner}, manche ${P[0].state.turnCount}, ` + JSON.stringify(stats));
+      /* revanche */
+      P.forEach((p) => p.send({ type: "rematch" }));
+      await until(() => P[1].state.phase === "placement" && !P[1].state.winner, "revanche");
+    }
+  });
+}
+
+test("composition libre, draft et titulaires, avec un joueur qui laisse filer le temps", async (t) => {
+  for (const method of ["free", "draft"]) {
+    const lobby = lobbyFor(t, { speed: 200 }), a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
+    await open(lobby, [a, b], "classic");
+    a.send({ type: "start", mapName: "map1", method });
+    await until(() => a.setup && b.setup, "composition");
+    assert.strictEqual(a.setup.method, method);
+    await until(() => a.startersRequest && b.startersRequest, "titulaires");
+    assert.strictEqual(a.startersRequest.decks.A.length, 5);
+    a.send({ type: "starters", starters: ["pirate", "pirate", "pirate"] });       /* refusé */
+    a.send({ type: "starters", starters: a.startersRequest.decks.A.slice(2, 5) });
+    await until(() => a.state && a.state.phase === "playing", "placement automatique");
+    assert.deepStrictEqual(lobby.errors, []);
+  }
+});
+
+test("la triche est refusée", async (t) => {
+  const lobby = lobbyFor(t, { speed: 1 }), a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
+  await open(lobby, [a, b], "rampage");
+  b.send({ type: "start", mapName: "", method: "random" });
+  assert.strictEqual(lobby.rooms.get(a.code).engine, null, "seul le meneur lance");
+  a.send({ type: "start", mapName: "", method: "random" });
+  await place(lobby, [a, b]);
+  await wait(20);
+  const me = a.state.turn === "A" ? a : b, other = me === a ? b : a;
+  const pure = () => { const s = engineOf(lobby, a).peek(); delete s.log; return s; };
+  const before = pure(), theirs = other.state.tokens.find((k) => k.player === me.team), own = other.state.tokens.find((k) => k.player === other.team);
+  const evil = [
+    { kind: "end" }, { kind: "call", fn: "changeHP", args: [theirs.id, -99] }, { kind: "ability", id: own.id }, { kind: "token", id: own.id },
+    { kind: "cell", x: 3, y: 3 }, { kind: "cell", x: "constructor", y: 1e9 }, { kind: "attack", x: theirs.x, y: theirs.y }, { kind: "swap", id: own.id, idx: 0 },
+    { kind: "field", idx: 0 }, { kind: "cancel" }, { kind: "__proto__" }, null, 4
+  ];
+  evil.forEach((action) => other.send({ type: "action", action, team: me.team }));
+  other.send({ type: "state", state: { winner: other.team } });
+  other.send({ type: "answer", id: "q1", value: { a: 1 } });
+  /* celui qui joue ne peut ni frapper hors de portée ni jouer pour l'autre */
+  me.act({ kind: "attack", x: own.x, y: own.y });
+  me.act({ kind: "ability", id: own.id });
+  await wait(60);
+  assert.deepStrictEqual(pure(), before);
+  assert.deepStrictEqual(lobby.errors, []);
+  const intrus = new Player(lobby, "Zed");
+  intrus.send({ type: "join", code: a.code });
+  assert.match(intrus.error, /déjà commencé/);
+  intrus.send({ type: "resume", code: a.code, token: "x" });
+  assert.ok(intrus.sessionLost);
+});
+
+test("coupure : la place est gardée, la partie reprend au même point", async (t) => {
+  const lobby = lobbyFor(t, { speed: 5, gameGrace: 60000 }), a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
+  await open(lobby, [a, b], "classic");
+  a.send({ type: "start", mapName: "", method: "random" });
+  await until(() => b.state, "partie");
+  b.cut();
+  await until(() => a.room.players.find((p) => p.team === "B").status === "off", "signalé absent");
+  b.state = null;
+  b.back();
+  await until(() => b.state, "état rendu");
+  await place(lobby, [a, b]);
+  a.cut();
+  await wait(50);
+  a.back();
+  await wait(30);
+  assert.deepStrictEqual(a.state, b.state);
+  assert.strictEqual(a.team, "A");
+  await play(lobby, [a, b], { moves: 0, attacks: 0, abilities: 0, asks: 0, spawns: 0 });
+  assert.deepStrictEqual(lobby.errors, []);
+});
+
+test("absence prolongée ou départ : l'ordinateur termine la partie, sans blocage", async (t) => {
+  for (const how of ["cut", "leave"]) {
+    const lobby = lobbyFor(t, { gameGrace: 40 }), a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
+    await open(lobby, [a, b], "rampage");
+    a.send({ type: "start", mapName: "", method: "random" });
+    await place(lobby, [a, b]);
+    if (how === "cut") b.cut(); else b.send({ type: "leave" });
+    await until(() => /away|left/.test(a.room.players.find((p) => p.team === "B").status), "relais");
+    await play(lobby, [a], { moves: 0, attacks: 0, abilities: 0, asks: 0, spawns: 0 });
+    assert.deepStrictEqual(lobby.errors, []);
+  }
+});
+
+test("4 équipes avec des places tenues par l'ordinateur", async (t) => {
+  const lobby = lobbyFor(t), a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
+  await open(lobby, [a, b], "quad");
+  a.send({ type: "start", mapName: "", method: "random" });
+  assert.match(a.error, /place libre/);
+  a.send({ type: "bots", on: true });
+  assert.deepStrictEqual(a.room.bots, ["C", "D"]);
+  a.send({ type: "start", mapName: "", method: "random" });
+  await place(lobby, [a, b]);
+  await play(lobby, [a, b], { moves: 0, attacks: 0, abilities: 0, asks: 0, spawns: 0 }, 90000);
+  assert.deepStrictEqual(lobby.errors, []);
+});
+
+test("salons : recherche, liste publique, codes et meneur", (t) => {
+  const lobby = lobbyFor(t), P = Array.from({ length: 5 }, (_, i) => new Player(lobby, "J" + i));
+  P[0].send({ type: "quick", mode: "classic" });
+  assert.strictEqual(P[0].queue.found, 1);
+  P[1].send({ type: "quick", mode: "classic" });
+  assert.strictEqual(P[0].code, P[1].code);
+  assert.strictEqual(P[0].setup.method, "free");
+  P[2].send({ type: "create", mode: "rampage", open: true, profile: { name: "<b>Léa</b>", avatar: "x" } });
+  P[3].send({ type: "rooms" });
+  assert.deepStrictEqual(P[3].rooms.list.map((r) => r.code), [P[2].code]);
+  P[3].send({ type: "join", code: " " + P[2].code.toLowerCase() });
+  assert.strictEqual(P[3].team, "B");
+  P[2].send({ type: "leave" });
+  assert.strictEqual(P[3].room.leader, "B");
+  P[4].send({ type: "join", code: "ZZZZZ" });
+  assert.match(P[4].error, /aucun salon/);
+});
+
+test("une carte envoyée par un navigateur est nettoyée", () => {
+  const zone = [[0, 0], [1, 0], [2, 0], [3, 0]];
+  const ok = { cols: 6, rows: 6, tiles: Array.from({ length: 6 }, () => [0, 1, "x", 0, 0]), name: "<img onerror=x>", edgesWalls: ["1,1-1,2", "<b>"], startZones: { A: zone, B: zone }, fireCells: [[1, 1], [99, 0], "a"] };
+  const m = cleanMap(ok, "user-1");
+  assert.ok(!/[<>]/.test(JSON.stringify(m)));
+  assert.deepStrictEqual(m.fireCells, [[1, 1]]);
+  assert.strictEqual(cleanMap({ cols: 999, rows: 5, tiles: [] }, "x"), null);
+});

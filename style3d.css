@@ -51,6 +51,9 @@
 .hud-timer { display: none; min-width: 48px; font: 800 20px/1 var(--font); font-variant-numeric: tabular-nums; text-align: center; }
 .hud-timer.show { display: block; }
 .hud-timer.urgent { color: #ff8d7a; animation: timer-pulse .6s ease-in-out infinite; }
+#hud-net { font: 600 11px/1.2 var(--font); color: #9fc4d5; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#hud-net[hidden], #hud-net:empty { display: none; } #hud-net.slow { color: #ffcf4d; } #hud-net.bad { color: #ffb0a2; }
+.team .away { margin-left: auto; font: 600 11px/1.3 var(--font); color: #ffcf4d; white-space: nowrap; }
 #hud-alerts { position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; white-space: nowrap; }
 #hud-toasts { position: absolute; top: calc(104px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; width: min(560px, 88vw); z-index: 4; }
 .toast { padding: 9px 15px; border-radius: 8px; background: #143f60; border: 1px solid var(--edge); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); text-align: center; animation: toast-in .2s ease-out; transition: opacity .25s; }

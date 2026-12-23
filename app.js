@@ -99,6 +99,9 @@ let pendingSpawn = null;
    Pendant ce temps, la partie est figée et aucune élimination d'équipe n'est
    déclarée : le remplaçant n'est pas encore posé. */
 let pendingReplaceChoice = null;
+/* Case que KOGA laisse en tombant : { x, y, player } tant que son joueur choisit. */
+let pendingDeathTile = null;
+let deathTileDone = Promise.resolve();
 let editMode = false;
 let suppressReplacePrompt = false;
 let busy = false;
@@ -153,40 +156,28 @@ let aiDifficulty = "normal";
 let aiRunning = false;
 let aiAutoChoice = undefined;
 
-/* ---- Partie LAN (WebRTC 1v1) : hôte = Équipe A, client = Équipe B ---- */
+/* ---- Partie en ligne ----
+   Le navigateur est toujours "client" ; "host" est le serveur, qui exécute ce
+   même fichier (server/host.js). lanMode est vrai pendant une partie en ligne. */
 let lanMode = false;
 let lanRole = null;
-let rtcPc = null;
-let rtcDc = null;
-let lanConnected = false;
-let lanSeq = 0;
-let lanApplying = false;
-/* Relais des fenêtres de capacité en partie en ligne : l'hébergeur pose la
-   question au client (qui contrôle son champion) et attend sa réponse. */
-let lanAskSeq = 0;
-const lanAskWaiters = {};
-
-/* ---- Partie en ligne (salons 2/4 + relais WebSocket) ---- */
+let lanApplying = false;        /* vrai sur le serveur : les règles s'appliquent ici */
+let lanAskTarget = null;        /* serveur : équipe dont l'action est en cours */
 let onlineMode = false;
 let onlineWs = null;
 let onlineSetupPhase = false;
-let onlineTeam = null;          // équipe contrôlée localement (A/B/C/D)
-let onlineLobbyCode = "";
-let onlineLobbySize = 2;
-let onlineLobbyMode = "classic";
-let onlineLobbyPlayers = [];
-let onlineAiTeams = [];         // places complétées par l'IA (hôte seulement)
-let onlineRemoteDeck = {};
-let onlineRemoteStarters = {};
-let onlineLocalStarters = null;
-let onlineStartersRequested = false;
-let lanAskTarget = null;        // équipe du client à qui poser une question
+let onlineTeam = null;          /* équipe contrôlée sur cette machine (A/B/C/D) */
+
+/* Remplacées par le serveur : diffusion de l'état et question à un joueur. */
+function lanBroadcast() {}
+function relayAskLocal() { return Promise.resolve(null); }
+function lanMustRelayAsk() { return lanMode && lanRole === "host"; }
 
 let turnTimerInterval = null;
 let turnTimerTimeout = null;
 let turnTimerRemaining = 0;
 let turnTimerHeld = false;   /* chronomètre arrêté par le joueur pour ce tour */
-let lanAnims = [];           /* animations à transmettre avec le prochain état */
+let lanAnims = [];           /* serveur : animations à transmettre avec le prochain état */
 
 const SE7EN_DEBUG_7 = false;
 const MOMS_MAX_TRANSFUSION = 8;
@@ -201,7 +192,7 @@ function fxCell(x, y, kind) { luxAnim("cell", { x, y, fx: kind }); }
 
 /* Passerelle vers la vue 3D : événements d'animation (aucune règle de jeu). */
 function luxAnim(kind, detail) {
-  /* L'hébergeur transmet aussi l'événement aux autres joueurs, avec l'état. */
+  /* Le serveur transmet l'événement aux joueurs, avec l'état. */
   if (lanMode && lanRole === "host") {
     lanAnims.push(Object.assign({ kind }, detail || {}));
     if (lanAnims.length > 80) lanAnims.shift();
@@ -601,7 +592,6 @@ function save() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (e) {}
-  if (lanMode && lanRole === "host" && lanConnected && !lanApplying) lanBroadcast();
 }
 
 function pushUndo() {
@@ -660,6 +650,7 @@ function undoLast() {
     pendingAbility = null;
     pendingSpawn = null;
     pendingReplaceChoice = null;
+    pendingDeathTile = null;
     busy = false;
   save();
   log("↩︎ Action annulée.");
@@ -1018,6 +1009,7 @@ function startConfiguredGame(mapId, mode, method) {
   pendingAbility = null;
   pendingSpawn = null;
   pendingReplaceChoice = null;
+  pendingDeathTile = null;
   save();
   renderDecks();
   refreshMapSelectOptions();
@@ -1128,7 +1120,7 @@ function pickForBuild(charId) {
   save();
   renderDecks();
   if (onlineMode) {
-    onlineSend({ type: "live-deck", team: cur, deck: state.decks[cur].slice() });
+    onlineSend({ type: "live-deck", deck: state.decks[cur].slice() });
     renderLibrary();
     if (teamComplete(cur)) onlineLocalBuildDone();
     return;
@@ -1157,7 +1149,7 @@ function removeFromBuild(charId) {
   deck.splice(idx, 1);
   save();
   renderDecks();
-  if (onlineMode) onlineSend({ type: "live-deck", team: cur, deck: deck.slice() });
+  if (onlineMode) onlineSend({ type: "live-deck", deck: deck.slice() });
   renderLibrary();
 }
 
@@ -1214,15 +1206,11 @@ function draftPick(charId) {
   if (!draftCanPick(cur, charId)) return;
   const deck = state.decks[cur] || [];
 
-  if (onlineMode && lanRole === "client") {
-    onlineSend({ type: "draft-pick", charId, team: cur });
-    return;
-  }
+  if (onlineMode) { onlineSend({ type: "draft-pick", charId }); return; }
   state.decks[cur].push(charId);
   buildMode.draftHistory = buildMode.draftHistory || [];
   buildMode.draftHistory.push({ player: cur, charId, prevPlayer: buildMode.player, prevPickCount: buildMode.pickCount });
   save();
-  if (onlineMode) { onlineDraftAfterPick(); return; }
   afterDraftPickLocal();
 }
 
@@ -1312,6 +1300,7 @@ function startRandomGame(mode) {
   pendingAbility = null;
   pendingSpawn = null;
   pendingReplaceChoice = null;
+  pendingDeathTile = null;
   save();
   renderDecks();
   startGame();
@@ -1797,21 +1786,19 @@ function askConfirm(opts) {
 }
 
 /* Fenêtre de choix multiple (ex : quantité de PV à donner). */
+let askLast = null;
 function askChoicePrompt(opts) {
-  const o = opts || {};
-  /* Partie en ligne : l'hébergeur applique l'action du client mais la fenêtre
-     doit s'ouvrir chez le client. On relaie la question et on attend la réponse.
-     localOnly force la fenêtre chez l'hôte (ex : remplacement d'un champion
-     qui appartient à l'hôte pendant le tour du client). */
-  if (lanMustRelayAsk() && !o.localOnly) {
-    return relayAskLocal({
-      kind: "choice",
-      opts: {
-        title: o.title, text: o.text, hint: o.hint, icon: o.icon, cancel: o.cancel,
-        options: (o.options || []).map((x) => ({ label: x.label, value: x.value }))
-      }
-    });
-  }
+  /* Deux questions peuvent tomber sur le même coup (case de KOGA, puis son
+     remplaçant) : la seconde attend la réponse à la première. */
+  const show = () => askChoiceNow(opts || {});
+  const mine = askLast ? askLast.then(show) : show();
+  askLast = mine;
+  const clear = () => { if (askLast === mine) askLast = null; };
+  mine.then(clear, clear);
+  return mine;
+}
+
+function askChoiceNow(o) {
   askTitle.textContent = o.title || "Choisissez";
   askText.textContent = o.text || "";
   askHint.textContent = o.hint || "";
@@ -1867,8 +1854,7 @@ function askCalixType(tokenId, avail) {
     }
     return;
   }
-  /* Partie en ligne : la fenêtre s'ouvre chez le joueur qui contrôle CALIX
-     (le client), pas chez l'hébergeur -> on relaie la question puis la réponse. */
+  /* Partie en ligne : le serveur pose la question au joueur qui contrôle CALIX. */
   if (lanMustRelayAsk()) {
     relayAskLocal({ kind: "calix", tokenId, avail }).then(applyCalixTypeChoice);
     return;
@@ -1887,8 +1873,6 @@ function applyCalixTypeChoice(pick) {
     log("CALIX annule sa création.");
     renderBoard();
   }
-  /* L'hébergeur resynchronise le client après ce choix (appliqué hors action). */
-  lanBroadcast();
 }
 
 /* Fenêtre « quelle case spéciale ? » -> promesse résolue par le type choisi
@@ -2080,6 +2064,7 @@ function startGame() {
     pendingAbility = null;
     pendingSpawn = null;
     pendingReplaceChoice = null;
+    pendingDeathTile = null;
     save();
     renderBoard();
     document.querySelector('[data-tab="board"]').click();
@@ -2131,7 +2116,7 @@ function updateHeartbeat() {
 
 /* Point unique de rafraîchissement, appelé après chaque changement d'état.
    Aucun dessin ici : la vue 3D (game3d.js) et son interface (hud3d.js) lisent
-   `state`. L'hébergeur d'une partie en ligne diffuse l'état au passage. */
+   `state`. Le serveur d'une partie en ligne la remplace par une diffusion. */
 function renderBoard() {
   const win = document.getElementById("win-overlay");
   win.classList.toggle("show", !!state.winner);
@@ -2164,9 +2149,6 @@ function renderBoard() {
   /* La vue 3D et son interface se redessinent sur cet événement. */
   document.dispatchEvent(new CustomEvent("luxeria:state"));
 
-  if (lanMode && lanRole === "host" && lanConnected && !lanApplying && !onlineSetupPhase) {
-    lanBroadcast();
-  }
 }
 
 function inSpawnZone(player, x, y) {
@@ -2212,8 +2194,7 @@ function placeAt(x, y) {
   }
   /* En ligne, on ne peut placer que pour son propre camp. */
   if (lanMode && state.phase === "placement") {
-    const acting = lanApplying ? "B" : "A";
-    if (player !== acting) return;
+    if (player !== lanAskTarget && !isAiTeam(player)) return;
   }
   if (state.placement[player]) return;
   if (!inSpawnZone(player, x, y)) {
@@ -2241,7 +2222,7 @@ function placeAt(x, y) {
     }
     state.objectivePos[player] = { x, y };
     if (lanMode) {
-      if (state.objectivePos.A && state.objectivePos.B) {
+      if (activeTeams().every((p) => state.objectivePos[p])) {
         state.placingStage = "champion";
         log("Objectifs posés. Placez vos titulaires.");
       } else {
@@ -2394,7 +2375,7 @@ function handleTokenClick(t) {
 
 function cellClick(x, y) {
   if (busy) return;
-  if (aiBlocksInput()) return;
+  if (aiBlocksInput() && !humanReplacing()) return;
   /* En édition, les clics sur le plateau ne modifient plus les zones de
      départ : seuls les murs et les cases spéciales restent éditables. */
   if (editMode) return;
@@ -2756,14 +2737,31 @@ function kogaDeathZone(x, y, player) {
       !t.dead && isAiTeam(t.player) === false && t.player !== player
         && Math.abs(t.x - x) <= 1 && Math.abs(t.y - y) <= 1);
     type = nearEnemy ? "fire" : "block";
-  } else try {
-    const ans = prompt(
-      "KOGA est éliminé : quelle case laisse-t-il sur sa case de mort ?\n\n" +
-        order.map((t, i) => `${i + 1}. ${labels[t]}`).join("\n")
-    );
-    const idx = parseInt(ans, 10) - 1;
-    if (!isNaN(idx) && idx >= 0 && idx < order.length) type = order[idx];
-  } catch (e) {}
+    leaveKogaTile(x, y, type);
+    return;
+  }
+  /* Le joueur de KOGA choisit ; la partie attend sa réponse. Si la chute vient
+     de décider la partie, la question n'a plus lieu d'être. */
+  pendingDeathTile = { x, y, player };
+  deathTileDone = Promise.resolve().then(() => state.winner ? null : askChoicePrompt({
+    icon: "🗿",
+    title: "Dernière volonté de KOGA",
+    text: "KOGA est éliminé : quelle case laisse-t-il à l'endroit de sa chute ?",
+    cancel: "Laisser une case vide",
+    team: player,
+    auto: "block",
+    options: order.slice(1).map((t) => ({ label: labels[t].charAt(0).toUpperCase() + labels[t].slice(1), value: t }))
+  })).then((pick) => {
+    if (!pendingDeathTile) return;            /* partie relancée ou coup annulé entre-temps */
+    pendingDeathTile = null;
+    leaveKogaTile(x, y, order.indexOf(pick) >= 0 ? pick : type);
+    save();
+    renderBoard();
+  });
+}
+
+function leaveKogaTile(x, y, type) {
+  const labels = { block: "case vide (impassable)", heal: "case soin", fire: "case en feu", speed: "case de vitesse" };
   (state.specialCells = state.specialCells || []).push({ x, y, type, ownerId: null });
   log(`KOGA laisse une ${labels[type]} sur sa case de mort (${x + 1}, ${y + 1}).`);
   fxCell(x, y, type === "block" ? "earth" : type === "heal" ? "aura" : type === "speed" ? "gold" : "objective");
@@ -3246,33 +3244,24 @@ async function handleReserveReplacementOnDeath(deadToken) {
   const reserve = state.reserve[player];
   if (!reserve.length) return;
   /* Le choix appartient TOUJOURS au propriétaire du champion éliminé, même si
-     c'est l'adversaire qui est en train de jouer. En ligne, si ce propriétaire
-     est l'autre joueur, l'hébergeur lui relaie la fenêtre et attend sa réponse. */
+     c'est l'adversaire qui est en train de jouer. */
   pendingReplaceChoice = { player, deadTokenId: deadToken.id };
+  await deathTileDone;
+  if (!pendingReplaceChoice) return;
   const opts = {
     title: "Remplaçant",
     text: `${charById(deadToken.charId).name} (équipe ${player}) est éliminé. Choisissez le champion de la réserve qui le remplace.`,
     hint: "Vous choisirez ensuite sa case d'arrivée dans votre zone de départ. « Ne pas remplacer » laisse la place vide.",
     icon: "♻",
     cancel: "Ne pas remplacer",
-    localOnly: true,
+    team: player,
+    auto: 0,
     options: reserve.map((r, i) => ({
       label: `${charById(r.charId).name} (${r.hp} PV)`,
       value: i
     }))
   };
-  let chosen;
-  if (lanMode && player !== lanLocalTeam()) {
-    chosen = await relayAskLocal({
-      kind: "choice",
-      opts: {
-        title: opts.title, text: opts.text, hint: opts.hint, icon: opts.icon,
-        cancel: opts.cancel, options: opts.options
-      }
-    });
-  } else {
-    chosen = await askChoicePrompt(opts);
-  }
+  const chosen = await askChoicePrompt(opts);
   pendingReplaceChoice = null;
 
   const idx = chosen === null || chosen === undefined || chosen === false ? NaN : parseInt(chosen, 10);
@@ -3282,7 +3271,6 @@ async function handleReserveReplacementOnDeath(deadToken) {
     checkTeamWipe();
     save();
     renderBoard();
-    lanBroadcast();
     return;
   }
   if (!freeSpawnCells(player).length) {
@@ -3290,17 +3278,13 @@ async function handleReserveReplacementOnDeath(deadToken) {
     checkTeamWipe();
     save();
     renderBoard();
-    lanBroadcast();
     return;
   }
   pendingSpawn = { mode: "replace", player, reserveIdx: idx, tokenId: deadToken.id };
-  const placeHint = !lanMode || player === lanLocalTeam()
-    ? "cliquez une case libre de votre zone de départ pour le poser"
-    : "le propriétaire choisit sa case d'arrivée dans sa zone de départ";
+  const placeHint = `équipe ${player}, choisissez une case libre de votre zone de départ`;
   log(`${charById(entry.charId).name} va remplacer ${charById(deadToken.charId).name} : ${placeHint}. (Échap pour annuler)`);
   save();
   renderBoard();
-  lanBroadcast();
 }
 
   function applyEliminationSideEffects(deadToken) {
@@ -4334,7 +4318,7 @@ document.getElementById("next-turn").addEventListener("click", () => {
   if (aiBlocksInput()) return;
   if (state.winner) return;
   /* Le remplacement d'un champion éliminé doit être résolu avant de passer. */
-  if (pendingReplaceChoice) return;
+  if (pendingReplaceChoice || pendingDeathTile) return;
   if (pendingSpawn && pendingSpawn.mode === "replace") return;
   if (state.phase === "placement") {
     alert("La partie ne commence pas tant que chaque équipe n'a pas placé son objectif et ses 3 titulaires.");
@@ -4351,7 +4335,7 @@ document.addEventListener("keydown", (e) => {
   if (e.repeat) return;
   /* Le choix du remplaçant est ouvert : aucune action de jeu au clavier
      (la fenêtre modale gère elle-même ses boutons et Échap). */
-  if (pendingReplaceChoice) return;
+  if (pendingReplaceChoice || pendingDeathTile) return;
   const k = (e.key || "").toLowerCase();
   /* Mode IA : le clavier ne pilote pas l'équipe adverse pendant son tour. */
   if (aiBlocksInput() && k !== "f" && e.key !== "Escape") return;
@@ -4410,11 +4394,9 @@ document.addEventListener("keydown", (e) => {
 /* Abandonne l'action en préparation. Renvoie false s'il n'y en avait aucune. */
 function cancelPending() {
   if (pendingSpawn) {
-    /* Seul le propriétaire du champion concerné peut annuler son placement.
-       En ligne, le client doit faire relayer l'annulation à l'hébergeur. */
-    if (lanMode && pendingSpawn.player !== lanLocalTeam()) return true;
+    /* Seul le propriétaire du champion concerné peut annuler son placement. */
     if (lanMode && lanRole === "client") {
-      lanSendAction({ kind: "cancelSpawn" });
+      if (pendingSpawn.player === lanLocalTeam()) onlineAct({ kind: "cancel" });
       return true;
     }
     pendingSpawn = null;
@@ -4422,13 +4404,11 @@ function cancelPending() {
     checkTeamWipe();
     save();
     renderBoard();
-    lanBroadcast();
     return true;
   }
   if (pendingAbility) {
-    if (lanMode && !lanApplying && !lanIsActingPlayer()) return true;
     if (lanMode && lanRole === "client") {
-      lanSendAction({ kind: "cancelAbility" });
+      if (lanIsActingPlayer()) onlineAct({ kind: "cancel" });
       return true;
     }
     pendingAbility = null;
@@ -4665,6 +4645,7 @@ document.getElementById("reset-board").addEventListener("click", () => {
     pendingAbility = null;
     pendingSpawn = null;
     pendingReplaceChoice = null;
+    pendingDeathTile = null;
     undoStack = [];
     save();
     renderBoard();
@@ -4728,7 +4709,6 @@ async function openSwapDialog(player, token) {
     text: `Qui remplace ${fieldChar.name} ?`,
     hint: "Il gardera ses PV en réserve. Le prochain changement volontaire sera possible dans 5 tours.",
     cancel: "Annuler",
-    localOnly: true,
     options: entries.map((r, i) => ({ label: `${charById(r.charId).name} · ${r.hp} PV`, value: i }))
   });
   if (typeof idx !== "number") return;
@@ -5241,139 +5221,612 @@ function exportMapJson(id, btn) {
   }
 }
 
-/* ================= Partie LAN (WebRTC 1v1) ================= */
+/* ================= Partie en ligne ================= */
 
-const LAN_ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+/* Le serveur exécute ce même fichier et arbitre la partie (server/host.js). Ici,
+   on envoie des intentions et on affiche l'état reçu : aucune règle n'est
+   appliquée par le navigateur pendant une partie en ligne. */
+
+const ONLINE_SESSION_KEY = "luxeriaOnlineSession";
+let onlineRoom = null;           /* dernière description du salon */
+let onlineToken = null;          /* secret qui permet de reprendre sa place */
+let onlinePending = [];          /* messages à envoyer dès la connexion */
+let onlineRetry = 0;
+let onlineRetryTimer = null;
+let onlineBeat = null;
+let onlineLastSeen = 0;
+let onlinePing = null;           /* aller-retour mesuré, en ms */
+let onlineStarted = false;       /* une composition ou une partie est en cours */
+let onlineGoal = null;           /* action demandée avant la connexion */
+let onlineQueue = null;          /* recherche d'adversaire en cours */
+let onlineClock = null;          /* horloge du serveur */
+let onlineChoice = null;         /* équipe qui choisit un remplaçant ou une case */
+let onlineSent = 0;              /* numéro de la dernière intention envoyée */
+let onlineSelSent = 0;           /* idem, pour les choix de champion */
+let onlineAckSeen = 0;
+let onlineAskId = null;
+let onlineSetupTimer = null;
+let onlineLinkState = "off";     /* off, wait, on, lost */
+
+const ONLINE_MODES = { classic: "Objectif", rampage: "Rampage", quad: "4 équipes" };
 
 function lanLocalTeam() {
-  if (onlineMode && onlineTeam) return onlineTeam;
-  return lanRole === "client" ? "B" : "A";
+  return onlineTeam || "A";
 }
 
 function lanIsActingPlayer() {
   if (!lanMode) return true;
   const team = lanLocalTeam();
-  if (state.phase === "placement") {
-    return !state.placement[team];
+  if (state.phase === "placement") return !state.placement[team];
+  return state.turn === team && !onlineChoice;
+}
+
+function onlinePlayer(team) {
+  return (onlineRoom && onlineRoom.players.find((p) => p.team === team)) || null;
+}
+
+/* Nom affiché d'une équipe : le pseudo en ligne, sinon « Équipe A ». Un pseudo
+   vient d'un autre joueur : passer par esc() avant tout innerHTML. */
+function teamLabel(team) {
+  const p = onlineMode && onlinePlayer(team);
+  if (p && p.name) return p.name + " (" + team + ")";
+  if (onlineMode && onlineRoom && onlineRoom.bots.indexOf(team) >= 0) return "IA (" + team + ")";
+  return "Équipe " + team;
+}
+
+/* ---------- Connexion : signal de vie et reprise automatique ---------- */
+
+function onlineSend(obj) {
+  if (onlineWs && onlineWs.readyState === 1) {
+    try { onlineWs.send(JSON.stringify(obj)); return true; } catch (e) {}
   }
-  return state.turn === team;
+  return false;
 }
 
-function lanSetStatus(id, txt) {
-  const el = document.getElementById(id);
-  if (el) el.textContent = txt;
+function onlineHello() {
+  let difficulty = "expert";
+  try { difficulty = localStorage.getItem("luxeriaDifficulty") || "expert"; } catch (e) {}
+  return { profile: loadProfile(), version: getGameVersion(), difficulty };
 }
 
-function lanCopy(id) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.focus();
-  el.select();
-  try { document.execCommand("copy"); } catch (e) {}
+/* Envoie maintenant, ou dès que la connexion est établie. */
+function onlineRequest(obj) {
+  if (onlineSend(obj)) return;
+  onlinePending = onlinePending.filter((m) => m.type !== obj.type);
+  onlinePending.push(obj);
+  onlineConnect();
 }
 
-function lanWaitIce(pc) {
-  return new Promise((resolve) => {
-    if (pc.iceGatheringState === "complete") return resolve();
-    let done = false;
-    const finish = () => { if (done) return; done = true; resolve(); };
-    pc.addEventListener("icecandidate", (e) => { if (!e.candidate) finish(); });
-    pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") finish(); });
-    setTimeout(finish, 2500);
+function onlineConnect() {
+  if (!location.host) { onlineStatus("Le jeu en ligne nécessite le site hébergé.", "bad"); return; }
+  if (onlineWs && onlineWs.readyState <= 1) return;
+  clearTimeout(onlineRetryTimer);
+  let ws;
+  try { ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host); }
+  catch (e) { onlineDropped(null); return; }
+  onlineWs = ws;
+  onlineLink("wait");
+  /* Un réseau qui avale la demande sans répondre ne doit pas bloquer l'écran. */
+  const slow = setTimeout(() => { if (onlineWs === ws && ws.readyState === 0) { try { ws.close(); } catch (e) {} onlineDropped(ws); } }, 9000);
+  ws.onopen = () => {
+    clearTimeout(slow);
+    if (onlineWs !== ws) return;
+    onlineRetry = 0;
+    onlineLastSeen = Date.now();
+    onlineLink("on");
+    if (onlineToken && onlineRoom) onlineSend(Object.assign({ type: "resume", code: onlineRoom.code, token: onlineToken }, onlineHello()));
+    else if (!onlinePending.length) onlineSend(Object.assign({ type: "hello" }, onlineHello()));
+    onlinePending.splice(0).forEach(onlineSend);
+    clearInterval(onlineBeat);
+    onlineBeat = setInterval(onlinePulse, 4000);
+    onlinePulse();
+  };
+  ws.onmessage = (ev) => {
+    if (onlineWs !== ws) return;
+    onlineLastSeen = Date.now();
+    let msg = null;
+    try { msg = JSON.parse(ev.data); } catch (e) { return; }
+    if (msg && typeof msg === "object") onlineOnMessage(msg);
+  };
+  ws.onclose = () => { clearTimeout(slow); onlineDropped(ws); };
+  ws.onerror = () => {};
+}
+
+function onlinePulse() {
+  const quiet = Date.now() - onlineLastSeen;
+  if (quiet > 13000 && onlineWs) { const dead = onlineWs; try { dead.close(); } catch (e) {} onlineDropped(dead); return; }
+  onlineSend({ type: "ping", t: Math.round(performance.now()) });
+}
+
+/* Connexion perdue : on réessaie seul, de plus en plus lentement. */
+function onlineDropped(ws) {
+  if (ws && onlineWs !== ws) return;
+  onlineWs = null;
+  onlinePing = null;
+  clearInterval(onlineBeat);
+  const dlg = document.getElementById("online-dialog");
+  if (!onlineToken && !(dlg && dlg.open)) { onlineLink("off"); return; }
+  onlineQueue = null;
+  onlineRetry++;
+  const wait = Math.min(8000, 400 * Math.pow(1.7, onlineRetry - 1)) + Math.random() * 300;
+  onlineLink("lost");
+  clearTimeout(onlineRetryTimer);
+  onlineRetryTimer = setTimeout(onlineConnect, wait);
+  onlineRenderLobby();
+}
+
+/* Retour d'un onglet endormi ou du réseau : on vérifie tout de suite. */
+function onlineWake() {
+  if (!onlineMode && !onlineToken) return;
+  if (!onlineWs) { onlineRetry = 0; onlineConnect(); return; }
+  if (Date.now() - onlineLastSeen > 6000) onlineLastSeen = Math.max(onlineLastSeen, Date.now() - 9500);
+  onlinePulse();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) onlineWake(); });
+window.addEventListener("online", onlineWake);
+window.addEventListener("offline", () => { if (onlineWs) { const w = onlineWs; try { w.close(); } catch (e) {} onlineDropped(w); } });
+
+/* État de la liaison : pastille du salon, bandeau et interface de jeu. */
+function onlineLink(how) {
+  const pill = document.getElementById("online-link");
+  if (pill) {
+    pill.dataset.state = how === "on" ? (onlinePing > 300 ? "slow" : "on") : how;
+    pill.textContent = how === "on" ? (onlinePing === null ? "Connecté" : "Connecté · " + onlinePing + " ms")
+      : how === "wait" ? "Connexion…" : how === "lost" ? "Reconnexion…" : "Hors ligne";
+  }
+  const changed = onlineLinkState !== how;
+  onlineLinkState = how;
+  if (changed) onlineRenderLobby();
+  document.dispatchEvent(new CustomEvent("luxeria:online"));
+}
+
+function onlineRemember() {
+  const data = onlineToken && onlineRoom ? JSON.stringify({ code: onlineRoom.code, token: onlineToken, at: Date.now() }) : null;
+  [sessionStorage, localStorage].forEach((s) => {
+    try { if (data) s.setItem(ONLINE_SESSION_KEY, data); else s.removeItem(ONLINE_SESSION_KEY); } catch (e) {}
   });
 }
 
-function lanSend(obj) {
-  const data = JSON.stringify(obj);
-  if (onlineMode) {
-    if (onlineWs && onlineWs.readyState === 1) {
-      try { onlineWs.send(data); } catch (e) {}
-    }
-    return;
-  }
-  if (rtcDc && rtcDc.readyState === "open") {
-    try { rtcDc.send(data); } catch (e) {}
-  }
+/* ---------- Fenêtre du salon ---------- */
+
+function onlineStatus(text, kind) {
+  const el = document.getElementById("online-status");
+  if (!el) return;
+  el.textContent = text || "";
+  el.dataset.kind = kind || "";
 }
+
+function onlineChosenMode() {
+  const on = document.querySelector('#online-modes [aria-checked="true"]');
+  return on ? on.dataset.mode : "classic";
+}
+
+function onlineSetMode(mode) {
+  document.querySelectorAll("#online-modes [data-mode]").forEach((b) => {
+    const on = b.dataset.mode === mode;
+    b.setAttribute("aria-checked", String(on));
+    b.tabIndex = on ? 0 : -1;
+  });
+}
+
+function openOnlineLobby() {
+  const dlg = document.getElementById("online-dialog");
+  if (!dlg) return;
+  if (!onlineRoom) onlineStatus("");
+  if (!dlg.open) dlg.showModal();
+  onlineRenderLobby();
+  if (onlineWs && onlineWs.readyState === 1) onlineSend(Object.assign({ type: "hello" }, onlineHello()));
+  else onlineConnect();
+}
+
+function onlineCloseLobby() {
+  const dlg = document.getElementById("online-dialog");
+  if (dlg && dlg.open) dlg.close();
+}
+
+function onlineAvatar(avatar) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  svg.setAttribute("viewBox", "0 0 68 68");
+  svg.setAttribute("aria-hidden", "true");
+  use.setAttribute("href", "#avatar-" + (PROFILE_AVATARS.indexOf(avatar) >= 0 ? avatar : PROFILE_AVATARS[0]));
+  svg.appendChild(use);
+  return svg;
+}
+
+function onlineSeat(team) {
+  const p = onlinePlayer(team), bot = onlineRoom.bots.indexOf(team) >= 0;
+  const li = document.createElement("li");
+  li.style.setProperty("--team", TEAM_COLORS[team]);
+  li.dataset.state = p ? p.status : bot ? "bot" : "free";
+  const pic = document.createElement("span");
+  pic.className = "seat-pic";
+  if (p) pic.appendChild(onlineAvatar(p.avatar)); else pic.textContent = bot ? "IA" : "?";
+  const text = document.createElement("span");
+  const name = document.createElement("b");
+  name.textContent = p ? p.name || "Joueur" : bot ? "Ordinateur" : "Place libre";
+  const sub = document.createElement("small");
+  const bits = ["Équipe " + team];
+  if (team === onlineTeam) bits.push("vous");
+  if (p && team === onlineRoom.leader) bits.push("lance la partie");
+  if (p && p.status === "off") bits.push("reconnexion…");
+  sub.textContent = bits.join(" · ");
+  text.append(name, sub);
+  li.append(pic, text);
+  return li;
+}
+
+function onlineRenderLobby() {
+  const dlg = document.getElementById("online-dialog");
+  if (!dlg) return;
+  const el = (id) => document.getElementById(id);
+  const view = onlineRoom ? "room" : onlineQueue ? "queue" : "home";
+  ["home", "queue", "room"].forEach((v) => { el("online-" + v).hidden = v !== view; });
+  el("online-back").textContent = view === "room" ? "Quitter le salon" : view === "queue" ? "Arrêter la recherche" : "Fermer";
+  const ready = onlineLinkState === "on";
+  ["online-quick", "online-create", "online-join"].forEach((id) => { el(id).disabled = !ready; });
+  if (view === "queue") {
+    el("online-queue-count").textContent = onlineQueue.need > 2
+      ? onlineQueue.found + " joueur(s) sur " + onlineQueue.need : "En attente d'un joueur";
+  }
+  if (view !== "room") return;
+  const lead = onlineRoom.leader === onlineTeam;
+  el("online-room-code").textContent = onlineRoom.code;
+  el("online-room-title").textContent = ONLINE_MODES[onlineRoom.mode] + " · " + onlineRoom.size + " joueurs";
+  const list = el("online-seats");
+  list.replaceChildren(...TEAMS.slice(0, onlineRoom.size).map(onlineSeat));
+  const missing = onlineRoom.size - onlineRoom.players.length - onlineRoom.bots.length;
+  el("online-options").hidden = !lead;
+  el("online-open").checked = !!onlineRoom.open;
+  el("online-bots").checked = onlineRoom.bots.length > 0;
+  el("online-bots").parentElement.hidden = onlineRoom.players.length >= onlineRoom.size;
+  el("online-start").hidden = !lead;
+  el("online-start").disabled = missing > 0 || !ready;
+  const map = el("online-map");
+  if (lead && map.dataset.mode !== onlineRoom.mode) {
+    map.dataset.mode = onlineRoom.mode;
+    map.replaceChildren(...[["", "Au hasard"]].concat(mapIdsForMode(onlineRoom.mode).map((id) => [id, GAME.maps[id].name])).map(([v, t]) => new Option(t, v)));
+  }
+  onlineStatus(missing > 0
+    ? (lead ? "Partagez le code ou le lien : la partie se lance dès que les places sont prises." : "En attente d'autres joueurs…")
+    : lead ? "Tout le monde est là." : "En attente du lancement par " + teamLabel(onlineRoom.leader) + "…");
+}
+
+function onlineRenderRooms(rooms) {
+  const box = document.getElementById("online-rooms");
+  if (!box) return;
+  box.replaceChildren(...(rooms || []).map((r) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "online-room-item";
+    const text = document.createElement("span");
+    const name = document.createElement("b"), sub = document.createElement("small");
+    name.textContent = r.host;
+    sub.textContent = (ONLINE_MODES[r.mode] || "") + " · " + r.count + "/" + r.size;
+    text.append(name, sub);
+    b.append(onlineAvatar(r.avatar), text);
+    b.addEventListener("click", () => onlineJoin(r.code));
+    return b;
+  }));
+  box.parentElement.hidden = !(rooms || []).length;
+}
+
+function onlineCreate() {
+  onlineRequest(Object.assign({ type: "create", mode: onlineChosenMode(), open: document.getElementById("online-public").checked }, onlineHello()));
+}
+
+function onlineJoin(asked) {
+  const input = document.getElementById("online-code");
+  const code = String(typeof asked === "string" ? asked : input.value).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (code.length !== 5) { onlineStatus("Un code de salon contient 5 caractères.", "bad"); input.focus(); return; }
+  input.value = code;
+  onlineStatus("Entrée dans le salon " + code + "…");
+  onlineRequest(Object.assign({ type: "join", code }, onlineHello()));
+}
+
+function onlineQuick() {
+  onlineQueue = { found: 1, need: onlineChosenMode() === "quad" ? 4 : 2, since: Date.now() };
+  onlineRequest(Object.assign({ type: "quick", mode: onlineChosenMode() }, onlineHello()));
+  onlineStatus("");
+  onlineRenderLobby();
+}
+
+function onlineStart() {
+  if (!onlineRoom || onlineRoom.leader !== onlineTeam) return;
+  const id = document.getElementById("online-map").value;
+  onlineSend({
+    type: "start", mapName: id, map: id && isUserMap(id) ? mapSnapshot(GAME.maps[id]) : null,
+    method: document.getElementById("online-method").value, bots: onlineRoom.bots
+  });
+}
+
+function onlineLinkUrl() {
+  return location.origin + location.pathname + "?salon=" + onlineRoom.code;
+}
+
+function onlineCopy(text, done) {
+  const old = () => {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed;left:-9999px";
+    document.getElementById("online-dialog").appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(old); else old();
+  onlineStatus(done, "good");
+}
+
+/* ---------- Entrée, sortie, reprise ---------- */
+
+function onlineOnRoom(msg) {
+  const before = onlineRoom;
+  onlineRoom = msg;
+  if (msg.you) {
+    onlineTeam = msg.you;
+    onlineToken = msg.token;
+    onlineQueue = null;
+    onlineMode = true;
+    lanMode = true;
+    lanRole = "client";
+    setAiTeams([]);
+    onlineAckSeen = onlineSent;
+    onlineRemember();
+    if (msg.fresh) onlineStarted = false;
+  }
+  if (before && before.code === msg.code) onlineTellPresence(before, msg);
+  onlineRenderLobby();
+  onlineRenderWin();
+  if (onBoardTab()) document.dispatchEvent(new CustomEvent("luxeria:state"));
+}
+
+/* Arrivées et départs : dits une fois, sans interrompre la partie. */
+function onlineTellPresence(a, b) {
+  if (!onlineStarted) return;
+  b.players.forEach((p) => {
+    const old = a.players.find((q) => q.team === p.team);
+    if (!old || p.team === onlineTeam || old.status === p.status) return;
+    const name = p.name || "Équipe " + p.team;
+    if (p.status === "off") onlineSay(name + " a perdu la connexion. Sa place est gardée.");
+    else if (p.status === "on") onlineSay(name + " est de retour.");
+    else onlineSay(name + (p.status === "left" ? " a quitté la partie" : " ne revient pas") + " : l'ordinateur prend son équipe.");
+  });
+}
+
+function onlineSay(text) {
+  if (window.LuxHud && onBoardTab()) LuxHud.toast(text); else onlineShowWaiting(text, 0, 4000);
+}
+
+/* Ferme tout ce qui appartient à la partie en ligne, côté navigateur. */
+function onlineReset() {
+  onlineMode = false;
+  lanMode = false;
+  lanRole = null;
+  onlineSetupPhase = false;
+  onlineStarted = false;
+  onlineRoom = null;
+  onlineToken = null;
+  onlineTeam = null;
+  onlineQueue = null;
+  onlineClock = null;
+  onlineChoice = null;
+  pendingDeathTile = null;
+  pendingAbility = null;
+  pendingSpawn = null;
+  selectedTokenId = null;
+  buildMode = null;
+  setAiTeams([]);
+  onlineCloseAsk();
+  onlineHideWaiting();
+  onlineRemember();
+  if (onlineSavedRoster) { GAME.characters = onlineSavedRoster; onlineSavedRoster = null; }
+  const starter = document.getElementById("starter-dialog");
+  if (starter && starter.open) starter.close();
+  stopTurnTimer();
+}
+let onlineSavedRoster = null;
+
+/* Quitte le salon ou la partie, puis retrouve la partie locale sauvegardée. */
+function onlineLeave() {
+  const played = onlineStarted;
+  onlineSend({ type: "leave" });
+  onlineReset();
+  if (played) {
+    state = load();
+    if (state.mapName && GAME.maps[state.mapName]) setActiveMap(state.mapName);
+    undoStack = [];
+    document.getElementById("win-overlay").classList.remove("show");
+    renderDecks();
+    renderBoard();
+    showHome();
+  }
+  onlineRenderLobby();
+}
+
+/* Accueil, bouton retour… : on ne quitte jamais une partie en ligne par erreur. */
+function onlineAskLeave() {
+  if (state.winner || !onlineStarted) { onlineLeave(); return; }
+  askChoicePrompt({
+    icon: "🚪", title: "Quitter la partie en ligne ?",
+    text: "L'ordinateur jouera votre équipe à votre place. Vous ne pourrez pas revenir.",
+    cancel: "Continuer à jouer",
+    options: [{ label: "Quitter la partie", value: "leave" }]
+  }).then((v) => { if (v === "leave" && onlineMode) onlineLeave(); });
+}
+document.getElementById("nav-home").addEventListener("click", (e) => {
+  if (!onlineMode) return;
+  e.stopImmediatePropagation();
+  toggleNavMenu(false);
+  onlineAskLeave();
+}, true);
+
+/* La partie n'existe plus côté serveur (redémarrage, trop longue absence). */
+function onlineLost(text) {
+  const played = onlineStarted;
+  onlineToken = null;
+  if (played) onlineLeave(); else { onlineReset(); onlineRenderLobby(); }
+  onlineStatus(text, "bad");
+  if (played) askChoicePrompt({ icon: "📡", title: "Partie interrompue", text, cancel: "Retour au menu", options: [] });
+}
+
+/* ---------- Composition des équipes ---------- */
+
+/* Petit bandeau d'attente, avec le temps restant quand il y en a un. */
+function onlineShowWaiting(text, seconds, hideAfter) {
+  const el = document.getElementById("online-toast");
+  if (!el) return;
+  clearInterval(onlineSetupTimer);
+  const until = Date.now() + (seconds || 0) * 1000;
+  const draw = () => {
+    const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+    el.textContent = seconds ? text + " · " + left + " s" : text;
+    el.classList.toggle("urgent", !!seconds && left <= 10);
+  };
+  draw();
+  if (seconds) onlineSetupTimer = setInterval(draw, 500);
+  el.classList.add("show");
+  if (hideAfter) onlineSetupTimer = setTimeout(onlineHideWaiting, hideAfter);
+}
+
+function onlineHideWaiting() {
+  clearInterval(onlineSetupTimer);
+  const el = document.getElementById("online-toast");
+  if (el) el.classList.remove("show", "urgent");
+}
+
+/* Le clic sur l'onglet monte aussi la vue 3D : au lancement, il est obligatoire. */
+function onlineOpenTab(name, force) {
+  const shown = !isOnHome() && document.getElementById("tab-" + name).classList.contains("active");
+  hideHome();
+  const tab = document.querySelector('[data-tab="' + name + '"]');
+  if (tab && (force || !shown)) tab.click();
+}
+
+/* La version du créateur du salon fixe les champions disponibles pour tous. */
+function onlineUseRoster(version) {
+  if (!onlineSavedRoster) onlineSavedRoster = GAME.characters;
+  const ids = VERSION_CHAMPIONS[version] || VERSION_V1X_CHAMPIONS;
+  const byId = new Map(GAME.allCharacters.map((c) => [c.id, c]));
+  GAME.characters = ids.map((id) => byId.get(id)).filter(Boolean);
+}
+
+function onlineOnSetup(msg) {
+  onlineCloseLobby();
+  onlineCloseAsk();
+  onlineStarted = true;
+  onlineSetupPhase = true;
+  onlineClock = null;
+  onlineChoice = null;
+  onlineUseRoster(msg.version);
+  if (msg.map) GAME.maps[msg.mapName] = msg.map;
+  setActiveMap(msg.mapName);
+  state = defaultState();
+  state.mode = msg.mode;
+  state.decks = teamMap([]);
+  state.starters = teamMap([]);
+  undoStack = [];
+  selectedTokenId = null;
+  pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null;
+  document.getElementById("win-overlay").classList.remove("show");
+  if (msg.method === "random") { onlineShowWaiting("Tirage des équipes…"); return; }
+  buildMode = { player: msg.method === "draft" ? "A" : lanLocalTeam(), draft: msg.method === "draft" };
+  onlineOpenTab("library");
+  onlineRefreshBuild();
+}
+
+function onlineRefreshBuild() {
+  renderDecks();
+  renderBuildBanner();
+  renderLibrary();
+}
+
+function onlineOnDraft(msg) {
+  TEAMS.forEach((p) => { state.decks[p] = ((msg.decks && msg.decks[p]) || []).slice(); });
+  buildMode = msg.done ? null : { player: msg.turn, draft: true };
+  onlineRefreshBuild();
+  if (msg.done) onlineShowWaiting("Équipes complètes…");
+  else onlineShowWaiting(msg.turn === lanLocalTeam() ? "À vous de choisir un champion" : "Au tour de " + teamLabel(msg.turn), msg.left);
+}
+
+function onlineOnSetupWait(msg) {
+  const mine = msg.teams.indexOf(lanLocalTeam()) >= 0;
+  if (Array.isArray(msg.deck)) { state.decks[lanLocalTeam()] = msg.deck.slice(); onlineRefreshBuild(); }
+  if (msg.phase === "free" && mine) onlineShowWaiting("Composez votre équipe : " + teamSizeTarget() + " champions, une classe chacun", msg.left);
+  else if (msg.phase === "starters" && mine) onlineShowWaiting("Choisissez vos 3 titulaires", msg.left);
+  else if (msg.teams.length) onlineShowWaiting("En attente de " + msg.teams.map(teamLabel).join(", "), msg.left);
+}
+
+function onlineLocalBuildDone() {
+  onlineSend({ type: "deck", deck: state.decks[lanLocalTeam()].slice() });
+  buildMode = null;
+  onlineRefreshBuild();
+}
+
+function onlineOnStarters(msg) {
+  TEAMS.forEach((p) => { state.decks[p] = ((msg.decks && msg.decks[p]) || []).slice(); });
+  buildMode = null;
+  onlineRefreshBuild();
+  const team = lanLocalTeam(), picks = [];
+  const dlg = document.getElementById("starter-dialog"), content = document.getElementById("starter-content"), ok = document.getElementById("starter-confirm");
+  const col = document.createElement("div"), title = document.createElement("h3");
+  col.className = "starter-col";
+  title.textContent = "Choisissez vos 3 titulaires";
+  col.appendChild(title);
+  state.decks[team].forEach((id) => {
+    const c = charById(id), chip = document.createElement("button");
+    if (!c) return;
+    chip.type = "button";
+    chip.className = "starter-chip";
+    chip.dataset.player = team;
+    chip.textContent = c.name + " (" + roleLabel(c.role) + ")";
+    chip.addEventListener("click", () => {
+      const i = picks.indexOf(id);
+      if (i >= 0) picks.splice(i, 1); else if (picks.length < 3) picks.push(id); else return;
+      chip.classList.toggle("picked", i < 0);
+      ok.disabled = picks.length !== 3;
+    });
+    col.appendChild(chip);
+  });
+  content.replaceChildren(col);
+  ok.textContent = "Valider mes titulaires";
+  ok.disabled = true;
+  ok.onclick = () => { if (picks.length === 3) { dlg.close(); onlineSend({ type: "starters", starters: picks.slice() }); } };
+  onlineShowWaiting("Choisissez vos 3 titulaires", msg.left);
+  if (!dlg.open) dlg.showModal();
+}
+
+function onlineOnStart(msg) {
+  onlineCloseLobby();
+  onlineSetupPhase = false;
+  onlineStarted = true;
+  buildMode = null;
+  if (msg.map) GAME.maps[msg.mapName] = msg.map;
+  if (GAME.activeMap !== msg.mapName) setActiveMap(msg.mapName);
+  gameStatsFinalized = false;
+  const dlg = document.getElementById("starter-dialog");
+  if (dlg && dlg.open) dlg.close();
+  onlineHideWaiting();
+  renderBuildBanner();
+  onlineOpenTab("board", true);
+}
+
+/* ---------- La partie : état reçu, intentions envoyées ---------- */
 
 function mapSnapshot(m) {
   if (!m) return null;
   return {
-    id: m.id,
-    name: m.name,
-    cols: m.cols,
-    rows: m.rows,
-    tiles: (m.tiles || []).map((r) => r.slice()),
-    edgesWalls: (m.edgesWalls || []).slice(),
-    fireCells: (m.fireCells || []).map((p) => p.slice()),
-    healCells: (m.healCells || []).map((p) => p.slice()),
-    speedCells: (m.speedCells || []).map((p) => p.slice()),
-    voidCells: (m.voidCells || []).map((p) => p.slice()),
-    startZones: m.startZones,
-    objectives: m.objectives
+    id: m.id, name: m.name, cols: m.cols, rows: m.rows, tiles: m.tiles, edgesWalls: m.edgesWalls || [],
+    fireCells: m.fireCells || [], healCells: m.healCells || [], speedCells: m.speedCells || [], voidCells: m.voidCells || [],
+    startZones: m.startZones, objectives: m.objectives
   };
 }
 
-function applyRemoteMap(mapName, mapData) {
-  if (!mapName || !mapData || !Array.isArray(mapData.tiles)) return;
-  GAME.maps[mapName] = mapData;
-}
-
-function lanBroadcast() {
-  if (onlineMode) {
-    if (onlineSetupPhase || lanRole !== "host") return;
-  } else if (!lanMode || lanRole !== "host" || !rtcDc || rtcDc.readyState !== "open") {
-    return;
-  }
-  const snap = JSON.parse(JSON.stringify(state));
-  snap.mapName = GAME.activeMap;
-  snap.mapData = mapSnapshot(GAME.maps[GAME.activeMap]);
-  snap.lanSelectedTokenId = selectedTokenId;
-  snap.lanPendingAbility = pendingAbility;
-  snap.lanPendingSpawn = pendingSpawn;
-  snap.lanSeq = lanSeq++;
-  if (lanAnims.length) snap.lanAnims = lanAnims.splice(0);
-  lanSend({ type: "state", state: snap });
-}
-
-function lanSendAction(action) {
-  if (!action.team) action.team = lanLocalTeam();
-  lanSend({ type: "action", action });
-}
-
-/* Vrai quand l'hébergeur applique l'action d'un client et doit lui renvoyer
-   les fenêtres de capacité (sinon elles s'ouvriraient chez l'hébergeur). */
-function lanMustRelayAsk() {
-  return lanMode && lanRole === "host" && lanApplying;
-}
-
-function relayAskLocal(desc) {
-  return new Promise((resolve) => {
-    const id = "ask" + (++lanAskSeq);
-    lanAskWaiters[id] = resolve;
-    lanSend({ type: "ask", id, desc, to: lanAskTarget || undefined });
-  });
-}
-
-/* Côté client : affiche la fenêtre demandée par l'hébergeur, puis renvoie le choix. */
-function lanHandleAsk(msg) {
-  const d = (msg && msg.desc) || {};
-  if (d.kind === "choice") {
-    askChoicePrompt(d.opts || {}).then((v) => {
-      lanSend({ type: "answer", id: msg.id, value: v === undefined ? null : v, team: lanLocalTeam() });
-    });
-  } else if (d.kind === "calix") {
-    openCalixTypeDialog(d.tokenId, d.avail || []).then((v) => {
-      lanSend({ type: "answer", id: msg.id, value: v || null, team: lanLocalTeam() });
-    });
-  }
-}
-
+/* Zones d'un champion choisi, recalculées avec les règles du jeu. */
 function lanApplySelection(id) {
   selectedTokenId = null;
   reachable = [];
   attackCells = [];
-  pendingAbility = null;
   const tok = id ? tokenById(id) : null;
   if (!tok || tok.dead) return;
   selectedTokenId = id;
@@ -5386,988 +5839,240 @@ function lanApplySelection(id) {
   }
 }
 
-function lanOnState(snap) {
-  /* Les animations partent de l'état précédent, comme chez l'hébergeur. */
-  (Array.isArray(snap.lanAnims) ? snap.lanAnims : []).forEach((d) => {
-    if (d && typeof d.kind === "string") luxAnim(d.kind, d);
-  });
-  delete snap.lanAnims;
-  const sel = snap.lanSelectedTokenId;
-  const mapName = snap.mapName;
-  const mapData = snap.mapData;
-  const pendAb = snap.lanPendingAbility;
-  const pendSp = snap.lanPendingSpawn;
-  delete snap.lanSelectedTokenId;
-  delete snap.mapName;
-  delete snap.mapData;
-  delete snap.lanPendingAbility;
-  delete snap.lanPendingSpawn;
-  delete snap.lanSeq;
-  if (mapData) applyRemoteMap(mapName, mapData);
-  if (mapName && GAME.activeMap !== mapName) setActiveMap(mapName);
-  state = snap;
-  pendingAbility = pendAb || null;
-  pendingSpawn = pendSp || null;
-  lanApplySelection(sel);
-  hideHome();
-  const boardSection = document.getElementById("tab-board");
-  if (boardSection && !boardSection.classList.contains("active")) {
-    const btn = document.querySelector('[data-tab="board"]');
-    if (btn) btn.click();
-  }
+function onlineOnState(msg) {
+  /* Les animations partent de l'état précédent, comme en local. */
+  (msg.anims || []).forEach((d) => { if (d && typeof d.kind === "string") luxAnim(d.kind, d); });
+  const keep = selectedTokenId, wasMine = state.turn === onlineTeam && state.phase === "playing";
+  const ack = (msg.ack && msg.ack[onlineTeam]) || 0;
+  onlineAckSeen = Math.max(onlineAckSeen, ack);
+  if (GAME.activeMap !== msg.state.mapName && GAME.maps[msg.state.mapName]) setActiveMap(msg.state.mapName);
+  state = msg.state;
+  pendingAbility = msg.pend || null;
+  pendingSpawn = msg.spawn || null;
+  pendingDeathTile = msg.grave || null;
+  onlineChoice = msg.choice || null;
+  /* Un choix de champion fait à l'instant n'est pas effacé par un état plus ancien. */
+  lanApplySelection(ack < onlineSelSent && state.turn === onlineTeam ? keep : msg.sel);
+  onlineClock = msg.clock ? Object.assign({ until: performance.now() + msg.clock.left }, msg.clock) : null;
+  if (state.winner && msg.stats) onlineKeepStats(msg.stats);
+  if (state.turn === onlineTeam && state.phase === "playing" && !wasMine) onlineOpenTab("board");
   renderBoard();
+  onlineRenderWin();
+  startTurnTimer();
 }
 
-function lanExpandArgs(fn, args) {
-  if (fn === "fieldFromReserve") return [args[0], state.reserve[args[0]][args[1]]];
-  return args;
+function onlineKeepStats(stats) {
+  if (gameStatsFinalized) return;
+  gameStatsFinalized = true;
+  saveGameStats(Object.assign(emptyGameStats(), { lastWinner: state.winner, lastGame: stats, attacks: stats.attacks, heals: stats.heals, abilities: stats.abilities, turns: stats.turns }));
+  renderHomeStats();
 }
 
-function lanRemoteActsNow(expected) {
-  if (state.winner) return false;
-  const t = expected || activeTeams().find((p) => p !== lanLocalTeam() && !isAiTeam(p));
-  if (!t) return false;
-  if (state.phase === "placement") return !state.placement[t];
-  return state.turn === t;
+/* Envoie une intention. Le jeu réagit tout de suite à l'écran (luxeria:sent) ;
+   seul le serveur décide du résultat. */
+function onlineAct(action) {
+  action.n = ++onlineSent;
+  if (onlineSend({ type: "action", action })) document.dispatchEvent(new CustomEvent("luxeria:sent", { detail: action }));
+  else if (window.LuxHud) LuxHud.toast("Reconnexion en cours : votre action n'est pas partie.", "warn");
 }
+function onlineWaiting() { return onlineMode && onlineAckSeen < onlineSent; }
 
-function handleLanMessage(msg) {
-  if (!msg) return;
-  if (msg.type === "state" && lanRole === "client") {
-    lanOnState(msg.state);
-    return;
-  }
-  if (msg.type === "char-dialog" && lanRole === "client") {
-    if (msg.to && msg.to !== lanLocalTeam()) return;
-    const c = charById(msg.charId);
-    if (c) openCharDialogOrig(c, msg.hp);
-    return;
-  }
-  /* Refus d'une action (cible invalide…) : le message revient à son auteur. */
-  if (msg.type === "notice" && lanRole === "client") {
-    if (msg.to && msg.to !== lanLocalTeam()) return;
-    alert(String(msg.text || "").slice(0, 300));
-    return;
-  }
-  /* Fenêtre de capacité à afficher chez le client (demandée par l'hébergeur). */
-  if (msg.type === "ask" && lanRole === "client") {
-    if (msg.to && msg.to !== lanLocalTeam()) return;
-    lanHandleAsk(msg);
-    return;
-  }
-  /* Réponse du client à une fenêtre de capacité : on débloque l'hébergeur. */
-  if (msg.type === "answer" && lanRole === "host") {
-    const cb = lanAskWaiters[msg.id];
-    if (cb) { delete lanAskWaiters[msg.id]; cb(msg.value); }
-    return;
-  }
-  if (msg.type === "action" && lanRole === "host") {
-    const a = msg.action || {};
-    const team = a.team || "B";
-    /* En ligne, une action doit provenir d'un client humain du salon. L'hôte
-       applique déjà ses propres actions localement. */
-    if (onlineMode && (onlineHumanTeams().indexOf(team) < 0 || team === "A")) {
-      lanBroadcast();
-      return;
-    }
-    const viewOnly = a.kind === "tokenClick";
-    /* Pendant l'attente du choix du remplaçant, toutes les actions sont gelées. */
-    if (pendingReplaceChoice) {
-      lanBroadcast();
-      return;
-    }
-    /* Pendant un placement de remplacement, seul le clic de la case d'arrivée
-       du propriétaire est accepté. Cela vaut même hors de son tour. */
-    const replacePending = pendingSpawn && pendingSpawn.mode === "replace";
-    const cellAction = a.kind === "cellClick" || (a.kind === "call" && a.fn === "cellClick");
-    const ownerPlaces = replacePending && pendingSpawn.player === team && cellAction;
-    const ownerCancel = pendingSpawn && pendingSpawn.player === team && a.kind === "cancelSpawn";
-    if (replacePending && !ownerPlaces && !ownerCancel && !viewOnly) {
-      lanBroadcast();
-      return;
-    }
-    if (!viewOnly && !ownerPlaces && !ownerCancel && !lanRemoteActsNow(team)) {
-      lanBroadcast();
-      return;
-    }
-    lanApplying = true;
-    lanAskTarget = team;
-    try {
-      if (a.kind === "cancelSpawn") {
-        if (pendingSpawn && pendingSpawn.player === team) {
-          pendingSpawn = null;
-          log("Placement annulé.");
-          checkTeamWipe();
-        }
-      } else if (a.kind === "cancelAbility") {
-        cancelPending();
-      } else if (a.kind === "cellClick") {
-        cellClick(a.x, a.y);
-      } else if (a.kind === "tokenClick") {
-        const tok = tokenById(a.id);
-        if (tok) handleTokenClick(tok);
-      } else if (a.kind === "endTurn") {
-        pushUndo();
-        endPlayerTurn();
-      } else if (a.kind === "call") {
-        const fn = window[a.fn];
-        if (typeof fn === "function") fn.apply(null, lanExpandArgs(a.fn, a.args || []));
-      }
-    } catch (e) {}
-    lanApplying = false;
-    lanAskTarget = null;
-    lanBroadcast();
-  }
-}
-
-function lanPatchFn(name, sendArgs) {
+/* En ligne, chaque commande du moteur devient une intention. */
+function onlineRelay(name, toAction) {
   const orig = window[name];
-  if (typeof orig !== "function") return;
   window[name] = function (...args) {
-    if (lanMode && !lanApplying) {
-      /* Placement d'un remplaçant : seul son propriétaire peut cliquer une case,
-         même si ce n'est pas son tour. Toute autre action est gelée. */
-      const replacePending = pendingSpawn && pendingSpawn.mode === "replace";
-      const ownerPlaces = replacePending && pendingSpawn.player === lanLocalTeam() && name === "cellClick";
-      if (replacePending && !ownerPlaces) return;
-      if (lanRole === "client") {
-        lanSendAction({ kind: "call", fn: name, args: sendArgs ? sendArgs(args) : args });
-        return;
-      }
-      if (pendingReplaceChoice) return;
-      if (ownerPlaces) return orig.apply(this, args);
-      if (!lanIsActingPlayer()) return;
-    }
-    return orig.apply(this, args);
+    if (!lanMode || lanApplying) return orig.apply(this, args);
+    const action = toAction(...args);
+    if (action) onlineAct(action);
   };
 }
-
-/* ---------- Relais temps réel (utilisé par la partie en ligne) ---------- */
-
-lanPatchFn("cellClick");
-lanPatchFn("useAbility");
-lanPatchFn("swapChampion");
-lanPatchFn("changeHP");
-lanPatchFn("attackAt");
-lanPatchFn("resolvePendingOnCell");
-lanPatchFn("fieldFromReserve", (a) => [a[0], state.reserve[a[0]].indexOf(a[1])]);
-lanPatchFn("endPlayerTurn");
-
-const openCharDialogOrig = openCharDialog;
-const handleTokenClickOrig = handleTokenClick;
-
-window.handleTokenClick = function (t) {
-  if (lanMode && !lanApplying) {
-    if (lanRole === "client") {
-      if (t && t.id) lanSendAction({ kind: "tokenClick", id: t.id });
-      return;
-    }
-    if (!lanIsActingPlayer()) return;
+onlineRelay("cellClick", (x, y) => ({ kind: "cell", x, y }));
+onlineRelay("attackAt", (x, y) => ({ kind: "attack", x, y }));
+onlineRelay("useAbility", (id) => ({ kind: "ability", id }));
+onlineRelay("swapChampion", (player, id, idx) => ({ kind: "swap", id, idx }));
+onlineRelay("fieldFromReserve", (player, entry) => ({ kind: "field", idx: state.reserve[player].indexOf(entry) }));
+onlineRelay("endPlayerTurn", () => ({ kind: "end" }));
+onlineRelay("changeHP", () => null);
+onlineRelay("resolvePendingOnCell", () => null);
+onlineRelay("handleTokenClick", (t) => {
+  if (!t || state.turn !== onlineTeam) return null;
+  /* Choisir un de ses champions ne dépend de personne : affiché sans attendre. */
+  if (t.player === onlineTeam && !pendingAbility && !pendingSpawn && state.phase === "playing" && !(t.stunned > 0)) {
+    lanApplySelection(selectedTokenId === t.id ? null : t.id);
+    onlineSelSent = onlineSent + 1;
+    renderBoard();
   }
-  return handleTokenClickOrig.apply(this, arguments);
-};
+  return { kind: "token", id: t.id };
+});
 
-window.openCharDialog = function (c, hp) {
-  if (lanMode && lanApplying && lanRole === "host" && c) {
-    lanSend({ type: "char-dialog", charId: c.id, hp: hp, to: lanAskTarget || undefined });
-    return;
-  }
-  return openCharDialogOrig.apply(this, arguments);
-};
+/* ---------- Questions du serveur (réserve, KOGA, CALIX, MOM'S) ---------- */
 
-/* ================= fin Partie LAN ================= */
-
-/* ================= Partie en ligne (salons 2/4 + relais WebSocket) ================= */
-
-/* Le salon est la source de vérité des rôles : créateur = A, puis B, C, D.
-   `lanRole` reste le rôle réseau (host/client) utilisé par le relais d'actions,
-   tandis que `onlineTeam` est l'équipe contrôlée sur CETTE machine. */
-let onlinePendingAction = null;
-let onlineStartSent = false;
-let onlineProfiles = {}; /* équipe -> { name, avatar }, affichage seulement */
-
-function onlineSetProfiles(msg) {
-  onlineProfiles = {};
-  const received = (msg && msg.profiles) || {};
-  TEAMS.forEach((t) => {
-    if (received[t] && received[t].name) onlineProfiles[t] = cleanProfile(received[t]);
-  });
-}
-
-/* Nom affiché d'une équipe : le pseudo en ligne, sinon « Équipe A ». Un pseudo
-   vient d'un autre joueur : passer par esc() avant tout innerHTML. */
-function teamLabel(team) {
-  const p = onlineMode && onlineProfiles[team];
-  return p ? p.name + " (" + team + ")" : "Équipe " + team;
-}
-
-function onlinePlayerLabel(team) {
-  const p = onlineProfiles[team];
-  return p ? p.name + " (" + team + ")" : team;
-}
-
-function onlineResetLobbyState() {
-  onlineProfiles = {};
-  onlineTeam = null;
-  onlineLobbyCode = "";
-  onlineLobbySize = 2;
-  onlineLobbyMode = "classic";
-  onlineLobbyPlayers = [];
-  onlineAiTeams = [];
-  onlineRemoteDeck = {};
-  onlineRemoteStarters = {};
-  onlineLocalStarters = null;
-  onlineStartersRequested = false;
-  onlineStartSent = false;
-  onlinePendingAction = null;
-}
-
-function onlineSend(obj) {
-  if (!onlineWs || onlineWs.readyState !== 1) return;
-  try { onlineWs.send(JSON.stringify(obj)); } catch (e) {}
-}
-
-function onlineSetLobbyStatus(txt) {
-  const el = document.getElementById("online-status");
-  if (el) el.textContent = txt || "";
-}
-
-function onlineShowWaiting(txt) {
-  const el = document.getElementById("online-toast");
-  if (!el) return;
-  el.textContent = txt;
-  el.classList.add("show");
-}
-
-function onlineHideWaiting() {
-  const el = document.getElementById("online-toast");
-  if (el) el.classList.remove("show");
-}
-
-function onlineIsHost() {
-  return onlineMode && lanRole === "host";
-}
-
-function onlineHumanTeams() {
-  return onlineLobbyPlayers.length ? onlineLobbyPlayers.slice() : ["A", "B"];
-}
-
-function onlineRenderRoomUI() {
-  const room = document.getElementById("online-room");
-  const setups = document.querySelectorAll("#online-dialog .online-setup");
-  const inRoom = !!onlineLobbyCode;
-  if (room) room.hidden = !inRoom;
-  setups.forEach((el) => { el.hidden = inRoom; });
-  const codeEl = document.getElementById("online-room-code");
-  if (codeEl) codeEl.textContent = onlineLobbyCode || "";
-  const list = document.getElementById("online-room-players");
-  if (list) {
-    list.innerHTML = "";
-    const addPlayer = (label, team, avatar) => {
-      const s = document.createElement("span");
-      if (avatar) {
-        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-        svg.setAttribute("viewBox", "0 0 68 68");
-        svg.setAttribute("aria-hidden", "true");
-        use.setAttribute("href", "#avatar-" + avatar);
-        svg.appendChild(use);
-        s.appendChild(svg);
-      }
-      s.appendChild(document.createTextNode(label));
-      if (team) s.style.borderColor = TEAM_COLORS[team];
-      list.appendChild(s);
-    };
-    onlineLobbyPlayers.forEach((t) => {
-      const p = onlineProfiles[t];
-      const me = t === onlineTeam ? " · toi" : "";
-      addPlayer(p ? p.name + " · Équipe " + t + me : "Équipe " + t + me, t, p && p.avatar);
-    });
-    onlineAiTeams.forEach((t) => addPlayer("IA · Équipe " + t, t));
-    for (let i = onlineLobbyPlayers.length + onlineAiTeams.length; i < onlineLobbySize; i++) addPlayer("— place libre —");
-  }
-  const fill = document.getElementById("online-fill-ai");
-  if (fill) fill.hidden = !onlineIsHost() || onlineStartSent ||
-    onlineLobbyPlayers.length >= onlineLobbySize;
-  /* On ne lance que si toutes les places sont pourvues par un joueur ou l'IA :
-     sinon le draft attendrait une équipe inexistante. */
-  const complete = onlineLobbyPlayers.length + onlineAiTeams.length >= onlineLobbySize;
-  const start = document.getElementById("online-start");
-  if (start) start.hidden = !onlineIsHost() || onlineStartSent || !complete;
-}
-
-function openOnlineLobby() {
-  const dlg = document.getElementById("online-dialog");
-  if (!dlg) return;
-  onlineResetLobbyState();
-  onlineRefreshSizeOptions();
-  onlineRenderRoomUI();
-  onlineSetLobbyStatus(
-    location.host
-      ? "Créez un hébergement, ou rejoignez un salon avec le code partagé."
-      : "Mode en ligne indisponible en local : ouvrez le site via son adresse hébergée."
-  );
-  dlg.showModal();
-  if (location.host) onlineConnect(null);
-}
-
-function onlineConnect(afterOpen) {
-  if (onlineWs && onlineWs.readyState === 1) {
-    if (afterOpen) afterOpen();
-    return;
-  }
-  if (onlineWs && onlineWs.readyState === 0) {
-    if (afterOpen) onlinePendingAction = afterOpen;
-    return;
-  }
-  if (!location.host) {
-    onlineSetLobbyStatus("Le mode en ligne nécessite le site hébergé.");
-    return;
-  }
-  const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  onlineSetLobbyStatus("Connexion au serveur…");
-  let ws;
-  try { ws = new WebSocket(proto + "//" + location.host); }
-  catch (e) { onlineSetLobbyStatus("Impossible de contacter le serveur."); return; }
-  onlineWs = ws;
-  if (afterOpen) onlinePendingAction = afterOpen;
-  ws.onopen = () => {
-    if (onlineWs !== ws) return;
-    const f = onlinePendingAction;
-    onlinePendingAction = null;
-    if (f) f();
+function onlineOnAsk(msg) {
+  const d = msg.desc || {};
+  onlineCloseAsk();
+  onlineAskId = msg.id;
+  const reply = (v) => {
+    if (onlineAskId !== msg.id) return;
+    onlineAskId = null;
+    onlineSend({ type: "answer", id: msg.id, value: v === undefined ? null : v });
   };
-  ws.onmessage = onlineOnMessage;
-  ws.onerror = () => {
-    if (onlineWs === ws) onlineSetLobbyStatus("Erreur de connexion au serveur.");
-  };
-  ws.onclose = () => {
-    if (onlineWs === ws) {
-      onlineWs = null;
-      if (!onlineMode) onlineSetLobbyStatus("Connexion fermée.");
-    }
-  };
+  if (d.kind === "choice") askChoicePrompt(d.opts || {}).then(reply);
+  else if (d.kind === "calix") openCalixTypeDialog(d.tokenId, d.avail || []).then(reply);
 }
 
-/* Objectif et Rampage se jouent à 2 joueurs, le 4V4V4V4 à 4. Aucune autre
-   taille n'est proposée ni acceptée, côté client comme côté serveur. */
-function onlineAllowedSizes(mode) {
-  return mode === "quad" ? [4] : [2];
+function onlineCloseAsk() {
+  if (!onlineAskId) return;
+  onlineAskId = null;
+  closeAsk(null);
 }
 
-function onlineRefreshSizeOptions() {
-  const modeSel = document.getElementById("online-mode");
-  const sizeSel = document.getElementById("online-size");
-  if (!sizeSel) return;
-  const mode = modeSel ? modeSel.value : "classic";
-  const allowed = onlineAllowedSizes(mode);
-  const current = parseInt(sizeSel.value, 10);
-  sizeSel.innerHTML = allowed.map((n) => `<option value="${n}">${n} joueurs</option>`).join("");
-  sizeSel.value = String(allowed.indexOf(current) >= 0 ? current : allowed[0]);
-  sizeSel.disabled = allowed.length === 1;
+/* ---------- Fin de partie et revanche ---------- */
+
+function onlineRenderWin() {
+  const btn = document.getElementById("win-rematch"), info = document.getElementById("win-players");
+  if (!btn) return;
+  const on = onlineMode && !!state.winner && !!onlineRoom;
+  btn.hidden = !on;
+  info.hidden = !on;
+  if (!on) return;
+  const votes = onlineRoom.rematch || [], here = onlineRoom.players.filter((p) => p.status === "on" || p.status === "off");
+  const asked = votes.indexOf(onlineTeam) >= 0;
+  btn.disabled = asked;
+  btn.textContent = asked ? "Revanche demandée" : "Revanche";
+  const others = here.filter((p) => p.team !== onlineTeam);
+  const want = others.filter((p) => votes.indexOf(p.team) >= 0).map((p) => p.name || "Équipe " + p.team);
+  info.textContent = !others.length ? "Votre adversaire est parti : la revanche se jouera contre l'ordinateur."
+    : want.length ? want.join(", ") + (want.length > 1 ? " veulent" : " veut") + " une revanche !"
+    : asked ? "En attente de " + others.map((p) => p.name || "Équipe " + p.team).join(", ") + "…" : "";
 }
-
-function onlineCreate() {
-  const modeSel = document.getElementById("online-mode");
-  const sizeSel = document.getElementById("online-size");
-  const mode = modeSel ? modeSel.value : "classic";
-  const allowed = onlineAllowedSizes(mode);
-  const asked = parseInt((sizeSel && sizeSel.value) || "", 10);
-  const size = allowed.indexOf(asked) >= 0 ? asked : allowed[0];
-  if (sizeSel) sizeSel.value = String(size);
-  onlineLobbyMode = mode;
-  onlineLobbySize = size;
-  onlineConnect(() => {
-    onlineSend({ type: "create", size, mode, profile: loadProfile() });
-    onlineSetLobbyStatus("Salon créé. Partagez le code avec vos adversaires.");
-  });
-}
-
-function onlineJoin() {
-  const input = document.getElementById("online-code");
-  const code = ((input && input.value) || "").trim().toUpperCase();
-  if (code.length < 4) {
-    onlineSetLobbyStatus("Saisissez un code de salon valide (5 caractères).");
-    return;
-  }
-  onlineConnect(() => onlineSend({ type: "join", code, profile: loadProfile() }));
-  onlineSetLobbyStatus("Rejointure du salon " + code + "…");
-}
-
-function onlineOnRoom(msg, role) {
-  onlineMode = true;
-  lanMode = true;
-  lanRole = role;
-  lanConnected = true;
-  onlineSetupPhase = true;
-  onlineStartSent = false;
-  /* Le message `matched` (ancien matchmaking) n'a pas de rôle d'équipe explicite. */
-  const players = (msg.players || []).slice();
-  onlineTeam = players.indexOf(msg.role) >= 0 ? msg.role
-    : players[role === "host" ? 0 : 1] || (role === "client" ? "B" : "A");
-  onlineLobbyCode = msg.code || "";
-  onlineLobbySize = msg.size || 2;
-  onlineLobbyMode = msg.mode || "classic";
-  onlineLobbyPlayers = players;
-  onlineSetProfiles(msg);
-  onlineAiTeams = [];
-  onlineRemoteDeck = {};
-  onlineRemoteStarters = {};
-  const input = document.getElementById("online-code");
-  if (input) input.value = onlineLobbyCode;
-  onlineRenderRoomUI();
-  onlineHideWaiting();
-  onlineSetLobbyStatus(onlineIsHost()
-    ? "Salon " + onlineLobbyCode + " · en attente des autres joueurs…"
-    : "Vous êtes l'équipe " + onlineTeam + " · en attente du lancement par l'hôte…");
-}
-
-function onlineFillAi() {
-  if (!onlineIsHost() || onlineStartSent) return;
-  const slots = ["A", "B", "C", "D"].slice(0, onlineLobbySize);
-  onlineAiTeams = slots.filter((t) => onlineLobbyPlayers.indexOf(t) < 0);
-  onlineRenderRoomUI();
-  onlineSetLobbyStatus(onlineAiTeams.length
-    ? "Place(s) confiée(s) à l'IA : " + onlineAiTeams.join(", ") + "."
-    : "Toutes les places sont occupées par des joueurs.");
-}
-
-/* ---------- Lancement (hôte) ---------- */
-
-function onlineStartHost() {
-  if (!onlineIsHost()) return;
-  const ids = mapIdsForMode(onlineLobbyMode);
-  if (!ids.length) {
-    onlineSetLobbyStatus("Aucun terrain disponible pour ce mode.");
-    return;
-  }
-  const options = ids.map((id) => ({ label: GAME.maps[id].name, value: id }));
-  options.push({ label: "🎲 Au hasard", value: "__random__" });
-  askChoicePrompt({
-    icon: "🌐",
-    title: "Terrain en ligne",
-    text: "Choisissez le terrain de la partie (" + onlineLobbyPlayers.length + " joueur(s)).",
-    cancel: "Annuler",
-    options
-  }).then((val) => {
-    if (!onlineMode || !onlineIsHost()) return;
-    if (!val) { onlineSetLobbyStatus("Lancement annulé."); return; }
-    let mapId = val;
-    if (mapId === "__random__") mapId = ids[Math.floor(Math.random() * ids.length)];
-    askChoicePrompt({
-      icon: "🧩",
-      title: "Sélection des champions",
-      text: "Une seule classe par équipe. Les doublons entre équipes sont autorisés.",
-      cancel: "Annuler",
-      options: [
-        { label: "🔁 Tour par tour (draft)", value: "draft" },
-        { label: "🎲 Aléatoire", value: "random" },
-        { label: "✍️ Composition libre", value: "free" }
-      ]
-    }).then((method) => {
-      if (!onlineMode || !onlineIsHost()) return;
-      if (!method) { onlineSetLobbyStatus("Lancement annulé."); return; }
-      onlineStartSent = true;
-      onlineApplySetup(mapId, onlineLobbyMode, method, "host", null);
-    });
-  });
-}
-
-function onlineStartPayload() {
-  return {
-    decks: teamMap((p) => (state.decks[p] || []).slice()),
-    starters: teamMap((p) => (state.starters[p] || []).slice()),
-    mode: state.mode,
-    mapName: GAME.activeMap,
-    map: mapSnapshot(GAME.maps[GAME.activeMap])
-  };
-}
-
-function onlineApplySetup(mapId, mode, method, role, mapData) {
-  if (mapId === "__random__") {
-    const ids = mapIdsForMode(mode);
-    mapId = ids[Math.floor(Math.random() * ids.length)];
-  }
-  if (mapData) applyRemoteMap(mapId, mapData);
-  setActiveMap(mapId);
-  state = defaultState();
-  state.mode = mode;
-  state.decks = teamMap([]);
-  state.starters = teamMap([]);
-  buildMode = null;
-  undoStack = [];
-  save();
-  renderDecks();
-  refreshMapSelectOptions();
-  hideHome();
-  const tab = document.querySelector('[data-tab="library"]');
-  if (tab) tab.click();
-  if (role === "host") {
-    setAiTeams(onlineAiTeams.slice());
-    onlineSend({
-      type: "setup", mapName: mapId, map: mapSnapshot(GAME.maps[mapId]),
-      mode, method, teams: onlineLobbyPlayers.slice(), aiTeams: onlineAiTeams.slice()
-    });
-  } else {
-    setAiTeams([]);
-  }
-  const dlg = document.getElementById("online-dialog");
-  if (dlg && dlg.open) dlg.close();
-  onlineHideWaiting();
-  onlineInitMethod(method, role);
-}
-
-function onlineClientSetup(msg) {
-  if (!onlineMode || lanRole !== "client") return;
-  onlineLobbyMode = msg.mode || "classic";
-  onlineLobbyPlayers = (msg.teams || ["A", "B"]).slice();
-  onlineAiTeams = (msg.aiTeams || []).slice();
-  onlineApplySetup(msg.mapName, msg.mode, msg.method, "client", msg.map);
-}
-
-function onlineInitMethod(method, role) {
-  if (method === "draft") onlineBeginDraft(role);
-  else if (method === "random") {
-    if (role === "host") onlineRandomHost();
-    else onlineShowWaiting("Équipes tirées au sort. En attente du début…");
-  } else {
-    onlineBeginBuildFor(lanLocalTeam());
-  }
-}
-
-function onlineBeginDraft(role) {
-  state.decks = teamMap([]);
-  state.starters = teamMap([]);
-  save();
-  renderDecks();
-  hideHome();
-  const tab = document.querySelector('[data-tab="library"]');
-  if (tab) tab.click();
-  buildMode = { player: "A", draft: true, pickCount: 1 };
-  renderBuildBanner();
-  renderLibrary();
-  onlineShowWaiting(role === "host" && onlineTeam === "A"
-    ? "Draft — à vous de choisir (équipe A)."
-    : "Draft — en attente : " + teamLabel(buildMode.player) + "…");
-}
-
-function onlineRandomHost() {
-  activeTeams().forEach((p) => {
-    assignTeam(p, isAiTeam(p)
-      ? aiPickTeam(GAME.characters.map((c) => c.id), teamSizeTarget(), CLASS_ORDER.slice())
-      : isQuad() ? randomQuadTeam() : randomTeam(teamSizeTarget()));
-  });
-  state.starters = teamMap([]);
-  activeTeams().forEach((p) => {
-    state.starters[p] = noReserveMode()
-      ? state.decks[p].slice()
-      : randomStarters(state.decks[p]);
-  });
-  save();
-  renderDecks();
-  buildMode = null;
-  onlineSetupPhase = false;
-  onlineHideWaiting();
-  onlineSend({ type: "start", ...onlineStartPayload() });
-  startGame();
-}
-
-function onlineClientStart(msg) {
-  if (!onlineMode || lanRole !== "client") return;
-  onlineSetupPhase = false;
-  onlineHideWaiting();
-  const dlg = document.getElementById("starter-dialog");
-  if (dlg && dlg.open) dlg.close();
-  if (msg) {
-    if (msg.mapName) {
-      applyRemoteMap(msg.mapName, msg.map);
-      setActiveMap(msg.mapName);
-    }
-    if (msg.mode) state.mode = msg.mode;
-    if (msg.decks) {
-      state.decks = teamMap([]);
-      activeTeams().forEach((p) => assignTeam(p, msg.decks[p] || []));
-    }
-    if (msg.starters) state.starters = teamMap((p) => (msg.starters[p] || []).slice());
-    save();
-    renderDecks();
-    refreshMapSelectOptions();
-  }
-  buildMode = null;
-  startGame();
-}
-
-/* ---------- Draft en ligne (l'hôte est l'autorité) ---------- */
-
-function onlineHostDraftPick(msg) {
-  if (!onlineIsHost() || !buildMode || !buildMode.draft) return;
-  const team = msg.team;
-  if (onlineHumanTeams().indexOf(team) < 0 || team === "A") return;
-  if (buildMode.player !== team) return;
-  if (!draftCanPick(team, msg.charId)) return;
-  state.decks[team].push(msg.charId);
-  save();
-  onlineDraftAfterPick();
-}
-
-function onlineDraftAfterPick() {
-  /* Les équipes IA complétées par l'hôte choisissent automatiquement leur tour. */
-  let guard = 0;
-  while (guard++ < 40) {
-    const next = nextDraftPlayer();
-    if (!next) break;
-    if (!isAiTeam(next)) {
-      buildMode.player = next;
-      break;
-    }
-    const pool = GAME.characters.map((c) => c.id).filter((id) => draftCanPick(next, id));
-    if (!pool.length) break;
-    state.decks[next].push(pool[Math.floor(Math.random() * pool.length)]);
-    save();
-  }
-  renderBuildBanner();
-  renderLibrary();
-  const done = guard > 40 || activeTeams().every(teamComplete);
-  onlineSend({
-    type: "draft-state",
-    decks: teamMap((p) => (state.decks[p] || []).slice()),
-    turn: done ? null : buildMode.player,
-    done
-  });
-  if (done) onlineDraftFinishHost();
-}
-
-function onlineClientDraftState(msg) {
-  if (!onlineMode || lanRole !== "client") return;
-  state.decks = teamMap([]);
-  activeTeams().forEach((p) => {
-    const deck = (msg.decks && msg.decks[p]) || [];
-    assignTeam(p, deck, deck.length);
-  });
-  save();
-  if (msg.done) {
-    buildMode = null;
-    renderBuildBanner();
-    renderLibrary();
-    onlineShowWaiting("Draft terminé. En attente du début…");
-    return;
-  }
-  buildMode = { player: msg.turn, draft: true };
-  renderBuildBanner();
-  renderLibrary();
-  onlineShowWaiting(msg.turn === lanLocalTeam()
-    ? "Draft — à vous de choisir !"
-    : "Draft — à jouer : " + teamLabel(msg.turn) + "…");
-}
-
-function onlineDraftFinishHost() {
-  buildMode = null;
-  renderBuildBanner();
-  renderLibrary();
-  if (noReserveMode()) {
-    state.starters = teamMap((p) => (state.decks[p] || []).slice());
-    save();
-    onlineSetupPhase = false;
-    onlineHideWaiting();
-    onlineSend({ type: "start", ...onlineStartPayload() });
-    startGame();
-    return;
-  }
-  onlineStartersRequested = true;
-  onlineSend({ type: "starters-request", teams: onlineHumanTeams() });
-  onlineOpenStarterPicker();
-}
-
-/* ---------- Composition libre ---------- */
-
-function onlineBeginBuildFor(team) {
-  buildMode = { player: team };
-  renderBuildBanner();
-  hideHome();
-  const tab = document.querySelector('[data-tab="library"]');
-  if (tab) tab.click();
-  renderLibrary();
-  onlineShowWaiting("Composez l'équipe " + team + " (" + teamSizeTarget() + " champions).");
-}
-
-function onlineApplyLiveDeck(team, deck) {
-  if (!Array.isArray(deck) || team === lanLocalTeam()) return;
-  assignTeam(team, deck, deck.length);
-  renderDecks();
-  renderLibrary();
-}
-
-function onlineLocalBuildDone() {
-  const team = lanLocalTeam();
-  const deck = state.decks[team].slice();
-  onlineSend({ type: "deck", team, deck });
-  buildMode = null;
-  renderBuildBanner();
-  if (onlineIsHost()) {
-    onlineRemoteDeck[team] = deck;
-    onlineMaybeProceedHost();
-  } else {
-    onlineShowWaiting("Équipe complète. En attente de l'hôte…");
-  }
-}
-
-function onlineHostReceiveDeck(msg) {
-  if (!onlineIsHost()) return;
-  if (!Array.isArray(msg.deck) || msg.deck.length < teamSizeTarget()) return;
-  if (onlineHumanTeams().indexOf(msg.team) < 0 || msg.team === "A") return;
-  onlineRemoteDeck[msg.team] = msg.deck.slice();
-  assignTeam(msg.team, msg.deck);
-  renderDecks();
-  onlineMaybeProceedHost();
-}
-
-function onlineMaybeProceedHost() {
-  if (!onlineIsHost() || onlineStartersRequested) return;
-  const waiting = activeTeams().filter((p) => {
-    if (isAiTeam(p)) return false;
-    if (p === "A") return !teamComplete("A");
-    return !(onlineRemoteDeck[p] && onlineRemoteDeck[p].length >= teamSizeTarget());
-  });
-  if (waiting.length) {
-    onlineShowWaiting("En attente : " + waiting.map(teamLabel).join(", ") + "…");
-    return;
-  }
-  activeTeams().forEach((p) => {
-    if (p !== "A" && onlineRemoteDeck[p]) assignTeam(p, onlineRemoteDeck[p]);
-  });
-  save();
-  renderDecks();
-  renderBuildBanner();
-  onlineStartersRequested = true;
-  if (noReserveMode()) {
-    state.starters = teamMap((p) => (state.decks[p] || []).slice());
-    save();
-    onlineSetupPhase = false;
-    onlineHideWaiting();
-    onlineSend({ type: "start", ...onlineStartPayload() });
-    startGame();
-    return;
-  }
-  onlineSend({ type: "starters-request", teams: onlineHumanTeams() });
-  onlineOpenStarterPicker();
-}
-
-/* ---------- Titulaires ---------- */
-
-function onlineOpenStarterPicker() {
-  const team = lanLocalTeam();
-  const dlg = document.getElementById("starter-dialog");
-  const content = document.getElementById("starter-content");
-  if (!dlg || !content) return;
-  content.innerHTML = "";
-  const col = document.createElement("div");
-  col.className = "starter-col";
-  col.innerHTML = `<h3>Équipe ${team} — choisissez 3 titulaires</h3>`;
-  (state.decks[team] || []).forEach((id) => {
-    const c = charById(id);
-    if (!c) return;
-    const chip = document.createElement("button");
-    chip.className = "starter-chip";
-    chip.dataset.player = team;
-    chip.textContent = `${c.name} (${roleLabel(c.role)})`;
-    col.appendChild(chip);
-  });
-  content.appendChild(col);
-  const confirmBtn = document.getElementById("starter-confirm");
-  confirmBtn.textContent = "Valider mes titulaires";
-  confirmBtn.disabled = true;
-  const update = () => {
-    confirmBtn.disabled = content.querySelectorAll(".starter-chip.picked").length !== 3;
-  };
-  content.querySelectorAll(".starter-chip").forEach((chip) => {
-    chip.addEventListener("click", () => { chip.classList.toggle("picked"); update(); });
-  });
-  confirmBtn.onclick = () => {
-    const picks = [];
-    content.querySelectorAll(".starter-chip.picked").forEach((chip) => {
-      const name = chip.textContent.split(" (")[0];
-      const c = GAME.characters.find((x) => x.name === name);
-      if (c) picks.push(c.id);
-    });
-    if (picks.length !== 3) return;
-    dlg.close();
-    if (onlineIsHost()) {
-      onlineLocalStarters = picks.slice();
-      onlineMaybeStartHost();
-    } else {
-      onlineSend({ type: "starters", team, starters: picks.slice() });
-      onlineShowWaiting("Titulaires validés. En attente de l'hôte…");
-    }
-  };
-  update();
-  dlg.showModal();
-}
-
-function onlineHostReceiveStarters(msg) {
-  if (!onlineIsHost()) return;
-  if (!Array.isArray(msg.starters) || msg.starters.length !== 3) return;
-  if (onlineHumanTeams().indexOf(msg.team) < 0 || msg.team === "A") return;
-  onlineRemoteStarters[msg.team] = msg.starters.slice();
-  onlineMaybeStartHost();
-}
-
-function onlineMaybeStartHost() {
-  if (!onlineIsHost() || !onlineStartersRequested || !onlineLocalStarters) return;
-  const missing = onlineHumanTeams().filter((p) => p !== "A" && !onlineRemoteStarters[p]);
-  if (missing.length) {
-    onlineShowWaiting("En attente des titulaires : " + missing.map(teamLabel).join(", ") + "…");
-    return;
-  }
-  state.starters = teamMap((p) =>
-    p === "A" ? onlineLocalStarters.slice() : (onlineRemoteStarters[p] || []).slice()
-  );
-  save();
-  renderDecks();
-  onlineSetupPhase = false;
-  onlineHideWaiting();
-  onlineSend({ type: "start", ...onlineStartPayload() });
-  startGame();
-}
+document.getElementById("win-rematch").addEventListener("click", () => { onlineSend({ type: "rematch" }); });
+document.getElementById("win-close").addEventListener("click", (e) => {
+  if (!onlineMode) return;
+  e.stopImmediatePropagation();
+  onlineLeave();
+}, true);
 
 /* ---------- Messages du serveur ---------- */
 
-function onlineOnMessage(ev) {
-  let msg = null;
-  try { msg = JSON.parse(ev.data); } catch (e) { return; }
-  if (!msg || typeof msg !== "object") return;
+function onlineOnMessage(msg) {
   switch (msg.type) {
-    case "queued":
-    case "queue-left":
-    case "room-left":
+    case "pong":
+      onlinePing = Math.max(1, Math.round(performance.now()) - msg.t);
+      onlineLink("on");
       return;
-    case "matched":
-      onlineOnRoom(msg, msg.role === "host" ? "host" : "client");
-      return;
-    case "room-created":
-      onlineOnRoom(msg, "host");
-      return;
-    case "room-joined":
-      onlineOnRoom(msg, msg.role === "A" ? "host" : "client");
-      return;
-    case "room-update":
-      onlineLobbyPlayers = (msg.players || []).slice();
-      onlineSetProfiles(msg);
-      onlineLobbySize = msg.size || onlineLobbySize;
-      onlineLobbyMode = msg.mode || onlineLobbyMode;
-      onlineRenderRoomUI();
-      onlineSetLobbyStatus("Joueurs dans le salon : " + onlineLobbyPlayers.map(onlinePlayerLabel).join(", ") + ".");
+    case "rooms": onlineRenderRooms(msg.list); return;
+    case "room": onlineOnRoom(msg); return;
+    case "queue":
+      if (msg.off) onlineQueue = null; else if (onlineQueue) Object.assign(onlineQueue, { found: msg.found, need: msg.need });
+      onlineRenderLobby();
       return;
     case "room-error":
-      onlineSetLobbyStatus(msg.message || "Erreur du salon.");
+      onlineQueue = null;
+      onlineRenderLobby();
+      onlineStatus(msg.message || "Impossible de rejoindre ce salon.", "bad");
       return;
-    case "peer-left":
-      if (!onlineStartSent) onlineLeaveLobbyOnly();
-      else onlinePeerLeft();
-      return;
-    case "setup":
-      if (lanRole === "client") onlineClientSetup(msg);
-      return;
-    case "draft-pick":
-      if (onlineIsHost()) onlineHostDraftPick(msg);
-      return;
-    case "draft-state":
-      if (lanRole === "client") onlineClientDraftState(msg);
-      return;
-    case "deck":
-      if (onlineIsHost()) onlineHostReceiveDeck(msg);
-      return;
-    case "live-deck":
-      if (msg.team && msg.team !== lanLocalTeam()) onlineApplyLiveDeck(msg.team, msg.deck);
-      return;
-    case "starters-request":
-      if (lanRole === "client") onlineOpenStarterPicker();
-      return;
-    case "starters":
-      if (onlineIsHost()) onlineHostReceiveStarters(msg);
-      return;
-    case "start":
-      if (lanRole === "client") onlineClientStart(msg);
-      return;
-    default:
-      handleLanMessage(msg);
+    case "session": onlineOfferResume(msg); return;
+    case "session-lost": onlineLost("Ce salon n'existe plus : il a été fermé ou le serveur a redémarré."); return;
+    case "replaced": onlineToken = null; onlineLost("Cette partie a été ouverte dans une autre fenêtre."); return;
+    case "left": return;
+  }
+  if (!onlineMode) return;
+  switch (msg.type) {
+    case "setup": onlineOnSetup(msg); return;
+    case "draft-state": onlineOnDraft(msg); return;
+    case "setup-wait": onlineOnSetupWait(msg); return;
+    case "starters-request": onlineOnStarters(msg); return;
+    case "start": onlineOnStart(msg); return;
+    case "state": onlineOnState(msg); return;
+    case "ask": onlineOnAsk(msg); return;
+    case "ask-done": if (onlineAskId === msg.id) onlineCloseAsk(); return;
+    case "notice": alert(String(msg.text || "").slice(0, 300)); return;
   }
 }
 
-/* ---------- Sortie ---------- */
-
-function onlineDisconnect(closeSocket) {
-  if (closeSocket !== false && onlineWs) {
-    try { onlineWs.close(); } catch (e) {}
-    onlineWs = null;
-  }
-  onlineMode = false;
-  onlineSetupPhase = false;
-  onlineStartSent = false;
-  setAiTeams([]);
-  lanMode = false;
-  lanRole = null;
-  lanConnected = false;
-  lanApplying = false;
-  buildMode = null;
-  onlineResetLobbyState();
-  onlineRenderRoomUI();
-  onlineHideWaiting();
-}
-
-function onlineLeaveLobbyOnly() {
-  onlineSend({ type: "leave" });
-  onlineDisconnect(false);
-  onlineSetLobbyStatus("Salon quitté. Créez ou rejoignez un nouveau salon.");
-}
-
-function onlineAbort(msg) {
-  onlineDisconnect(true);
-  showHome();
-  if (msg) { try { alert(msg); } catch (e) {} }
-}
-
-function onlinePeerLeft() {
-  onlineAbort("Un joueur a quitté la partie.");
-}
+document.getElementById("starter-dialog").addEventListener("cancel", (e) => { if (onlineMode) e.preventDefault(); });
 
 /* ---------- Boutons du salon ---------- */
 
-const homeOnline = document.getElementById("home-online");
-if (homeOnline) homeOnline.addEventListener("click", openOnlineLobby);
-
-const onlineModeSel = document.getElementById("online-mode");
-if (onlineModeSel) onlineModeSel.addEventListener("change", onlineRefreshSizeOptions);
-
-const onlineCreateBtn = document.getElementById("online-create");
-if (onlineCreateBtn) onlineCreateBtn.addEventListener("click", onlineCreate);
-const onlineJoinBtn = document.getElementById("online-join");
-if (onlineJoinBtn) onlineJoinBtn.addEventListener("click", onlineJoin);
-const onlineCopyBtn = document.getElementById("online-copy");
-if (onlineCopyBtn) onlineCopyBtn.addEventListener("click", () => {
-  const codeEl = document.getElementById("online-room-code");
-  if (!codeEl || !codeEl.textContent) return;
-  const ta = document.createElement("textarea");
-  ta.value = codeEl.textContent;
-  ta.style.position = "fixed";
-  ta.style.left = "-9999px";
-  document.body.appendChild(ta);
-  ta.select();
-  try { document.execCommand("copy"); } catch (e) {}
-  ta.remove();
-  onlineSetLobbyStatus("Code copié : " + codeEl.textContent);
-});
-const onlineFillBtn = document.getElementById("online-fill-ai");
-if (onlineFillBtn) onlineFillBtn.addEventListener("click", onlineFillAi);
-const onlineStartBtn = document.getElementById("online-start");
-if (onlineStartBtn) onlineStartBtn.addEventListener("click", onlineStartHost);
-const onlineQuitBtn = document.getElementById("online-quit");
-if (onlineQuitBtn) onlineQuitBtn.addEventListener("click", onlineLeaveLobbyOnly);
-const onlineCancelBtn = document.getElementById("online-cancel");
-if (onlineCancelBtn) onlineCancelBtn.addEventListener("click", () => {
+(function initOnline() {
+  const on = (id, fn) => { const e = document.getElementById(id); if (e) e.addEventListener("click", fn); };
+  on("home-online", openOnlineLobby);
+  on("online-create", onlineCreate);
+  on("online-join", () => onlineJoin());
+  on("online-quick", onlineQuick);
+  on("online-start", onlineStart);
+  on("online-copy", () => onlineCopy(onlineRoom.code, "Code copié : " + onlineRoom.code));
+  on("online-share", () => {
+    const url = onlineLinkUrl();
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) navigator.share({ title: "Luxeria", text: "Rejoins ma partie de Luxeria : code " + onlineRoom.code, url }).catch(() => {});
+    else onlineCopy(url, "Lien copié : envoyez-le à votre ami.");
+  });
+  const back = () => {
+    if (onlineRoom) onlineLeave();
+    else if (onlineQueue) { onlineSend({ type: "unqueue" }); onlineQueue = null; onlineRenderLobby(); }
+    else { onlineCloseLobby(); showHome(); }
+  };
+  on("online-back", back);
   const dlg = document.getElementById("online-dialog");
-  if (dlg && dlg.open) dlg.close();
-  if (onlineLobbyCode && !onlineStartSent) onlineLeaveLobbyOnly();
-});
+  if (dlg) dlg.addEventListener("cancel", (e) => { e.preventDefault(); back(); });
+  const code = document.getElementById("online-code");
+  if (code) code.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); onlineJoin(); } });
+  const modes = Array.from(document.querySelectorAll("#online-modes [data-mode]"));
+  modes.forEach((b, i) => {
+    b.addEventListener("click", () => onlineSetMode(b.dataset.mode));
+    b.addEventListener("keydown", (e) => {
+      const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      const next = modes[(i + d + modes.length) % modes.length];
+      onlineSetMode(next.dataset.mode);
+      next.focus();
+    });
+  });
+  const flip = (id, type) => { const e = document.getElementById(id); if (e) e.addEventListener("change", () => onlineSend({ type, on: e.checked })); };
+  flip("online-open", "open");
+  flip("online-bots", "bots");
+  /* La liste des salons et la durée de recherche restent à jour, fenêtre ouverte. */
+  setInterval(() => {
+    if (!dlg || !dlg.open) return;
+    if (onlineQueue) {
+      const s = Math.floor((Date.now() - onlineQueue.since) / 1000);
+      document.getElementById("online-queue-time").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+      document.getElementById("online-queue-tip").hidden = s < 20;
+    } else if (!onlineRoom && Date.now() % 4000 < 1000) onlineSend({ type: "rooms" });
+  }, 1000);
+})();
+
+/* ---------- Au chargement : lien d'invitation ou partie à reprendre ---------- */
+
+function onlineOfferResume(msg) {
+  const saved = onlineGoal;
+  onlineGoal = null;
+  if (!msg.alive) { onlineToken = null; onlineRemember(); return; }
+  const go = () => { onlineRoom = { code: saved.code, players: [], bots: [], mode: msg.mode, size: 2, leader: "" }; onlineToken = saved.token; onlineSend(Object.assign({ type: "resume", code: saved.code, token: saved.token }, onlineHello())); };
+  if (saved.same) { go(); return; }
+  askChoicePrompt({
+    icon: "🌐", title: "Partie en cours", text: "Votre partie en ligne (" + (ONLINE_MODES[msg.mode] || "") + ", salon " + msg.code + ") vous attend.",
+    cancel: "Abandonner", options: [{ label: "Reprendre la partie", value: 1 }]
+  }).then((v) => { if (v) go(); else { onlineRemember(); } });
+}
+
+function onlineBoot() {
+  if (!location.host) return;
+  const code = (new URLSearchParams(location.search).get("salon") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+  let saved = null, same = true;
+  try { saved = JSON.parse(sessionStorage.getItem(ONLINE_SESSION_KEY)); } catch (e) {}
+  if (!saved) { same = false; try { saved = JSON.parse(localStorage.getItem(ONLINE_SESSION_KEY)); } catch (e) {} }
+  if (code) { try { history.replaceState(null, "", location.pathname); } catch (e) {} }
+  if (saved && saved.token && Date.now() - saved.at < 3 * 3600e3 && (!code || code === saved.code)) {
+    onlineGoal = { code: saved.code, token: saved.token, same };
+    onlineRequest({ type: "check", code: saved.code, token: saved.token });
+  } else if (code.length === 5) {
+    openOnlineLobby();
+    onlineJoin(code);
+  }
+}
+if (document.readyState === "complete") onlineBoot(); else window.addEventListener("load", onlineBoot);
 
 /* ================= fin Partie en ligne ================= */
 
@@ -6423,7 +6128,12 @@ function aiOther(p) {
   return best;
 }
 
-/* Vérrou : l'humain ne pilote rien pendant qu'un tour / placement IA. */
+/* Un joueur pose son remplaçant : l'ordinateur l'attend, même pendant son tour. */
+function humanReplacing() {
+  return !!pendingSpawn && pendingSpawn.mode === "replace" && !isAiTeam(pendingSpawn.player);
+}
+
+/* Verrou : l'humain ne pilote rien pendant qu'un tour / placement IA. */
 function aiBlocksInput() {
   return aiMode && !state.winner &&
     (aiRunning || (state.phase === "placement" && isAiTeam(state.placingPlayer)) ||
@@ -7482,9 +7192,12 @@ function aiStatus(text) {
 
 function aiWaitIdle() {
   return new Promise((res) => {
-    const t0 = Date.now();
+    let t0 = Date.now();
     (function loop() {
-      if ((!busy && !pendingAbility) || Date.now() - t0 > 8000) return res();
+      /* Les choix d'un joueur (remplaçant, case de KOGA) n'ont pas de limite ici. */
+      const human = pendingReplaceChoice || pendingDeathTile || humanReplacing();
+      if (human) t0 = Date.now();
+      else if ((!busy && !pendingAbility) || Date.now() - t0 > 8000) return res();
       setTimeout(loop, 50);
     })();
   });
@@ -8030,6 +7743,7 @@ function aiSetupGame(mapId, mode, method) {
   pendingAbility = null;
   pendingSpawn = null;
   pendingReplaceChoice = null;
+  pendingDeathTile = null;
   save();
   renderDecks();
   refreshMapSelectOptions();
@@ -8107,11 +7821,8 @@ function turnTimerShouldRun() {
   if (state.winner || state.phase !== "playing") return false;
   if (aiMode && isAiTeam(state.turn)) return false;
   if (aiMode && aiRunning) return false;
-  if (pendingAbility || pendingSpawn || pendingReplaceChoice) return false;
-  if (lanMode) {
-    return state.turn === lanLocalTeam();
-  }
-  return true;
+  if (pendingAbility || pendingSpawn || pendingReplaceChoice || pendingDeathTile) return false;
+  return !lanMode;            /* en ligne, seule l'horloge du serveur compte */
 }
 
 function stopTurnTimer() {
@@ -8121,8 +7832,26 @@ function stopTurnTimer() {
   if (t) t.classList.remove("show", "urgent");
 }
 
+/* En ligne : affiche l'horloge reçue du serveur, la même pour tous les joueurs. */
+function onlineDrawClock() {
+  const c = onlineClock, el = document.getElementById("turn-timer");
+  if (!c || !el || state.winner) return;
+  const draw = () => {
+    if (!onlineMode || onlineClock !== c) return stopTurnTimer();
+    const left = Math.max(0, Math.ceil((c.hold ? c.left : c.until - performance.now()) / 1000));
+    const text = left + "s";
+    if (el.textContent !== text) el.textContent = text;
+    el.classList.toggle("urgent", left <= 5 && !c.hold && (!c.team || c.team === onlineTeam));
+    el.title = c.hold ? "En pause : ce joueur se reconnecte" : "Temps restant";
+  };
+  el.classList.add("show");
+  turnTimerInterval = setInterval(draw, 250);
+  draw();
+}
+
 function startTurnTimer() {
   stopTurnTimer();
+  if (lanMode) { onlineDrawClock(); return; }
   if (!turnTimerShouldRun()) return;
   const player = state.turn;
   turnTimerRemaining = getTurnDuration();
@@ -8174,7 +7903,7 @@ setInterval(() => {
   if (state.phase === "playing" && !turnTimerInterval && turnTimerShouldRun()) {
     startTurnTimer();
   }
-  if (state.phase !== "playing") stopTurnTimer();
+  if (state.phase !== "playing" && !lanMode) stopTurnTimer();
 }, 500);
 
 /* ---------- Intro / Splash ---------- */

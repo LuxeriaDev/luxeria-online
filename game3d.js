@@ -741,6 +741,9 @@
         return;
       }
       if (m.actor && attacking(m) && performance.now() - m.lateAt < 2500) return;
+      /* KOGA reste debout tant que son joueur choisit la case qu'il laisse. */
+      var will = pendingDeathTile && m.actor && m.actor.def.legacy && cellPos(pendingDeathTile.x, pendingDeathTile.y);
+      if (will && Math.abs(will.x - m.tx) + Math.abs(will.z - m.tz) < 0.1) { if (m.hp > 0) showHp(m, id, 0); return; }
       m.dying = true;
       if (m.hp > 0) showHp(m, id, 0);
       if (m.actor) { m.queue.length = 0; m.act = null; m.pathQueue = null; playDefeat(m); }
