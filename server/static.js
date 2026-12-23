@@ -1,8 +1,10 @@
 /*
  * Fichiers du jeu : compression, cache et liste blanche.
  *
- * - une adresse versionnée (« app.js?v=12 ») ne change jamais : gardée un an ;
- * - les autres sont revalidées par empreinte (304 si rien n'a bougé) ;
+ * - dans les pages, « ?v=… » est remplacé par l'empreinte du fichier : un fichier
+ *   modifié change d'adresse tout seul, un fichier inchangé est gardé un an ;
+ * - une version écrite à la main (modèles, polices) est gardée un jour ;
+ * - le reste est revalidé par empreinte (304 si rien n'a bougé) ;
  * - les textes sont envoyés en Brotli ou gzip, compressés une seule fois.
  */
 "use strict";
@@ -56,6 +58,24 @@ async function read(rel) {
   return e;
 }
 
+const stamp = (e) => e.etag.slice(1, 11);
+
+/* Page HTML dont les fichiers portent leur empreinte. Refaite si l'un change. */
+let pageKey = "", pageEntry = null;
+async function page(rel) {
+  const e = await read(rel);
+  const html = e.raw.toString("utf8"), found = [...html.matchAll(/(?:src|href)="([\w./-]+)\?v=([^"]*)"/g)];
+  const marks = await Promise.all(found.map((m) => read(m[1]).then(stamp, () => m[2])));
+  const key = rel + e.etag + marks.join();
+  if (key !== pageKey) {
+    let i = 0;
+    const raw = Buffer.from(html.replace(/((?:src|href)="[\w./-]+\?v=)[^"]*"/g, (all, head) => head + marks[i++] + '"'));
+    pageEntry = { etag: '"' + crypto.createHash("sha1").update(raw).digest("base64url").slice(0, 20) + '"', raw };
+    pageKey = key;
+  }
+  return pageEntry;
+}
+
 /* Compression préparée une fois par fichier, hors du chemin des parties. */
 function packed(e, how) {
   if (!e[how]) {
@@ -79,11 +99,12 @@ async function serveStatic(req, res) {
   } catch (e) { return stop(400, "Bad Request"); }
   if (!allowed(rel)) return stop(404, "Not Found");
   try {
-    const e = await read(rel);
+    const e = rel.endsWith(".html") ? await page(rel) : await read(rel);
+    const v = url.searchParams.get("v");
     const ext = path.extname(rel).toLowerCase();
     const head = {
       "Content-Type": MIME[ext],
-      "Cache-Control": url.searchParams.has("v") ? "public, max-age=31536000, immutable" : "no-cache",
+      "Cache-Control": v === null || ext === ".html" ? "no-cache" : v === stamp(e) ? "public, max-age=31536000, immutable" : "public, max-age=86400",
       "ETag": e.etag,
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "same-origin"

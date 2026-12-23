@@ -254,6 +254,7 @@
     }, 100);
   }
 
+  var loadTries = {};
   function loadModel(charId) {
     if (loadedModels[charId] || loadingModels[charId]) return;
     if (!MODEL_MAP[charId]) return;
@@ -289,6 +290,9 @@
         });
         if (mounted) sync(true);
       }, undefined, function (e) {
+        /* réseau capricieux : deux nouvelles tentatives avant la fiole de secours */
+        loadTries[charId] = (loadTries[charId] || 0) + 1;
+        if (loadTries[charId] < 3) { setTimeout(function () { delete loadingModels[charId]; loadModel(charId); }, 900 * loadTries[charId]); return; }
         console.error("GLB load failed for " + charId + ":", e);
         delete loadingModels[charId];
         failedModels[charId] = true;

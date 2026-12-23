@@ -356,9 +356,20 @@
         gem.visible = S.g.visible; gem.position.y = g.heightOf(S) + 0.5 + 0.04 * Math.sin(t * 3); gem.rotation.y = t * 1.6;
         var near = Math.min(1, g.camera.position.distanceTo(S.g.position) / 13); gem.scale.set(near, near * 1.5, near);
       }
+      /* en ligne : la case demandée répond tout de suite, avant le serveur */
+      if (sent) {
+        var age = t - sent.t; if (!sent.t) { sent.t = t; age = 0; }
+        if (age > 0.25 && !onlineWaiting() || age > 4) sent = null;
+      }
+      sentRing.visible = !!sent;
+      if (sent) { var sp = g.cellPos(sent.x, sent.y); sentRing.position.set(sp.x, 0.16, sp.z); sentRing.rotation.y = t * 5; sentRing.scale.setScalar(1 + 0.08 * Math.sin(t * 9)); }
       foeRing.visible = !!I && !I.dying && I !== S;
       if (foeRing.visible) { foeRing.position.x = I.g.position.x; foeRing.position.z = I.g.position.z; }
     }
+
+    var sent = null, sentRing = new THREE.Mesh(new THREE.RingGeometry(0.33, 0.41, 24, 1, 0, 4.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false, toneMapped: false }));
+    sentRing.visible = false; sentRing.renderOrder = 9; sentRing.raycast = function () {}; root.add(sentRing);
+    document.addEventListener("luxeria:sent", function (e) { var a = e.detail; if (a.kind === "cell" || a.kind === "attack") sent = { x: a.x, y: a.y, t: 0 }; });
 
     bind();
     return {

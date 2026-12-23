@@ -258,3 +258,21 @@ test("une carte envoyée par un navigateur est nettoyée", () => {
   assert.deepStrictEqual(m.fireCells, [[1, 1]]);
   assert.strictEqual(cleanMap({ cols: 999, rows: 5, tiles: [] }, "x"), null);
 });
+
+test("fichiers : pages à empreintes, compression, revalidation et dossiers privés", async (t) => {
+  const http = require("node:http"), { serveStatic } = require("../server/static");
+  const srv = http.createServer(serveStatic).listen(0);
+  t.after(() => srv.close());
+  await new Promise((r) => srv.once("listening", r));
+  const get = (path, headers = {}) => new Promise((ok) => http.get({ port: srv.address().port, path, headers }, (res) => { const b = []; res.on("data", (d) => b.push(d)); res.on("end", () => ok({ code: res.statusCode, h: res.headers, body: Buffer.concat(b) })); }));
+  const home = await get("/"), html = home.body.toString();
+  assert.strictEqual(home.h["cache-control"], "no-cache");
+  const app = html.match(/src="(app\.js\?v=[^"]+)"/)[1];
+  const js = await get("/" + app, { "accept-encoding": "br" });
+  assert.match(js.h["cache-control"], /immutable/);
+  assert.strictEqual(js.h["content-encoding"], "br");
+  assert.ok(js.body.length < 120000);
+  assert.doesNotMatch((await get("/app.js?v=ancien")).h["cache-control"], /immutable/);
+  assert.strictEqual((await get("/app.js", { "if-none-match": js.h.etag })).code, 304);
+  for (const p of ["/server/rooms.js", "/server.js", "/tests/online.test.js", "/.git/config", "/%2e%2e/etc/passwd", "/package.json", "/CLAUDE.md", "/%00", "/%"]) assert.ok((await get(p)).code >= 400, p);
+});
