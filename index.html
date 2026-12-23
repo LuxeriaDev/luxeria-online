@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Suivi de Partie — Jeu de Plateau</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap" media="print" onload="this.media='all'">
   <link rel="preload" as="image" href="loading-runner.png">
-  <link rel="stylesheet" href="style.css?v=20261224d">
+  <link rel="stylesheet" href="style.css?v=20261224e">
   <link rel="stylesheet" href="style3d.css?v=16">
-  <link rel="stylesheet" href="menu.css?v=7">
+  <link rel="stylesheet" href="menu.css?v=8">
   <link rel="stylesheet" href="draft.css?v=2">
   <script type="importmap">
   {
@@ -19,6 +19,10 @@
     }
   }
   </script>
+  <!-- Moteur 3D demandé tout de suite : le champion de l'accueil en dépend -->
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/meshopt_decoder.module.js">
 </head>
 <body>
   <div class="heartbeat" aria-hidden="true">
@@ -35,13 +39,7 @@
     <div class="loading-bar"><div class="loading-bar-fill" id="loading-bar-fill"></div></div>
   </div>
 
-  <div id="intro-screen" class="intro-screen">
-    <div class="intro-bg"></div>
-    <div class="intro-vignette"></div>
-    <button id="intro-play" class="intro-play">JOUER</button>
-  </div>
-
-  <div id="home-screen">
+  <div id="home-screen" class="booting" inert>
     <div class="home-layout" id="home-layout">
       <!-- Décor du menu Champions : une image par couleur de champion -->
       <div class="champ-bg" aria-hidden="true"><i data-bg=""></i><i data-bg="or"></i><i data-bg="magenta"></i></div>
@@ -542,7 +540,7 @@
 
   <script src="data.js?v=20261204e"></script>
   <script src="maps.js?v=20261125a"></script>
-  <script src="app.js?v=20261224e"></script>
+  <script src="app.js?v=20261224f"></script>
   <script src="anim3d.js?v=5"></script>
   <script src="heroes3d.js?v=12"></script>
   <script src="board3d.js?v=1"></script>
@@ -551,8 +549,8 @@
   <script src="game3d.js?v=122"></script>
   <script src="hud3d.js?v=4"></script>
   <script src="home3d.js?v=13"></script>
-  <script src="menu3d.js?v=4"></script>
-  <script src="menufx.js?v=3"></script>
+  <script src="menu3d.js?v=5"></script>
+  <script src="menufx.js?v=4"></script>
   <script src="draft.js?v=2"></script>
   <script type="module">
     import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js';

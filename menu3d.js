@@ -17,6 +17,8 @@
   var THREE = null, loader = null, renderer = null, scene, camera, spin, rune, runeMat, beam, beamMat, dust, dustMat;
   var models = {}, actor = null, shown = "", failed = false;
   var fav = { id: DEFAULT, skin: "" }, view = null;      // { id, skin } : préféré, consulté
+  var early = null;                                      // { id, data } : préféré demandé avant le moteur 3D
+  var QUALITY = [2, 1.5, 1], quality = 0, slow = 0, seen = 0, steady = 0, firstT = 0, ready = false;
   var yaw = 0, yawT = 0, pop = 1, burst = 0, lean = 0, lookT = 0, lastT = 0, drag = null;
 
   function el(id) { return document.getElementById(id); }
@@ -229,7 +231,7 @@
     if (!renderer) return;
     var host = stage(), w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY[quality]));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -271,10 +273,15 @@
     stage().classList.toggle("loading", models[id] !== null);
     if (models[id] !== undefined) return;    // en cours (false) ou indisponible (null)
     models[id] = false;
-    loader.load(window.__lux3d.modelUrl(id), function (gltf) { models[id] = gltf.scene; }, undefined, function (e) {
+    var ok = function (gltf) { models[id] = gltf.scene; };
+    var ko = function (e) {
       console.error("Menu : modèle indisponible (" + id + ")", e);
       models[id] = null;
-    });
+    };
+    var direct = function () { loader.load(window.__lux3d.modelUrl(id), ok, undefined, ko); };
+    if (!early || early.id !== id) { direct(); return; }
+    early.data.then(function (data) { if (data) loader.parse(data, "", ok, ko); else direct(); });
+    early = null;
   }
 
   function applyGlow() {
@@ -294,10 +301,23 @@
 
   function visible() {
     if (drafted()) return !document.hidden;
-    var home = el("home-screen"), lay = el("home-layout"), intro = el("intro-screen");
+    var home = el("home-screen"), lay = el("home-layout");
     return !document.hidden && home.classList.contains("open") && (lay.classList.contains("on-main") || onChamps()) &&
-      !document.querySelector("#home3d-screen.open, #game-settings-screen.open") &&
-      (!intro || getComputedStyle(intro).display === "none" || intro.classList.contains("fade"));
+      !document.querySelector("#home3d-screen.open, #game-settings-screen.open");
+  }
+
+  /* Appareil lent : on affine moins l'image plutôt que de perdre des images par seconde.
+     « ready » : le héros est affiché et l'animation est régulière (2 s d'attente au plus). */
+  function pace(now, gap) {
+    if (!actor || !gap) return;
+    firstT = firstT || now;
+    steady = gap < 40 ? steady + 1 : 0;
+    if (steady >= 8 || now - firstT > 2000) ready = true;
+    seen++;
+    if (gap > 28) slow++;
+    if (seen < 20) return;
+    if (slow > 12 && quality < QUALITY.length - 1 && (window.devicePixelRatio || 1) > QUALITY[quality + 1]) { quality++; resize(); }
+    seen = slow = 0;
   }
 
   function frame(now) {
@@ -313,6 +333,7 @@
     }
     if (!lastT) resize();
     follow();
+    pace(now, lastT ? now - lastT : 0);
     var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016, t = now / 1000;
     lastT = now;
 
@@ -358,6 +379,11 @@
     fav.id = [saved, DEFAULT].concat(pool).find(function (id) { return pool.indexOf(id) >= 0; });
     fav.skin = window.LuxAnim.skins.indexOf(savedSkin) >= 0 ? savedSkin : "";
     view = { id: fav.id, skin: fav.skin };
+    var url = fav.id && window.__lux3d && window.__lux3d.modelUrl(fav.id);
+    if (url && window.fetch) early = {
+      id: fav.id,
+      data: fetch(url).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; })
+    };
     renderHome();
     renderSheet();
     setSkin(fav.skin);
@@ -409,7 +435,12 @@
     get favourite() { return fav; },
     get viewed() { return view; },
     get actor() { return actor; },
-    get renderer() { return renderer; }
+    get renderer() { return renderer; },
+    /* Lu par l'écran de chargement (app.js) ; vrai aussi quand la 3D est indisponible. */
+    get ready() {
+      return ready || failed || !fav.id || models[fav.id] === null ||
+        document.readyState === "complete" && !(window.__THREE_MOD && window.__GLTFLoader && window.__MeshoptDecoder);
+    }
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);

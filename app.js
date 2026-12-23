@@ -8227,101 +8227,61 @@ setInterval(() => {
   if (state.phase !== "playing") stopTurnTimer();
 }, 500);
 
-/* ---------- Intro / Splash ---------- */
-var introPlayed = false;
-var introBgUrl = null;
-
-/* Le personnage court en CSS (style.css) : ici on ne fait que l'avancer avec la barre. */
-function preloadIntroImage() {
+/* ---------- Chargement ----------
+   L'accueil s'ouvre tout de suite derrière l'écran de chargement, qui ne part
+   qu'une fois le menu prêt : police, décor et champion déjà affiché et fluide. */
+function bootHome() {
+  const home = document.getElementById("home-screen");
   const fill = document.getElementById("loading-bar-fill");
   const runner = document.getElementById("loading-runner");
-  let done = false;
-  let pct = 0;
+  let pct = 0, done = 0;
+  const image = new Image();
+  image.src = "menu-bg.png";
+  const heroReady = new Promise((resolve) => {
+    const check = setInterval(() => {
+      if (window.LuxMenu && !window.LuxMenu.ready) return;
+      clearInterval(check);
+      resolve();
+    }, 50);
+  });
+  const steps = [
+    new Promise((resolve) => {
+      if (document.readyState === "complete") resolve(); else window.addEventListener("load", resolve);
+    }),
+    document.fonts ? document.fonts.ready : null,
+    image.decode ? image.decode() : null,
+    heroReady
+  ].map((step) => Promise.resolve(step).catch(() => {}).then(() => { done++; }));
+  showHome();
 
   const setProgress = (value) => {
     pct = value;
     if (fill) fill.style.width = pct + "%";
     if (runner) runner.style.left = pct + "%";
   };
-
-  const barTimer = setInterval(() => {
-    setProgress(Math.min(90, pct + Math.random() * 4 + 2));
-  }, 150);
-
-  const finish = () => {
-    if (done) return;
-    done = true;
-    clearInterval(barTimer);
+  /* La barre suit les étapes terminées et avance doucement entre deux. */
+  const bar = setInterval(() => {
+    const share = 96 / steps.length;
+    setProgress(Math.max(pct, pct + (Math.min(96, (done + 0.8) * share) - pct) * 0.12));
+  }, 100);
+  /* Réseau trop lent ou onglet caché : on n'attend jamais plus de 15 s. */
+  const limit = new Promise((resolve) => setTimeout(resolve, 15000));
+  Promise.race([Promise.all(steps), limit]).then(() => {
+    clearInterval(bar);
     setProgress(100);
     setTimeout(() => {
+      home.classList.remove("booting");
+      home.inert = false;
       hideLoadingScreen();
-      showIntro();
-    }, 400);
-  };
-
-  const img = new Image();
-  img.onload = () => {
-    introBgUrl = img.src;
-    finish();
-  };
-  img.onerror = finish;
-  img.src = "luxeria-map.png";
-
-  setTimeout(finish, 15000);
+    }, 250);
+  });
 }
 
 function hideLoadingScreen() {
   const ls = document.getElementById("loading-screen");
   if (!ls) return;
   ls.classList.add("hidden");
-  setTimeout(() => { ls.classList.add("gone"); ls.style.display = "none"; }, 2000);
-}
-
-function showIntro() {
-  const intro = document.getElementById("intro-screen");
-  if (!intro || introPlayed) return;
-  introPlayed = true;
-  const bg = intro.querySelector(".intro-bg");
-  if (bg) {
-    bg.style.backgroundImage = 'url("' + (introBgUrl || "luxeria-map.png") + '")';
-    bg.style.backgroundSize = "cover";
-    bg.style.backgroundPosition = "center";
-  }
-  intro.classList.remove("hidden", "zoom-out", "zoom-in", "fade");
-  intro.style.display = "flex";
-}
-
-function playIntro() {
-  const intro = document.getElementById("intro-screen");
-  const btn = document.getElementById("intro-play");
-  if (!intro || intro.dataset.playing === "1") return;
-  intro.dataset.playing = "1";
-  if (btn) btn.style.pointerEvents = "none";
-  intro.classList.add("zoom-out");
-  setTimeout(() => {
-    intro.classList.remove("zoom-out");
-    intro.classList.add("zoom-in");
-  }, 450);
-  setTimeout(() => {
-    intro.classList.add("fade");
-  }, 1700);
-  setTimeout(() => {
-    intro.style.display = "none";
-    intro.classList.remove("zoom-out", "zoom-in", "fade");
-    delete intro.dataset.playing;
-    if (typeof showHome === "function") showHome();
-  }, 2400);
-}
-
-document.addEventListener("DOMContentLoaded", () => {
-  const btn = document.getElementById("intro-play");
-  if (btn) btn.addEventListener("click", playIntro);
-  preloadIntroImage();
-});
-if (document.readyState !== "loading") {
-  const btn = document.getElementById("intro-play");
-  if (btn) btn.addEventListener("click", playIntro);
-  preloadIntroImage();
+  setTimeout(() => ls.classList.add("gone"), 500);
 }
 
 /* ---------- Menu d'accueil (mockup) ---------- */
@@ -9014,6 +8974,7 @@ function initHomeMenu() {
     const home = document.getElementById("home-screen");
     if (!home || !home.classList.contains("open") || e.ctrlKey || e.metaKey || e.altKey) return;
     if (document.querySelector("dialog[open]")) return;
+    if (home.classList.contains("booting")) { e.stopPropagation(); return; }   // chargement en cours
     const above = document.querySelector("#home3d-screen.open, #game-settings-screen.open");
     const inMode = e.target && e.target.closest && e.target.closest("[data-game-mode], [data-skin]");
     if (e.key === "Escape") {
@@ -9046,8 +9007,9 @@ function initHomeMenu() {
 
 if (typeof document !== "undefined") {
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initHomeMenu);
+    document.addEventListener("DOMContentLoaded", () => { initHomeMenu(); bootHome(); });
   } else {
     initHomeMenu();
+    bootHome();
   }
 }

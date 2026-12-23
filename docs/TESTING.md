@@ -108,3 +108,8 @@ Les tests actuels ne pilotent pas un navigateur WebGL et ne démarrent pas le se
 - Mon profil → « Voir mes statistiques » ; « ← Mon profil » revient sans perdre un pseudo en cours de saisie.
 - Une partie finie contre l'IA ou en ligne compte une victoire, une défaite ou un nul, chez l'hôte comme chez l'invité ; sur le même écran, seulement un match joué.
 - Recharger la page sur une partie finie, ou annuler puis gagner de nouveau, ne la compte pas deux fois. Une partie quittée n'est pas comptée.
+
+## Démarrage
+
+- Le chargement mène directement à l'accueil, champion déjà affiché et boutons utilisables ; aucun écran intermédiaire.
+- Sans moteur 3D (CDN bloqué) ou avec un modèle absent, l'accueil s'ouvre quand même.

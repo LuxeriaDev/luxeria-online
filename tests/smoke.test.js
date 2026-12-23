@@ -243,3 +243,14 @@ test("les statistiques du joueur comptent chaque partie une seule fois", () => {
   store.luxeriaCareer = "{cassé";
   assert.equal(context.loadCareer().played, 0, "Une sauvegarde illisible ne doit pas bloquer le jeu.");
 });
+
+test("le chargement mène directement à l'accueil, sans écran d'introduction", () => {
+  const html = read("index.html"), app = read("app.js");
+  ["index.html", "app.js", "style.css", "menu3d.js", "menufx.js"].forEach((name) => {
+    assert.ok(!/intro-(screen|play|bg)/.test(read(name)), `Reste de l'écran d'introduction dans ${name}.`);
+  });
+  assert.match(html, /id="home-screen" class="booting" inert/);
+  assert.match(app, /classList\.remove\("booting"\)/);
+  assert.match(app, /LuxMenu\.ready/);
+  assert.match(read("menu3d.js"), /get ready\(\)/);
+});

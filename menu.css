@@ -557,6 +557,10 @@
 .home-layout .menu-arrow-right svg { transform: scaleX(-1); }
 
 /* ---- Entrée en scène, à chaque retour sur l'accueil ---- */
+/* derrière l'écran de chargement, elle attend que le menu se découvre */
+#home-screen.booting .home-layout * { animation: none !important; }
+/* l'illustration de Terrains (2,5 Mo) n'est demandée qu'une fois l'accueil ouvert */
+#home-screen.booting .home-layout { background-image: none; }
 #home-screen.open .home-layout.on-main .home-logo { animation: menu-drop 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
 #home-screen.open .home-layout.on-main .home-profile { animation: menu-drop 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) 0.08s backwards; }
 #home-screen.open .home-layout.on-main .home-stats-panel { animation: menu-slide 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) 0.1s backwards; }
