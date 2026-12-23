@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Suivi de Partie — Jeu de Plateau</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=20261223h">
-  <link rel="stylesheet" href="style3d.css?v=14">
-  <link rel="stylesheet" href="menu.css?v=2">
+  <link rel="stylesheet" href="style.css?v=20261224a">
+  <link rel="stylesheet" href="style3d.css?v=16">
+  <link rel="stylesheet" href="menu.css?v=3">
   <script type="importmap">
   {
     "imports": {
@@ -257,11 +257,9 @@
     <button id="home3d-back" title="Revenir à l'accueil classique">← Accueil</button>
   </div>
 
-  <div id="turn-timer" class="turn-timer"></div>
   <button id="nav-menu-btn" class="nav-menu-btn" title="Navigation" aria-expanded="false" aria-controls="nav-menu" aria-label="Ouvrir le menu de navigation">☰</button>
   <div id="nav-menu" class="nav-menu" hidden>
     <button class="tab-btn active" data-tab="board">Plateau</button>
-    <button class="tab-btn" data-tab="board3d" title="Mode 3D">3D</button>
     <button class="tab-btn" data-tab="library">Champions</button>
     <button class="tab-btn" data-tab="maps">Terrains</button>
     <button id="nav-home" class="tab-btn">Accueil</button>
@@ -269,83 +267,106 @@
 
   <main>
     <section id="tab-board" class="tab active">
-      <div id="board-wrap"><div id="board"></div></div>
-      <div id="board-title" class="board-title">Suivi de Partie</div>
-      <aside id="board-side">
-      <div class="board-toolbar">
-        <span id="turn-label">Tour : Équipe A</span>
-        <span id="objective-hp"></span>
-        <button id="undo-btn" title="Annuler la dernière action (raccourci : U ou A)">↩</button>
-        <button id="next-turn" class="btn-accent" title="Passer au tour suivant (raccourci : Espace ou Z)">▶ Tour suivant</button>
-        <button id="fullscreen-btn" title="Passer le terrain en plein écran (raccourci : F)">⛶</button>
-        <button id="toolbar-more" class="toolbar-more" title="Autres actions" aria-expanded="false" aria-controls="toolbar-extra">⋯</button>
-        <div id="toolbar-extra" class="toolbar-extra">
-          <select id="map-select" title="Choisir le terrain"></select>
-          <button id="edit-toggle">Édition terrain</button>
-          <button id="save-map" title="Enregistrer le contenu actuel de ce terrain comme contenu par défaut et lui donner un nom">Enregistrer ce terrain</button>
-          <button id="export-map" title="Copier le JSON du terrain actif (pour l'envoyer ou le réimporter sur un autre appareil)">Exporter JSON</button>
-          <button id="stop-timer" title="Arrêter le chronomètre pour ce tour">⏸ Stop chrono</button>
-          <button id="reserve-block">Activer le blocage réserve</button>
-          <button id="reset-board">Nouvelle partie</button>
+      <div id="board3d">
+        <div id="board3d-canvas"></div>
+
+        <div id="hud" class="bare">
+          <div id="hud-tags" aria-hidden="true"></div>
+
+          <div id="hud-banner">
+            <div id="hud-turn" role="status" aria-live="polite"></div>
+            <div id="turn-timer" class="hud-timer" aria-label="Temps restant"></div>
+            <div id="hud-alerts"></div>
+          </div>
+          <div id="hud-toasts" role="status" aria-live="polite"></div>
+
+          <div id="hud-left" class="side"></div>
+          <div id="hud-right" class="side"></div>
+
+          <div id="hud-views" role="group" aria-label="Caméra">
+            <button data-act="view" data-view="tactical" data-icon="tactical" title="Vue tactique (T). De nouveau : recentrer le plateau"><span>Tactique</span></button>
+            <button data-act="view" data-view="close" data-icon="close" title="Vue rapprochée du champion (C)"><span>Proche</span></button>
+            <button data-act="view" data-view="first" data-icon="first" title="Par les yeux du champion (V)"><span>Ses yeux</span></button>
+            <button data-act="view" data-view="top" data-icon="top" title="Vue de dessus (G)"><span>Dessus</span></button>
+          </div>
+          <div id="hud-menu">
+            <button data-act="drawer" data-n="log" data-icon="log" title="Journal (J)" aria-label="Journal"></button>
+            <button data-act="drawer" data-n="help" data-icon="help" title="Commandes (H)" aria-label="Commandes"></button>
+            <button data-act="drawer" data-n="tools" data-icon="tools" title="Partie et réglages" aria-label="Partie et réglages"></button>
+          </div>
+
+          <div id="hud-log" class="panel drawer"><h3>Journal</h3><ol id="hud-loglist"></ol></div>
+          <div id="hud-help" class="panel drawer">
+            <h3>Commandes</h3>
+            <dl>
+              <dt>Clic</dt><dd>choisir, se déplacer, attaquer</dd>
+              <dt>Glisser</dt><dd>tourner la caméra ou le regard</dd>
+              <dt>Clic droit</dt><dd>déplacer la vue (deux doigts sur écran tactile)</dd>
+              <dt>Molette, + −</dt><dd>zoom</dd>
+              <dt>Flèches</dt><dd>tourner la caméra</dd>
+              <dt>T · C · V · G</dt><dd>tactique, proche, yeux du champion, dessus</dd>
+              <dt>Tab</dt><dd>champion suivant</dd>
+              <dt>1 · 2 · 3</dt><dd>déplacer, attaquer, capacité (ou X)</dd>
+              <dt>R</dt><dd>remplacer</dd>
+              <dt>U ou A</dt><dd>annuler la dernière action</dd>
+              <dt>Espace ou Z</dt><dd>fin du tour</dd>
+              <dt>Échap</dt><dd>arrêter l'action en cours</dd>
+              <dt>F · J · H</dt><dd>plein écran, journal, cette aide</dd>
+            </dl>
+            <p class="legend"><i style="--c:#35d0a0"></i>déplacement <i style="--c:#ff4d4d"></i>attaque <i style="--c:#9a7bff"></i>zone de capacité <i style="--c:#5dff9e"></i>allié ciblable <i style="--c:#f6c24b"></i>case à choisir <i style="--c:#ff8a2a"></i>feu imminent</p>
+          </div>
+          <div id="hud-tools" class="panel drawer">
+            <h3>Partie et réglages</h3>
+            <label class="opt"><input type="checkbox" id="opt-assist"> Caméra assistée</label>
+            <label class="opt"><input type="checkbox" id="opt-cine"> Cinématiques des capacités</label>
+            <label class="opt"><input type="checkbox" id="opt-sound"> Sons de combat</label>
+            <button data-act="fullscreen">Plein écran <kbd>F</kbd></button>
+            <button id="stop-timer">Arrêter le chronomètre pour ce tour</button>
+            <h4>Terrain</h4>
+            <select id="map-select" aria-label="Choisir le terrain"></select>
+            <button id="edit-toggle">Édition terrain</button>
+            <button id="save-map" title="Enregistrer le contenu actuel de ce terrain comme contenu par défaut et lui donner un nom">Enregistrer ce terrain</button>
+            <button id="export-map" title="Copier le JSON du terrain actif (pour l'envoyer ou le réimporter sur un autre appareil)">Exporter JSON</button>
+            <h4>Corrections manuelles</h4>
+            <div id="hud-fix" hidden><span>PV du champion choisi</span><button data-act="hp" data-n="-1" aria-label="Retirer 1 PV">−1</button><button data-act="hp" data-n="1" aria-label="Ajouter 1 PV">+1</button></div>
+            <button id="reserve-block">Activer le blocage des soins</button>
+            <button id="reset-board" class="danger">Nouvelle partie</button>
+          </div>
+
+          <div id="hud-foe" class="panel"></div>
+          <div id="hud-tip"></div>
+          <div id="hud-load"></div>
+
+          <div id="hud-edit" class="panel">
+            <button data-act="brush" data-brush="wall">Mur</button>
+            <button data-act="brush" data-brush="fire">Feu</button>
+            <button data-act="brush" data-brush="healCells">Soin</button>
+            <button data-act="brush" data-brush="speedCells">Vitesse</button>
+            <button data-act="brush" data-brush="voidCells">Vide</button>
+          </div>
+
+          <div id="hud-foot">
+            <div id="hud-hint" class="hud-hint" role="status"></div>
+            <div id="hud-bar">
+              <div id="hud-card"></div>
+              <div id="hud-slots" role="group" aria-label="Actions du champion"></div>
+              <div id="hud-turnbtns">
+                <button id="undo-btn" data-icon="undo" title="Annuler la dernière action (U ou A)"><b>Annuler</b><kbd>U</kbd></button>
+                <button id="next-turn" data-icon="end" title="Passer au tour suivant (Espace ou Z)"><b>Fin du tour</b><kbd>Espace</kbd></button>
+              </div>
+            </div>
+          </div>
         </div>
+
+        <div id="b3d-cine" class="b3d-cine" aria-hidden="true"><span id="b3d-cine-name"></span></div>
+        <div id="b3d-message"></div>
       </div>
-      <div id="placement-banner"></div>
-      <div id="rosters"></div>
-      <div id="board-log"></div>
-      </aside>
-      <button id="board-side-toggle" class="board-side-toggle" title="Masquer les informations pour agrandir le plateau" aria-expanded="true" aria-controls="board-side">›</button>
       <div id="win-overlay" class="win-overlay">
         <div class="win-box">
           <h2 id="win-title">Victoire !</h2>
           <p class="win-text"></p>
           <button id="win-close">Fermer</button>
         </div>
-      </div>
-    </section>
-
-    <section id="tab-board3d" class="tab">
-      <div id="board3d">
-        <div id="board3d-canvas"></div>
-
-        <div id="b3d-hud">
-          <div class="b3d-top">
-            <span id="b3d-turn" class="b3d-turn team-a">Tour : Équipe A</span>
-            <span id="b3d-timer" class="b3d-timer" aria-live="polite">15 s</span>
-            <span id="b3d-objectives" class="b3d-objectives"></span>
-            <span id="b3d-map" class="b3d-map"></span>
-          </div>
-          <div class="b3d-bottom">
-            <div class="b3d-left">
-              <div id="b3d-card">
-                <div class="b3d-empty">Cliquez une bouteille pour sélectionner un champion.</div>
-              </div>
-              <div id="b3d-reserve" class="b3d-reserve"></div>
-              <div id="b3d-log" class="b3d-log"></div>
-            </div>
-            <div class="b3d-actions">
-              <button id="b3d-undo" title="Annuler la dernière action">↩ Annuler</button>
-              <button id="b3d-topview" title="Basculer vers une vue tactique verticale">◉ Vue de haut</button>
-              <button id="b3d-fullscreen" title="Grand écran">⛶ Grand écran</button>
-              <button id="b3d-stoptimer" title="Arrêter le chronomètre">⏸ Stop chrono</button>
-              <button id="b3d-ability" title="Utiliser la capacité du champion sélectionné">✨ Capacité</button>
-              <button id="b3d-recenter" title="Revenir à la vue de l'équipe qui joue">⌖ Vue équipe</button>
-              <button id="b3d-next" title="Passer au tour suivant">Tour suivant</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="b3d-legend">
-          <span><i style="background:#ffc93a"></i><span id="b3d-legend-a">Équipe A</span></span>
-          <span><i style="background:#f03fc8"></i><span id="b3d-legend-b">Équipe B</span></span>
-          <span><i style="background:#ff7a2f"></i>Feu</span>
-          <span><i style="background:#39d98a"></i>Soin</span>
-          <span><i style="background:#4fd1ff"></i>Vitesse</span>
-          <span><i style="background:#8a5cff"></i>Vide</span>
-        </div>
-
-        <div class="b3d-hint"><b>Glisser</b> tourner · <b>Molette</b> zoom · <b>Clic droit</b> déplacer · <b>Clic</b> jouer</div>
-        <div id="b3d-cine" class="b3d-cine" aria-hidden="true"><span id="b3d-cine-name"></span></div>
-        <div id="b3d-message"></div>
       </div>
     </section>
 
@@ -421,18 +442,6 @@
   </dialog>
 
   <div id="online-toast" class="online-toast"></div>
-  <div id="turn-toast" class="turn-toast"></div>
-
-  <button id="bigscreen-exit" class="bigscreen-exit" title="Quitter le grand écran (Échap ou F)">⛶ Quitter</button>
-
-  <div id="bigscreen-actions" class="bigscreen-actions" style="display:none">
-    <button id="bs-toggle" class="bs-toggle" title="Actions (menu)" aria-expanded="false" aria-label="Afficher le menu d'actions">☰</button>
-    <div id="bs-menu" class="bs-menu">
-      <button id="bs-swap" class="bs-btn" title="Remplacement (raccourci : R)">↔ Remplacement</button>
-      <button id="bs-ult" class="bs-btn" title="Capacité ultime (raccourci : X)">✨ Capacité</button>
-      <button id="bs-next" class="bs-btn bs-btn--accent" title="Passer au tour suivant (raccourci : Espace ou Z)">⏭ Tour suivant</button>
-    </div>
-  </div>
 
   <dialog id="ask-dialog">
     <div class="ask-icon">🎲</div>
@@ -473,13 +482,16 @@
 
   <script src="data.js?v=20261204e"></script>
   <script src="maps.js?v=20261125a"></script>
-  <script src="app.js?v=20261223i"></script>
-  <script src="anim3d.js?v=4"></script>
-  <script src="heroes3d.js?v=11"></script>
+  <script src="app.js?v=20261224a"></script>
+  <script src="anim3d.js?v=5"></script>
+  <script src="heroes3d.js?v=12"></script>
   <script src="board3d.js?v=1"></script>
-  <script src="game3d.js?v=120"></script>
-  <script src="home3d.js?v=12"></script>
-  <script src="menu3d.js?v=2"></script>
+  <script src="camera3d.js?v=1"></script>
+  <script src="play3d.js?v=3"></script>
+  <script src="game3d.js?v=122"></script>
+  <script src="hud3d.js?v=4"></script>
+  <script src="home3d.js?v=13"></script>
+  <script src="menu3d.js?v=3"></script>
   <script type="module">
     import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js';
     import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js';

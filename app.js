@@ -99,7 +99,6 @@ let pendingSpawn = null;
    Pendant ce temps, la partie est figée et aucune élimination d'équipe n'est
    déclarée : le remplaçant n'est pas encore posé. */
 let pendingReplaceChoice = null;
-let pathPreview = [];
 let editMode = false;
 let suppressReplacePrompt = false;
 let busy = false;
@@ -183,19 +182,12 @@ let onlineLocalStarters = null;
 let onlineStartersRequested = false;
 let lanAskTarget = null;        // équipe du client à qui poser une question
 
-let fx = emptyFx();
 let turnTimerInterval = null;
 let turnTimerTimeout = null;
-let turnToastTimeout = null;
 let turnTimerRemaining = 0;
+let turnTimerHeld = false;   /* chronomètre arrêté par le joueur pour ce tour */
+let lanAnims = [];           /* animations à transmettre avec le prochain état */
 
-function emptyFx() {
-  return { hits: [], deaths: [], heals: [], abilities: [], casters: [], entered: [], cellFx: [] };
-}
-
-function fxHit(id, dmg) { fx.hits.push({ id, dmg }); }
-function fxDeath(id) { fx.deaths.push(id); }
-function fxHeal(id, amount) { fx.heals.push({ id, amount: amount || 1 }); }
 const SE7EN_DEBUG_7 = false;
 const MOMS_MAX_TRANSFUSION = 8;
 
@@ -204,13 +196,16 @@ function cAtkOf(charId) {
   return c ? c.atk : 0;
 }
 
-function fxCaster(id) { fx.casters.push(id); }
-function fxAbility(id) { fx.abilities.push(id); fxCaster(id); }
-function fxEnter(id) { fx.entered.push(id); }
-function fxCell(x, y, kind) { fx.cellFx.push({ x, y, kind }); }
+/* Effet visuel sur une case (portail, poison, mur…), dessiné par la vue 3D. */
+function fxCell(x, y, kind) { luxAnim("cell", { x, y, fx: kind }); }
 
 /* Passerelle vers la vue 3D : événements d'animation (aucune règle de jeu). */
 function luxAnim(kind, detail) {
+  /* L'hébergeur transmet aussi l'événement aux autres joueurs, avec l'état. */
+  if (lanMode && lanRole === "host") {
+    lanAnims.push(Object.assign({ kind }, detail || {}));
+    if (lanAnims.length > 80) lanAnims.shift();
+  }
   try {
     document.dispatchEvent(new CustomEvent("luxeria:anim", {
       detail: Object.assign({ kind }, detail || {})
@@ -220,38 +215,9 @@ function luxAnim(kind, detail) {
   }
 }
 
-function projFromTo(fromX, fromY, toX, toY, cls, then, opts = {}) {
-  const board = document.getElementById("board");
-  const el = document.createElement("div");
-  el.className = "proj " + cls + (opts.slow ? " proj-slow" : "") + (opts.leadIn ? " proj-leadin" : "");
-  el.style.setProperty("--from-l", ((fromX + 0.5) / GAME.map.cols) * 100 + "%");
-  el.style.setProperty("--from-t", ((fromY + 0.5) / GAME.map.rows) * 100 + "%");
-  el.style.setProperty("--dst-l", ((toX + 0.5) / GAME.map.cols) * 100 + "%");
-  el.style.setProperty("--dst-t", ((toY + 0.5) / GAME.map.rows) * 100 + "%");
-  if (opts.leadIn) {
-    el.style.setProperty("--lead-l", opts.leadIn[0] + "%");
-    el.style.setProperty("--lead-t", opts.leadIn[1] + "%");
-  }
-  const ang = (Math.atan2(toY - fromY, toX - fromX) * 180) / Math.PI;
-  el.style.setProperty("--rot", ang + "deg");
-  board.appendChild(el);
-  setTimeout(() => {
-    el.remove();
-    if (then) then();
-  }, opts.duration || 470);
-}
-
-/* Point de départ prolongé derrière la cible : le projectile surgit de loin. */
-function leadInPoint(fromX, fromY, toX, toY, extraCells) {
-  const dx = toX - fromX;
-  const dy = toY - fromY;
-  const dist = Math.max(1, Math.hypot(dx, dy));
-  const sx = fromX - (dx / dist) * extraCells;
-  const sy = fromY - (dy / dist) * extraCells;
-  return [
-    ((sx + 0.5) / GAME.map.cols) * 100,
-    ((sy + 0.5) / GAME.map.rows) * 100
-  ];
+/* Temps laissé au geste avant que le coup ne prenne effet. */
+function afterStrike(then, ms) {
+  setTimeout(then, ms || 470);
 }
 
 const CUSTOM_MAP_KEY = "boardgame_map_custom_v1";
@@ -695,7 +661,6 @@ function undoLast() {
     pendingSpawn = null;
     pendingReplaceChoice = null;
     busy = false;
-  fx = emptyFx();
   save();
   log("↩︎ Action annulée.");
   renderBoard();
@@ -1634,9 +1599,6 @@ function attackCellsOf(tok) {
 
 document.querySelectorAll(".tab-btn[data-tab]").forEach((btn) => {
   btn.addEventListener("click", () => {
-    if (document.body.classList.contains("bigscreen") && btn.dataset.tab !== "board") {
-      setBigScreen(false);
-    }
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
     document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
     btn.classList.add("active");
@@ -2147,22 +2109,6 @@ function allDead(player) {
   return state.tokens.every((t) => t.player !== player || t.dead);
 }
 
-const NEXUS_SVG =
-  '<svg class="nexus" viewBox="0 0 40 40" aria-hidden="true">' +
-  '<circle class="nx-track" cx="20" cy="20" r="16"/>' +
-  '<circle class="nx-gauge" cx="20" cy="20" r="16"/>' +
-  '<g class="nx-reticle">' +
-  '<line x1="20" y1="1" x2="20" y2="7"/><line x1="20" y1="33" x2="20" y2="39"/>' +
-  '<line x1="1" y1="20" x2="7" y2="20"/><line x1="33" y1="20" x2="39" y2="20"/>' +
-  "</g>" +
-  '<path class="nx-core" d="M20 11 L27.79 15.5 L27.79 24.5 L20 29 L12.21 24.5 L12.21 15.5 Z"/>' +
-  '<path class="nx-inner" d="M20 15 L24.5 17.5 L24.5 22.5 L20 25 L15.5 22.5 L15.5 17.5 Z"/>' +
-  '<g class="nx-cracks">' +
-  '<path class="nx-crack-1" d="M12.6 15.8 L17 19.4 L15.1 21.4 L19.6 25.2"/>' +
-  '<path class="nx-crack-2" d="M27.4 16.4 L23.4 18.9 L26 21 L22 24.6"/>' +
-  "</g>" +
-  "</svg>";
-
 const HB_PALETTE = {
   idle: ["rgba(167, 139, 250, 0.2)", "rgba(167, 139, 250, 0.075)", "rgba(167, 139, 250, 0.7)"],
   blue: ["rgba(79, 140, 255, 0.2)", "rgba(79, 140, 255, 0.075)", "rgba(79, 140, 255, 0.7)"],
@@ -2183,816 +2129,10 @@ function updateHeartbeat() {
   el.style.setProperty("--hb-line", line);
 }
 
-/* ---------- Aperçu du trajet au survol ----------
-   Montre exactement les cases qui seront traversées si le joueur clique sur la
-   case survolée : le trajet affiché et le trajet appliqué sont calculés par la
-   même fonction pathTo, donc l'aperçu est une promesse tenue. Les cases de feu
-   du trajet ressortent, car chacune coûte 1 dégât. */
-function showPathPreview(x, y) {
-  clearPathPreview();
-  if (busy || editMode || pendingAbility || state.winner || state.phase !== "playing") return;
-  const sel = tokenById(selectedTokenId);
-  if (!sel || sel.dead || !isTurnOf(sel.player)) return;
-  if (!reachable.some(([rx, ry]) => rx === x && ry === y)) return;
-  /* cellClick attaque avant de se déplacer : sur ces cases-là, pas d'aperçu de
-     trajet, puisque le clic n'aurait pas pour effet de déplacer le champion. */
-  if (canAttackAt(x, y) && arkWallBetween(sel.x, sel.y, x, y)) return;
-  const path = pathTo(sel, x, y);
-  if (!path) return;
-  const board = document.getElementById("board");
-  path.slice(1).forEach(([px, py]) => {
-    const el = board.querySelector(`.cell[data-x="${px}"][data-y="${py}"]`);
-    if (!el) return;
-    el.classList.add("path-trail");
-    if (isFire(px, py)) el.classList.add("path-fire");
-    pathPreview.push(el);
-  });
-}
-
-function clearPathPreview() {
-  pathPreview.forEach((el) => {
-    el.classList.remove("path-trail", "path-fire");
-  });
-  pathPreview = [];
-}
-
-/* Le plateau est dimensionné en pixels pour occuper tout l'espace disponible
-   sans jamais écraser les cases : on respecte toujours le ratio du terrain. */
-function fitBoard(force) {
-  const board = document.getElementById("board");
-  const wrap = document.getElementById("board-wrap");
-  if (!board || !GAME.map || !GAME.map.rows || !GAME.map.cols) return;
-  const big = document.body.classList.contains("bigscreen");
-  const fitKey = [big ? 1 : 0, GAME.activeMap, GAME.map.cols, GAME.map.rows,
-    window.innerWidth, window.innerHeight].join("|");
-  if (!force && board.dataset.fitKey === fitKey) return;
-
-  const ratio = GAME.map.cols / GAME.map.rows;
-  let availW, availH;
-  if (big) {
-    availW = Math.max(200, window.innerWidth - 16);
-    availH = Math.max(160, window.innerHeight - 56);
-  } else {
-    availW = wrap ? wrap.clientWidth : 0;
-    availH = wrap ? wrap.clientHeight : 0;
-    if (!availW || !availH) return;
-  }
-  let w = availW;
-  let h = w / ratio;
-  if (h > availH) {
-    h = availH;
-    w = h * ratio;
-  }
-  board.style.width = Math.floor(w) + "px";
-  board.style.height = Math.floor(h) + "px";
-  board.dataset.fitKey = fitKey;
-}
-
+/* Point unique de rafraîchissement, appelé après chaque changement d'état.
+   Aucun dessin ici : la vue 3D (game3d.js) et son interface (hud3d.js) lisent
+   `state`. L'hébergeur d'une partie en ligne diffuse l'état au passage. */
 function renderBoard() {
-  const board = document.getElementById("board");
-  board.innerHTML = "";
-  pathPreview = [];
-  board.style.gridTemplateColumns = `repeat(${GAME.map.cols}, 1fr)`;
-  board.style.gridTemplateRows = `repeat(${GAME.map.rows}, 1fr)`;
-  board.classList.toggle("board-square", GAME.map.cols === GAME.map.rows);
-  board.dataset.mapId = GAME.activeMap;
-
-  const occupied = {};
-  state.tokens.filter((t) => !t.dead).forEach((t) => {
-    const key = `${t.x},${t.y}`;
-    (occupied[key] = occupied[key] || []).push(t);
-  });
-
-  const reachSet = new Set(reachable.map(([x, y]) => `${x},${y}`));
-  const atkSet = new Set(attackCells.map(([x, y]) => `${x},${y}`));
-  const dangerSet = dangerCellSet();
-  const boardTeams = editMode ? TEAMS : activeTeams();
-
-  /* Pré-calcul une seule fois par rendu : évite de parcourir les zones et
-     les murs pour chaque case (principale source de latence du plateau). */
-  const spawnKeys = new Set();
-  const guardKeys = new Set();
-  boardTeams.forEach((p) => {
-    (GAME.startZones[p] || []).forEach(([zx, zy]) => {
-      spawnKeys.add(p + "|" + zx + "," + zy);
-    });
-    (state.guardZones || []).forEach((gz) => {
-      if (gz.player !== p) return;
-      for (let gy = gz.y - 1; gy <= gz.y + 1; gy++) {
-        for (let gx = gz.x - 1; gx <= gz.x + 1; gx++) guardKeys.add(p + "|" + gx + "," + gy);
-      }
-    });
-  });
-  const wallMap = new Map((state.walls || []).map((w) => [w.x + "," + w.y, w]));
-  const fragment = document.createDocumentFragment();
-
-  const selTok = tokenById(selectedTokenId);
-  const selOwnTurn = selTok && !selTok.dead && isTurnOf(selTok.player);
-  const speedSpent = selOwnTurn && selTok.speedUsed;
-
-  const scrabTok = pendingAbility && pendingAbility.type === "scrab" ? tokenById(pendingAbility.tokenId) : null;
-  const scrabTargetSet = new Set();
-  if (pendingAbility && pendingAbility.type === "scrab") {
-    (pendingAbility.targets || []).forEach((id) => {
-      const t = tokenById(id);
-      if (t && !t.dead) scrabTargetSet.add(`${t.x},${t.y}`);
-    });
-  }
-
-  const se7enSet = new Set();
-  if (pendingAbility && pendingAbility.type === "se7en") {
-    const st = tokenById(pendingAbility.tokenId);
-    if (st) {
-      for (let dy = -2; dy <= 2; dy++) {
-        for (let dx = -2; dx <= 2; dx++) {
-          if (dx === 0 && dy === 0) continue;
-          if (dx !== 0 && dy !== 0) continue;
-          se7enSet.add(`${st.x + dx},${st.y + dy}`);
-        }
-      }
-    }
-  }
-
-  const allyHealSet = new Set();
-  if (pendingAbility && pendingAbility.targets) {
-    pendingAbility.targets.forEach((tid) => {
-      const t = tokenById(tid);
-      if (t) allyHealSet.add(`${t.x},${t.y}`);
-    });
-  }
-
-  /* CALIX : surligne uniquement les cases à portée où elle a le droit de poser. */
-  const calixRangeSet = new Set();
-  if (pendingAbility && pendingAbility.type === "calix") {
-    const calixTok = tokenById(pendingAbility.tokenId);
-    if (calixTok) {
-      const calixChar = charById(calixTok.charId);
-      for (let dy = -calixChar.range; dy <= calixChar.range; dy++) {
-        for (let dx = -calixChar.range; dx <= calixChar.range; dx++) {
-          if (dx === 0 && dy === 0) continue;
-          if (dx !== 0 && dy !== 0) continue;
-          const cx = calixTok.x + dx;
-          const cy = calixTok.y + dy;
-          if (calixPlaceBlock(cx, cy, calixTok.player, calixTok)) continue;
-          calixRangeSet.add(`${cx},${cy}`);
-        }
-      }
-    }
-  }
-
-  const jayAura = new Set();
-  state.tokens.forEach((t) => {
-    if (t.charId !== "jay" || t.dead || !t.jayAura) return;
-    for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -2; dx <= 2; dx++) {
-        jayAura.add(`${t.x + dx},${t.y + dy}`);
-      }
-    }
-  });
-
-  const xixzAura = new Set();
-  state.tokens.forEach((t) => {
-    if (t.charId !== "xixz" || t.dead) return;
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        if (dx === 0 && dy === 0) continue; /* XIXZ ne bénéficie pas de son Pacif */
-        xixzAura.add(`${t.x + dx},${t.y + dy}`);
-      }
-    }
-  });
-
-  for (let y = 0; y < GAME.map.rows; y++) {
-    for (let x = 0; x < GAME.map.cols; x++) {
-      const cell = document.createElement("div");
-      cell.className = "cell";
-      cell.dataset.x = x;
-      cell.dataset.y = y;
-
-      boardTeams.forEach((p) => {
-        const cellKey = p + "|" + x + "," + y;
-        if (guardKeys.has(cellKey)) cell.classList.add("guard-zone", "guard-" + p.toLowerCase());
-        if (spawnKeys.has(cellKey)) cell.classList.add("spawn-" + p.toLowerCase());
-      });
-
-      if (GAME.map.tiles[y][x] === 1) {
-        cell.classList.add("wall");
-      }
-
-      if (state.phase === "placement") {
-      if (inSpawnZone((lanMode && state.phase === "placement") ? lanLocalTeam() : state.placingPlayer, x, y)) cell.classList.add("placement-zone");
-        if (cellPlaceable(x, y)) cell.classList.add("placeable");
-      }
-
-      if (isBurned(x, y)) cell.classList.add("shrink-burned");
-      else if (dangerSet.has(`${x},${y}`)) cell.classList.add("shrink-danger");
-
-      const dw = wallMap.get(x + "," + y) || null;
-      if (dw) {
-        const dwEl = document.createElement("div");
-        dwEl.className = "dwall";
-        dwEl.textContent = dw.hp;
-        dwEl.title = "Mur (1 PV)";
-        cell.appendChild(dwEl);
-      }
-
-      if (isFire(x, y) && !specialCellAt(x, y)) {
-        const fe = document.createElement("div");
-        fe.className = "fire";
-        if (isBurned(x, y)) {
-          fe.classList.add("shrink-fire");
-          fe.title = "Zone de feu (rétrécissement) : 1 dégât au passage et au début du tour — passage autorisé";
-        } else {
-          fe.title = "Case en feu : 1 dégât au passage";
-        }
-        cell.appendChild(fe);
-      }
-
-      if (isHealCell(x, y)) {
-        const he = document.createElement("div");
-        he.className = "special-heal";
-        he.textContent = "✚";
-        he.title = "Case de soin : +1 PV au passage ou à l'arrêt (non cumulable)";
-        cell.appendChild(he);
-      }
-
-      if (isSpeedCell(x, y)) {
-        const se = document.createElement("div");
-        se.className = speedSpent ? "special-speed speed-spent" : "special-speed";
-        se.textContent = "⚡";
-        se.title = speedSpent
-          ? "Case de vitesse déjà utilisée par ce champion ce tour (non cumulable)"
-          : "Case de vitesse : double la mobilité restante si on s'y arrête (1 boost par tour) — ou au début du tour suivant si on y a fini son tour précédent";
-        cell.appendChild(se);
-      }
-
-      if (isVoidCell(x, y)) {
-        const ve = document.createElement("div");
-        ve.className = "special-void";
-        ve.title = "Case de vide : impassable, ligne de vue non bloquée";
-        cell.appendChild(ve);
-      }
-
-      const sp = specialCellAt(x, y);
-      if (sp) {
-        const se = document.createElement("div");
-        const owner = sp.ownerName || "KOGA";
-        if (sp.type === "fire") {
-          se.className = "fire";
-          se.title = `Case en feu (${owner}) : 1 dégât au passage`;
-        } else if (sp.type === "heal") {
-          se.className = "special-heal";
-          se.textContent = "✚";
-          se.title = `Case soin (${owner}) : +1 PV au passage`;
-        } else if (sp.type === "speed") {
-          se.className = "special-speed";
-          se.textContent = "⚡";
-          se.title = `Case de vitesse (${owner}) : double la mobilité restante si on s'y arrête`;
-        } else {
-          se.className = "special-block";
-          se.textContent = "✖";
-          se.title = `Case vide (${owner}) : impossible de s'y arrêter ou de la traverser`;
-        }
-        cell.appendChild(se);
-      }
-
-      if (edgeWalled(x, y, x, y - 1)) {
-        const bar = document.createElement("div");
-        bar.className = "ewall ewall-h";
-        if (arkWallBetween(x, y, x, y - 1)) {
-          bar.classList.add("ewall-ark");
-          bar.title = "Mur d'ARK (1 PV) — attaquable";
-        }
-        cell.appendChild(bar);
-      }
-      if (edgeWalled(x, y, x - 1, y)) {
-        const bar = document.createElement("div");
-        bar.className = "ewall ewall-v";
-        if (arkWallBetween(x, y, x - 1, y)) {
-          bar.classList.add("ewall-ark");
-          bar.title = "Mur d'ARK (1 PV) — attaquable";
-        }
-        cell.appendChild(bar);
-      }
-
-      if (editMode) {
-        const strip = (cls, title, fn) => {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "estrip " + cls;
-          b.title = title;
-          b.addEventListener("click", (e) => {
-            e.stopPropagation();
-            fn();
-          });
-          return b;
-        };
-        cell.appendChild(strip("estrip estrip-top", "Ajouter / retirer le mur en haut", () => toggleEditWall(x, y, x, y - 1)));
-        cell.appendChild(strip("estrip estrip-right", "Ajouter / retirer le mur à droite", () => toggleEditWall(x, y, x + 1, y)));
-        cell.appendChild(strip("estrip estrip-bottom", "Ajouter / retirer le mur en bas", () => toggleEditWall(x, y, x, y + 1)));
-        cell.appendChild(strip("estrip estrip-left", "Ajouter / retirer le mur à gauche", () => toggleEditWall(x, y, x - 1, y)));
-        const fb = strip("efire", "Ajouter / retirer le feu", () => toggleEditFire(x, y));
-        fb.textContent = "♨";
-        cell.appendChild(fb);
-        const hb = strip("eheal", "Ajouter / retirer la case de soin", () => toggleEditCellList("healCells", x, y));
-        hb.textContent = "✚";
-        cell.appendChild(hb);
-        const sb = strip("espeed", "Ajouter / retirer la case de vitesse", () => toggleEditCellList("speedCells", x, y));
-        sb.textContent = "⚡";
-        cell.appendChild(sb);
-        const vb = strip("evoid", "Ajouter / retirer la case de vide", () => toggleEditCellList("voidCells", x, y));
-        vb.textContent = "∅";
-        cell.appendChild(vb);
-      }
-
-      boardTeams.forEach((player) => {
-        const o = objectiveDef(player);
-        if (o.x < 0 || o.y < 0) return;
-        if (state.phase === "placement" && !state.objectivePos[player]) return;
-        if (x === o.x && y === o.y) {
-          const ratio = Math.max(0, Math.min(1, state.objectives[player] / o.hp));
-          const obj = document.createElement("div");
-          obj.className = "objective objective-" + player.toLowerCase();
-          if (ratio <= 0.34) obj.classList.add("nx-hurt-2");
-          else if (ratio <= 0.67) obj.classList.add("nx-hurt-1");
-          if (ratio <= 0) obj.classList.add("nx-dead");
-          obj.style.setProperty("--hp", String(ratio));
-          obj.innerHTML = NEXUS_SVG;
-          obj.title = `Objectif de l'équipe ${player} - ${state.objectives[player]}/${o.hp} PV`;
-          cell.appendChild(obj);
-          const ohp = document.createElement("div");
-          ohp.className = "objective-hp objective-hp-" + player.toLowerCase();
-          ohp.textContent = `${state.objectives[player]}/${o.hp}`;
-          ohp.title = `Points de vie de l'objectif de l'équipe ${player}`;
-          cell.appendChild(ohp);
-        }
-      });
-
-      if (reachSet.has(`${x},${y}`)) cell.classList.add("reachable");
-      if (atkSet.has(`${x},${y}`)) cell.classList.add("attackable");
-      if (scrabTok && inScrabGelZone(scrabTok.x, scrabTok.y, x, y)) cell.classList.add("scrab-zone");
-      if (scrabTargetSet.has(`${x},${y}`)) cell.classList.add("scrab-target");
-      if (jayAura.has(`${x},${y}`)) cell.classList.add("jay-aura");
-      if (xixzAura.has(`${x},${y}`)) cell.classList.add("xixz-aura");
-      if (se7enSet.has(`${x},${y}`)) cell.classList.add("se7en-target");
-      if (allyHealSet.has(`${x},${y}`)) cell.classList.add("ally-heal-target");
-      if (calixRangeSet.has(`${x},${y}`)) cell.classList.add("calix-range");
-
-      const toks = occupied[`${x},${y}`];
-      if (toks) {
-        toks.forEach((t, i) => {
-          const tok = document.createElement("div");
-          tok.className = `token player-${String(t.player).toLowerCase()}`;
-          tok.textContent = charById(t.charId).name.slice(0, 8);
-          if (t.charId === "calix") {
-            const brick = document.createElement("span");
-            brick.className = "token-brick";
-            brick.textContent = "🧱";
-            brick.title = "Création";
-            tok.appendChild(brick);
-          }
-          if (t.charId === "fakie") {
-            tok.classList.add("token-fakie");
-            tok.dataset.name = tok.textContent;
-          }
-          tok.title = `${charById(t.charId).name} — ${t.hp}/${charById(t.charId).hp} PV`;
-          if (t.id === selectedTokenId) tok.classList.add("selected");
-          if (i > 0) tok.style.transform = `translate(${i * 9}px, ${i * 9}px)`;
-          tok.addEventListener("click", (e) => {
-            e.stopPropagation();
-            handleTokenClick(t);
-          });
-          const fxHitEnt = fx.hits.find((h) => h.id === t.id);
-          const fxDeadEnt = fx.deaths.includes(t.id);
-          const fxHealEnt = fx.heals.find((h) => h.id === t.id);
-          const fxCasterEnt = fx.casters.includes(t.id);
-          const fxAbiEnt = fx.abilities.includes(t.id);
-          const fxEnterEnt = fx.entered.includes(t.id);
-          const AURA_MAP = { jay: "aura-jay", rapido: "aura-rapido", xixz: "aura-xixz" };
-          if (AURA_MAP[t.charId] && t.charId !== "xixz" && (t.charId !== "jay" || t.jayAura)) tok.classList.add("aura", AURA_MAP[t.charId]);
-          if (t.buffs.abyss) tok.classList.add("buff-abyss");
-          if (t.buffs.braut) tok.classList.add("buff-braut");
-          if (t.buffs.vini) tok.classList.add("buff-vini");
-          if (fxEnterEnt) tok.classList.add("anim-spawn");
-          if (fxHitEnt) {
-            tok.classList.add("anim-hit");
-            if (fxHitEnt.dmg > 0) {
-              const dm = document.createElement("span");
-              dm.className = "dmg-float";
-              dm.textContent = "-" + fxHitEnt.dmg;
-              tok.appendChild(dm);
-            }
-          }
-          if (fxDeadEnt) tok.classList.add("anim-death");
-          if (fxHealEnt) {
-            tok.classList.add("anim-heal");
-            const hm = document.createElement("span");
-            hm.className = "heal-float";
-            hm.textContent = "+" + fxHealEnt.amount;
-            tok.appendChild(hm);
-          }
-          if (fxCasterEnt) tok.classList.add("anim-lunge");
-          if (fxAbiEnt) {
-            tok.classList.add("anim-cast");
-            const br = document.createElement("span");
-            br.className = "fx-ring";
-            br.style.setProperty("--cast-color", CAST_COLORS[t.charId] || "#c5d3e8");
-            tok.appendChild(br);
-          }
-if (t.charId === "guard") {
-            tok.textContent = "";
-            const guy = document.createElement("div");
-            guy.className = "guard-guy";
-            const armL = document.createElement("span");
-            armL.className = "guard-arm arm-l";
-            const armR = document.createElement("span");
-            armR.className = "guard-arm arm-r";
-            const legL = document.createElement("span");
-            legL.className = "guard-leg leg-l";
-            const legR = document.createElement("span");
-            legR.className = "guard-leg leg-r";
-            const belly = document.createElement("span");
-            belly.className = "guard-belly";
-            const nm = document.createElement("span");
-            nm.className = "guard-name";
-            nm.textContent = charById(t.charId).name.slice(0, 8);
-            const head = document.createElement("span");
-            head.className = "guard-head";
-            const dotL = document.createElement("span");
-            dotL.className = "guard-dot dot-l";
-            const dotR = document.createElement("span");
-            dotR.className = "guard-dot dot-r";
-            head.appendChild(dotL);
-            head.appendChild(dotR);
-            belly.appendChild(nm);
-            guy.appendChild(armL);
-            guy.appendChild(armR);
-            guy.appendChild(legL);
-            guy.appendChild(legR);
-            guy.appendChild(belly);
-            guy.appendChild(head);
-            tok.appendChild(guy);
-          }
-          if (t.charId === "rapido") {
-            const arrows = document.createElement("div");
-            arrows.className = "rapido-arrows";
-            for (let k = 1; k <= 3; k++) {
-              const a = document.createElement("span");
-              a.className = "rapido-arrow r" + k;
-              arrows.appendChild(a);
-            }
-            tok.appendChild(arrows);
-          }
-          if (t.charId === "braut") {
-            const mouth = document.createElement("div");
-            mouth.className = "braut-mouth";
-            const lips = document.createElement("span");
-            lips.className = "braut-lips";
-            const hole = document.createElement("span");
-            hole.className = "braut-mouth-hole";
-            const teeth = document.createElement("span");
-            teeth.className = "braut-teeth";
-            const tongue = document.createElement("span");
-            tongue.className = "braut-tongue";
-            hole.appendChild(teeth);
-            hole.appendChild(tongue);
-            mouth.appendChild(lips);
-            mouth.appendChild(hole);
-            tok.appendChild(mouth);
-          }
-          if (t.charId === "prince") {
-            const rain = document.createElement("div");
-            rain.className = "prince-rain";
-            const drops = [8, 20, 34, 48, 62, 76, 90];
-            drops.forEach((left, i) => {
-              const d = document.createElement("span");
-              d.className = "prince-drop";
-              d.style.left = left + "%";
-              d.style.animationDelay = (i * 0.11).toFixed(2) + "s";
-              rain.appendChild(d);
-            });
-            tok.appendChild(rain);
-          }
-if (t.charId === "cazou") {
-            tok.textContent = "";
-            const pack = document.createElement("div");
-            pack.className = "cazou-puppets";
-            const hand = document.createElement("span");
-            hand.className = "cazou-hand";
-            pack.appendChild(hand);
-            const letters = charById(t.charId).name.split("");
-            const tops = [54, 46, 40, 46, 54];
-            const lefts = [9, 27, 45, 63, 81];
-            letters.forEach((ch, i) => {
-              const str = document.createElement("span");
-              str.className = "cazou-string";
-              const sx = 50;
-              const sy = 15;
-              const dx = lefts[i] - sx;
-              const dy = (tops[i] - 8) - sy;
-              const len = Math.sqrt(dx * dx + dy * dy);
-              const ang = Math.atan2(dx, dy) * 180 / Math.PI;
-              str.style.left = sx + "%";
-              str.style.top = sy + "%";
-              str.style.height = Math.max(6, len) + "%";
-              str.style.transform = `translateX(-50%) rotate(${ang}deg)`;
-              const pup = document.createElement("span");
-              pup.className = "cazou-puppet";
-              pup.textContent = ch;
-              pup.style.left = lefts[i] + "%";
-              pup.style.top = tops[i] + "%";
-              pup.style.animationDelay = (i * 0.18).toFixed(2) + "s";
-              pack.appendChild(str);
-              pack.appendChild(pup);
-            });
-            tok.appendChild(pack);
-          }
-          if (t.charId === "dicrum") {
-            const scope = document.createElement("div");
-            scope.className = "dicrum-scope";
-            const ticks = [
-              ["n"], ["s"], ["e"], ["w"]
-            ];
-            ticks.forEach(([pos]) => {
-              const t = document.createElement("span");
-              t.className = "dicrum-tick tick-" + pos;
-              scope.appendChild(t);
-            });
-            tok.appendChild(scope);
-          }
-          if (t.charId === "betta") {
-            const heart = document.createElement("div");
-            heart.className = "betta-heart";
-            tok.appendChild(heart);
-          }
-          if (t.charId === "moms") {
-            const heart = document.createElement("div");
-            heart.className = "betta-heart moms-heart";
-            tok.appendChild(heart);
-          }
-          if (t.charId === "ranium") {
-            const cloud = document.createElement("div");
-            cloud.className = "ranium-cloud";
-            tok.appendChild(cloud);
-            const drop = document.createElement("div");
-            drop.className = "ranium-drop";
-            drop.dataset.count = String(t.poison || 0);
-            if ((t.poison || 0) > 0) {
-              for (let k = 0; k < Math.min(3, t.poison); k++) {
-                const b = document.createElement("span");
-                b.className = "ranium-bubble b" + k;
-                drop.appendChild(b);
-              }
-            }
-            tok.appendChild(drop);
-          }
-          if ((t.poison || 0) > 0) {
-            const badge = document.createElement("div");
-            badge.className = "poison-badge";
-            badge.textContent = "☠ " + t.poison;
-            badge.title = `Empoisonné : ${t.poison} dégât(s) par tour`;
-            tok.appendChild(badge);
-          }
-          if (t.charId === "ad") {
-            const plus = document.createElement("div");
-            plus.className = "ad-plus";
-            const v = document.createElement("span");
-            v.className = "ad-stem ad-v";
-            const h = document.createElement("span");
-            h.className = "ad-stem ad-h";
-            plus.appendChild(v);
-            plus.appendChild(h);
-            tok.appendChild(plus);
-          }
-          if (t.charId === "scrab") {
-            const snow = document.createElement("div");
-            snow.className = "scrab-snow";
-            for (let k = 0; k < 3; k++) {
-              const arm = document.createElement("span");
-              arm.className = "scrab-snow-arm arm" + k;
-              snow.appendChild(arm);
-            }
-            const hub = document.createElement("span");
-            hub.className = "scrab-snow-hub";
-            snow.appendChild(hub);
-            tok.appendChild(snow);
-          }
-          if (t.charId === "koga") {
-            const branches = document.createElement("div");
-            branches.className = "koga-branches";
-            for (let k = 1; k <= 4; k++) {
-              const b = document.createElement("span");
-              b.className = "koga-branch b" + k;
-              branches.appendChild(b);
-            }
-            tok.appendChild(branches);
-          }
-          if (t.charId === "ark") {
-            const skull = document.createElement("div");
-            skull.className = "ark-skull";
-            const head = document.createElement("span");
-            head.className = "ark-skull-head";
-            const el = document.createElement("span");
-            el.className = "ark-skull-eye eye-l";
-            const er = document.createElement("span");
-            er.className = "ark-skull-eye eye-r";
-            const nose = document.createElement("span");
-            nose.className = "ark-skull-nose";
-            const teeth = document.createElement("span");
-            teeth.className = "ark-skull-teeth";
-            skull.appendChild(head);
-            skull.appendChild(el);
-            skull.appendChild(er);
-            skull.appendChild(nose);
-            skull.appendChild(teeth);
-            tok.appendChild(skull);
-          }
-          if (t.charId === "abyss") {
-            const waves = document.createElement("div");
-            waves.className = "abyss-waves";
-            for (let k = 1; k <= 3; k++) {
-              const w = document.createElement("span");
-              w.className = "w" + k;
-              waves.appendChild(w);
-            }
-            tok.appendChild(waves);
-          }
-          if (t.charId === "jay") {
-            const eye = document.createElement("div");
-            eye.className = "jay-eye";
-            const core = document.createElement("span");
-            core.className = "jay-eye-core";
-            eye.appendChild(core);
-            tok.appendChild(eye);
-          }
-          if (t.charId === "xixz") {
-            const shield = document.createElement("div");
-            shield.className = "xixz-shield";
-            shield.title = "Pacif : -1 dégât pour les alliés dans l'aura 3×3 (XIXZ exclu)";
-            shield.innerHTML = '<span class="xixz-shield-core">✚</span>';
-            tok.appendChild(shield);
-          }
-          if (t.charId === "se7en") {
-            const chip = document.createElement("div");
-            chip.className = "se7en-chip";
-            chip.innerHTML =
-              '<span class="se7en-chip-corner tl">♠</span>' +
-              '<span class="se7en-chip-corner br">♣</span>' +
-              '<span class="se7en-chip-face">7</span>';
-            chip.title = "Se7en — jeton de poker";
-            tok.appendChild(chip);
-          }
-          if (t.charId === "vini") {
-            const gl = document.createElement("div");
-            gl.className = "vini-glasses";
-            const l1 = document.createElement("span");
-            l1.className = "vini-glasses-lens lens-l";
-            const b = document.createElement("span");
-            b.className = "vini-glasses-bridge";
-            const l2 = document.createElement("span");
-            l2.className = "vini-glasses-lens lens-r";
-            gl.appendChild(l1);
-            gl.appendChild(b);
-            gl.appendChild(l2);
-            tok.appendChild(gl);
-          }
-          /* Les PV sont toujours visibles sur le plateau, même à pleine santé. */
-          const maxHp = charById(t.charId).hp;
-          const hpEl = document.createElement("span");
-          hpEl.className = "token-hp" + (t.hp >= maxHp ? " full" : "");
-          hpEl.textContent = String(t.hp);
-          hpEl.title = `${charById(t.charId).name} — ${t.hp}/${maxHp} PV`;
-          tok.appendChild(hpEl);
-          if (t.cd > 0) {
-            const cdEl = document.createElement("span");
-            cdEl.className = "token-cd";
-            cdEl.textContent = String(t.cd);
-            cdEl.title = `Capacité en recharge : ${t.cd} tour(s)`;
-            tok.appendChild(cdEl);
-          }
-          if ((t.stunned || 0) > 0) {
-            tok.classList.add("token-stunned");
-            const st = document.createElement("span");
-            st.className = "stun-badge";
-            tok.appendChild(st);
-          }
-          if ((t.bettaRegen || 0) > 0) {
-            const rg = document.createElement("span");
-            rg.className = "token-regen";
-            rg.textContent = "✚";
-            rg.title = `Enchantement de BETTA — ${Math.max(0, t.bettaRoundsLeft || 0)} manche(s) restante(s)`;
-            tok.appendChild(rg);
-          }
-          cell.appendChild(tok);
-        });
-      }
-
-      fx.cellFx.forEach((cf) => {
-        if (cf.x === x && cf.y === y) {
-          const ov = document.createElement("div");
-          ov.className = "cell-fx fx-" + cf.kind;
-          cell.appendChild(ov);
-        }
-      });
-
-      fx.deaths.forEach((id) => {
-        const dt = state.tokens.find((t) => t.id === id);
-        if (dt && dt.x === x && dt.y === y) {
-          const ghost = document.createElement("div");
-          ghost.className = `token player-${String(dt.player).toLowerCase()} anim-death`;
-          ghost.textContent = charById(dt.charId).name.slice(0, 8);
-          cell.appendChild(ghost);
-        }
-      });
-
-      cell.addEventListener("click", () => cellClick(x, y));
-      cell.addEventListener("mouseenter", () => showPathPreview(x, y));
-      cell.addEventListener("mouseleave", clearPathPreview);
-      fragment.appendChild(cell);
-    }
-  }
-  board.appendChild(fragment);
-
-  if (pendingSpawn) {
-    /* On utilise spawnChoiceAt : pour un échange, la case du champion sortant est
-       comptée comme libre (il sera retiré juste avant la pose de l'entrant). */
-    (GAME.startZones[pendingSpawn.player] || []).forEach(([sx, sy]) => {
-      if (!spawnChoiceAt(sx, sy)) return;
-      const el = board.querySelector(`.cell[data-x="${sx}"][data-y="${sy}"]`);
-      if (el) el.classList.add("spawn-choice");
-    });
-    if (pendingSpawn.mode === "swap" && pendingSpawn.tokenId) {
-      const outTok = tokenById(pendingSpawn.tokenId);
-      if (outTok) {
-        const el = board.querySelector(`.cell[data-x="${outTok.x}"][data-y="${outTok.y}"]`);
-        if (el) el.classList.add("spawn-choice");
-      }
-    }
-  }
-
-  /* Manipulation de CAZOU : 1er clic = surligne les champions adverses
-     cliquables, 2e clic = surligne les cases libres de destination. */
-  if (pendingAbility && pendingAbility.type === "cazou") {
-    const cazou = tokenById(pendingAbility.tokenId);
-    if (cazou) {
-      if (!pendingAbility.selected) {
-        /* Zone de sélection 5×5 : hachures lilas pour montrer jusqu'où CAZOU
-           peut saisir un champion adverse. */
-        for (let cy = 0; cy < GAME.map.rows; cy++) {
-          for (let cx = 0; cx < GAME.map.cols; cx++) {
-            if (!cazouInRange5(cazou, { x: cx, y: cy })) continue;
-            const zel = board.querySelector(`.cell[data-x="${cx}"][data-y="${cy}"]`);
-            if (zel) zel.classList.add("cazou-zone");
-          }
-        }
-        state.tokens
-          .filter((t) => !t.dead && t.player !== cazou.player && cazouInRange5(cazou, t))
-          .forEach((t) => {
-            const el = board.querySelector(`.cell[data-x="${t.x}"][data-y="${t.y}"]`);
-            if (el) el.classList.add("cazou-pick");
-          });
-      } else {
-        for (let cy = 0; cy < GAME.map.rows; cy++) {
-          for (let cx = 0; cx < GAME.map.cols; cx++) {
-            if (!cazouDestInRange9(cazou, cx, cy)) continue;
-            if (!cazouCellFree(cx, cy, cazou.player)) continue;
-            const el = board.querySelector(`.cell[data-x="${cx}"][data-y="${cy}"]`);
-            if (el) el.classList.add("cazou-cell");
-          }
-        }
-      }
-    }
-  }
-
-  const turnLabel = document.getElementById("turn-label");
-  if (state.phase === "placement") {
-turnLabel.textContent = `Tour 0 - Placement - ${teamLabel(lanMode ? lanLocalTeam() : state.placingPlayer)}`;
-    turnLabel.className = "player-" + state.placingPlayer.toLowerCase();
-  } else {
-    const shrinkNext = nextShrinkInfo();
-    /* En 4J, l'annonce « Feu au tour X » n'apparaît qu'au tour précédent
-       (ex. annonce au tour 2 pour un feu au tour 3), comme les cases dangereuses. */
-    const shrinkImminent = shrinkNext && (!isQuad() || shrinkNext.round - state.turnCount <= 1);
-    const shrinkHint = shrinkImminent ? ` · Feu au tour ${shrinkNext.round}` : "";
-    const actionHint = isQuad()
-      ? ` · ${currentActionsLeft()} action(s) restante(s)`
-      : "";
-    turnLabel.textContent = state.winner
-      ? (state.winner === "draw" ? "Match nul !" : `Victoire : ${teamLabel(state.winner)} !`)
-      : `Tour ${state.turnCount} — ${teamLabel(state.turn)}${actionHint}${shrinkHint}`;
-    turnLabel.className = "player-" + state.turn.toLowerCase();
-  }
-
-  const objEl = document.getElementById("objective-hp");
-  if (noReserveMode()) {
-    objEl.style.display = "none";
-  } else {
-    objEl.style.display = "";
-    objEl.innerHTML = `
-    Objectif <span class="player-a-txt">A</span> : <strong class="a">${state.objectives.A}</strong>/${GAME.objectives.A.hp}
-    &nbsp;·&nbsp;
-    Objectif <span class="player-b-txt">B</span> : <strong class="b">${state.objectives.B}</strong>/${GAME.objectives.B.hp}
-  `;
-  }
   const win = document.getElementById("win-overlay");
   win.classList.toggle("show", !!state.winner);
   TEAMS.forEach((p) => win.classList.toggle("team-" + p.toLowerCase(), state.winner === p));
@@ -3018,65 +2158,11 @@ turnLabel.textContent = `Tour 0 - Placement - ${teamLabel(lanMode ? lanLocalTeam
   blockBtn.textContent = state.healingBlocked
     ? "Soins bloqués (PRINCE)"
     : "Activer le blocage des soins";
-
-  const nextBtn = document.getElementById("next-turn");
-  nextBtn.disabled = state.phase === "placement" || !!state.winner;
-  nextBtn.textContent = state.phase === "placement"
-    ? "Placement en cours…"
-    : "Passer au tour suivant";
-
-  if (fx.rapidoEnter) {
-    const sx = fx.rapidoEnter.x;
-    const sy = fx.rapidoEnter.y;
-    const spots = [[sx, sy]];
-    const tryAdd = (dx, dy) => {
-      const nx = sx + dx;
-      const ny = sy + dy;
-      if (nx >= 0 && ny >= 0 && nx < GAME.map.cols && ny < GAME.map.rows) spots.push([nx, ny]);
-    };
-    tryAdd(-1, 0); tryAdd(1, 0); tryAdd(0, -1); tryAdd(0, 1);
-    spots.forEach(([bx, by]) => {
-      const boltCell = board.querySelector(`.cell[data-x="${bx}"][data-y="${by}"]`);
-      if (boltCell) {
-        const ov = document.createElement("div");
-        ov.className = "cell-fx fx-bolt";
-        boltCell.appendChild(ov);
-      }
-    });
-    const bn = document.createElement("div");
-    bn.className = "rapido-banner";
-    bn.textContent = "Rapide comme l'éclair";
-    document.body.appendChild(bn);
-    setTimeout(() => bn.remove(), 1100);
-  }
-
-  if (state.healingBlocked) {
-    const overlay = document.createElement("div");
-    overlay.className = "board-rain";
-    for (let i = 0; i < 46; i++) {
-      const d = document.createElement("span");
-      d.className = "board-drop";
-      d.style.left = ((i * 37 + 11) % 100) + "%";
-      d.style.animationDelay = ((i * 0.09) % 1.4).toFixed(2) + "s";
-      d.style.animationDuration = (0.85 + (i % 3) * 0.18).toFixed(2) + "s";
-      d.style.setProperty("--fall-dist", board.clientHeight + 60 + "px");
-      overlay.appendChild(d);
-    }
-    board.appendChild(overlay);
-    const rainBadge = document.createElement("div");
-    rainBadge.className = "rain-badge";
-    rainBadge.textContent = "🌧 Aucun soin possible";
-    rainBadge.title = "Purple Rain de PRINCE : tous les soins sont bloqués jusqu'à une élimination.";
-    board.appendChild(rainBadge);
-  }
-
-  renderRosters();
-  renderLog();
+  document.getElementById("next-turn").disabled = state.phase === "placement" || !!state.winner;
   updateHeartbeat();
-  updatePlacementBanner();
-  updateBigscreenActions();
-  fitBoard();
-  fx = emptyFx();
+
+  /* La vue 3D et son interface se redessinent sur cet événement. */
+  document.dispatchEvent(new CustomEvent("luxeria:state"));
 
   if (lanMode && lanRole === "host" && lanConnected && !lanApplying && !onlineSetupPhase) {
     lanBroadcast();
@@ -3191,7 +2277,6 @@ function placeAt(x, y) {
       jayAuraTurns: 0,
       rainActive: false
     });
-    fxEnter(newId);
     log(`Équipe ${player} place ${c.name} en (${x + 1}, ${y + 1}).`);
     if (!queue.length) {
       state.placement[player] = true;
@@ -3236,26 +2321,6 @@ function placeAt(x, y) {
   save();
   renderBoard();
   if (aiMode) aiMaybeSchedulePlacement();
-}
-
-function updatePlacementBanner() {
-  const banner = document.getElementById("placement-banner");
-  if (!banner) return;
-  if (state.phase !== "placement") {
-    banner.style.display = "none";
-    return;
-  }
-  banner.style.display = "block";
-  const player = (lanMode && state.phase === "placement") ? lanLocalTeam() : state.placingPlayer;
-  banner.className = "player-" + player.toLowerCase();
-  const queue = state.placingQueue[player] || [];
-  const upcoming = queue.length ? ` Titulaires à poser ensuite : ${queue.map((id) => charById(id).name).join(", ")}.` : "";
-  if (state.placingStage === "objective") {
-    banner.textContent = `Placement — ${teamLabel(player)} : cliquez sur une case libre de votre zone pour poser votre OBJECTIF ◆${upcoming}`;
-  } else {
-    banner.textContent = `Placement — ${teamLabel(player)} : placez ${queue.length} champion(s) restant(s) : ${queue.map((id) => charById(id).name).join(", ")}`;
-  }
-  if (isQuad()) banner.textContent += ` · ${TEAMS.join(" → ")}`;
 }
 
 /* Les zones de départ sont fixes : on ne peut plus ajouter ni retirer de
@@ -3787,6 +2852,70 @@ function healToken(tok, amount, source) {
   return gained;
 }
 
+/* Trajet qui sera suivi si le joueur clique cette case, ou null. Même calcul
+   que le déplacement : l'aperçu est une promesse tenue. */
+function previewPath(x, y) {
+  if (busy || editMode || pendingAbility || pendingSpawn || state.winner || state.phase !== "playing") return null;
+  const sel = tokenById(selectedTokenId);
+  if (!sel || sel.dead || !isTurnOf(sel.player)) return null;
+  if (!reachable.some(([rx, ry]) => rx === x && ry === y)) return null;
+  if (canAttackAt(x, y) && arkWallBetween(sel.x, sel.y, x, y)) return null;
+  const path = pathTo(sel, x, y);
+  return path ? path.slice(1) : null;
+}
+
+/* Dégâts qu'infligerait une attaque, sans rien modifier ni consommer. Doit
+   rester d'accord avec attackValue et applyDamageToToken. */
+function previewDamage(attacker, target) {
+  let dmg = charById(attacker.charId).atk;
+  if (attacker.charId === "rapido" && attacker.flurry) dmg = 3;
+  else if (target && attacker.buffs && attacker.buffs.braut) {
+    dmg = charById(target.charId).role === "colosse" ? 7 : 6;
+  }
+  if (!target) return dmg;
+  if (target.buffs && target.buffs.abyss) dmg = Math.floor(dmg / 2);
+  if (dmg > 0 && xixzPacifActive(target)) dmg -= 1;
+  return dmg;
+}
+
+function inGuardDome(tok) {
+  return state.guardZones.some((z) => Math.abs(z.x - tok.x) <= 1 && Math.abs(z.y - tok.y) <= 1);
+}
+
+/* La capacité peut-elle être lancée maintenant ? { ready, auto, reason } */
+function abilityStatus(tok) {
+  const no = (reason) => ({ ready: false, auto: false, reason });
+  if (tok.charId === "koga" || tok.charId === "xixz") {
+    return { ready: false, auto: true, reason: "Capacité passive : elle se déclenche toute seule." };
+  }
+  if (!isTurnOf(tok.player)) return no("Ce n'est pas son tour.");
+  if ((tok.stunned || 0) > 0) return no("Immobilisé : il ne peut pas agir ce tour.");
+  if (inGuardDome(tok)) return no("Enfermé dans un Dôme de Verre.");
+  if (championAlreadyActed(tok)) return no(activationLimitMessage());
+  if (tok.cd > 0) return no(`En recharge : encore ${tok.cd} tour(s).`);
+  if (tok.buffs && tok.buffs.braut && tok.charId === "braut") return no("Déjà prête : la prochaine attaque sera dévastatrice.");
+  if (tok.charId === "jay" && tok.jayAura) return no(`Aura active : encore ${tok.jayAuraTurns || 0} tour(s).`);
+  if (tok.abilityUsed) return no("Capacité déjà utilisée ce tour.");
+  if (tok.hasAttacked) return no("Impossible après une attaque.");
+  if (tok.charId === "rapido" && tok.flurry) return no("Déferlement en cours.");
+  if (tok.charId === "rapido" && tok.hasMoved) return no("À lancer avant de se déplacer.");
+  if (tok.charId === "betta" && !(state.bettaCharges > 0)) return no("Plus aucun enchantement en stock.");
+  return { ready: true, auto: false, reason: "" };
+}
+
+/* Le champion peut-il être échangé avec la réserve ? { ready, reason } */
+function swapStatus(tok) {
+  const no = (reason) => ({ ready: false, reason });
+  if (state.phase !== "playing" || !isTurnOf(tok.player)) return no("Ce n'est pas son tour.");
+  if (!(state.reserve[tok.player] || []).length) return no("Réserve vide.");
+  if (swapCooldown(tok.player) > 0) return no(`Changement possible dans ${swapCooldown(tok.player)} tour(s).`);
+  if ((tok.stunned || 0) > 0) return no("Immobilisé : il ne peut pas sortir.");
+  if (inGuardDome(tok)) return no("Enfermé dans un Dôme de Verre.");
+  if (championAlreadyActed(tok)) return no(activationLimitMessage());
+  if (pendingAbility || pendingSpawn) return no("Terminez d'abord l'action en cours.");
+  return { ready: true, reason: "" };
+}
+
 function clearPoison(tok, source) {
   if (!tok || !(tok.poison > 0)) return;
   const layers = tok.poison;
@@ -3810,7 +2939,6 @@ function kogaAttackHeal(k) {
   const c = charById(k.charId);
   if (!c || c.id !== "koga" || k.hp >= c.hp) return;
   if (healToken(k, 1) > 0) {
-    fxHeal(k.id, 1);
     log(`KOGA récupère 1 PV après son attaque (${k.hp}/${c.hp} PV).`);
   }
 }
@@ -3852,7 +2980,6 @@ function healCellOnStop(tok) {
   if (tok.hp >= max) return;
   if (healToken(tok, 1, "case soin") > 0) {
     tok.healCellUsed = true;
-    fxHeal(tok.id, 1);
     if (isSpecial) {
       log(`${charById(tok.charId).name} est soigné de 1 PV par une ${sp.ownerName === "CALIX" ? "case de CALIX" : "case soin de KOGA"} (${tok.hp}/${max} PV).`);
     } else {
@@ -3972,7 +3099,6 @@ function applyDamageToToken(target, amount, sourceToken, opts = {}) {
   const oldHp = target.hp;
   target.hp = Math.max(0, target.hp - dmg);
   log(`${charById(target.charId).name} (${target.player}) subit ${dmg} dégâts (${oldHp}→${target.hp} PV).`);
-  fxHit(target.id, dmg);
   if (dmg > 0) luxAnim("hit", { id: target.id, charId: target.charId, dmg: dmg });
 
   if (target.buffs.vini && dmg > 0 && sourceToken && !opts.reflected && sourceToken.id !== target.id) {
@@ -3991,7 +3117,6 @@ if (target.hp <= 0 && !target.dead) {
       reachable = [];
       attackCells = [];
     }
-    fxDeath(target.id);
     log(`${charById(target.charId).name} (${target.player}) est éliminé.`);
     applyEliminationSideEffects(target);
     state.tokens = state.tokens.filter((t) => t.id !== target.id);
@@ -4030,10 +3155,8 @@ function enterFromReserve(player, incoming, px, py) {
   });
   let msg = `${incomingChar.name} entre en jeu depuis la réserve.`;
   if (incomingChar.id === "rapido") {
-    fx.rapidoEnter = { x: px, y: py };
     msg += " RAPIDO bondit sur le terrain.";
   }
-  fxEnter(newId);
   log(msg);
   return newId;
 }
@@ -4221,7 +3344,6 @@ function rampageHealAllies(team) {
     const before = t.hp;
     t.hp = Math.min(max, t.hp + 3);
     if (t.hp > before) {
-      fxHeal(t.id, t.hp - before);
       log(`${charById(t.charId).name} (${team}) se remobilise : ${before}→${t.hp} PV (+3 PV).`);
     }
   });
@@ -4236,7 +3358,6 @@ function quadHealAllies(team) {
     const before = t.hp;
     const gained = healToken(t, 2, "cohésion d'équipe");
     if (gained > 0) {
-      fxHeal(t.id, gained);
       log(`${charById(t.charId).name} (${team}) récupère ${gained} PV (cohésion d'équipe : ${before}→${t.hp} PV).`);
     }
   });
@@ -4312,7 +3433,6 @@ function attackAt(x, y) {
     const idx = (state.arkWalls || []).indexOf(wall);
     if (idx >= 0) state.arkWalls.splice(idx, 1);
     tok.hasAttacked = true;
-    fxCaster(tok.id);
     fxCell(x, y, "earth");
     log(`${charById(tok.charId).name} détruit un mur d'ARK (1 PV).`);
     const continuing = rapidoFlurryStep(tok, null);
@@ -4335,7 +3455,6 @@ function attackAt(x, y) {
     log(`${charById(tok.charId).name} détruit un mur (ARK).`);
     if (dw.hp <= 0) state.walls = state.walls.filter((w) => w !== dw);
     tok.hasAttacked = true;
-    fxCaster(tok.id);
     rapidoFlurryStep(tok, null);
     save();
     renderBoard();
@@ -4348,10 +3467,8 @@ function attackAt(x, y) {
     const dmg = attackValue(tok, null);
     tok.hasAttacked = true;
     busy = true;
-    fxCaster(tok.id);
-    if (tok.charId === "dicrum") fxCell(tok.x, tok.y, "muzzle");
     save();
-    projFromTo(tok.x, tok.y, x, y, ATTACK_PROJ[tok.charId] || "proj-slash", () => {
+    afterStrike(() => {
       busy = false;
       state.objectives[turnOfOther(tok.player)] -= dmg;
       log(`${charById(tok.charId).name} attaque l'objectif adverse : ${dmg} dégâts (il reste ${Math.max(0, state.objectives[turnOfOther(tok.player)])} PV).`);
@@ -4369,12 +3486,8 @@ function attackAt(x, y) {
     const dmg = attackValue(tok, target);
     tok.hasAttacked = true;
     busy = true;
-    fxCaster(tok.id);
-    const impact = ATTACK_IMPACT[tok.charId] || (dmg >= 7 ? "slash-big" : "slash");
-    fxCell(x, y, impact);
-    if (tok.charId === "dicrum") fxCell(tok.x, tok.y, "muzzle");
     save();
-    projFromTo(tok.x, tok.y, x, y, ATTACK_PROJ[tok.charId] || "proj-slash", () => {
+    afterStrike(() => {
       busy = false;
       kogaAttackHeal(tok);
       const continuing = rapidoFlurryStep(tok, target);
@@ -4420,23 +3533,6 @@ const CAST_COLORS = {
   prince: "#c084fc", scrab: "#a5f3fc", betta: "#93c5fd", vini: "#6ee7b7",
   jay: "#66ffb0", rapido: "#ffd97a", koga: "#b7ff9e", se7en: "#f472b6",
   moms: "#fb7185", ranium: "#a3e635", calix: "#d9a066", xixz: "#fde047"
-};
-
-const ATTACK_PROJ = {
-  ark: "proj-stone", fakie: "proj-shard", koga: "proj-claw", jay: "proj-bolt",
-  braut: "proj-fist", scrab: "proj-chain", ad: "proj-gold", betta: "proj-band",
-  abyss: "proj-abyss", cazou: "proj-string", prince: "proj-royal", dicrum: "proj-sniper",
-  vini: "proj-prism", guard: "proj-shield", rapido: "proj-dash",
-  se7en: "proj-dice", moms: "proj-transfusion", ranium: "proj-poison",
-  calix: "proj-tile"
-};
-
-const ATTACK_IMPACT = {
-  ark: "earth", fakie: "shard", koga: "cuts", jay: "bolt",
-  braut: "slam", scrab: "lock", ad: "gold", betta: "bow",
-  abyss: "void", cazou: "string", prince: "prince", dicrum: "shot",
-  vini: "prism", guard: "shield", rapido: "slash", se7en: "slash",
-  moms: "aura", ranium: "poison", calix: "earth"
 };
 
 function showSe7enDie(tok, roll) {
@@ -4540,7 +3636,6 @@ async function useAbility(tokenId) {
   switch (c.id) {
     case "ark": {
       pendingAbility = { tokenId, type: "ark" };
-      fxAbility(tok.id);
       log("Choisissez une case directement adjacente à ARK (haut, bas, gauche, droite) : un mur de bordure sera érigé sur ce côté.");
       renderBoard();
       break;
@@ -4551,7 +3646,6 @@ async function useAbility(tokenId) {
         showAbilityBanner(c.id);
         state.guardZones.push({ player: tok.player, x: tok.x, y: tok.y, turnsLeft: 3, ownerId: tokenId });
         tok.cd = 5;
-        fxAbility(tok.id);
         fxCell(tok.x, tok.y, "guard");
         log(`GUARD crée une zone impénétrable 3×3 pendant 3 manches complètes. Il est immobilisé.`);
       }
@@ -4562,7 +3656,6 @@ async function useAbility(tokenId) {
       luxAnim("special", { id: tokenId, charId: c.id });
       tok.buffs.abyss = true;
       tok.cd = 6;
-      fxAbility(tok.id);
       fxCell(tok.x, tok.y, "shield");
       log(`ABYSS se prépare à réduire de moitié la prochaine attaque reçue.`);
       renderBoard();
@@ -4571,7 +3664,6 @@ async function useAbility(tokenId) {
     case "braut": {
       luxAnim("special", { id: tokenId, charId: c.id });
       tok.buffs.braut = true;
-      fxAbility(tok.id);
       log(`BRAUT prépare sa prochaine attaque : 7 dégâts contre un Colosse, 6 sinon. Le cooldown (4) démarre quand la frappe est portée.`);
       renderBoard();
       break;
@@ -4579,7 +3671,6 @@ async function useAbility(tokenId) {
     case "fakie": {
       /* Permutation coûte 2 PV à Fakie, comme Cazou paie les siens à l'activation. */
       tok.cd = 6;
-      fxAbility(tok.id);
       applyDamageToToken(tok, 2, null, { self: true });
       log("FAKIE sacrifie 2 PV pour utiliser Permutation.");
       if (tok.dead || tok.hp <= 0) break;
@@ -4590,7 +3681,6 @@ async function useAbility(tokenId) {
     }
     case "dicrum": {
       pendingAbility = { tokenId, type: "dicrum" };
-      fxAbility(tok.id);
       log("Choisissez un ennemi à exactement 5 cases, en ligne horizontale ou verticale uniquement (aucune diagonale), avec ligne de vue dégagée.");
       renderBoard();
       break;
@@ -4598,7 +3688,6 @@ async function useAbility(tokenId) {
     case "ad": {
       pendingAbility = { tokenId, type: "ad", targets: [] };
       luxAnim("special", { id: tokenId, charId: c.id });
-      fxAbility(tok.id);
       log("Choisissez un allié à 4 cases max, en ligne horizontale ou verticale uniquement (aucune diagonale), avec ligne de vue dégagée.");
       computeAllyTargets(tok, 4, tok.player);
       renderBoard();
@@ -4614,7 +3703,6 @@ async function useAbility(tokenId) {
       luxAnim("special", { id: tokenId, charId: c.id });
       log("Cliquez d'abord le champion adverse à manipuler, puis la case libre où le déposer.");
       tok.cd = 6;
-      fxAbility(tok.id);
       pendingAbility = { tokenId, type: "cazou", selected: null };
       log("CAZOU sacrifie 3 PV et manipule un champion adverse dans une zone 5×5 autour de lui, puis le dépose dans une zone 9×9 autour de lui.");
       applyDamageToToken(tok, 3, null, { self: true });
@@ -4625,7 +3713,6 @@ async function useAbility(tokenId) {
       state.healingBlocked = true;
       tok.rainActive = true;
       tok.cd = 7;
-      fxAbility(tok.id);
       fxCell(tok.x, tok.y, "prince");
       log(`PRINCE déclenche Purple Rain : plus aucun champion du terrain ne peut être soigné (ni par capacité, ni par case de soin). L'effet s'arrête dès qu'un champion est éliminé, et c'est seulement à ce moment que le cooldown de PRINCE (7) commence.`);
       renderBoard();
@@ -4642,7 +3729,6 @@ async function useAbility(tokenId) {
       }
       luxAnim("special", { id: tokenId, charId: c.id });
       pendingAbility = { tokenId, type: "scrab", targets: targets.map((t) => t.id) };
-      fxAbility(tok.id);
       log("SCRAB déclenche Gel : cliquez le champion adverse à geler (zone carrée 7×7 centrée sur SCRAB). Il subira 1 dégât et sera gelé au prochain tour adverse.");
       renderBoard();
       break;
@@ -4666,7 +3752,6 @@ async function useAbility(tokenId) {
         return;
       }
       showAbilityBanner(c.id);
-      fxAbility(tok.id);
       log(`Choisissez un allié à 2 cases max, en ligne horizontale ou verticale uniquement (aucune diagonale), avec ligne de vue dégagée : il récupérera 1 PV au début de chacun de ses tours pendant 8 manches. ${state.bettaCharges} enchantement(s) en stock.`);
       renderBoard();
       break;
@@ -4678,7 +3763,6 @@ async function useAbility(tokenId) {
         return;
       }
       pendingAbility = { tokenId, type: "moms", targets: [] };
-      fxAbility(tok.id);
       computeWoundedAllyTargets(tok, 2);
       if (!pendingAbility.targets.length) {
         pendingAbility = null;
@@ -4698,7 +3782,6 @@ async function useAbility(tokenId) {
         return;
       }
       pendingAbility = { tokenId, type: "calix" };
-      fxAbility(tok.id);
       log("CALIX choisit le type de case qu'il va poser.");
       renderBoard();
       askCalixType(tokenId, avail);
@@ -4706,7 +3789,6 @@ async function useAbility(tokenId) {
     }
     case "ranium": {
       pendingAbility = { tokenId, type: "ranium" };
-      fxAbility(tok.id);
       log("Choisissez un champion adverse adjacent (portée 1, sans mur entre vous) : il sera empoisonné (1 dégât par tour, les poisons s'additionnent).");
       renderBoard();
       break;
@@ -4715,7 +3797,6 @@ async function useAbility(tokenId) {
       luxAnim("special", { id: tokenId, charId: c.id });
       tok.buffs.vini = true;
       tok.cd = 5;
-      fxAbility(tok.id);
       fxCell(tok.x, tok.y, "shield");
       log(`VINI se prépare à refléter la prochaine attaque reçue (dégâts identiques à l'attaquant).`);
       renderBoard();
@@ -4737,7 +3818,6 @@ async function useAbility(tokenId) {
             reachable = [];
             attackCells = [];
           }
-          fxDeath(tok.id);
           log("SE7EN est éliminé par son propre dé.");
           applyEliminationSideEffects(tok);
           // Champ libéré immédiatement, même sans remplacement
@@ -4768,7 +3848,6 @@ async function useAbility(tokenId) {
       tok.flurry = true;
       tok.flurrySecond = false;
       tok.cd = 6;
-      fxAbility(tok.id);
       log("RAPIDO déclenche Déferlement (Cd 6) : 1ère attaque de 3 dégâts, puis il peut re-déplacer et porter une 2ème attaque de 3 dégâts qui paralyse la cible.");
       renderBoard();
       break;
@@ -4782,7 +3861,6 @@ async function useAbility(tokenId) {
       luxAnim("special", { id: tokenId, charId: c.id });
       tok.jayAura = true;
       tok.jayAuraTurns = 8;
-      fxAbility(tok.id);
       fxCell(tok.x, tok.y, "aura");
       log("JAY active son Aura de soin pour 8 tours : chaque allié à 2 cases (diagonales incluses) récupère 1 PV au début de chaque tour de Jay. La capacité passe ensuite en recharge (Cd 3).");
       renderBoard();
@@ -4992,10 +4070,9 @@ async function resolvePendingOnCell(x, y) {
     tok.cd = 4;
     pendingAbility = null;
     busy = true;
-    fxHeal(target.id, amount);
     fxCell(tok.x, tok.y, "cuts");
     save();
-    projFromTo(tok.x, tok.y, target.x, target.y, "proj-transfusion", () => {
+    afterStrike(() => {
       busy = false;
       fxCell(target.x, target.y, "aura");
       log(
@@ -5036,7 +4113,7 @@ async function resolvePendingOnCell(x, y) {
           : " Tous ses quotas de cases sont utilisés.")
     );
     renderBoard();
-    projFromTo(tok.x, tok.y, x, y, "proj-tile", () => {
+    afterStrike(() => {
       busy = false;
       fxCell(x, y, kind === "block" ? "earth" : kind === "heal" ? "aura" : kind === "speed" ? "gold" : "objective");
       renderBoard();
@@ -5069,7 +4146,7 @@ async function resolvePendingOnCell(x, y) {
     log(
       `RANIUM empoisonne ${charById(target.charId).name} (${target.poison} couche(s) : ${target.poison} dégât(s) par tour).`
     );
-    projFromTo(tok.x, tok.y, x, y, "proj-poison", () => {
+    afterStrike(() => {
       busy = false;
       fxCell(x, y, "poison");
       renderBoard();
@@ -5090,9 +4167,8 @@ async function resolvePendingOnCell(x, y) {
     tok.cd = 5;
     pendingAbility = null;
     busy = true;
-    fxHeal(target.id, 4);
     save();
-    projFromTo(tok.x, tok.y, x, y, "proj-heal", () => {
+    afterStrike(() => {
       busy = false;
       luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: x, ty: y });
       const healed = healToken(target, 4, "soin de A.D.");
@@ -5118,7 +4194,7 @@ async function resolvePendingOnCell(x, y) {
     fxCell(tok.x, tok.y, "portal");
     fxCell(target.x, target.y, "portal");
     save();
-    projFromTo(tok.x, tok.y, x, y, "proj-swap", () => {
+    afterStrike(() => {
       busy = false;
       [tok.x, target.x] = [target.x, tok.x];
       [tok.y, target.y] = [target.y, tok.y];
@@ -5142,14 +4218,8 @@ async function resolvePendingOnCell(x, y) {
     }
     tok.cd = 3;
     pendingAbility = null;
-    for (let dz = -3; dz <= 3; dz++) {
-      for (let dx = -3; dx <= 3; dx++) {
-        fxCell(tok.x + dx, tok.y + dz, "freeze");
-      }
-    }
     target.stunned = 1;
     fxCell(target.x, target.y, "lock");
-    fxAbility(tok.id);
     luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: target.x, ty: target.y });
     applyDamageToToken(target, 1, tok);
     log(`SCRAB gèle ${charById(target.charId).name} (${target.player}) pendant tout le prochain tour adverse et lui inflige 1 dégât.`);
@@ -5187,22 +4257,14 @@ async function resolvePendingOnCell(x, y) {
     pendingAbility = null;
     tok.hasAttacked = true;
     busy = true;
-    fxCaster(tok.id);
-    const impact = dmg >= 7 ? "slash-big" : "slash";
-    fxCell(x, y, isSeven ? "seven-burst" : impact);
+    fxCell(x, y, isSeven ? "seven-burst" : "slash");
     if (isSeven) {
       fxCell(tok.x, tok.y, "flare");
       fxCell(tok.x, tok.y, "gold");
     }
     save();
     const flightMs = isSeven ? 1500 : 470;
-    projFromTo(
-      tok.x,
-      tok.y,
-      x,
-      y,
-      isSeven ? "proj-dice-7" : "proj-dice",
-      () => {
+    afterStrike(() => {
         busy = false;
         if (onObj) {
           state.objectives[turnOfOther(tok.player)] -= dmg;
@@ -5216,13 +4278,7 @@ async function resolvePendingOnCell(x, y) {
           applyDamageToToken(target, dmg, tok);
         }
       },
-      isSeven
-        ? {
-            slow: true,
-            duration: flightMs,
-            leadIn: leadInPoint(tok.x, tok.y, x, y, 11)
-          }
-        : undefined
+      flightMs
     );
     return;
   }
@@ -5252,11 +4308,10 @@ async function resolvePendingOnCell(x, y) {
     tok.cd = 6;
     pendingAbility = null;
     busy = true;
-    fxCaster(tok.id);
     fxCell(tok.x, tok.y, "muzzle");
     fxCell(x, y, "shot");
     save();
-    projFromTo(tok.x, tok.y, x, y, "proj-sniper", () => {
+    afterStrike(() => {
       busy = false;
       if (onObj) {
         state.objectives[turnOfOther(tok.player)] -= 8;
@@ -5319,28 +4374,22 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     blurFocused();
     const tok = tokenById(selectedTokenId);
-    if (
-      tok && isTurnOf(tok.player) && !championAlreadyActed(tok) &&
-      !pendingSpawn && !pendingAbility && state.phase === "playing" && !state.winner &&
-      (state.reserve[tok.player] || []).length
-    ) {
-      openSwapDialog(tok.player, tok);
-    }
+    if (tok && swapStatus(tok).ready) openSwapDialog(tok.player, tok);
     return;
   }
 
   if (k === "f") {
     e.preventDefault();
     blurFocused();
-    toggleBigScreen();
+    toggleFullscreen();
     return;
   }
 
   if (k === "x") {
     e.preventDefault();
     blurFocused();
-    const btn = document.getElementById("panel-ability");
-    if (btn && !btn.disabled) btn.click();
+    const tok = tokenById(selectedTokenId);
+    if (tok && !pendingAbility && !pendingSpawn && abilityStatus(tok).ready) useAbility(tok.id);
     return;
   }
 
@@ -5348,86 +4397,68 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     blurFocused();
     const tok = tokenById(selectedTokenId);
-    if (
-      tok && isTurnOf(tok.player) && !championAlreadyActed(tok) &&
-      !pendingSpawn && !pendingAbility && state.phase === "playing" && !state.winner &&
-      (state.reserve[tok.player] || []).length
-    ) {
-      openSwapDialog(tok.player, tok);
-    }
+    if (tok && swapStatus(tok).ready) openSwapDialog(tok.player, tok);
     return;
   }
 
   if (e.key === "Escape") {
     e.preventDefault();
-    if (document.body.classList.contains("bigscreen")) {
-      setBigScreen(false);
-      return;
-    }
-    if (pendingSpawn) {
-      /* Seul le propriétaire du champion concerné peut annuler son placement.
-         En ligne, le client doit faire relayer l'annulation à l'hébergeur. */
-      if (lanMode && pendingSpawn.player !== lanLocalTeam()) return;
-      if (lanMode && lanRole === "client") {
-        lanSendAction({ kind: "cancelSpawn" });
-        return;
-      }
-      pendingSpawn = null;
-      log("Placement annulé.");
-      checkTeamWipe();
-      save();
-      renderBoard();
-      lanBroadcast();
-      return;
-    }
-    if (pendingAbility) {
-      pendingAbility = null;
-      log("Sélection de cible annulée.");
-      save();
-      renderBoard();
-      return;
-    }
-    deselect();
+    if (!cancelPending()) deselect();
   }
 });
+
+/* Abandonne l'action en préparation. Renvoie false s'il n'y en avait aucune. */
+function cancelPending() {
+  if (pendingSpawn) {
+    /* Seul le propriétaire du champion concerné peut annuler son placement.
+       En ligne, le client doit faire relayer l'annulation à l'hébergeur. */
+    if (lanMode && pendingSpawn.player !== lanLocalTeam()) return true;
+    if (lanMode && lanRole === "client") {
+      lanSendAction({ kind: "cancelSpawn" });
+      return true;
+    }
+    pendingSpawn = null;
+    log("Placement annulé.");
+    checkTeamWipe();
+    save();
+    renderBoard();
+    lanBroadcast();
+    return true;
+  }
+  if (pendingAbility) {
+    if (lanMode && !lanApplying && !lanIsActingPlayer()) return true;
+    if (lanMode && lanRole === "client") {
+      lanSendAction({ kind: "cancelAbility" });
+      return true;
+    }
+    pendingAbility = null;
+    log("Sélection de cible annulée.");
+    save();
+    renderBoard();
+    return true;
+  }
+  return false;
+}
+
+/* Plein écran de toute la page : les fenêtres du jeu restent visibles. */
+function toggleFullscreen() {
+  const root = document.documentElement;
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (root.requestFullscreen) root.requestFullscreen().catch(() => {});
+  else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+}
 
 function blurFocused() {
   const el = document.activeElement;
   if (el && el.blur) el.blur();
 }
 
-const toolbarMoreBtn = document.getElementById("toolbar-more");
-if (toolbarMoreBtn) {
-  toolbarMoreBtn.addEventListener("click", function () {
-    const extra = document.getElementById("toolbar-extra");
-    if (!extra) return;
-    const open = extra.classList.toggle("open");
-    toolbarMoreBtn.setAttribute("aria-expanded", open ? "true" : "false");
-  });
-}
-
-/* La colonne de droite peut être masquée d'un clic : le plateau occupe alors
-   toute la largeur et toute la hauteur disponibles. */
-const boardSideToggle = document.getElementById("board-side-toggle");
-if (boardSideToggle) {
-  boardSideToggle.addEventListener("click", function () {
-    const collapsed = document.body.classList.toggle("board-side-collapsed");
-    boardSideToggle.textContent = collapsed ? "‹" : "›";
-    boardSideToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
-    boardSideToggle.title = collapsed
-      ? "Afficher les informations à droite du plateau"
-      : "Masquer les informations pour agrandir le plateau";
-    fitBoard(true);
-  });
-}
-
-window.addEventListener("resize", function () { fitBoard(true); });
-
 document.getElementById("undo-btn").addEventListener("click", undoLast);
 
 function endPlayerTurn() {
   const current = state.turn;
   if (typeof trackTurn === "function") trackTurn();
+  turnTimerHeld = false;
   state.rapidoBuff = null;
 
   state.tokens.forEach((t) => {
@@ -5519,7 +4550,6 @@ function endPlayerTurn() {
         allies.forEach((a) => {
           if (a.hp < charById(a.charId).hp) {
             if (healToken(a, 1, "aura de JAY") > 0) {
-              fxHeal(a.id, 1);
               log(`JAY soigne ${charById(a.charId).name} de 1 PV.`);
             }
           }
@@ -5543,7 +4573,6 @@ function endPlayerTurn() {
         } else {
           if (t.hp < charById(t.charId).hp) {
             if (healToken(t, 1, "Enchantement de BETTA") > 0) {
-              fxHeal(t.id, 1);
               log(`${charById(t.charId).name} régénère 1 PV (Enchantement de BETTA).`);
             }
           }
@@ -5564,7 +4593,6 @@ function endPlayerTurn() {
       } else if (healCellKindAt(t.x, t.y) && !t.healCellUsed && t.hp < charById(t.charId).hp && !isBurned(t.x, t.y)) {
         if (healToken(t, 1, "case soin") > 0) {
           t.healCellUsed = true;
-          fxHeal(t.id, 1);
           log(`${charById(t.charId).name} récupère 1 PV sur la case soin (${t.hp}/${charById(t.charId).hp} PV).`);
         }
       }
@@ -5580,7 +4608,6 @@ function endPlayerTurn() {
             const before = t.hp;
             t.hp = Math.min(10, t.hp + 1);
             if (t.hp > before) {
-              fxHeal(t.id, 1);
               log(`MOM'S se régénère : ${before}→${t.hp} PV (passif).`);
             }
           }
@@ -5609,7 +4636,7 @@ function endPlayerTurn() {
   if (aiMode && isAiTeam(state.turn) && !state.winner && state.phase === "playing") {
     aiScheduleTurn();
   }
-  setTimeout(() => startTurnTimer(true), 50);
+  setTimeout(() => startTurnTimer(), 50);
 }
 
 document.getElementById("reset-board").addEventListener("click", () => {
@@ -5668,74 +4695,6 @@ document.getElementById("reserve-block").addEventListener("click", () => {
 
 /* ---------- Mode grand écran du terrain ---------- */
 
-const fsBtn = document.getElementById("fullscreen-btn");
-
-function setBigScreen(on) {
-  if (on) {
-    const tab = document.getElementById("tab-board");
-    if (!tab.classList.contains("active")) {
-      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-      document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
-      document.querySelector('.tab-btn[data-tab="board"]').classList.add("active");
-      tab.classList.add("active");
-    }
-  }
-  document.body.classList.toggle("bigscreen", on);
-  fsBtn.classList.toggle("active", on);
-  fsBtn.textContent = on ? "⛶ Quitter le grand écran" : "⛶ Grand écran";
-  renderBoard();
-}
-
-function toggleBigScreen() {
-  setBigScreen(!document.body.classList.contains("bigscreen"));
-}
-
-fsBtn.addEventListener("click", toggleBigScreen);
-document.getElementById("bigscreen-exit").addEventListener("click", () => setBigScreen(false));
-const bsSwap = document.getElementById("bs-swap");
-const bsUlt = document.getElementById("bs-ult");
-const bsNext = document.getElementById("bs-next");
-const bsToggle = document.getElementById("bs-toggle");
-function setBigscreenMenu(open) {
-  const wrap = document.getElementById("bigscreen-actions");
-  if (!wrap) return;
-  wrap.classList.toggle("open", !!open);
-  if (bsToggle) bsToggle.setAttribute("aria-expanded", open ? "true" : "false");
-}
-function updateBigscreenActions() {
-  const wrap = document.getElementById("bigscreen-actions");
-  if (!wrap) return;
-  const on = document.body.classList.contains("bigscreen");
-  wrap.style.display = on ? "flex" : "none";
-  if (!on) { setBigscreenMenu(false); return; }
-  /* On reflète l'état réel des boutons du panneau du champion : la disponibilité
-     du remplacement et de la capacité reste ainsi gérée par le moteur du jeu. */
-  const swapBtn = document.getElementById("panel-swap");
-  const ultBtn = document.getElementById("panel-ability");
-  const nextBtn = document.getElementById("next-turn");
-  const swap = document.getElementById("bs-swap");
-  const ult = document.getElementById("bs-ult");
-  const next = document.getElementById("bs-next");
-  if (swap) swap.disabled = !(swapBtn && !swapBtn.disabled);
-  if (ult) ult.disabled = !(ultBtn && !ultBtn.disabled);
-  if (next) next.disabled = !(nextBtn && !nextBtn.disabled);
-}
-if (bsToggle) bsToggle.addEventListener("click", () => {
-  const wrap = document.getElementById("bigscreen-actions");
-  setBigscreenMenu(wrap && !wrap.classList.contains("open"));
-});
-if (bsSwap) bsSwap.addEventListener("click", () => {
-  const b = document.getElementById("panel-swap");
-  if (b && !b.disabled) { b.click(); setBigscreenMenu(false); }
-});
-if (bsUlt) bsUlt.addEventListener("click", () => {
-  const b = document.getElementById("panel-ability");
-  if (b && !b.disabled) { b.click(); setBigscreenMenu(false); }
-});
-if (bsNext) bsNext.addEventListener("click", () => {
-  const b = document.getElementById("next-turn");
-  if (b && !b.disabled) { b.click(); setBigscreenMenu(false); }
-});
 
 
 document.getElementById("win-close").addEventListener("click", () => {
@@ -5745,152 +4704,7 @@ document.getElementById("win-close").addEventListener("click", () => {
 
 /* ---------- Réserve / remplacements ---------- */
 
-function rosterName(player, text) {
-  const span = document.createElement("span");
-  span.className = "champ-name team-" + player.toLowerCase();
-  span.textContent = text;
-  return span;
-}
-
-function renderRosters() {
-  const rosters = document.getElementById("rosters");
-  rosters.innerHTML = "";
-  rosters.classList.toggle("rosters-four", isQuad());
-  activeTeams().forEach((player) => {
-    const box = document.createElement("div");
-    box.className = `roster player-${player.toLowerCase()}`;
-    box.innerHTML = `<h3>${esc(teamLabel(player))}</h3>`;
-
-    if (noReserveMode()) {
-      const note = document.createElement("div");
-      note.className = "roster-cd";
-      note.textContent = isQuad()
-        ? `${teamSizeTarget()} champions · 2 actions par tour · sans réserve`
-        : "3 champions · sans réserve";
-      box.appendChild(note);
-    } else {
-      const swapCdBadge = document.createElement("div");
-      swapCdBadge.className = "roster-cd";
-      const scd = swapCooldown(player);
-      swapCdBadge.textContent = scd > 0
-        ? `Changement volontaire : ${scd} tour(s)`
-        : "Changement volontaire : disponible";
-      swapCdBadge.title = "Remplacement volontaire : échanger un champion avec la réserve (recharge de 5 tours). Le remplacement obligatoire après une élimination n'utilise PAS ce cooldown.";
-      if (scd > 0) swapCdBadge.classList.add("off");
-      box.appendChild(swapCdBadge);
-    }
-
-    const fieldTitle = document.createElement("div");
-    fieldTitle.className = "roster-title";
-    fieldTitle.textContent = "Sur le terrain";
-    box.appendChild(fieldTitle);
-
-    const deck = state.decks[player] || [];
-    const shown = deck.length ? deck : (state.starters[player] || []);
-    if (noReserveMode()) {
-      /* Avec les doublons, on compte les copies vivantes par champion. */
-      const living = {};
-      state.tokens.filter((t) => t.player === player && !t.dead).forEach((t) => {
-        living[t.charId] = (living[t.charId] || 0) + 1;
-      });
-      const used = {};
-      shown.forEach((charId) => {
-        const c = charById(charId);
-        if (!c) return;
-        const n = used[charId] || 0;
-        used[charId] = n + 1;
-        const aliveTokens = state.tokens.filter((t) =>
-          t.player === player && t.charId === charId && !t.dead);
-        const alive = aliveTokens.length > n;
-        const row = document.createElement("div");
-        row.className = "roster-row field" + (alive ? "" : " dead");
-        row.appendChild(rosterName(player, c.name));
-        const info = document.createElement("span");
-        info.className = "roster-hp";
-        info.textContent = alive
-          ? ` — ${aliveTokens[n].hp}/${c.hp} PV`
-          : ` — éliminé (0/${c.hp} PV)`;
-        row.appendChild(info);
-        box.appendChild(row);
-      });
-      rosters.appendChild(box);
-      return;
-    }
-
-    state.tokens.filter((t) => t.player === player && !t.dead).forEach((t) => {
-      const c = charById(t.charId);
-      const row = document.createElement("div");
-      row.className = "roster-row field";
-      row.appendChild(rosterName(player, c.name));
-      const hp = document.createElement("span");
-      hp.className = "roster-hp";
-      hp.textContent = ` — ${t.hp}/${c.hp} PV`;
-      row.appendChild(hp);
-      if (t.cd > 0) {
-        const cd = document.createElement("span");
-        cd.className = "roster-cd-num";
-        cd.textContent = ` · ${t.cd}`;
-        cd.title = `Capacité en recharge : ${t.cd} tour(s)`;
-        row.appendChild(cd);
-      }
-      const swap = document.createElement("button");
-      swap.textContent = "↻ Remplacer";
-      swap.className = "roster-btn roster-swap";
-      const swapCd = swapCooldown(player);
-      swap.title = swapCd > 0
-        ? `Changement indisponible : encore ${swapCd} tour(s)`
-        : "Remplacer par la réserve : le sortant quitte sa case, l'entrant se pose sur sa case ou une case libre de la zone de départ";
-      swap.disabled =
-        state.reserve[player].length === 0 ||
-        swapCd > 0 ||
-        (isTurnOf(player) && (t.hasAttacked || t.abilityUsed));
-      swap.addEventListener("click", () => openSwapDialog(player, t));
-      row.appendChild(swap);
-      box.appendChild(row);
-    });
-
-    const resTitle = document.createElement("div");
-    resTitle.className = "roster-title";
-    resTitle.textContent = "Réserve";
-    box.appendChild(resTitle);
-
-    const entries = state.reserve[player] || [];
-    if (!entries.length) {
-      const row = document.createElement("div");
-      row.className = "roster-row empty";
-      row.textContent = "Aucun";
-      box.appendChild(row);
-    }
-    const maxField = (state.starters[player] || []).length;
-    const aliveCount = state.tokens.filter((t) => t.player === player && !t.dead).length;
-    const canEnter =
-      state.phase !== "placement" &&
-      aliveCount < maxField &&
-      !!findFreeSpawnCell(player);
-    entries.forEach((r) => {
-      const c = charById(r.charId);
-      const row = document.createElement("div");
-      row.className = "roster-row reserve";
-      row.appendChild(rosterName(player, c.name));
-      const hp = document.createElement("span");
-      hp.className = "roster-hp";
-      hp.textContent = ` — ${r.hp}/${c.hp} PV`;
-      row.appendChild(hp);
-      if (canEnter) {
-        const enterBtn = document.createElement("button");
-        enterBtn.textContent = "▶";
-        enterBtn.title = "Choisir une case libre de la zone de départ où poser ce champion";
-        enterBtn.addEventListener("click", () => fieldFromReserve(player, r));
-        row.appendChild(enterBtn);
-      }
-      box.appendChild(row);
-    });
-
-    rosters.appendChild(box);
-  });
-}
-
-function openSwapDialog(player, token) {
+async function openSwapDialog(player, token) {
   if (noReserveMode()) return;
   if (swapCooldown(player) > 0) {
     alert(`Changement indisponible : encore ${swapCooldown(player)} tour(s) avant de pouvoir refaire un changement.`);
@@ -5908,16 +4722,16 @@ function openSwapDialog(player, token) {
   }
   const fieldChar = charById(token.charId);
   const entries = state.reserve[player];
-  const chosen = prompt(
-    `Remplacer ${fieldChar.name} par qui ?\n\n` +
-    entries.map((r, i) => `${i + 1}. ${charById(r.charId).name} (${r.hp} PV)`).join("\n")
-  );
-  if (chosen === null) return;
-  const idx = parseInt(chosen, 10) - 1;
-  if (isNaN(idx) || idx < 0 || idx >= entries.length) {
-    alert("Choix invalide.");
-    return;
-  }
+  const idx = await askChoicePrompt({
+    icon: "♻",
+    title: "Remplacement",
+    text: `Qui remplace ${fieldChar.name} ?`,
+    hint: "Il gardera ses PV en réserve. Le prochain changement volontaire sera possible dans 5 tours.",
+    cancel: "Annuler",
+    localOnly: true,
+    options: entries.map((r, i) => ({ label: `${charById(r.charId).name} · ${r.hp} PV`, value: i }))
+  });
+  if (typeof idx !== "number") return;
   swapChampion(player, token.id, idx);
 }
 
@@ -6036,71 +4850,6 @@ function commitSpawnPlacement(x, y) {
 
 /* ---------- Panneau & log ---------- */
 
-function openTokenPanel() {
-  const panel = document.getElementById("board-log");
-  const tok = tokenById(selectedTokenId);
-  if (!tok) return;
-  const c = charById(tok.charId);
-  panel.innerHTML = "";
-  const box = document.createElement("div");
-  box.className = "token-panel";
-  const cc = CAST_COLORS[tok.charId] || "#c5d3e8";
-  box.style.setProperty("--card-color", cc);
-  box.style.setProperty("--card-tint", cc + "26");
-  const myTurn = isTurnOf(tok.player);
-  /* Champion enfermé dans un Dôme de Verre : aucune action possible (ni capacité,
-     ni remplacement), le temps que le dôme soit actif. */
-  const guarded = state.guardZones.some((z) => Math.abs(z.x - tok.x) <= 1 && Math.abs(z.y - tok.y) <= 1);
-  const blocked = myTurn && championAlreadyActed(tok);
-
-  const scrabReady = false;
-
-  const AUTO_PASSIVE = ["koga", "xixz"];
-  const isAuto = AUTO_PASSIVE.includes(tok.charId);
-
-  box.innerHTML = `
-    <div class="char-top">
-      <div class="char-avatar">${esc(c.name.charAt(0))}</div>
-      <div>
-        <h3>${c.id === "calix" ? '<span class="char-brick" title="Création">🧱</span>' : ""}${esc(c.name)} <span class="char-role">${roleLabel(c.role)}</span></h3>
-        <button id="panel-info" class="btn-info" title="Ouvrir la fiche complète">ℹ Fiche</button>
-      </div>
-    </div>
-    <div class="char-stats">
-      <span>PV ${tok.hp}/${c.hp}</span><span>ATQ ${c.atk}</span><span>DÉP ${myTurn ? movementBudget(tok) : c.mouvement}</span><span>PORTÉE ${c.range}</span>
-    </div>
-    ${tok.cd > 0 ? `<div class="cd-badge">Capacité en recharge : ${tok.cd} tour(s)</div>` : ""}
-    <div class="hp-controls">
-      <button data-delta="-1">-1 PV</button>
-      <button data-delta="-5">-5</button>
-      <button data-delta="1">+1 PV</button>
-      <button data-delta="5">+5</button>
-    </div>
-    ${isAuto ? "" : `<button id="panel-ability" class="btn-swap" title="Utiliser la capacité (raccourci : X)" ${myTurn && !guarded && !blocked && tok.cd === 0 && (tok.stunned || 0) === 0 && !tok.abilityUsed && !tok.hasAttacked && (tok.charId !== "betta" || state.bettaCharges > 0) && (tok.charId !== "rapido" || (!tok.hasMoved && (tok.flurry || !tok.hasAttacked))) && (tok.charId !== "jay" || !tok.jayAura) && !(tok.charId === "braut" && tok.buffs && tok.buffs.braut) ? "" : "disabled"}>Utiliser : ${esc(c.ability.name)}${tok.charId === "betta" ? ` (${state.bettaCharges || 0}/2)` : ""}</button>`}
-    <button id="panel-swap" class="btn-swap" ${(myTurn && (tok.hasAttacked || tok.abilityUsed)) || swapCooldown(tok.player) > 0 || guarded || blocked ? "disabled" : ""}>Remplacer par la réserve${guarded ? " (enfermé dans un dôme)" : blocked ? " (un seul champion par tour)" : swapCooldown(tok.player) > 0 ? ` (changement volontaire · Cd ${swapCooldown(tok.player)})` : ""}</button>
-    ${myTurn && tok.abilityUsed && !isAuto ? `<div class="cd-badge">Capacité déjà utilisée ce tour : plus aucune action possible.</div>` : ""}
-    ${blocked ? `<div class="cd-badge">${esc(activationLimitMessage())}</div>` : ""}
-    ${scrabReady ? `<button class="btn-swap scrab-fire" data-token="${tok.id}">Déclencher la Riposte de SCRAB</button>` : ""}
-    <div class="char-ability"><strong>${esc(c.ability.name)}</strong> — ${esc(c.ability.desc)}</div>
-    ${c.passive && c.passive.name ? `<div class="char-passive"><strong>Passif : ${esc(c.passive.name)}</strong> — ${esc(c.passive.desc)}</div>` : ""}
-    <ul class="actions">
-      ${isTurnOf(tok.player) ? (isAuto ? "<li>Capacité automatique : elle se déclenche toute seule au début du tour.</li>" : "<li>Cases vertes = déplacement, cases rouges = attaque.</li>") : "<li>Ce champion ne peut pas agir pendant le tour adverse.</li>"}
-    </ul>
-  `;
-  box.querySelectorAll("[data-delta]").forEach((b) => {
-    b.addEventListener("click", () => changeHP(tok.id, parseInt(b.dataset.delta, 10)));
-  });
-  const infoBtn = box.querySelector("#panel-info");
-  if (infoBtn) infoBtn.addEventListener("click", () => openCharDialog(c, tok.hp));
-  const abilityBtn = box.querySelector("#panel-ability");
-  if (abilityBtn) abilityBtn.addEventListener("click", () => useAbility(tok.id));
-  const swapBtn = box.querySelector("#panel-swap");
-  swapBtn.disabled = guarded || blocked || state.reserve[tok.player].length === 0 || (tok.stunned || 0) > 0 || swapCooldown(tok.player) > 0;
-  swapBtn.addEventListener("click", () => openSwapDialog(tok.player, tok));
-  const scrabBtn = box.querySelector(".scrab-fire");
-  panel.appendChild(box);
-}
-
 function changeHP(id, delta) {
   const tok = tokenById(id);
   if (!tok) return;
@@ -6127,25 +4876,6 @@ function log(msg) {
   state.log.push({ turn: state.turnCount, msg });
   if (state.log.length > 200) state.log.shift();
   save();
-}
-
-function renderLog() {
-  const panel = document.getElementById("board-log");
-  const selTok = selectedTokenId ? tokenById(selectedTokenId) : null;
-  const tok = selTok && !selTok.dead ? selTok : null;
-  if (tok) {
-    openTokenPanel();
-    return;
-  }
-  panel.innerHTML = "<h3>Historique</h3>";
-  const ul = document.createElement("ul");
-  ul.className = "log-list";
-  state.log.slice(-30).forEach((e) => {
-    const li = document.createElement("li");
-    li.textContent = `T${e.turn} : ${e.msg}`;
-    ul.appendChild(li);
-  });
-  panel.appendChild(ul);
 }
 
 function esc(s) {
@@ -6602,6 +5332,7 @@ function lanBroadcast() {
   snap.lanPendingAbility = pendingAbility;
   snap.lanPendingSpawn = pendingSpawn;
   snap.lanSeq = lanSeq++;
+  if (lanAnims.length) snap.lanAnims = lanAnims.splice(0);
   lanSend({ type: "state", state: snap });
 }
 
@@ -6656,6 +5387,11 @@ function lanApplySelection(id) {
 }
 
 function lanOnState(snap) {
+  /* Les animations partent de l'état précédent, comme chez l'hébergeur. */
+  (Array.isArray(snap.lanAnims) ? snap.lanAnims : []).forEach((d) => {
+    if (d && typeof d.kind === "string") luxAnim(d.kind, d);
+  });
+  delete snap.lanAnims;
   const sel = snap.lanSelectedTokenId;
   const mapName = snap.mapName;
   const mapData = snap.mapData;
@@ -6705,6 +5441,12 @@ function handleLanMessage(msg) {
     if (msg.to && msg.to !== lanLocalTeam()) return;
     const c = charById(msg.charId);
     if (c) openCharDialogOrig(c, msg.hp);
+    return;
+  }
+  /* Refus d'une action (cible invalide…) : le message revient à son auteur. */
+  if (msg.type === "notice" && lanRole === "client") {
+    if (msg.to && msg.to !== lanLocalTeam()) return;
+    alert(String(msg.text || "").slice(0, 300));
     return;
   }
   /* Fenêtre de capacité à afficher chez le client (demandée par l'hébergeur). */
@@ -6757,6 +5499,8 @@ function handleLanMessage(msg) {
           log("Placement annulé.");
           checkTeamWipe();
         }
+      } else if (a.kind === "cancelAbility") {
+        cancelPending();
       } else if (a.kind === "cellClick") {
         cellClick(a.x, a.y);
       } else if (a.kind === "tokenClick") {
@@ -9350,7 +8094,15 @@ function onBoardTab() {
   const board = document.getElementById("tab-board");
   return !!(board && board.classList.contains("active"));
 }
+/* Arrête ou relance le chronomètre du tour (hors ligne uniquement). */
+function holdTurnTimer(on) {
+  if (lanMode) return;
+  turnTimerHeld = !!on;
+  if (turnTimerHeld) stopTurnTimer(); else startTurnTimer();
+}
+
 function turnTimerShouldRun() {
+  if (turnTimerHeld) return false;
   if (!onBoardTab()) return false;
   if (state.winner || state.phase !== "playing") return false;
   if (aiMode && isAiTeam(state.turn)) return false;
@@ -9362,18 +8114,6 @@ function turnTimerShouldRun() {
   return true;
 }
 
-function showTurnToast(text, player) {
-  if (!onBoardTab()) return;
-  const color = TEAM_COLORS[player] || TEAM_COLORS.A;
-  const bn = document.createElement("div");
-  bn.className = "ability-banner turn-banner";
-  bn.style.setProperty("--ab-color", color);
-  bn.textContent = text;
-  document.body.appendChild(bn);
-  if (turnToastTimeout) clearTimeout(turnToastTimeout);
-  turnToastTimeout = setTimeout(() => bn.remove(), 2000);
-}
-
 function stopTurnTimer() {
   if (turnTimerInterval) { clearInterval(turnTimerInterval); turnTimerInterval = null; }
   if (turnTimerTimeout) { clearTimeout(turnTimerTimeout); turnTimerTimeout = null; }
@@ -9381,12 +8121,11 @@ function stopTurnTimer() {
   if (t) t.classList.remove("show", "urgent");
 }
 
-function startTurnTimer(showToast) {
+function startTurnTimer() {
   stopTurnTimer();
   if (!turnTimerShouldRun()) return;
   const player = state.turn;
   turnTimerRemaining = getTurnDuration();
-  if (showToast) showTurnToast("Tour du joueur " + player, player);
   const timerEl = document.getElementById("turn-timer");
   if (timerEl) {
     timerEl.textContent = turnTimerRemaining + "s";

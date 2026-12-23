@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "game3d.js", "home3d.js", "menu3d.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "game3d.js", "home3d.js", "menu3d.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -60,7 +60,8 @@ test("le point d'entrée conserve l'ordre de chargement et les interfaces critiq
     "home-play-main",
     "home3d-screen",
     "tab-board",
-    "tab-board3d",
+    "board3d-canvas",
+    "hud",
     "tab-library",
     "tab-maps",
     "online-dialog",
@@ -73,15 +74,20 @@ test("le point d'entrée conserve l'ordre de chargement et les interfaces critiq
   assert.ok(home3d.includes("[data-tab=\""), "L'accueil 3D doit atteindre les onglets existants.");
 });
 
-test("le menu principal possède tous les éléments utilisés par ses scripts", () => {
-  const html = read("index.html");
-  [...read("menu3d.js").matchAll(/(?:el|setText)\("([a-z0-9-]+)"/g)].forEach(([, id]) => {
-    assert.ok(html.includes(`id="${id}"`), `Élément absent du menu : #${id}`);
-  });
-  const modes = [...html.matchAll(/data-game-mode="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(modes, ["local", "ai", "online"], "Le menu doit proposer les trois modes.");
-  assert.deepEqual([...html.matchAll(/data-menu="(\d)"/g)].map((m) => m[1]), ["0", "1", "2"]);
-  assert.ok(html.indexOf("menu.css") > html.indexOf("style.css"), "menu.css doit suivre style.css.");
+test("il ne reste qu'un plateau, et chaque bouton de l'interface est relié", () => {
+  const html = read("index.html"), hud = read("hud3d.js"), app = read("app.js");
+  assert.ok(!html.includes("tab-board3d") && !html.includes('data-tab="board3d"'), "Un seul onglet Plateau : la vue 2D n'existe plus.");
+  const known = new Set([...hud.matchAll(/^    (\w+): (?:function|ability)/gm)].map((m) => m[1]));
+  const used = [...(html + hud).matchAll(/data-act="(\w+)"/g)].map((m) => m[1]);
+  assert.ok(used.length > 10);
+  used.forEach((act) => assert.ok(known.has(act), `Bouton sans effet : data-act="${act}"`));
+  /* Identifiants lus par app.js au démarrage : leur absence arrêterait le jeu. */
+  const ids = [...app.matchAll(/document\.getElementById\("([\w-]+)"\)\.(?:addEventListener|classList|disabled|textContent)/g)].map((m) => m[1]);
+  ids.forEach((id) => assert.ok(html.includes(`id="${id}"`), `Élément attendu par app.js : #${id}`));
+  /* Chaque champion a son icône de capacité. */
+  const context = vm.createContext({ console, Set, Array, Object, Math });
+  vm.runInContext(read("data.js") + ";this.__ids = GAME.characters.map((c) => c.id);", context);
+  context.__ids.forEach((id) => assert.match(hud, new RegExp(`^    ${id}: "M`, "m"), `Icône manquante : ${id}`));
 });
 
 test("les versions de couleur du menu existent dans la matière des héros", () => {
@@ -91,11 +97,12 @@ test("les versions de couleur du menu existent dans la matière des héros", () 
   offered.filter(Boolean).forEach((skin) => assert.match(anim, new RegExp(`\\n    ${skin}: \\{`)));
 });
 
-test("les couleurs d'équipe sont identiques en 2D, en 3D et dans la légende", () => {
-  const app = read("app.js"), view = read("game3d.js"), css = read("style.css");
+test("les couleurs d'équipe sont identiques dans le moteur, la 3D et l'interface", () => {
+  const app = read("app.js"), view = read("game3d.js"), css = read("style.css"), hud = read("hud3d.js");
   ["A", "B", "C", "D"].forEach((team) => {
     const color = app.match(new RegExp(`\\b${team}: "#([0-9a-f]{6})"`))[1];
     assert.ok(view.includes(`team${team}: 0x${color}`), `Couleur 3D différente pour l'équipe ${team}`);
+    assert.ok(hud.includes(`${team}: "#${color}"`), `Couleur d'interface différente pour l'équipe ${team}`);
     const last = [...css.matchAll(new RegExp(`--team-${team.toLowerCase()}: #([0-9a-f]{6})`, "g"))].pop()[1];
     assert.equal(last, color, `Couleur CSS différente pour l'équipe ${team}`);
   });

@@ -18,14 +18,14 @@ Ouvrir `http://localhost:3000` dans un navigateur Chromium récent. Les tests au
 4. Rampage : vérifier l'absence de réserve/objectifs, l'élimination d'équipe et le premier palier de feu.
 5. 4 Joueurs : vérifier les équipes A/B/C/D, les deux activations, le saut d'une équipe éliminée, le soin de cohésion et le feu carré.
 6. Capacités : vérifier au moins une capacité à cible, une à effet différé, une à soin et une passive ; contrôler cooldown, journal, dégâts/soins, élimination et undo.
-7. 3D : activer l'accueil 3D et ses quatre boutons, ouvrir le plateau 3D, sélectionner, déplacer, attaquer, utiliser une capacité, passer en vue de haut et revenir en 2D. Les règles et le journal doivent rester identiques.
+7. Plateau : sélectionner, se déplacer, attaquer, utiliser une capacité ; passer par les vues tactique, proche, « Ses yeux » et dessus, puis revenir. L'accueil 3D et ses quatre boutons restent accessibles depuis le menu.
 8. En ligne : dans deux profils de navigateur distincts, créer/rejoindre un salon Objectif ; vérifier A/B, la composition, le draft ou l'aléatoire, le placement, une action distante et le départ d'un joueur. Chaque joueur voit le pseudo et la photo des autres dans le salon, puis les pseudos pendant la partie (tour, colonnes, victoire). Pour le mode Quad, répéter avec quatre profils ou compléter les places par IA.
 
 ## Quand une règle évolue
 
 Vérifier explicitement les trois surfaces :
 
-- plateau 2D ;
+- interface (`hud3d.js`) : disponibilité, messages, dégâts annoncés ;
 - plateau 3D, qui doit rendre le même `state` sans implémenter la règle ;
 - partie en ligne, où l'hôte applique l'action puis synchronise l'état.
 
@@ -53,12 +53,24 @@ Les tests actuels ne pilotent pas un navigateur WebGL et ne démarrent pas le se
 
 ## Plateau 3D
 
-- Ouvrir les quatre cartes officielles et une carte personnelle : ambiance, murs et cases doivent correspondre au plateau 2D.
+- Ouvrir les quatre cartes officielles et une carte personnelle : ambiance, murs et cases doivent correspondre à l'aperçu de l'onglet Terrains.
 - Vue de haut et phase de placement : cases posables, feu, soin, vitesse et vide restent identifiables.
 - Clics : la case choisie est celle visée, dans les coins comme au centre.
 - En partie : feu qui avance, case laissée par KOGA, murs d'ARK, caisses, dôme de GUARD et PV des objectifs se mettent à jour.
 - Cinématiques : ni mur ni flamme ne doit masquer le héros.
 - Changer plusieurs fois de carte : `__lux3d.stats()` doit rester stable (environ 80 appels de dessin avec quatre héros).
+
+## Interface et caméras
+
+- Clic sur un allié à portée : on change de champion, on ne le frappe jamais. Clic sur un ennemi hors de portée : sa fiche s'ouvre, l'activation n'est pas consommée.
+- Dégâts annoncés (étiquette rouge et info-bulle) identiques aux dégâts infligés : frappe de BRAUT, Solidification, Pacif, Reflet.
+- Zones colorées d'une capacité : seules les cases réellement acceptées sont dorées, rouges ou vertes.
+- « Ses yeux » avec un grand et un petit champion, près d'un mur : aucun corps traversé, hauteur stable en marchant, retour immédiat à la vue tactique, retour automatique si le champion tombe.
+- Tourner ou zoomer pendant une action : la caméra obéit au joueur. Glisser ne joue jamais.
+- Clavier : Tab, 1, 2, 3, R, U, Espace, Échap, T, C, V, G, H, J, F, en AZERTY.
+- Écrans : ordinateur, téléphone vertical, téléphone horizontal ; les quatre coins du plateau restent visibles en vue tactique.
+- En ligne : l'invité voit les attaques animées, reçoit ses propres messages de refus et ne peut rien jouer hors de son tour.
+- Menu principal : identique, pixel pour pixel, avant et après une modification de `style.css`.
 
 ## Menu principal
 
