@@ -91,6 +91,16 @@ test("les versions de couleur du menu existent dans la matière des héros", () 
   offered.filter(Boolean).forEach((skin) => assert.match(anim, new RegExp(`\\n    ${skin}: \\{`)));
 });
 
+test("les couleurs d'équipe sont identiques en 2D, en 3D et dans la légende", () => {
+  const app = read("app.js"), view = read("game3d.js"), css = read("style.css");
+  ["A", "B", "C", "D"].forEach((team) => {
+    const color = app.match(new RegExp(`\\b${team}: "#([0-9a-f]{6})"`))[1];
+    assert.ok(view.includes(`team${team}: 0x${color}`), `Couleur 3D différente pour l'équipe ${team}`);
+    const last = [...css.matchAll(new RegExp(`--team-${team.toLowerCase()}: #([0-9a-f]{6})`, "g"))].pop()[1];
+    assert.equal(last, color, `Couleur CSS différente pour l'équipe ${team}`);
+  });
+});
+
 test("chaque photo de profil déclarée existe et peut être choisie", () => {
   const html = read("index.html");
   const list = read("app.js").match(/PROFILE_AVATARS = (\[[^\]]+\])/);

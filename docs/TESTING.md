@@ -68,3 +68,4 @@ Les tests actuels ne pilotent pas un navigateur WebGL et ne démarrent pas le se
 - Espace, U ou F sur le menu n'agissent pas sur la partie en arrière-plan.
 - Contrôler PC, téléphone horizontal, téléphone vertical, puis le réglage Gaucher.
 - Les trois pastilles de la fiche passent le héros en couleurs d'origine, jaune or ou violet magenta ; le choix est gardé après rechargement.
+- En partie 3D : champions de l'équipe A en or, de l'équipe B en magenta, avec anneaux, barres de PV, zones et légende assortis, même si les deux équipes ont le même champion.

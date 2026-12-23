@@ -3,10 +3,10 @@ const STORAGE_KEY = "boardgame_tracker_v2";
 /* Équipes du mode 4 joueurs. Les autres modes n'utilisent que A et B. */
 const TEAMS = ["A", "B", "C", "D"];
 const TEAM_COLORS = {
-  A: "#4f8cff",
-  B: "#ff6b6b",
+  A: "#ffc93a",
+  B: "#f03fc8",
   C: "#43d9a3",
-  D: "#ffc857"
+  D: "#4f8cff"
 };
 function teamMap(value) {
   const out = {};

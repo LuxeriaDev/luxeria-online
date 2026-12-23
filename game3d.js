@@ -24,14 +24,13 @@
   var COL = {
     bg: 0x1b2636,
     wallCap: 0xf6c24b,
-    teamA: 0x4f8cff,
-    teamB: 0xff6b6b,
+    teamA: 0xffc93a,
+    teamB: 0xf03fc8,
     teamC: 0x43d9a3,
-    teamD: 0xffc857,
+    teamD: 0x4f8cff,
     white: 0xf4f8ff,
     reach: 0x35d0a0,
-    attack: 0xff4d4d,
-    place: 0xf6c24b
+    attack: 0xff4d4d
   };
 
   function teamColor3d(team) {
@@ -489,7 +488,7 @@
       domes: (state.guardZones || []).filter(Boolean).map(function (z) { return { x: z.x, y: z.y, color: teamColor3d(z.player) }; }),
       /* objectifs : aucun en mode sans réserve ; ailleurs, seulement une fois posés */
       objectives: typeof noReserveMode === "function" && noReserveMode() ? [] : activeTeams3d().filter(function (p) { return state.objectivePos && state.objectivePos[p]; }).map(function (p) {
-        return { team: p, x: state.objectivePos[p].x, y: state.objectivePos[p].y, color: teamColor3d(p), css: p === "A" ? "#9fc8ff" : "#ffb3b3", hp: state.objectives && typeof state.objectives[p] === "number" ? state.objectives[p] : 20 };
+        return { team: p, x: state.objectivePos[p].x, y: state.objectivePos[p].y, color: teamColor3d(p), css: p === "A" ? "#ffe39a" : "#ffb0ea", hp: state.objectives && typeof state.objectives[p] === "number" ? state.objectives[p] : 20 };
       })
     };
     var key = state.mapName + "," + cur.cols + "x" + cur.rows;
@@ -542,9 +541,12 @@
 
   function isHero(charId) { return !!(window.LuxAnim && LuxAnim.has(charId)); }
 
+  /* L'équipe A joue en or, la B en magenta ; C et D gardent les couleurs d'origine. */
+  var TEAM_SKIN = { A: "or", B: "magenta" };
+
   function makeHero(charId, team) {
     var g = new THREE.Group(), pivot = new THREE.Group();
-    var actor = LuxAnim.create(THREE, loadedModels[charId], charId);
+    var actor = LuxAnim.create(THREE, loadedModels[charId], charId, TEAM_SKIN[team]);
     actor.root.scale.setScalar(actor.def.height);
     pivot.add(actor.root);
     g.add(pivot);
@@ -940,7 +942,7 @@
     if (state.phase === "placement") {
       for (var y = 0; y < cur.rows; y++) {
         for (var x = 0; x < cur.cols; x++) {
-          if (typeof cellPlaceable === "function" && cellPlaceable(x, y)) flat(x, y, COL.place, 0.3);
+          if (typeof cellPlaceable === "function" && cellPlaceable(x, y)) flat(x, y, teamColor3d(activeTeams3d().find(function (p) { return inSpawnZone(p, x, y); })), 0.3);
         }
       }
     } else {
@@ -1147,9 +1149,9 @@
         (state.phase === "placement"
           ? (typeof noReserveMode === "function" && noReserveMode()
               ? (typeof isQuad === "function" && isQuad()
-                  ? "4 joueurs : cliquez une case dorée pour poser vos 4 champions (pas d'objectif à placer)."
-                  : "Rampage : cliquez une case dorée pour poser vos 3 champions (pas d'objectif à placer).")
-              : "Placement : cliquez une case dorée pour poser votre objectif puis vos champions.")
+                  ? "4 joueurs : cliquez une case éclairée pour poser vos 4 champions (pas d'objectif à placer)."
+                  : "Rampage : cliquez une case éclairée pour poser vos 3 champions (pas d'objectif à placer).")
+              : "Placement : cliquez une case éclairée pour poser votre objectif puis vos champions.")
           : "Cliquez une bouteille pour sélectionner un champion.") +
         "</div>";
       return;

@@ -77,15 +77,15 @@
 }
 
 .b3d-turn.team-a {
-  color: #bcd7ff;
-  border-color: rgba(79, 140, 255, 0.55);
-  box-shadow: 0 0 18px rgba(79, 140, 255, 0.25);
+  color: #ffe39a;
+  border-color: rgba(255, 201, 58, 0.55);
+  box-shadow: 0 0 18px rgba(255, 201, 58, 0.25);
 }
 
 .b3d-turn.team-b {
-  color: #ffc4c4;
-  border-color: rgba(255, 107, 107, 0.55);
-  box-shadow: 0 0 18px rgba(255, 107, 107, 0.25);
+  color: #ffb0ea;
+  border-color: rgba(240, 63, 200, 0.55);
+  box-shadow: 0 0 18px rgba(240, 63, 200, 0.25);
 }
 
 .b3d-map {
