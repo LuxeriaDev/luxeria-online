@@ -41,9 +41,13 @@
 
   <div id="home-screen">
     <div class="home-layout" id="home-layout">
-      <!-- Héros en 3D sur le podium -->
+      <!-- Décor du menu Champions : une image par couleur de champion -->
+      <div class="champ-bg" aria-hidden="true"><i data-bg=""></i><i data-bg="or"></i><i data-bg="magenta"></i></div>
+
+      <!-- Héros en 3D sur le podium : le préféré à l'accueil, le champion consulté dans Champions -->
       <div class="menu-stage" id="menu-stage">
         <button type="button" class="menu-stage-hit" id="menu-stage-hit" aria-label="Animer le champion"></button>
+        <p class="stage-note" id="stage-note" hidden>Modèle 3D à venir</p>
       </div>
 
       <button class="menu-arrow menu-arrow-left" id="menu-prev" title="Terrains" aria-label="Menu précédent : Terrains">
@@ -72,13 +76,9 @@
         </div>
       </div>
 
-      <!-- Espace libre à gauche : aperçu du terrain ou fiche champion -->
+      <!-- Espace libre à gauche : aperçu du terrain -->
       <div class="home-detail-space" id="home-detail-space">
         <div id="terrain-preview" class="terrain-preview" style="display:none;"></div>
-        <div id="champion-detail" class="champion-detail" style="display:none;">
-          <button id="champion-detail-back" class="champion-back">← Retour aux champions</button>
-          <div class="a4-sheet" id="a4-sheet"></div>
-        </div>
       </div>
 
       <!-- Statistiques de la dernière partie (menu 1 uniquement) -->
@@ -128,16 +128,11 @@
           <span class="play-sub" id="home-play-sub"></span>
         </button>
 
-        <!-- Champion à l'honneur, celui du podium -->
-        <section class="home-hero" id="home-hero" aria-label="Champion à l'honneur" hidden>
-          <p class="hero-kicker"><span>Champion à l'honneur</span><span id="hero-count"></span></p>
+        <!-- Champion préféré du joueur, celui du podium (choisi dans le menu Champions) -->
+        <section class="home-hero" id="home-hero" aria-label="Champion préféré" hidden>
+          <p class="hero-kicker"><span>★ Champion préféré</span></p>
           <h2 id="hero-name"></h2>
           <span class="hero-role" id="hero-role"></span>
-          <div class="hero-skins" role="radiogroup" aria-label="Couleur du champion">
-            <button type="button" role="radio" data-skin="" title="Couleurs d'origine" aria-label="Couleurs d'origine"></button>
-            <button type="button" role="radio" data-skin="or" title="Jaune or" aria-label="Jaune or"></button>
-            <button type="button" role="radio" data-skin="magenta" title="Violet magenta" aria-label="Violet magenta"></button>
-          </div>
           <dl class="hero-stats">
             <div><dt>PV</dt><dd id="hero-hp"></dd></div>
             <div><dt>Attaque</dt><dd id="hero-atk"></dd></div>
@@ -145,11 +140,7 @@
             <div><dt>Portée</dt><dd id="hero-range"></dd></div>
           </dl>
           <div class="hero-ability"><strong id="hero-ability"></strong><p id="hero-desc"></p></div>
-          <div class="hero-actions">
-            <button type="button" id="hero-prev" aria-label="Champion précédent"><svg viewBox="0 0 44.5 64.5" aria-hidden="true"><polygon points="25,12.7 32,12.7 17.5,32.2 32,51.4 25,51.4 10,32.2"/></svg></button>
-            <button type="button" id="hero-sheet">Voir la fiche</button>
-            <button type="button" id="hero-next" aria-label="Champion suivant"><svg viewBox="0 0 44.5 64.5" aria-hidden="true"><polygon points="25,12.7 32,12.7 17.5,32.2 32,51.4 25,51.4 10,32.2"/></svg></button>
-          </div>
+          <div class="hero-actions"><button type="button" id="hero-change">Changer de champion</button></div>
         </section>
 
         <p class="home-foot"><span>Zorax company</span><span id="home-version"></span></p>
@@ -162,12 +153,29 @@
         <p class="home-panel-sub">Choisissez le terrain de la prochaine partie.</p>
         <div class="terrain-cards" id="home-terrain-cards"></div>
       </section>
-      <section class="side-panel side-panel-right" id="panel-champions" data-panel="2">
-        <div id="champion-grid-view" class="champion-grid-view">
-          <h2 class="home-panel-heading">CHAMPIONS</h2>
-          <p class="home-panel-sub">Cliquez sur un champion pour consulter sa fiche.</p>
-          <div class="champion-grid" id="home-champion-grid"></div>
-        </div>
+      <section class="champ-page" id="panel-champions" data-panel="2" aria-label="Champions">
+        <article class="champ-sheet" id="champ-sheet" aria-live="polite">
+          <p class="hero-kicker"><span id="champ-number"></span></p>
+          <h2 id="champ-name"></h2>
+          <span class="hero-role" id="champ-role"></span>
+          <div class="hero-skins" id="champ-skins" role="radiogroup" aria-label="Couleur du champion">
+            <button type="button" role="radio" data-skin="" title="Couleurs d'origine" aria-label="Couleurs d'origine"></button>
+            <button type="button" role="radio" data-skin="or" title="Jaune or" aria-label="Jaune or"></button>
+            <button type="button" role="radio" data-skin="magenta" title="Violet magenta" aria-label="Violet magenta"></button>
+          </div>
+          <dl class="hero-stats">
+            <div><dt>PV</dt><dd id="champ-hp"></dd></div>
+            <div><dt>Attaque</dt><dd id="champ-atk"></dd></div>
+            <div><dt>Mobilité</dt><dd id="champ-mvt"></dd></div>
+            <div><dt>Portée</dt><dd id="champ-range"></dd></div>
+          </dl>
+          <div class="champ-text" tabindex="0" aria-label="Capacité et passif">
+            <strong id="champ-ability"></strong><p id="champ-desc"></p>
+            <div id="champ-passive-box"><strong id="champ-passive"></strong><p id="champ-passive-desc"></p></div>
+          </div>
+          <button type="button" class="champ-fav" id="champ-fav"></button>
+        </article>
+        <div class="champ-roster" id="home-champion-grid" role="group" aria-label="Choisir un champion"></div>
       </section>
     </div>
   </div>

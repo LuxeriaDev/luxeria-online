@@ -8583,7 +8583,6 @@ function setGameMode(id) {
 var currentMenu = 1;
 function setHomeMenu(idx) {
   const next = Math.max(0, Math.min(2, idx));
-  if (next !== 2) closeChampionDetail();
   currentMenu = next;
   const center = document.getElementById("home-center");
   const left = document.getElementById("panel-terrains");
@@ -8593,6 +8592,7 @@ function setHomeMenu(idx) {
   if (center) center.classList.toggle("hidden", next !== 1);
   const layout = document.getElementById("home-layout");
   if (layout) layout.classList.toggle("on-main", next === 1);
+  if (layout) layout.classList.toggle("on-champs", next === 2);
   if (left) left.classList.toggle("active", next === 0);
   if (right) right.classList.toggle("active", next === 2);
   if (stats) stats.classList.toggle("hidden", next !== 1);
@@ -8619,9 +8619,7 @@ function showTerrainPreview(key) {
   const m = GAME.maps[key];
   const host = document.getElementById("terrain-preview");
   const space = document.getElementById("home-detail-space");
-  const detail = document.getElementById("champion-detail");
   if (!m || !host || !space) return;
-  if (detail) detail.style.display = "none";
   host.innerHTML = "";
   const head = document.createElement("div");
   head.className = "terrain-preview-head";
@@ -8781,7 +8779,9 @@ function renderHomeCards() {
         b.className = "champion-card";
         b.innerHTML = "<strong>" + (c.name || c.id) + "</strong>" +
           (c.number ? "<small>n°" + c.number + "</small>" : "");
-        b.addEventListener("click", () => openChampionDetail(c));
+        b.type = "button";
+        b.dataset.champion = c.id;
+        b.addEventListener("click", () => { if (window.LuxMenu) LuxMenu.view(c.id); });
         cards.appendChild(b);
       });
       row.appendChild(cards);
@@ -8790,7 +8790,7 @@ function renderHomeCards() {
   }
 }
 
-/* Fiche détaillée d'un champion (format A4) */
+/* La fiche elle-même est affichée par menu3d.js, avec le champion en 3D. */
 var CHAMPION_ROLE_COLORS = {
   colosse: "#3f6fcc",
   expert: "#8a55d6",
@@ -8798,68 +8798,6 @@ var CHAMPION_ROLE_COLORS = {
   ravageur: "#d97b25",
   soutien: "#2e9e72"
 };
-function escHtml(v) {
-  return String(v == null ? "" : v)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-function openChampionDetail(c) {
-  const detail = document.getElementById("champion-detail");
-  const grid = document.getElementById("champion-grid-view");
-  const sheet = document.getElementById("a4-sheet");
-  if (!detail || !grid || !sheet) return;
-  const ability = c.ability || {};
-  const passive = c.passive || {};
-  const color = CHAMPION_ROLE_COLORS[c.role] || "#6a45e0";
-  const stat = (label, value) =>
-    '<div class="sheet-stat"><b>' + escHtml(value) + "</b><span>" + escHtml(label) + "</span></div>";
-  sheet.style.setProperty("--role-color", color);
-  sheet.innerHTML =
-    '<div class="sheet-header">' +
-      '<div class="sheet-num">FICHE N° ' + escHtml(c.number != null ? c.number : "-") + "</div>" +
-      '<div class="sheet-name">' + escHtml(c.name || c.id) + "</div>" +
-      '<div class="sheet-role">' + escHtml(c.role || "-") + "</div>" +
-    "</div>" +
-    '<div class="sheet-stats">' +
-      stat("PV", c.hp) + stat("Attaque", c.atk) +
-      stat("Mobilité", c.mouvement) + stat("Portée", c.range) +
-    "</div>" +
-    '<div class="sheet-section"><h4>Capacité spéciale</h4>' +
-      "<strong>" + escHtml(ability.name || "—") + "</strong>" +
-      "<p>" + escHtml(ability.desc || "Aucune capacité spéciale.") + "</p></div>" +
-    '<div class="sheet-section"><h4>Passif</h4>' +
-      "<strong>" + escHtml(passive.name || "—") + "</strong>" +
-      "<p>" + escHtml(passive.desc || "Aucun passif.") + "</p></div>" +
-    '<div class="sheet-foot">LUXERIA · CHAMPION ' + escHtml((c.name || c.id)).toUpperCase() + "</div>";
-  const space = document.getElementById("home-detail-space");
-  const terrain = document.getElementById("terrain-preview");
-  if (terrain) terrain.style.display = "none";
-  if (space) space.classList.add("open");
-  detail.style.display = "flex";
-  fitChampionSheet();
-}
-
-/* Réduit progressivement la typographie pour que la fiche tienne sur une seule page. */
-function fitChampionSheet() {
-  const sheet = document.getElementById("a4-sheet");
-  if (!sheet || !sheet.offsetParent) return;
-  sheet.style.setProperty("--sheet-font", "");
-  let size = 14;
-  let guard = 0;
-  while (sheet.scrollHeight > sheet.clientHeight + 1 && guard++ < 32 && size > 6) {
-    size -= 0.35;
-    sheet.style.setProperty("--sheet-font", size + "px");
-  }
-}
-function closeChampionDetail() {
-  const detail = document.getElementById("champion-detail");
-  const grid = document.getElementById("champion-grid-view");
-  const space = document.getElementById("home-detail-space");
-  if (detail) detail.style.display = "none";
-  if (grid) grid.style.display = "flex";
-  if (space) space.classList.remove("open");
-}
-
 /* Profil du joueur (pseudo + photo), propre à chaque appareil. */
 const PROFILE_KEY = "luxeriaProfile";
 const PROFILE_AVATARS = ["bleu", "techno", "magie"];
@@ -8928,8 +8866,6 @@ function initHomeMenu() {
   const next = document.getElementById("menu-next");
   if (prev) prev.addEventListener("click", () => switchMenu(-1));
   if (next) next.addEventListener("click", () => switchMenu(1));
-  const backDetail = document.getElementById("champion-detail-back");
-  if (backDetail) backDetail.addEventListener("click", closeChampionDetail);
 
   const modeToggle = document.getElementById("home-mode-toggle");
   const modeMenu = document.getElementById("home-mode-menu");
@@ -8997,10 +8933,6 @@ function initHomeMenu() {
     });
   });
   refreshGameSettings();
-  window.addEventListener("resize", () => {
-    const detail = document.getElementById("champion-detail");
-    if (detail && detail.style.display === "flex") fitChampionSheet();
-  });
 
   /* Sélecteur de mode intégré à la page (local / IA / en ligne). */
   let savedMode = "local";

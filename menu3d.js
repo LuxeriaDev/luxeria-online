@@ -1,22 +1,23 @@
 /* =========================================================================
-   Luxeria — champion à l'honneur du menu principal
+   Luxeria — champions du menu : le préféré à l'accueil, le catalogue 3D
    -------------------------------------------------------------------------
-   Purement visuel : un héros animé (anim3d.js / heroes3d.js) se tient sur le
-   podium dessiné dans menu-bg.png, et sa fiche courte s'affiche à côté.
-   Glisser le fait tourner, cliquer joue une animation. Le rendu s'arrête dès
-   que le menu n'est plus à l'écran. Sans 3D, la fiche reste utilisable.
+   Purement visuel. Un seul rendu 3D sert aux deux podiums : celui de l'accueil
+   (menu-bg.png) montre le champion préféré, celui du menu Champions
+   (champ-bg-*.png) le champion consulté, dans un décor assorti à sa couleur.
+   Glisser le fait tourner, cliquer l'anime. Sans 3D, les fiches restent utilisables.
    ========================================================================= */
 (function () {
   "use strict";
 
-  var KEY = "luxeriaMenuHero", DEFAULT = "braut", SKIN_KEY = "luxeriaMenuSkin", skin = "";
+  var KEY = "luxeriaMenuHero", DEFAULT = "braut", SKIN_KEY = "luxeriaMenuSkin";
   /* Taille du cadre en pixels de menu-bg.png : mêmes valeurs dans menu.css. */
   var FRAME_H = 900, FEET = 90, PX = 372, FOV = 18, TILT = 0.185;
   var CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   var THREE = null, loader = null, renderer = null, scene, camera, spin, rune, runeMat, beam, beamMat, dust, dustMat;
-  var heroes = [], index = 0, models = {}, actor = null, shownId = null, failed = false;
-  var yaw = 0, yawT = 0, pop = 1, burst = 0, look = 0, lookT = 0, lastT = 0, drag = null;
+  var models = {}, actor = null, shown = "", failed = false;
+  var fav = { id: DEFAULT, skin: "" }, view = null;      // { id, skin } : préféré, consulté
+  var yaw = 0, yawT = 0, pop = 1, burst = 0, lean = 0, lookT = 0, lastT = 0, drag = null;
 
   function el(id) { return document.getElementById(id); }
 
@@ -24,35 +25,81 @@
 
   function setText(id, value) { var n = el(id); if (n) n.textContent = value; }
 
-  function renderCard() {
-    var c = heroes[index], box = el("home-hero");
-    if (!box) return;
-    box.hidden = !c;
-    if (!c) return;
+  function champ(id) { return GAME.characters.find(function (c) { return c.id === id; }); }
+  /* « Cd 4 — » reste visible dans la fiche complète, pas à l'accueil. */
+  function brief(a) { return a ? a.desc.replace(/^(Cd \d+|Passif permanent \(aucun Cd\))\s*[—-]\s*/, "") : ""; }
+
+  function fill(prefix, box, c) {
     box.style.setProperty("--role", (window.CHAMPION_ROLE_COLORS || {})[c.role] || "#3f6fcc");
-    setText("hero-count", (index + 1) + " / " + heroes.length);
-    setText("hero-name", c.name);
-    setText("hero-role", typeof roleLabel === "function" ? roleLabel(c.role) : c.role);
-    setText("hero-hp", c.hp);
-    setText("hero-atk", c.atk);
-    setText("hero-mvt", c.mouvement);
-    setText("hero-range", c.range);
-    setText("hero-ability", c.ability ? c.ability.name : "");
-    /* « Cd 4 — » est un détail de règle : il reste dans la fiche complète. */
-    setText("hero-desc", c.ability ? c.ability.desc.replace(/^(Cd \d+|Passif permanent \(aucun Cd\))\s*[—-]\s*/, "") : "");
-    var hit = el("menu-stage-hit");
-    if (hit) hit.setAttribute("aria-label", "Animer " + c.name);
+    setText(prefix + "-name", c.name);
+    setText(prefix + "-role", roleLabel(c.role));
+    setText(prefix + "-hp", c.hp);
+    setText(prefix + "-atk", c.atk);
+    setText(prefix + "-mvt", c.mouvement);
+    setText(prefix + "-range", c.range);
+    setText(prefix + "-ability", c.ability ? c.ability.name : "");
     box.classList.remove("swap");
     void box.offsetWidth;                    // relance l'animation d'entrée du texte
     box.classList.add("swap");
   }
 
-  function select(i) {
-    if (!heroes.length) return;
-    index = (i + heroes.length) % heroes.length;
-    try { localStorage.setItem(KEY, heroes[index].id); } catch (e) {}
-    renderCard();
-    loadHero(heroes[index].id);
+  function renderHome() {
+    var c = champ(fav.id), box = el("home-hero");
+    box.hidden = !c;
+    if (!c) return;
+    fill("hero", box, c);
+    setText("hero-desc", brief(c.ability));
+  }
+
+  function renderSheet() {
+    var c = champ(view.id), p = c.passive && c.passive.name ? c.passive : null, has3d = window.LuxAnim.has(c.id);
+    fill("champ", el("champ-sheet"), c);
+    setText("champ-number", "Champion n° " + c.number);
+    setText("champ-desc", c.ability ? c.ability.desc : "Aucune capacité spéciale.");
+    el("champ-passive-box").hidden = !p;
+    if (p) { setText("champ-passive", "Passif : " + p.name); setText("champ-passive-desc", p.desc); }
+    document.querySelector(".champ-text").scrollTop = 0;
+    el("champ-skins").hidden = !has3d;
+    el("stage-note").hidden = has3d;
+    renderFav();
+  }
+
+  /* bouton « préféré » et repères de la liste */
+  function renderFav() {
+    var is = view.id === fav.id, b = el("champ-fav"), has3d = window.LuxAnim.has(view.id);
+    b.disabled = !has3d || is;
+    b.classList.toggle("on", is);
+    b.textContent = is ? "★ Champion préféré" : has3d ? "☆ Choisir comme préféré" : "Bientôt disponible en 3D";
+    document.querySelectorAll("[data-champion]").forEach(function (n) {
+      var id = n.getAttribute("data-champion");
+      n.classList.toggle("fav", id === fav.id);
+      if (id === view.id) n.setAttribute("aria-current", "true"); else n.removeAttribute("aria-current");
+    });
+  }
+
+  function saveFav() {
+    try { localStorage.setItem(KEY, fav.id); localStorage.setItem(SKIN_KEY, fav.skin); } catch (e) {}
+    renderHome();
+    renderFav();
+  }
+
+  function look(id) {
+    if (!champ(id)) return;
+    view.id = id;
+    renderSheet();
+  }
+
+  /* Couleur consultée : origine (""), "or" ou "magenta". Le décor suit ; sur le
+     champion préféré, le choix vaut aussi pour l'accueil. */
+  function setSkin(value) {
+    view.skin = window.LuxAnim.skins.indexOf(value) >= 0 ? value : "";
+    el("home-layout").setAttribute("data-champ-skin", view.skin);
+    document.querySelectorAll("#champ-skins [data-skin]").forEach(function (b) {
+      var on = b.getAttribute("data-skin") === view.skin;
+      b.setAttribute("aria-checked", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+    });
+    if (view.id === fav.id && fav.skin !== view.skin) { fav.skin = view.skin; saveFav(); }
   }
 
   /* ---------------- scène ---------------- */
@@ -186,31 +233,43 @@
 
   /* ---------------- héros ---------------- */
 
-  function loadHero(id) {
-    if (!renderer || shownId === id) return;
-    if (models[id]) { show(id); return; }
-    var url = window.__lux3d && window.__lux3d.modelUrl(id);
-    if (!url) return;
-    el("menu-stage").classList.add("loading");
-    loader.load(url, function (gltf) {
-      models[id] = gltf.scene;
-      if (heroes[index].id === id) show(id);
-    }, undefined, function (e) {
-      console.error("Menu : modèle indisponible (" + id + ")", e);
-      if (heroes[index].id === id) el("menu-stage").classList.remove("loading");
-    });
+  function onChamps() { return el("home-layout").classList.contains("on-champs"); }
+
+  /* Appelé à chaque image : charge puis montre le champion du menu affiché. */
+  function follow() {
+    var champs = onChamps(), w = champs ? view : fav, key = (champs ? "c:" : "h:") + w.id + ":" + w.skin;
+    if (key === shown) return;
+    if (!window.LuxAnim.has(w.id)) { clear(); shown = key; return; }
+    if (!models[w.id]) { load(w.id); if (actor && actor.id !== w.id) clear(); return; }
+    var was = shown.split(":");
+    shown = key;
+    el("menu-stage").classList.remove("loading");
+    if (actor && actor.id === w.id && was[0] === key.charAt(0)) { actor.setSkin(w.skin); pop = Math.min(pop, 0.35); }
+    else {
+      clear();
+      actor = window.LuxAnim.create(THREE, models[w.id], w.id, w.skin);
+      actor.root.scale.setScalar(actor.def.height);
+      spin.add(actor.root);
+      yaw = yawT = 0;
+      pop = 0;
+      resize();                              // les deux podiums n'ont pas toujours la même taille
+    }
+    applyGlow();
   }
 
-  function show(id) {
-    if (actor) { spin.remove(actor.root); actor.dispose(); }
-    actor = window.LuxAnim.create(THREE, models[id], id, skin);
-    actor.root.scale.setScalar(actor.def.height);
-    spin.add(actor.root);
-    shownId = id;
-    yaw = yawT = 0;
-    pop = 0;
-    applyGlow();
+  function clear() {
     el("menu-stage").classList.remove("loading");
+    if (actor) { spin.remove(actor.root); actor.dispose(); actor = null; }
+  }
+
+  function load(id) {
+    el("menu-stage").classList.toggle("loading", models[id] !== null);
+    if (models[id] !== undefined) return;    // en cours (false) ou indisponible (null)
+    models[id] = false;
+    loader.load(window.__lux3d.modelUrl(id), function (gltf) { models[id] = gltf.scene; }, undefined, function (e) {
+      console.error("Menu : modèle indisponible (" + id + ")", e);
+      models[id] = null;
+    });
   }
 
   function applyGlow() {
@@ -219,22 +278,10 @@
     burst = 1;
   }
 
-  /* Couleur du champion : origine (""), "or" ou "magenta". */
-  function setSkin(value) {
-    skin = window.LuxAnim.skins.indexOf(value) >= 0 ? value : "";
-    try { localStorage.setItem(SKIN_KEY, skin); } catch (e) {}
-    document.querySelectorAll("[data-skin]").forEach(function (b) {
-      var on = b.getAttribute("data-skin") === skin;
-      b.setAttribute("aria-checked", on ? "true" : "false");
-      b.tabIndex = on ? 0 : -1;
-    });
-    if (actor) { actor.setSkin(skin); applyGlow(); pop = Math.min(pop, 0.35); }
-  }
-
   function perform() {
     if (!actor || actor.name !== "idle") return;
     /* La guitare de PRINCE et la seringue d'A.D. n'existent qu'en partie. */
-    actor.play(shownId === "prince" || shownId === "ad" ? "victory" : "special");
+    actor.play(actor.id === "prince" || actor.id === "ad" ? "victory" : "special");
     burst = 1;
   }
 
@@ -242,7 +289,7 @@
 
   function visible() {
     var home = el("home-screen"), lay = el("home-layout"), intro = el("intro-screen");
-    return !document.hidden && home.classList.contains("open") && lay.classList.contains("on-main") &&
+    return !document.hidden && home.classList.contains("open") && (lay.classList.contains("on-main") || onChamps()) &&
       !document.querySelector("#home3d-screen.open, #game-settings-screen.open") &&
       (!intro || getComputedStyle(intro).display === "none" || intro.classList.contains("fade"));
   }
@@ -257,18 +304,18 @@
       if (failed) return;
       loader = new window.__GLTFLoader();
       loader.setMeshoptDecoder(window.__MeshoptDecoder);
-      if (heroes.length) loadHero(heroes[index].id);
     }
     if (!lastT) resize();
+    follow();
     var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016, t = now / 1000;
     lastT = now;
 
     var ease = 1 - Math.exp(-dt * 9);
     yaw += (yawT - yaw) * ease;
-    look += (lookT - look) * (1 - Math.exp(-dt * 3));
+    lean += (lookT - lean) * (1 - Math.exp(-dt * 3));
     pop = Math.min(1, pop + dt / 0.45);
     burst = Math.max(0, burst - dt / 1.1);
-    spin.rotation.y = yaw + look * 0.28;
+    spin.rotation.y = yaw + lean * 0.28;
     spin.scale.setScalar(CALM ? 1 : 0.86 + 0.14 * window.LuxAnim.ease.back(pop));
 
     if (actor) {
@@ -298,19 +345,17 @@
 
   function wire() {
     if (typeof GAME === "undefined" || !window.LuxAnim || !el("menu-stage")) return;
-    heroes = GAME.characters.filter(function (c) { return window.LuxAnim.has(c.id); });
-    var saved = null;
-    try { saved = localStorage.getItem(KEY); } catch (e) {}
-    [saved, DEFAULT].some(function (id) {
-      index = heroes.findIndex(function (c) { return c.id === id; });
-      return index >= 0;
-    });
-    index = Math.max(0, index);
-    renderCard();
-    var savedSkin = "";
-    try { savedSkin = localStorage.getItem(SKIN_KEY); } catch (e) {}
-    setSkin(savedSkin);
-    var swatches = Array.from(document.querySelectorAll("[data-skin]"));
+    var saved = "", savedSkin = "";
+    try { saved = localStorage.getItem(KEY); savedSkin = localStorage.getItem(SKIN_KEY); } catch (e) {}
+    /* le préféré enregistré, sinon BRAUT, sinon le premier héros en 3D de la version */
+    var pool = GAME.characters.filter(function (c) { return window.LuxAnim.has(c.id); }).map(function (c) { return c.id; });
+    fav.id = [saved, DEFAULT].concat(pool).find(function (id) { return pool.indexOf(id) >= 0; });
+    fav.skin = window.LuxAnim.skins.indexOf(savedSkin) >= 0 ? savedSkin : "";
+    view = { id: fav.id, skin: fav.skin };
+    renderHome();
+    renderSheet();
+    setSkin(fav.skin);
+    var swatches = Array.from(document.querySelectorAll("#champ-skins [data-skin]"));
     swatches.forEach(function (b, i) {
       b.addEventListener("click", function () { setSkin(b.getAttribute("data-skin")); });
       b.addEventListener("keydown", function (e) {
@@ -323,12 +368,8 @@
       });
     });
 
-    el("hero-prev").addEventListener("click", function () { select(index - 1); });
-    el("hero-next").addEventListener("click", function () { select(index + 1); });
-    el("hero-sheet").addEventListener("click", function () {
-      setHomeMenu(2);
-      openChampionDetail(heroes[index]);
-    });
+    el("champ-fav").addEventListener("click", function () { fav = { id: view.id, skin: view.skin }; saveFav(); burst = 1; });
+    el("hero-change").addEventListener("click", function () { look(fav.id); setSkin(fav.skin); setHomeMenu(2); });
 
     var hit = el("menu-stage-hit");
     hit.addEventListener("pointerdown", function (e) {
@@ -354,12 +395,15 @@
     requestAnimationFrame(frame);
   }
 
-  window.__luxmenu = {
-    get actor() { return actor; },
-    get renderer() { return renderer; },
-    select: function (id) { select(heroes.findIndex(function (c) { return c.id === id; })); },
+  /* Utilisé par la liste des champions (app.js). */
+  window.LuxMenu = {
+    view: look,
     setSkin: setSkin,
-    perform: perform
+    perform: perform,
+    get favourite() { return fav; },
+    get viewed() { return view; },
+    get actor() { return actor; },
+    get renderer() { return renderer; }
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);

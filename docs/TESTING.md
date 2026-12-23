@@ -74,10 +74,16 @@ Les tests actuels ne pilotent pas un navigateur WebGL et ne démarrent pas le se
 
 ## Menu principal
 
-- Le héros se tient sur le podium ; glisser le tourne, cliquer l'anime, les flèches de sa fiche en changent et le choix est gardé après rechargement.
+- Le héros se tient sur le podium ; glisser le tourne, cliquer l'anime ; c'est le champion préféré, choisi dans le menu Champions.
 - Local, IA et En ligne lancent chacun le bon écran depuis JOUER ; Entrée fait de même.
 - Les flèches du clavier et les onglets passent de Terrains à Accueil puis Champions ; un aperçu ouvert se ferme en changeant de menu.
 - Espace, U ou F sur le menu n'agissent pas sur la partie en arrière-plan.
 - Contrôler PC, téléphone horizontal, téléphone vertical, puis le réglage Gaucher.
-- Les trois pastilles de la fiche passent le héros en couleurs d'origine, jaune or ou violet magenta ; le choix est gardé après rechargement.
 - En partie 3D : champions de l'équipe A en or, de l'équipe B en magenta, avec anneaux, barres de PV, zones et légende assortis, même si les deux équipes ont le même champion.
+
+## Menu Champions
+
+- Cliquer un champion affiche sa fiche et le montre en 3D sur le socle ; sans modèle 3D, le socle annonce « Modèle 3D à venir » et le champion ne peut pas être préféré.
+- Les pastilles changent la couleur du champion et le décor : bleu (origine), or, magenta.
+- « Choisir comme préféré » change le champion de l'accueil, couleur comprise, et le choix reste après rechargement. Consulter un autre champion ne change pas le préféré.
+- « Changer de champion », à l'accueil, ouvre la fiche du préféré.

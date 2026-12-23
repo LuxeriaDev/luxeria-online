@@ -379,7 +379,7 @@
   pointer-events: none;
   transition: opacity 0.35s ease, visibility 0s 0.35s;
 }
-.home-layout.on-main .menu-stage { opacity: 1; visibility: visible; transition: opacity 0.35s ease; }
+.home-layout.on-main .menu-stage, .home-layout.on-champs .menu-stage { opacity: 1; visibility: visible; transition: opacity 0.35s ease; }
 .menu-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .menu-stage-hit {
   position: absolute;
@@ -438,7 +438,8 @@
   font-weight: 700;
   line-height: 1.1;
 }
-.hero-skins { position: absolute; right: calc(20 * var(--u)); top: calc(106 * var(--u)); display: flex; }
+.hero-skins { display: flex; }
+.hero-skins[hidden] { display: none; }
 .hero-skins button, .hero-skins button:hover {
   width: calc(52 * var(--u));
   height: calc(52 * var(--u));
@@ -482,7 +483,7 @@
   font-size: calc(19.5 * var(--u));
   line-height: 1.32;
 }
-.hero-actions { display: grid; grid-template-columns: calc(60 * var(--u)) 1fr calc(60 * var(--u)); gap: calc(8 * var(--u)); width: 100%; }
+.hero-actions { display: grid; width: 100%; }
 .hero-actions button {
   height: calc(60 * var(--u));
   padding: 0;
@@ -496,8 +497,6 @@
   transition: background 0.15s ease;
 }
 .hero-actions button:hover { background: #328bb3; }
-.hero-actions svg { display: block; height: calc(46 * var(--u)); margin: auto; fill: #c9f6fd; }
-.hero-actions #hero-next svg { transform: scaleX(-1); }
 .home-hero.swap h2, .home-hero.swap .hero-role, .home-hero.swap .hero-stats, .home-hero.swap .hero-ability { animation: hero-in 0.32s ease-out both; }
 .home-hero.swap .hero-stats { animation-delay: 0.05s; }
 .home-hero.swap .hero-ability { animation-delay: 0.1s; }
@@ -573,6 +572,132 @@
 .home-layout.gaucher #menu-next svg { transform: none; }
 
 /* ==========================================================
+   Champions : décor à la couleur du champion, héros à gauche, fiche et liste
+   --px : centre du socle depuis le bord ; il vaut 560 px dans champ-bg-*.png.
+   ========================================================== */
+.home-layout { overflow: clip; --px: min(560 * var(--u), 560 * var(--s)); }
+.champ-bg { position: absolute; inset: 0; overflow: hidden; background: #0f3757; opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
+.on-champs .champ-bg { opacity: 1; }
+.champ-bg i {
+  position: absolute;
+  left: calc(var(--px) - 560 * var(--s));
+  bottom: calc(var(--pod) - 132 * var(--s));
+  width: calc(1920 * var(--s));
+  height: calc(1080 * var(--s));
+  background: center / 100% 100% no-repeat;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+/* chaque image n'est chargée qu'au moment où sa couleur est affichée */
+.on-champs[data-champ-skin=""] [data-bg=""] { background-image: url("champ-bg-bleu.png"); opacity: 1; }
+.on-champs[data-champ-skin="or"] [data-bg="or"] { background-image: url("champ-bg-or.png"); opacity: 1; }
+.on-champs[data-champ-skin="magenta"] [data-bg="magenta"] { background-image: url("champ-bg-magenta.png"); opacity: 1; }
+.home-layout[data-champ-skin="or"] .champ-bg { background: #63470c; }
+.home-layout[data-champ-skin="magenta"] .champ-bg { background: #3c0d62; }
+.home-layout.on-champs::after { background: linear-gradient(rgba(10, 14, 34, 0.45), transparent 20%); }
+.home-layout.on-champs .menu-stage { left: var(--px); }
+.stage-note {
+  position: absolute;
+  left: 50%;
+  bottom: 17%;
+  margin: 0;
+  padding: calc(12 * var(--u)) calc(24 * var(--u));
+  transform: translateX(-50%);
+  background: rgba(8, 24, 42, 0.82);
+  color: #fff;
+  font-size: calc(24 * var(--u));
+  white-space: nowrap;
+}
+.home-layout:not(.on-champs) .stage-note, .stage-note[hidden] { display: none; }
+
+/* Panneaux teintés par le décor. */
+.home-layout[data-champ-skin="or"] .champ-page { --panel-top: rgba(92, 66, 14, 0.93); --panel-low: rgba(40, 27, 5, 0.96); --line: #ffdf6b; --line-dim: rgba(255, 223, 107, 0.28); --mist: #f0dcae; --cell: rgba(34, 22, 3, 0.66); --cell-on: #96700f; }
+.home-layout[data-champ-skin="magenta"] .champ-page { --panel-top: rgba(84, 22, 124, 0.93); --panel-low: rgba(34, 8, 62, 0.96); --line: #ff8cf2; --line-dim: rgba(255, 140, 242, 0.28); --mist: #ecc6f7; --cell: rgba(28, 5, 52, 0.66); --cell-on: #a525bd; }
+.champ-page {
+  --cell: rgba(8, 32, 54, 0.72);
+  --cell-on: #2a7ba0;
+  position: absolute;
+  z-index: 6;
+  right: calc(64 * var(--u));
+  top: max(150 * var(--u), 50% - 415 * var(--u));
+  width: calc(950 * var(--u));
+  height: min(870 * var(--u), 100% - 200 * var(--u));
+  display: grid;
+  grid-template-columns: calc(430 * var(--u)) 1fr;
+  gap: calc(16 * var(--u));
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(calc(50 * var(--u)));
+  transition: opacity 0.3s ease, transform 0.3s ease, visibility 0s 0.3s;
+}
+.champ-page.active { opacity: 1; visibility: visible; transform: none; transition: opacity 0.3s ease, transform 0.3s ease; }
+.champ-sheet, .champ-roster {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  border-top: max(2px, calc(3 * var(--u))) solid var(--line);
+  background: linear-gradient(110deg, rgba(255, 255, 255, 0.08), transparent 36%), linear-gradient(var(--panel-top), var(--panel-low));
+  box-shadow: 0 calc(14 * var(--u)) calc(30 * var(--u)) rgba(4, 10, 26, 0.4);
+}
+.champ-sheet { display: flex; flex-direction: column; align-items: flex-start; padding: calc(24 * var(--u)) calc(28 * var(--u)); color: var(--ice); }
+.champ-sheet > * { margin: 0; }
+.champ-sheet h2 { color: #fff; font-size: calc(68 * var(--u)); font-weight: 700; line-height: 1.12; letter-spacing: 0; }
+.champ-sheet .hero-skins { margin: calc(12 * var(--u)) 0 0 calc(-9 * var(--u)); }
+.champ-sheet .hero-stats { margin-top: calc(14 * var(--u)); padding: calc(12 * var(--u)) 0; background: var(--cell); }
+.champ-text { flex: 1 1 0; min-height: 0; width: 100%; margin: calc(20 * var(--u)) 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.champ-text strong { color: var(--gold); font-size: calc(26 * var(--u)); line-height: 1.2; }
+.champ-text p { margin: calc(4 * var(--u)) 0 calc(18 * var(--u)); color: #f2f7fb; font-size: calc(21 * var(--u)); line-height: 1.34; }
+.champ-fav, .champ-fav:hover {
+  flex: none;
+  width: 100%;
+  height: calc(76 * var(--u));
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--gold-hi), var(--gold));
+  box-shadow: inset 0 calc(-7 * var(--u)) 0 var(--gold-low);
+  color: var(--ink);
+  font-size: calc(23 * var(--u));
+  font-weight: 700;
+  cursor: pointer;
+}
+.champ-fav:hover:not(:disabled) { filter: brightness(1.07); }
+.champ-fav:disabled { background: var(--cell); box-shadow: inset 0 0 0 max(1px, calc(2 * var(--u))) var(--line-dim); color: var(--mist); opacity: 1; cursor: default; }
+.champ-fav.on:disabled { color: var(--gold); }
+
+.champ-roster { display: flex; flex-direction: column; gap: calc(12 * var(--u)); padding: calc(20 * var(--u)) calc(18 * var(--u)) calc(22 * var(--u)); }
+.champion-class { display: flex; flex: 1 1 0; flex-direction: column; gap: calc(5 * var(--u)); min-height: 0; }
+.champion-class-title { color: var(--mist); font-size: calc(19 * var(--u)); line-height: 1.2; }
+.champion-class-cards { display: grid; flex: 1 1 0; grid-template-columns: repeat(4, 1fr); gap: calc(8 * var(--u)); min-height: 0; }
+.home-layout .champion-card, .home-layout .champion-card:hover {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: max(2px, calc(5 * var(--u))) solid var(--role);
+  border-radius: 0;
+  background: var(--cell);
+  box-shadow: none;
+  color: #fff;
+  transform: none;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.home-layout .champion-card:hover { background: var(--cell-on); }
+.home-layout .champion-card[aria-current] { background: var(--cell-on); box-shadow: 0 0 0 max(2px, calc(3 * var(--u))) #fff; z-index: 1; }
+.champion-card strong { font-size: calc(20 * var(--u)); line-height: 1.2; white-space: nowrap; }
+.champion-card small { color: var(--mist); font-size: calc(15 * var(--u)); }
+.champion-card.fav::after { content: "★"; position: absolute; right: calc(6 * var(--u)); top: calc(2 * var(--u)); color: var(--gold); font-size: calc(20 * var(--u)); line-height: 1.2; }
+
+.home-layout.gaucher .champ-bg { transform: scaleX(-1); }
+.home-layout.gaucher.on-champs .menu-stage { left: calc(100% - var(--px)); }
+.home-layout.gaucher .champ-page { right: auto; left: calc(64 * var(--u)); }
+
+/* ==========================================================
    Terrains, Champions, Réglages : mêmes matières que l'accueil
    ========================================================== */
 .home-layout .side-panel, .home-layout .home-detail-space, .settings-panel, .version-confirm-box {
@@ -587,8 +712,7 @@
 .home-layout .terrain-back-btn { display: none; }
 .home-layout .home-panel-heading, .settings-title, .home-layout .terrain-preview-title, .version-confirm-box h3 { color: #fff; text-shadow: none; letter-spacing: 0.02em; }
 .home-layout .home-panel-sub { color: var(--mist); text-shadow: none; }
-
-.home-layout .terrain-card, .home-layout .champion-card {
+.home-layout .terrain-card {
   border: 0;
   border-radius: 0;
   background: rgba(8, 32, 54, 0.78);
@@ -598,36 +722,17 @@
 .home-layout .terrain-card { align-items: flex-start; padding: 12px 20px; border-left: 5px solid var(--line); text-align: left; }
 .home-layout .terrain-card strong { font-size: 1.15rem; }
 .home-layout .terrain-card strong::first-letter { text-transform: uppercase; }
-.home-layout .terrain-card small, .home-layout .champion-card small { color: var(--mist); }
-.home-layout .terrain-card:hover, .home-layout .champion-card:hover { background: #246687; transform: none; }
-.champion-class { --role: #3f6fcc; }
-.champion-class[data-class="expert"] { --role: #8a55d6; }
-.champion-class[data-class="assassin"] { --role: #d24b5a; }
-.champion-class[data-class="ravageur"] { --role: #d97b25; }
-.champion-class[data-class="soutien"] { --role: #2e9e72; }
-.home-layout .champion-class-title { border-bottom: 0; color: var(--mist); letter-spacing: 0.02em; text-transform: none; }
-.home-layout .champion-class-cards .champion-card { border-bottom: 4px solid var(--role); }
-.home-layout .champion-grid { width: 100%; }
-.home-layout .champion-card strong { font-size: 1em; }
-
-.home-layout .champion-back, .home-layout .terrain-edit-btn, .settings-back {
+.home-layout .terrain-card small { color: var(--mist); }
+.home-layout .terrain-card:hover { background: #246687; transform: none; }
+.home-layout .terrain-edit-btn, .settings-back {
   border: 0;
   border-radius: 0;
   background: #246687;
   color: #fff;
   font-weight: 700;
 }
-.home-layout .champion-back:hover, .home-layout .terrain-edit-btn:hover, .settings-back:hover { background: #328bb3; transform: none; }
+.home-layout .terrain-edit-btn:hover, .settings-back:hover { background: #328bb3; transform: none; }
 .home-layout .terrain-map-board { border: 1px solid var(--line-dim); border-radius: 0; }
-.home-layout .a4-sheet { border: 0; border-top: 6px solid var(--role-color, #8a55d6); border-radius: 0; background: #0a2136; box-shadow: 0 12px 30px rgba(4, 18, 34, 0.5); }
-.home-layout .sheet-header { border: 0; border-radius: 0; background: rgba(106, 221, 235, 0.08); }
-.home-layout .sheet-name { text-shadow: none; }
-.home-layout .sheet-num, .home-layout .sheet-foot, .home-layout .sheet-section h4 { color: var(--mist); border-color: var(--line-dim); letter-spacing: 0.04em; }
-.home-layout .sheet-role { border-radius: 0; box-shadow: none; }
-.home-layout .sheet-stat { border: 0; border-radius: 0; background: rgba(106, 221, 235, 0.09); }
-.home-layout .sheet-stat b { color: #fff; }
-.home-layout .sheet-section { border-radius: 0; }
-.home-layout .sheet-section strong { color: var(--gold); text-shadow: none; }
 
 .game-settings-screen { background: linear-gradient(rgba(6, 24, 44, 0.45), rgba(6, 24, 44, 0.7)), url("menu-bg.png") center / cover no-repeat; }
 .settings-title { margin-top: 34px; }
@@ -682,6 +787,21 @@
   .setting-option { padding: 9px 12px; }
 }
 
+@media (max-height: 520px) and (min-aspect-ratio: 5/4) {
+  .champ-page { right: calc(48 * var(--u)); top: calc(112 * var(--u)); width: calc(950 * var(--u)); height: calc(100% - 136 * var(--u)); grid-template-columns: calc(405 * var(--u)) 1fr; }
+  .champ-sheet { padding: calc(14 * var(--u)) calc(20 * var(--u)) calc(18 * var(--u)); }
+  .champ-sheet h2 { font-size: calc(56 * var(--u)); }
+  .champ-sheet .hero-skins { margin-top: calc(4 * var(--u)); }
+  .champ-sheet .hero-stats { margin-top: calc(6 * var(--u)); padding: calc(6 * var(--u)) 0; }
+  .champ-text { margin: calc(12 * var(--u)) 0; }
+  .champ-text p { font-size: calc(24 * var(--u)); }
+  .champ-fav, .champ-fav:hover { font-size: calc(23 * var(--u)); }
+  .champ-roster { gap: calc(8 * var(--u)); padding: calc(12 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u)); }
+  .champion-card strong { font-size: calc(22 * var(--u)); }
+  .champion-card small { font-size: calc(18 * var(--u)); }
+  .home-layout.gaucher .champ-page { left: calc(48 * var(--u)); }
+}
+
 /* ---- Écran vertical : une seule colonne, le héros au milieu ---- */
 @media (max-aspect-ratio: 5/4) {
   .home-layout {
@@ -733,12 +853,11 @@
     padding: calc(18 * var(--u)) calc(26 * var(--u)) calc(20 * var(--u)) calc(30 * var(--u));
   }
   .hero-kicker { grid-column: 1 / -1; font-size: calc(22 * var(--u)); }
-  .hero-skins { top: calc(4 * var(--u)); right: calc(110 * var(--u)); }
   .hero-stats { grid-area: 2 / 2 / 4 / 3; margin: 0; align-self: center; }
   .hero-stats dt { font-size: calc(20 * var(--u)); }
   .hero-role { font-size: calc(23 * var(--u)); }
   .hero-ability { display: none; }
-  .hero-actions { grid-column: 1 / -1; align-self: end; grid-template-columns: calc(90 * var(--u)) 1fr calc(90 * var(--u)); }
+  .hero-actions { grid-column: 1 / -1; align-self: end; }
   .hero-actions button { height: calc(72 * var(--u)); font-size: calc(27 * var(--u)); }
 
   .home-mode-select, .home-mode-select:hover { left: calc(50% - 376 * var(--u)); top: auto; bottom: calc(190 * var(--u)); width: calc(752 * var(--u)); height: calc(100 * var(--u)); }
@@ -769,6 +888,49 @@
   }
   .home-layout .terrain-back-btn { display: inline-block; }
   .home-layout .home-detail-space.open { z-index: 7; background: linear-gradient(#1d5272, #0b243c); }
+}
+
+/* Champions sur écran vertical : héros en haut, fiche, puis liste. */
+@media (max-aspect-ratio: 5/4) {
+  .home-layout.on-champs {
+    --pod: calc(985 * var(--u));
+    --s: max((100vh - var(--pod)) / 948, 50vw / 560);
+    --hs: calc((100vh - var(--pod) - 262 * var(--u)) / 660);
+    --px: 50%;
+  }
+  .champ-page, .home-layout.gaucher .champ-page {
+    left: calc(50% - 376 * var(--u));
+    right: auto;
+    top: auto;
+    bottom: calc(24 * var(--u));
+    width: calc(752 * var(--u));
+    height: calc(880 * var(--u));
+    grid-template-columns: 1fr;
+    grid-template-rows: calc(440 * var(--u)) 1fr;
+    gap: calc(12 * var(--u));
+  }
+  .champ-sheet {
+    display: grid;
+    grid-template-columns: 1fr calc(380 * var(--u));
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    column-gap: calc(20 * var(--u));
+    justify-items: start;
+    padding: calc(14 * var(--u)) calc(24 * var(--u)) calc(20 * var(--u));
+  }
+  .champ-sheet h2 { grid-area: 2 / 1; font-size: calc(60 * var(--u)); }
+  .champ-sheet .hero-skins { grid-area: 1 / 2; justify-self: end; margin: 0; }
+  .champ-sheet .hero-kicker { grid-area: 1 / 1; align-self: center; }
+  .champ-sheet .hero-role { grid-area: 3 / 1; }
+  .champ-sheet .hero-stats { grid-area: 2 / 2 / 4 / 3; align-self: center; margin: 0; }
+  .champ-text { grid-area: 4 / 1 / 5 / 3; align-self: stretch; margin: calc(12 * var(--u)) 0; }
+  .champ-text p { font-size: calc(25 * var(--u)); }
+  .champ-fav, .champ-fav:hover { grid-area: 5 / 1 / 6 / 3; height: calc(80 * var(--u)); font-size: calc(28 * var(--u)); }
+  .champ-roster { gap: calc(8 * var(--u)); padding: calc(14 * var(--u)) calc(16 * var(--u)); }
+  .champion-class { flex-direction: row; align-items: stretch; }
+  .champion-class-title { flex: 0 0 calc(132 * var(--u)); align-self: center; font-size: calc(23 * var(--u)); }
+  .champion-class-cards { flex: 1 1 0; }
+  .champion-card strong { font-size: calc(26 * var(--u)); }
+  .champion-card small { font-size: calc(18 * var(--u)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

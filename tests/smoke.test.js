@@ -90,6 +90,17 @@ test("il ne reste qu'un plateau, et chaque bouton de l'interface est relié", ()
   context.__ids.forEach((id) => assert.match(hud, new RegExp(`^    ${id}: "M`, "m"), `Icône manquante : ${id}`));
 });
 
+test("le menu Champions a sa fiche, ses décors et son choix de préféré", () => {
+  const html = read("index.html"), css = read("menu.css"), menu = read("menu3d.js");
+  ["name", "role", "hp", "atk", "mvt", "range", "ability"].forEach((k) => ["hero", "champ"].forEach((p) => {
+    assert.ok(html.includes(`id="${p}-${k}"`), `Élément absent : #${p}-${k}`);
+  }));
+  const images = [...css.matchAll(/url\("(champ-bg-[a-z]+\.png)"\)/g)].map((m) => m[1]);
+  assert.equal(images.length, 3);
+  images.forEach((file) => assert.ok(fs.existsSync(path.join(ROOT, file)), `Décor absent : ${file}`));
+  assert.ok(menu.includes("window.LuxMenu") && read("app.js").includes("LuxMenu.view(c.id)"));
+});
+
 test("les versions de couleur du menu existent dans la matière des héros", () => {
   const anim = read("anim3d.js");
   const offered = [...read("index.html").matchAll(/data-skin="([a-z]*)"/g)].map((m) => m[1]);
