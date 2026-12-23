@@ -6,7 +6,7 @@
    ".on-main" est posé par setHomeMenu() quand l'accueil est affiché,
    ".gaucher" par le réglage droitier / gaucher (disposition en miroir).
    ========================================================== */
-.home-layout, .game-settings-screen, .draft-screen, .version-confirm, .profile-dialog {
+.home-layout, .game-settings-screen, .draft-screen, #starter-dialog, .version-confirm, .profile-dialog {
   --night: #0c2740;
   --panel-top: rgba(29, 82, 114, 0.94);
   --panel-low: rgba(11, 36, 60, 0.96);

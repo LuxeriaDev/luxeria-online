@@ -196,6 +196,8 @@
 
   window.LuxDraft = {
     render: render,
+    /* portrait aux couleurs d'une équipe (fenêtre des titulaires, app.js) */
+    face: function (id, player) { return face(id, SKIN[player]); },
     /* champion à montrer en 3D (menu3d.js), ou null si l'écran est fermé */
     get shown() { return view && el("draft-screen").classList.contains("open") ? { id: view, skin: SKIN[team] || "" } : null; }
   };

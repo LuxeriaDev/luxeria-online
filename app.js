@@ -1946,40 +1946,88 @@ askDialog.addEventListener("cancel", (e) => {
 
 const starterDialog = document.getElementById("starter-dialog");
 
-function openStarterDialog(opts) {
-  const askMap = !opts || opts.askMap !== false;
+/* Cartes d'une équipe : toucher un champion le fait passer de la réserve aux
+   titulaires et inversement. « .picked » est la seule trace du choix. */
+function starterTeam(player) {
+  const deck = (state.decks[player] || []).filter(charById);
+  const locked = isAiTeam(player);
+  const col = document.createElement("section");
+  col.className = "starter-col" + (locked ? " locked" : "");
+  col.style.setProperty("--team", `var(--team-${player.toLowerCase()})`);
+  col.innerHTML = `<h3><span>${esc(teamLabel(player))}${locked ? " · IA" : ""}</span><em></em></h3><div class="starter-cards"></div>`;
+  deck.forEach((id) => {
+    const c = charById(id);
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "starter-chip";
+    chip.dataset.player = player;
+    chip.dataset.id = id;
+    chip.disabled = locked;
+    chip.style.setProperty("--role", CHAMPION_ROLE_COLORS[c.role]);
+    chip.innerHTML = `${window.LuxDraft ? window.LuxDraft.face(id, player) : ""}
+      <span class="starter-name"><b>${esc(c.name)}</b><small>${roleLabel(c.role)} · ${esc(c.ability.name)}</small></span>
+      <span class="starter-stats"><i><b>${c.hp}</b>PV</i><i><b>${c.atk}</b>Att.</i><i><b>${c.mouvement}</b>Mob.</i><i><b>${c.range}</b>Portée</i></span>
+      <span class="starter-tag"></span>`;
+    chip.addEventListener("click", () => {
+      /* Déjà complet : il faut d'abord remettre un titulaire en réserve. */
+      if (!chip.classList.contains("picked") && starterPicks(player).length >= starterTarget(player)) return;
+      chip.classList.toggle("picked");
+      updateStarterConfirm();
+    });
+    col.querySelector(".starter-cards").appendChild(chip);
+  });
+  return col;
+}
+
+function starterTarget(player) {
+  return Math.min(3, (state.decks[player] || []).length);
+}
+
+function starterPicks(player) {
+  return Array.from(document.querySelectorAll(`.starter-chip.picked[data-player="${player}"]`)).map((chip) => chip.dataset.id);
+}
+
+/* Équipes affichées : toutes en local, seulement la sienne en ligne. */
+function showStarterTeams(teams, label) {
   const content = document.getElementById("starter-content");
   content.innerHTML = "";
-  activeTeams().forEach((player) => {
-    const col = document.createElement("div");
-    col.className = "starter-col";
-    const pickCount = Math.min(3, (state.decks[player] || []).length);
-    col.innerHTML = `<h3>Équipe ${player} — choisissez ${pickCount} titulaires</h3>`;
-    state.decks[player].forEach((id) => {
-      const c = charById(id);
-      if (!c) return;
-      const chip = document.createElement("button");
-      chip.className = "starter-chip";
-      chip.dataset.player = player;
-      chip.textContent = `${c.name} (${roleLabel(c.role)})`;
-      chip.addEventListener("click", () => {
-        chip.classList.toggle("picked");
-        updateStarterConfirm();
-      });
-      col.appendChild(chip);
-    });
-    content.appendChild(col);
+  content.dataset.teams = teams.join("");
+  teams.forEach((player) => content.appendChild(starterTeam(player)));
+  starterDialog.classList.remove("sent");
+  starterDialog.dataset.label = label;
+  updateStarterConfirm();
+}
+
+function quitStarters() {
+  askConfirm({
+    icon: "🚪", title: "Quitter la partie",
+    text: onlineMode ? "L'ordinateur jouera à votre place." : "Les équipes choisies seront perdues.",
+    yes: "Quitter", no: "Continuer"
+  }).then((yes) => {
+    if (!yes || !starterDialog.open) return;
+    starterDialog.close();
+    if (onlineMode) onlineLeave();
+    else showHome();
   });
+}
+document.getElementById("starter-quit").addEventListener("click", quitStarters);
+/* Échap ne doit pas laisser le joueur sans écran. */
+starterDialog.addEventListener("cancel", (e) => {
+  if (e.target !== starterDialog) return;
+  e.preventDefault();
+  quitStarters();
+});
+/* Les raccourcis de la partie (Espace, U…) n'agissent pas derrière la fenêtre. */
+starterDialog.addEventListener("keydown", (e) => e.stopPropagation());
+
+function openStarterDialog(opts) {
+  const askMap = !opts || opts.askMap !== false;
+  showStarterTeams(activeTeams(), "Déployer les équipes");
 
   const confirmBtn = document.getElementById("starter-confirm");
   confirmBtn.disabled = true;
   confirmBtn.onclick = async () => {
-    const picks = teamMap([]);
-    document.querySelectorAll(".starter-chip.picked").forEach((chip) => {
-      if (picks[chip.dataset.player]) picks[chip.dataset.player].push(chip.textContent.split(" (")[0]);
-    });
-    const byId = (name) => GAME.characters.find((c) => c.name === name).id;
-    const starters = teamMap((p) => picks[p].map(byId));
+    const starters = teamMap(starterPicks);
 
     const mapIds = Object.keys(GAME.maps).filter((id) => GAME.maps[id]);
     let wantRandom = false;
@@ -2006,21 +2054,30 @@ function openStarterDialog(opts) {
     starterDialog.close();
     startGame();
   };
-  updateStarterConfirm();
   /* Mode IA : l'ordinateur choisit lui-même ses 3 titulaires. */
   if (aiMode) aiPickStartersInDialog();
   starterDialog.showModal();
 }
 
 function updateStarterConfirm() {
-  const picked = teamMap(0);
-  document.querySelectorAll(".starter-chip.picked").forEach((chip) => {
-    if (picked[chip.dataset.player] != null) picked[chip.dataset.player]++;
+  let missing = 0;
+  document.querySelectorAll("#starter-content .starter-chip").forEach((chip) => {
+    const on = chip.classList.contains("picked");
+    chip.setAttribute("aria-pressed", on ? "true" : "false");
+    chip.querySelector(".starter-tag").textContent = on ? "Titulaire" : "Réserve";
+  });
+  document.querySelectorAll("#starter-content .starter-col").forEach((col, i) => {
+    const player = document.getElementById("starter-content").dataset.teams[i];
+    const n = starterPicks(player).length, target = starterTarget(player);
+    col.classList.toggle("full", n >= target);
+    col.querySelector("em").textContent = `${n}/${target}`;
+    missing += target - n;
   });
   const confirmBtn = document.getElementById("starter-confirm");
-  const ok = activeTeams().every((p) => picked[p] === Math.min(3, (state.decks[p] || []).length));
-  confirmBtn.disabled = !ok;
-  if (ok) confirmBtn.textContent = "Déployer les équipes";
+  confirmBtn.disabled = missing > 0;
+  confirmBtn.textContent = missing
+    ? `Encore ${missing} titulaire${missing > 1 ? "s" : ""} à choisir`
+    : starterDialog.dataset.label;
 }
 
 /* ---------- Partie / Plateau ---------- */
@@ -5705,7 +5762,7 @@ function onlineShowWaiting(text, seconds, hideAfter) {
   const draw = () => {
     const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
     el.textContent = seconds ? text + " · " + left + " s" : text;
-    document.getElementById("starter-time").textContent = seconds ? "Il reste " + left + " s" : "";   /* la fenêtre et la draft couvrent le bandeau */
+    document.getElementById("starter-time").textContent = seconds ? left + " s" : "";   /* la fenêtre et la draft couvrent le bandeau */
     const draftTime = document.getElementById("draft-time");
     if (draftTime) { draftTime.textContent = seconds ? left + " s" : ""; draftTime.classList.toggle("urgent", !!seconds && left <= 10); }
     el.classList.toggle("urgent", !!seconds && left <= 10);
@@ -5782,7 +5839,10 @@ function onlineOnSetupWait(msg) {
   if (Array.isArray(msg.deck)) { state.decks[lanLocalTeam()] = msg.deck.slice(); onlineRefreshBuild(); }
   if (msg.phase === "free" && mine) onlineShowWaiting("Choisissez vos " + teamSizeTarget() + " champions", msg.left);
   else if (msg.phase === "starters" && mine) onlineShowWaiting("Choisissez vos 3 titulaires", msg.left);
-  else if (msg.teams.length) onlineShowWaiting("En attente de " + msg.teams.map(teamLabel).join(", "), msg.left);
+  else if (msg.teams.length) {
+    if (starterDialog.open) onlineStartersSent("En attente de " + msg.teams.map(teamLabel).join(", ") + "…");
+    onlineShowWaiting("En attente de " + msg.teams.map(teamLabel).join(", "), msg.left);
+  }
 }
 
 function onlineLocalBuildDone() {
@@ -5795,35 +5855,25 @@ function onlineOnStarters(msg) {
   TEAMS.forEach((p) => { state.decks[p] = ((msg.decks && msg.decks[p]) || []).slice(); });
   buildMode = null;
   onlineRefreshBuild();
-  const team = lanLocalTeam(), picks = [];
-  const dlg = document.getElementById("starter-dialog"), content = document.getElementById("starter-content"), ok = document.getElementById("starter-confirm");
-  const col = document.createElement("div"), title = document.createElement("h3");
-  col.className = "starter-col";
-  const count = () => { title.textContent = "Ils commencent la partie, les 2 autres restent en réserve · " + picks.length + "/3"; };
-  count();
-  col.appendChild(title);
-  state.decks[team].forEach((id) => {
-    const c = charById(id), chip = document.createElement("button");
-    if (!c) return;
-    chip.type = "button";
-    chip.className = "starter-chip";
-    chip.dataset.player = team;
-    chip.textContent = c.name + " (" + roleLabel(c.role) + ")";
-    chip.addEventListener("click", () => {
-      const i = picks.indexOf(id);
-      if (i >= 0) picks.splice(i, 1); else if (picks.length < 3) picks.push(id); else return;
-      chip.classList.toggle("picked", i < 0);
-      ok.disabled = picks.length !== 3;
-      count();
-    });
-    col.appendChild(chip);
-  });
-  content.replaceChildren(col);
-  ok.textContent = "Valider mes titulaires";
-  ok.disabled = true;
-  ok.onclick = () => { if (picks.length === 3) { dlg.close(); onlineSend({ type: "starters", starters: picks.slice() }); } };
+  const team = lanLocalTeam();
+  showStarterTeams([team], "Valider mes titulaires");
+  document.getElementById("starter-confirm").onclick = () => {
+    const picks = starterPicks(team);
+    if (picks.length !== 3) return;
+    onlineSend({ type: "starters", starters: picks });
+    onlineStartersSent("Titulaires validés…");
+  };
   onlineShowWaiting("Choisissez vos 3 titulaires", msg.left);
-  if (!dlg.open) dlg.showModal();
+  if (!starterDialog.open) starterDialog.showModal();
+}
+
+/* Choix envoyé : la fenêtre reste affichée, verrouillée, jusqu'au début. */
+function onlineStartersSent(txt) {
+  starterDialog.classList.add("sent");
+  starterDialog.querySelectorAll(".starter-chip").forEach((chip) => { chip.disabled = true; });
+  const ok = document.getElementById("starter-confirm");
+  ok.disabled = true;
+  ok.textContent = txt;
 }
 
 function onlineOnStart(msg) {
@@ -6027,7 +6077,6 @@ function onlineOnMessage(msg) {
   }
 }
 
-document.getElementById("starter-dialog").addEventListener("cancel", (e) => { if (onlineMode) e.preventDefault(); });
 
 /* ---------- Boutons du salon ---------- */
 

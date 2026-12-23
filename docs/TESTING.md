@@ -104,3 +104,10 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Contre l'IA : elle choisit après un court instant ; « Annuler le choix » reprend aussi ses choix et rend la main au joueur.
 - En ligne : chacun voit les choix de l'autre, ne peut rien choisir hors de son tour, et l'écran disparaît chez tous au début de la partie ou si un joueur part.
 - Objectif, Rampage et 4 équipes, sur PC, téléphone horizontal, téléphone vertical, et en mode gaucher.
+
+## Titulaires (mode Objectif)
+
+- Toucher un champion le passe de la réserve aux titulaires ; à 3, les autres sont bloqués tant qu'on n'en retire pas un. Le bouton annonce combien il en manque.
+- Contre l'IA : ses titulaires sont choisis d'avance et ne peuvent pas être modifiés.
+- En ligne : chacun ne voit que son équipe ; après validation, la fenêtre reste affichée et verrouillée jusqu'au début de la partie, et se ferme si un joueur part.
+- « Quitter » et Échap demandent confirmation ; Espace et U n'agissent pas sur la partie derrière.

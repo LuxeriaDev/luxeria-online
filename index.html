@@ -8,8 +8,8 @@
   <link rel="preload" as="image" href="loading-runner.png">
   <link rel="stylesheet" href="style.css?v=20261225a">
   <link rel="stylesheet" href="style3d.css?v=17">
-  <link rel="stylesheet" href="menu.css?v=5">
-  <link rel="stylesheet" href="draft.css?v=1">
+  <link rel="stylesheet" href="menu.css?v=6">
+  <link rel="stylesheet" href="draft.css?v=2">
 </head>
 <body>
   <div class="heartbeat" aria-hidden="true">
@@ -431,11 +431,18 @@
     <div class="draft-side" id="draft-right"></div>
   </div>
 
-  <dialog id="starter-dialog">
-    <h2>Choisir les titulaires</h2>
-    <p id="starter-time"></p>
+  <!-- Titulaires : rempli par showStarterTeams() -->
+  <dialog id="starter-dialog" aria-labelledby="starter-title">
+    <div class="menu-fx" id="starter-fx" aria-hidden="true"><i class="fx-frame"></i><canvas></canvas></div>
+    <div class="starter-head">
+      <button type="button" class="draft-soft" id="starter-quit">← Quitter</button>
+      <div>
+        <h2 id="starter-title">Choisissez vos titulaires</h2>
+        <p>Trois champions commencent la partie, les autres restent en réserve. <b id="starter-time" class="draft-time"></b></p>
+      </div>
+    </div>
     <div id="starter-content"></div>
-    <button id="starter-confirm">Déployer les équipes</button>
+    <button type="button" id="starter-confirm" class="draft-ok"></button>
   </dialog>
 
   <dialog id="online-dialog" aria-labelledby="online-title">
@@ -558,8 +565,8 @@
   <script src="hud3d.js?v=5"></script>
   <script src="home3d.js?v=14"></script>
   <script src="menu3d.js?v=3"></script>
-  <script src="menufx.js?v=2"></script>
-  <script src="draft.js?v=1"></script>
+  <script src="menufx.js?v=3"></script>
+  <script src="draft.js?v=2"></script>
   <!-- Moteur 3D et chargeur de modèles, servis avec le jeu : un seul exemplaire, aucun site tiers. -->
   <script src="three.min.js?v=1" defer></script>
   <script type="module" src="vendor/boot.js?v=1"></script>
