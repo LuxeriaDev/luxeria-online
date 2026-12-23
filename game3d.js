@@ -15,23 +15,19 @@
 
   if (typeof GAME === "undefined") return;
 
-  var TAB_ID = "board3d";
-  var SECTION_ID = "tab-board3d";
+  var TAB_ID = "board";
+  var SECTION_ID = "tab-board";
   var HOST_ID = "board3d-canvas";
 
   /* ---------------- couleurs (alignées sur le thème du site) ---------------- */
 
   var COL = {
     bg: 0x1b2636,
-    wallCap: 0xf6c24b,
     teamA: 0x4f8cff,
     teamB: 0xff6b6b,
     teamC: 0x43d9a3,
     teamD: 0xffc857,
-    white: 0xf4f8ff,
-    reach: 0x35d0a0,
-    attack: 0xff4d4d,
-    place: 0xf6c24b
+    white: 0xf4f8ff
   };
 
   function teamColor3d(team) {
@@ -63,7 +59,8 @@
   };
 
   function animCfg(charId) {
-    return ANIM_CFG[charId] || { style: "royal", walk: 1.1, freq: 5, bob: 0.045, lean: 0.04, atk: 0.52, spc: 1.2, color: 0xffffff, accent: 0xffffff };
+    var tint = parseInt(String((typeof CAST_COLORS !== "undefined" && CAST_COLORS[charId]) || "#ffffff").slice(1), 16);
+    return ANIM_CFG[charId] || { style: "royal", walk: 1.1, freq: 5, bob: 0.045, lean: 0.04, atk: 0.52, spc: 1.2, color: tint, accent: 0xffffff };
   }
 
   function easeOutCubic(x) { return 1 - Math.pow(1 - x, 3); }
@@ -87,29 +84,17 @@
   var scenery = null, board = null;   // décor (board3d.js) : île et ciel / cases et murs
   var mood = {}, lamps = [];          // lumières de la carte ; nombre fixe de lampes
   var gTokens = null;
-  var gHi = null;
-  var cellPlane = null;
-  var raycaster = null;
-  var ndc = null;
+  var rig = null, play = null, focusPass = null;   // caméra, interaction, flou de cinématique
   var hostEl = null;
 
   var tokenMeshes = {};        // id -> { g, body, label, tx, tz, hp, phase, dying }
-  var tokenAnim = {};          // id -> etat d'animation (kind, t, priority, pathQueue...)
   var effects = [];            // VFX 3D ephemeres
   var effectPool = { geo: {}, mat: {} };
   var cur = { cols: 15, rows: 10, ox: 0, oz: 0, mapId: null };
-  var cam = {
-    theta: 0.85 + Math.PI, phi: 0.98, r: 22,
-    thetaT: 0.85 + Math.PI, phiT: 0.98, rT: 22,
-    target: null, targetT: null,
-    topView: false, savedPhi: 0.98,
-    lastTurn: null, camSet: false, lastPhase: null,
-    side: "A"
-  };
-
   var staticSig = "";
-  var hiSig = "";
-  var hoverCell = null;
+  var dirty = true;                                // l'état a changé depuis la dernière image
+  var follow = null, lastPov = null, lastPhase = null, framed = false;
+  var opts = { assist: true, cine: true };         // réglages du joueur (hud3d.js)
   var lastSync = 0;
   var lastFrame = 0;
   var mounted = false;
@@ -220,6 +205,7 @@
   var gltfLoader = null;
   var loadedModels = {};   // charId -> THREE.Group (template)
   var loadingModels = {};   // charId -> boolean
+  var failedModels = {};    // introuvables : une seule tentative, puis bouteille
 
   /* Mapping champion -> fichier GLB */
   var MODEL_VERSION = 12;   // a incrementer quand les GLB sont remplaces (cache navigateur)
@@ -264,7 +250,7 @@
     if (!MODEL_MAP[charId]) return;
     loadingModels[charId] = true;
     ensureGLTFLoader(function () {
-      if (!gltfLoader) { loadingModels[charId] = false; return; }
+      if (!gltfLoader) { delete loadingModels[charId]; failedModels[charId] = true; return; }
       gltfLoader.load("models/" + MODEL_MAP[charId] + "?v=" + MODEL_VERSION, function (gltf) {
         var model = gltf.scene;
         model.traverse(function (child) {
@@ -296,6 +282,7 @@
       }, undefined, function (e) {
         console.error("GLB load failed for " + charId + ":", e);
         delete loadingModels[charId];
+        failedModels[charId] = true;
         // fallback: remove placeholder so syncTokens creates a bottle
         Object.keys(tokenMeshes).forEach(function (id) {
           var m = tokenMeshes[id];
@@ -311,31 +298,24 @@
     });
   }
 
+  /* Champions de la partie d'abord en jeu, puis en réserve ; trois à la fois. */
+  function neededModels() {
+    var ids = [], seen = {};
+    function add(id) { if (!seen[id] && MODEL_MAP[id]) { seen[id] = true; ids.push(id); } }
+    (state.tokens || []).forEach(function (t) { add(t.charId); });
+    activeTeams3d().forEach(function (p) { (state.starters && state.starters[p] || []).forEach(add); });
+    activeTeams3d().forEach(function (p) { (state.decks && state.decks[p] || []).forEach(add); });
+    return ids;
+  }
+
   function loadAllModels() {
-    var charIds = [];
-    var seen = {};
-    (state.tokens || []).forEach(function (t) { if (!seen[t.charId]) { seen[t.charId] = true; charIds.push(t.charId); } });
-    activeTeams3d().forEach(function (p) {
-      (state.decks && state.decks[p] || []).forEach(function (id) { if (!seen[id]) { seen[id] = true; charIds.push(id); } });
-      (state.starters && state.starters[p] || []).forEach(function (id) { if (!seen[id]) { seen[id] = true; charIds.push(id); } });
+    var busyNow = Object.keys(loadingModels).length;
+    neededModels().some(function (id) {
+      if (loadedModels[id] || loadingModels[id] || failedModels[id]) return false;
+      if (busyNow >= 3) return true;
+      busyNow++; loadModel(id);
+      return false;
     });
-    // load sequentially to avoid overwhelming the browser
-    var idx = 0;
-    function next() {
-      while (idx < charIds.length && !MODEL_MAP[charIds[idx]]) idx++;
-      if (idx >= charIds.length) return;
-      var cid = charIds[idx];
-      idx++;
-      loadModel(cid);
-      // wait for this model to finish before loading the next
-      var check = setInterval(function () {
-        if (!loadingModels[cid]) {
-          clearInterval(check);
-          next();
-        }
-      }, 200);
-    }
-    next();
   }
 
   function ensureThree(cb) {
@@ -386,12 +366,6 @@
     
 
     camera = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
-    cam.target = new THREE.Vector3(0, 0.6, 0);
-    cam.targetT = new THREE.Vector3(0, 0.6, 0);
-
-    raycaster = new THREE.Raycaster();
-    ndc = new THREE.Vector2();
-
     mood.hemi = new THREE.HemisphereLight(0xb9d2ff, 0x3a3346, 0.62);
     scene.add(mood.hemi);
 
@@ -421,10 +395,24 @@
 
     gStatic = new THREE.Group();
     gTokens = new THREE.Group();
-    gHi = new THREE.Group();
-    world.add(gStatic, gTokens, gHi);
+    world.add(gStatic, gTokens);
 
-    bindInput();
+    rig = LuxCamera.create(THREE, camera, {
+      size: function () { return cur; },
+      subject: subject,
+      blockers: function () { return board && board.blockers; },
+      safe: function () { return window.LuxHud ? LuxHud.safe() : { top: 0.1, bottom: 0.2, left: 0.02, right: 0.02 }; },
+      assist: function () { return opts.assist; },
+      lost: function () { if (window.LuxHud) { LuxHud.toast("Ce champion n'est plus en jeu : retour à la vue tactique."); LuxHud.refresh(); } }
+    });
+    focusPass = LuxCamera.createFocus(THREE, renderer);
+    play = LuxPlay.create({
+      THREE: THREE, lin: lin, world: world, camera: camera, canvas: renderer.domElement, rig: rig, tokens: tokenMeshes,
+      size: function () { return cur; }, cellPos: cellPos, heightOf: heightOf, staticSig: function () { return staticSig; },
+      cine: function () { return cine; }, skipCine: function () { if (!cine) return false; cineSkip(); return true; },
+      sync: sync, active: visible
+    });
+    window.addEventListener("resize", resize);
     mounted = true;
     resize();
   }
@@ -436,9 +424,14 @@
     renderer.setSize(w, h, false);
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
+    var before = camera.aspect;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    /* autre écran ou autre orientation : on recadre le plateau */
+    if (framed && Math.abs(before - camera.aspect) > 0.02) rig.frameBoard(teamTheta(pov()) + (rig.tac.topView ? lean() : 0), rig.tac.topView);
   }
+
+  function visible() { var tab = el(SECTION_ID); return mounted && !!tab && tab.classList.contains("active") && !isOnHome(); }
 
   /* ---------------- construction du décor ---------------- */
 
@@ -497,22 +490,6 @@
       if (q) { l.color.copy(lin(q.c)); l.distance = q.d; l.position.set(q.x, q.y, q.z); }
     });
 
-    /* plan de détection des clics */
-    if (cellPlane) {
-      world.remove(cellPlane);
-      cellPlane.geometry.dispose();
-      cellPlane.material.dispose();
-    }
-    cellPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(cur.cols, cur.rows),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    cellPlane.rotation.x = -Math.PI / 2;
-    cellPlane.position.y = 0.12;
-    world.add(cellPlane);
-
-    var nameEl = el("b3d-map");
-    if (nameEl) nameEl.textContent = (map.name || state.mapName) + " · " + cur.cols + "×" + cur.rows;
   }
 
   /* Lumière et brume de la carte. Une pluie en cours garde sa teinte : elle
@@ -669,129 +646,11 @@
     return g;
   }
 
-  /* ---------------- barre de PV flottante (pixel art, fine, arrondie) ---------------- */
-
-  function makeHPBar(player, hp, maxHp) {
-    var group = new THREE.Group();
-    var pct = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
-    var col = teamColor3d(player);
-
-    var barLen = 0.9;
-    var barH = 0.04;
-    var segW = 0.09; // largeur d'un segment "pixel"
-    var numSegs = 10;
-    var segGap = 0.005;
-
-    // fond (barre sombre arrondie)
-    var bg = new THREE.Mesh(
-      new THREE.CylinderGeometry(barH / 2, barH / 2, barLen, 8),
-      std(0x0a0a14, { roughness: 0.9, metalness: 0.05, transparent: true, opacity: 0.85 })
-    );
-    bg.rotation.x = Math.PI / 2;
-    group.add(bg);
-
-    // remplissage (segments "pixel" le long de Z)
-    var filledSegs = Math.round(numSegs * pct);
-    var startZ = -barLen / 2 + segW / 2 + segGap;
-    for (var i = 0; i < filledSegs; i++) {
-      var seg = new THREE.Mesh(
-        new THREE.BoxGeometry(barH, barH, segW),
-        std(col, { emissive: col, emissiveIntensity: 0.6, roughness: 0.3 })
-      );
-      seg.position.x = 0;
-      seg.position.y = 0;
-      seg.position.z = startZ + i * (segW + segGap);
-      seg.userData.isFill = true;
-      group.add(seg);
-    }
-
-    // glow discret
-    if (filledSegs > 0) {
-      var glow = new THREE.Mesh(
-        new THREE.CylinderGeometry(barH / 2 + 0.01, barH / 2 + 0.01, barLen * pct + 0.02, 8),
-        std(col, { emissive: col, emissiveIntensity: 1.2, transparent: true, opacity: 0.25, depthWrite: false })
-      );
-      glow.rotation.x = Math.PI / 2;
-      glow.position.z = -barLen / 2 + (barLen * pct) / 2;
-      group.add(glow);
-    }
-
-    return group;
-  }
-
-  function updateHPBar(bar, hp, maxHp) {
-    if (!bar) return;
-    var pct = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
-    var col = null;
-    // find team color from existing fill segments
-    bar.traverse(function (o) {
-      if (o.userData && o.userData.isFill) {
-        if (!col) col = o.material.color.getHex();
-      }
-    });
-    // remove old fill segments and glow
-    var toRemove = [];
-    bar.traverse(function (o) {
-      if (o.userData && (o.userData.isFill || o.userData.isGlow)) toRemove.push(o);
-      if (o.userData && o.userData.isGlow) toRemove.push(o);
-    });
-    // remove glow meshes (those without isFill but with depthWrite false)
-    var allMeshes = [];
-    bar.children.forEach(function (c) { allMeshes.push(c); });
-    allMeshes.forEach(function (c) {
-      if (c.userData && c.userData.isFill) {
-        bar.remove(c);
-        c.geometry.dispose();
-        c.material.dispose();
-      }
-    });
-    // remove glow (meshes with depthWrite false)
-    var glowMeshes = [];
-    bar.children.forEach(function (c) {
-      if (c.material && c.material.depthWrite === false) glowMeshes.push(c);
-    });
-    glowMeshes.forEach(function (c) {
-      bar.remove(c);
-      c.geometry.dispose();
-      c.material.dispose();
-    });
-
-    var barLen = 0.9;
-    var barH = 0.04;
-    var segW = 0.09;
-    var numSegs = 10;
-    var segGap = 0.005;
-    var filledSegs = Math.round(numSegs * pct);
-
-    // determine color from bar's first fill's stored color or default
-    // (color is fixed at creation, so we re-derive from player via bar.userData)
-    var player = bar.userData.player || "A";
-    col = teamColor3d(player);
-
-    var startX = -barLen / 2 + segW / 2 + segGap;
-    for (var i = 0; i < filledSegs; i++) {
-      var seg = new THREE.Mesh(
-        new THREE.BoxGeometry(barH, barH, segW),
-        std(col, { emissive: col, emissiveIntensity: 0.6, roughness: 0.3 })
-      );
-      seg.position.x = 0;
-      seg.position.y = 0;
-      seg.position.z = startX + i * (segW + segGap);
-      seg.userData.isFill = true;
-      bar.add(seg);
-    }
-
-    // glow
-    if (filledSegs > 0) {
-      var glow = new THREE.Mesh(
-        new THREE.CylinderGeometry(barH / 2 + 0.01, barH / 2 + 0.01, barLen * pct + 0.02, 8),
-        std(col, { emissive: col, emissiveIntensity: 1.2, transparent: true, opacity: 0.25, depthWrite: false })
-      );
-      glow.rotation.x = Math.PI / 2;
-      glow.position.z = -barLen / 2 + (barLen * pct) / 2;
-      glow.userData.isGlow = true;
-      bar.add(glow);
-    }
+  /* PV affichés : ils changent quand le coup porte à l'écran, avec un chiffre. */
+  function showHp(m, id, hp) {
+    var d = hp - m.hp, last = (state.log || [])[(state.log || []).length - 1];
+    m.hp = hp;
+    if (d && window.LuxHud && !(last && String(last.msg).indexOf("↩") === 0)) LuxHud.float(id, d);
   }
 
   function syncTokens() {
@@ -806,7 +665,7 @@
       if (!m) {
         var hasGLB = !!MODEL_MAP[t.charId];
         var g;
-        if (hasGLB && !loadedModels[t.charId]) {
+        if (hasGLB && !loadedModels[t.charId] && !failedModels[t.charId]) {
           g = new THREE.Group();
           var placeholder = new THREE.Mesh(
             new THREE.SphereGeometry(0.2, 8, 6),
@@ -826,11 +685,6 @@
 
         var ch = charById(t.charId);
         var maxHp = ch ? ch.hp : t.hp;
-        var hpBar = makeHPBar(t.player, t.hp, maxHp);
-        hpBar.position.set(0, g.userData.actor ? 1.86 : 1.6, 0);
-        hpBar.userData.player = t.player;
-        g.add(hpBar);
-
         m = tokenMeshes[t.id] = {
           g: g,
           body: g.userData.body || null,
@@ -838,13 +692,12 @@
           player: t.player,
           yaw: homeYaw(p.x, p.z),
           queue: [], act: null, wait: null,
-          hpBar: hpBar,
           tx: p.x, tz: p.z,
           hp: t.hp, maxHp: maxHp,
           phase: Math.random() * 6.28,
           dying: false,
           charId: t.charId,
-          isPlaceholder: hasGLB && !loadedModels[t.charId],
+          isPlaceholder: hasGLB && !loadedModels[t.charId] && !failedModels[t.charId],
           walkPhase: Math.random() * 6.28,
           walking: false,
           pathQueue: null,
@@ -864,10 +717,7 @@
       m.tz = p.z;
       if (!m.body && m.g.userData.body) m.body = m.g.userData.body;
 
-      if (m.hp !== t.hp && !waiting(m)) {
-        m.hp = t.hp;
-        updateHPBar(m.hpBar, t.hp, m.maxHp);
-      }
+      if (m.hp !== t.hp && !waiting(m)) showHp(m, t.id, t.hp);
     });
 
     Object.keys(tokenMeshes).forEach(function (id) {
@@ -880,116 +730,10 @@
       }
       if (m.actor && attacking(m) && performance.now() - m.lateAt < 2500) return;
       m.dying = true;
-      if (m.hp > 0) { m.hp = 0; updateHPBar(m.hpBar, 0, m.maxHp); }
+      if (m.hp > 0) showHp(m, id, 0);
       if (m.actor) { m.queue.length = 0; m.act = null; m.pathQueue = null; playDefeat(m); }
       m.deathAt = performance.now();
     });
-  }
-
-  /* ---------------- surlignage ---------------- */
-
-  function hiSignature() {
-    var sel = typeof selectedTokenId !== "undefined" ? selectedTokenId : null;
-    var r = (typeof reachable !== "undefined" ? reachable : []).map(function (c) { return c[0] + "," + c[1]; }).join("|");
-    var a = (typeof attackCells !== "undefined" ? attackCells : []).map(function (c) { return c[0] + "," + c[1]; }).join("|");
-    var ab = (typeof abilityCells !== "undefined" ? abilityCells : []).map(function (c) { return c[0] + "," + c[1]; }).join("|");
-    var h = hoverCell ? hoverCell.x + "," + hoverCell.y : "-";
-    var ph = state.phase;
-    var pl = ph === "placement" ? state.placingPlayer : "";
-    return sel + "#" + r + "#" + a + "#" + ab + "#" + h + "#" + ph + pl + "#" + state.turn;
-  }
-
-  /* Case colorée : fond léger, bord net et arrondi. */
-  var cellTexture = null;
-  function cellTex() {
-    if (cellTexture) return cellTexture;
-    var c = document.createElement("canvas"); c.width = c.height = 128;
-    var g = c.getContext("2d");
-    function box(i, r) { g.beginPath(); if (g.roundRect) g.roundRect(i, i, 128 - 2 * i, 128 - 2 * i, r); else g.rect(i, i, 128 - 2 * i, 128 - 2 * i); }
-    g.fillStyle = "rgba(255,255,255,0.56)"; box(4, 16); g.fill();
-    g.strokeStyle = "rgba(255,255,255,1)"; g.lineWidth = 7; box(8, 14); g.stroke();
-    cellTexture = new THREE.CanvasTexture(c); cellTexture.encoding = THREE.sRGBEncoding; cellTexture.anisotropy = 4; cellTexture.userData = { shared: true };
-    return cellTexture;
-  }
-
-  function rebuildHighlights() {
-    if (gHi) {
-      world.remove(gHi);
-      disposeTree(gHi);
-    }
-    gHi = new THREE.Group();
-    world.add(gHi);
-
-    var groups = {};
-
-    function flat(x, y, color, opacity, yPos) {
-      var k = color + "/" + opacity + "/" + (yPos || 0.118);
-      (groups[k] = groups[k] || { color: color, opacity: opacity, y: yPos || 0.118, at: [] }).at.push(cellPos(x, y));
-    }
-
-    if (state.phase === "placement") {
-      for (var y = 0; y < cur.rows; y++) {
-        for (var x = 0; x < cur.cols; x++) {
-          if (typeof cellPlaceable === "function" && cellPlaceable(x, y)) flat(x, y, COL.place, 0.3);
-        }
-      }
-    } else {
-      (typeof reachable !== "undefined" ? reachable : []).forEach(function (c) {
-        flat(c[0], c[1], COL.reach, 0.42);
-      });
-      (typeof attackCells !== "undefined" ? attackCells : []).forEach(function (c) {
-        flat(c[0], c[1], COL.attack, 0.5, 0.121);
-      });
-      (typeof abilityCells !== "undefined" ? abilityCells : []).forEach(function (c) {
-        flat(c[0], c[1], COL.attack, 0.55, 0.122);
-      });
-    }
-
-    Object.keys(groups).forEach(function (k) {
-      var G = groups[k], M = new THREE.Matrix4();
-      var me = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.93, 0.93).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
-        map: cellTex(), color: lin(G.color), toneMapped: false, transparent: true, opacity: Math.min(1, G.opacity * 2.3), depthWrite: false
-      }), G.at.length);
-      G.at.forEach(function (p, i) { me.setMatrixAt(i, M.makeTranslation(p.x, G.y, p.z)); });
-      me.frustumCulled = false;
-      gHi.add(me);
-    });
-
-    /* champion sélectionné */
-    var sel = typeof selectedTokenId !== "undefined" ? selectedTokenId : null;
-    var tok = sel ? tokenById(sel) : null;
-    if (tok && !tok.dead) {
-      var p = cellPos(tok.x, tok.y);
-      var ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.38, 0.035, 10, 40),
-        std(0xffffff, { emissive: COL.wallCap, emissiveIntensity: 2, transparent: true, opacity: 0.95 })
-      );
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(p.x, 0.16, p.z);
-      ring.userData.anim = "selring";
-      gHi.add(ring);
-
-      var beam = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.1, 0.34, 3.2, 20, 1, true),
-        new THREE.MeshBasicMaterial({
-          color: COL.wallCap, transparent: true, opacity: 0.07,
-          side: THREE.DoubleSide, depthWrite: false
-        })
-      );
-      beam.position.set(p.x, 1.7, p.z);
-      gHi.add(beam);
-    }
-
-    /* case survolée */
-    if (hoverCell) {
-      var hp = cellPos(hoverCell.x, hoverCell.y);
-      var edges = new THREE.LineSegments(
-        new THREE.EdgesGeometry(new THREE.BoxGeometry(0.96, 0.02, 0.96)),
-        new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 })
-      );
-      edges.position.set(hp.x, 0.14, hp.z);
-      gHi.add(edges);
-    }
   }
 
   /* ---------------- synchronisation avec l'état du jeu ---------------- */
@@ -1028,346 +772,155 @@
     ].join("|");
   }
 
-  function cameraSide() {
-    var t = cam.thetaT % (Math.PI * 2);
-    if (t < 0) t += Math.PI * 2;
-    var aCenter = 0.85 + Math.PI;
-    var bCenter = 0.85;
-    function dist(x, c) { var d = Math.abs(x - c); if (d > Math.PI) d = Math.PI * 2 - d; return d; }
-    return dist(t, aCenter) < dist(t, bCenter) ? "A" : "B";
+  /* ---------------- points de vue ---------------- */
+
+  /* Équipe dont on adopte le côté : la sienne en ligne ou contre l'ordinateur,
+     celle qui joue quand on partage l'écran. */
+  function pov() {
+    var team = state.phase === "placement" ? state.placingPlayer : state.turn;
+    if (lanMode) return lanLocalTeam();
+    if (aiMode && isAiTeam(team)) return activeTeams3d().filter(function (p) { return !isAiTeam(p); })[0] || team;
+    return team;
+  }
+
+  function teamTheta(team) {
+    var map = GAME.maps[state.mapName] || GAME.map, z = ((map.startZones || {})[team] || []).filter(Boolean), x = 0, y = 0;
+    z.forEach(function (c) { x += c[0] + cur.ox; y += c[1] + cur.oz; });
+    return (x || y ? Math.atan2(x, y) : -Math.PI / 2) - lean();
+  }
+
+  /* Vue de trois quarts sur un écran large ; dans l'axe sur un écran vertical,
+     où le plateau tient alors dans la largeur. */
+  function lean() { return camera.aspect < 1 ? 0 : 0.72; }
+
+  function heightOf(m) { return m.actor ? m.actor.def.height + 0.1 : m.charId && loadedModels[m.charId] ? 1.5 : 0.95; }
+
+  /* Hauteur des yeux : celle de la tête au repos, propre à chaque morphologie. */
+  function eyeOf(m) {
+    if (!m.eye) {
+      if (!m.actor || !m.actor.bones.head) return heightOf(m);
+      if (m.g.userData.spawn < 1) return heightOf(m) * 0.85;
+      m.actor.bones.head.updateWorldMatrix(true, false);
+      m.eye = LuxCamera.clamp(m.actor.bones.head.getWorldPosition(new THREE.Vector3()).y + 0.1, 0.75, 1.75);
+    }
+    return m.eye;
+  }
+
+  /* Champion suivi par les vues rapprochée et subjective. */
+  function subject() {
+    var m = follow && tokenMeshes[follow];
+    if (!m || m.dying) return null;
+    return { id: follow, x: m.g.position.x, z: m.g.position.z, yaw: m.yaw, height: heightOf(m), eye: eyeOf(m), moving: !!(m.pathQueue && m.pathQueue.length) };
+  }
+
+  function local(t) { return !!t && !t.dead && !isAiTeam(t.player) && (!lanMode || t.player === lanLocalTeam()); }
+
+  function setFollow(id) {
+    if (!id || id === follow || !tokenMeshes[id]) return;
+    follow = id;
+    rig.subjectChanged();
+  }
+
+  /* Passe d'une vue à l'autre. Sans champion choisi, prend le premier de l'équipe. */
+  function setView(v) {
+    if (!mounted) return false;
+    if (v === "top") { rig.setMode("tactical"); rig.frameBoard(teamTheta(pov()) + lean(), !(rig.tac.topView)); }
+    else if (v === "recenter" || v === "tactical" && rig.mode === "tactical") { rig.setMode("tactical"); rig.frameBoard(teamTheta(pov()), false); }
+    else if (v === "tactical") rig.setMode(v);
+    else {
+      var sel = selectedTokenId && tokenById(selectedTokenId), id = local(sel) ? sel.id : null;
+      if (!id && local(tokenById(follow))) id = follow;
+      if (!id) { var t = state.tokens.filter(function (k) { return local(k) && k.player === pov(); })[0] || state.tokens.filter(local)[0]; id = t && t.id; }
+      if (!id) { if (window.LuxHud) LuxHud.toast("Placez d'abord un champion pour utiliser cette vue."); return false; }
+      if (follow !== id) { follow = id; if (rig.mode !== "tactical" && rig.mode === v) rig.subjectChanged(); }
+      rig.setMode(v);
+    }
+    if (window.LuxHud) LuxHud.refresh();
+    return true;
+  }
+
+  function frameView() {
+    var P = pov(), placing = state.phase === "placement", turn = lastPov !== P, phase = lastPhase !== state.phase;
+    if (!framed || phase || placing && turn) {
+      if (placing && rig.mode !== "tactical") rig.setMode("tactical");
+      rig.frameBoard(placing && !lanMode ? teamTheta(P) + lean() : teamTheta(P) + (placing || editMode ? lean() : 0), placing || editMode);
+      if (!framed) rig.snap();
+      framed = true;
+    } else if (turn && opts.assist && !rig.tac.topView) {
+      /* nouveau joueur : on passe de son côté en gardant l'angle et le zoom choisis */
+      var to = teamTheta(P), T = rig.tac, d = Math.atan2(Math.sin(to - T.thetaT), Math.cos(to - T.thetaT));
+      if (Math.abs(d) > 1.2) T.thetaT += Math.atan2(Math.sin(to - teamTheta(lastPov)), Math.cos(to - teamTheta(lastPov))) || d;
+    }
+    lastPov = P; lastPhase = state.phase;
   }
 
   function sync(force) {
     if (!mounted) return;
-
-    var mapChanged = (cur.mapId !== state.mapName);
+    dirty = false; lastSync = performance.now();
     var sig = computeStaticSig();
-    if (sig !== staticSig) {          // `force` ne reconstruit plus un décor inchangé
+    if (sig !== staticSig) {          // un décor inchangé n'est jamais reconstruit
+      var other = cur.mapId !== state.mapName;
       staticSig = sig;
       buildStatic();
-      hiSig = "";
-      if (mapChanged || !cam.camSet) {
-        cam.camSet = true;
-        cam.rT = Math.max(cur.cols, cur.rows) * 1.16 + 5;
-        cam.thetaT = (state.turn === "A" ? 0.85 + Math.PI : 0.85);
-        cam.phiT = 0.98;
-        cam.targetT.set(0, 0.6, 0);
-        cam.topView = false;
-        cam.savedPhi = 0.98;
-      }
+      if (other) framed = false;
     }
-
-    /* Changement de tour : on passe de l'autre côté du plateau, en conservant
-       l'angle et le zoom choisis par le joueur (rotation libre pendant le tour). */
-    /* Changement de tour : on passe du côté du joueur actif, en conservant
-       l'angle et le zoom choisis par le joueur (rotation libre pendant le tour).
-       Si la caméra est déjà du bon côté, on ne bouge pas. */
-    var turnChanged = (cam.lastTurn !== null && cam.lastTurn !== state.turn);
-    if (!mapChanged && turnChanged && !cam.topView && cameraSide() !== state.turn) {
-      cam.thetaT += Math.PI;
-    }
-    cam.lastTurn = state.turn;
-
-    /* Phase de placement : vue de haut pour que les deux joueurs posent en même
-       temps. Passage en phase de jeu : on se place du côté du joueur actif. */
-    var phaseChanged = (cam.lastPhase !== state.phase);
-    if (state.phase === "placement" && !cam.topView) {
-      cam.savedPhi = cam.phi;
-      cam.phiT = 0.02;
-      cam.rT = Math.max(cur.cols, cur.rows) * 1.3 + 3;
-      cam.thetaT = 0;
-      cam.topView = true;
-      var tvp = el("b3d-topview");
-      if (tvp) { tvp.textContent = "◉ Vue 3D"; tvp.classList.add("active"); }
-    }
-    if (state.phase === "playing" && cam.topView && phaseChanged) {
-      cam.topView = false;
-      cam.phiT = 0.98;
-      cam.rT = Math.max(cur.cols, cur.rows) * 1.16 + 5;
-      cam.thetaT = (state.turn === "A" ? 0.85 + Math.PI : 0.85);
-      var tvp2 = el("b3d-topview");
-      if (tvp2) { tvp2.textContent = "⤓ Vue de haut"; tvp2.classList.remove("active"); }
-    }
-    cam.lastPhase = state.phase;
-
-    /* Charge les modèles GLB des champions présents sur le plateau. */
     loadAllModels();
-
     syncTokens();
-
-    var hs = hiSignature();
-    if (hs !== hiSig) {
-      hiSig = hs;
-      rebuildHighlights();
-    }
-
-    updateHud();
-    updateObjectives();
-    updateReserve();
-    updateLog();
+    syncObjectives();
+    var sel = selectedTokenId && tokenById(selectedTokenId);
+    if (local(sel)) setFollow(sel.id);
+    frameView();
+    play.refresh(force);
+    if (window.LuxHud) LuxHud.refresh();
   }
 
-  /* ---------------- HUD ---------------- */
-
-  function updateHud() {
-    var turnEl = el("b3d-turn");
-    if (turnEl) {
-      var name = typeof teamLabel === "function" ? teamLabel : function (t) { return "Équipe " + t; };
-      var who = name(state.turn);
-      ["a", "b"].forEach(function (t) {
-        var legend = el("b3d-legend-" + t);
-        if (legend) legend.textContent = name(t.toUpperCase());
-      });
-      var extra = state.phase === "placement" ? " · placement" : " · tour " + (state.turnCount || 1);
-      if (typeof isQuad === "function" && isQuad() && state.phase === "playing") {
-        extra += " · " + (typeof currentActionsLeft === "function" ? currentActionsLeft() : 2) + " action(s)";
-      }
-      turnEl.textContent = "Tour : " + who + extra;
-      turnEl.className = "b3d-turn team-" + String(state.turn || "A").toLowerCase();
-    }
-
-    var card = el("b3d-card");
-    if (!card) return;
-
-    var sel = typeof selectedTokenId !== "undefined" ? selectedTokenId : null;
-    var tok = sel ? tokenById(sel) : null;
-
-    if (!tok) {
-      card.innerHTML = '<div class="b3d-empty">' +
-        (state.phase === "placement"
-          ? (typeof noReserveMode === "function" && noReserveMode()
-              ? (typeof isQuad === "function" && isQuad()
-                  ? "4 joueurs : cliquez une case dorée pour poser vos 4 champions (pas d'objectif à placer)."
-                  : "Rampage : cliquez une case dorée pour poser vos 3 champions (pas d'objectif à placer).")
-              : "Placement : cliquez une case dorée pour poser votre objectif puis vos champions.")
-          : "Cliquez une bouteille pour sélectionner un champion.") +
-        "</div>";
-      return;
-    }
-
-    var ch = charById(tok.charId) || { name: tok.charId, hp: 1, atk: 0, mouvement: 0, range: 0, role: "" };
-    var pct = Math.max(0, Math.min(100, (tok.hp / ch.hp) * 100));
-    var badges = [];
-    var activatedIds = state.activatedTokenIds || (state.activatedTokenId ? [state.activatedTokenId] : []);
-    if (activatedIds.indexOf(tok.id) >= 0) badges.push('<span class="b3d-badge">a agi</span>');
-    if (tok.hasAttacked) badges.push('<span class="b3d-badge">a attaqué</span>');
-    if (tok.abilityUsed) badges.push('<span class="b3d-badge">capacité utilisée</span>');
-    if (tok.dead) badges.push('<span class="b3d-badge b3d-badge-red">éliminé</span>');
-
-    card.innerHTML =
-      '<div class="b3d-name">' + ch.name + '<span class="b3d-role">' + (roleLabel(ch.role) || "") + "</span></div>" +
-      '<div class="b3d-hpbar"><span style="width:' + pct + '%"></span></div>' +
-      '<div class="b3d-hptext">' + tok.hp + " / " + ch.hp + " PV</div>" +
-      '<div class="b3d-stats">' +
-        "<span>Mvt <b>" + ch.mouvement + "</b></span>" +
-        "<span>Atk <b>" + ch.atk + "</b></span>" +
-        "<span>Portée <b>" + ch.range + "</b></span>" +
-      "</div>" +
-      (badges.length ? '<div class="b3d-badges">' + badges.join("") + "</div>" : "");
-
-    if (tok.hp <= 0 || tok.dead) {
-      card.innerHTML += '<div class="b3d-empty">Ce champion est éliminé.</div>';
-    }
-  }
-
-  /* ---------------- HUD secondaire ---------------- */
-
-  function updateObjectives() {
-    var el = document.getElementById("b3d-objectives");
-    if (!el) return;
-    if (typeof noReserveMode === "function" && noReserveMode()) {
-      el.textContent = (typeof isQuad === "function" && isQuad())
-        ? "4 joueurs · 4c4c4c4 · pas d'objectif"
-        : "Rampage · 3c3 · pas d'objectif";
-      el.className = "b3d-objectives rampage";
-      return;
-    }
-    var a = (state.objectives && typeof state.objectives.A === "number") ? state.objectives.A : "?";
-    var b = (state.objectives && typeof state.objectives.B === "number") ? state.objectives.B : "?";
-    el.textContent = "Objectif A : " + a + " PV · B : " + b + " PV";
-    el.className = "b3d-objectives";
-  }
-
-  function updateReserve() {
-    var el = document.getElementById("b3d-reserve");
-    if (!el) return;
-    if (state.phase !== "playing" || (typeof noReserveMode === "function" && noReserveMode())) {
-      el.style.display = "none";
-      el.innerHTML = "";
-      return;
-    }
-    el.style.display = "";
-    var html = "";
-    ["A", "B"].forEach(function (p) {
-      var entries = state.reserve[p] || [];
-      var alive = state.tokens.filter(function (t) { return t.player === p && !t.dead; }).length;
-      var maxField = (state.starters[p] || []).length;
-      var canEnter = alive < maxField && (typeof findFreeSpawnCell === "function" ? !!findFreeSpawnCell(p) : false);
-      html += '<div class="b3d-reserve-team team-' + p.toLowerCase() + '">';
-      html += '<div class="b3d-reserve-title">Réserve ' + p + ' (' + entries.length + ')</div>';
-      if (!entries.length) {
-        html += '<div class="b3d-reserve-empty">Aucun</div>';
-      } else {
-        entries.forEach(function (r, idx) {
-          var c = (typeof charById === "function") ? charById(r.charId) : null;
-          var name = c ? c.name : r.charId;
-          html += '<div class="b3d-reserve-row">';
-          html += '<span>' + name + " · " + r.hp + " PV</span>";
-          if (p === state.turn && canEnter) {
-            html += '<button class="b3d-reserve-enter" data-p="' + p + '" data-idx="' + idx + '" title="Poser sur une case libre">▶</button>';
-          }
-          html += "</div>";
-        });
-      }
-      html += "</div>";
+  /* Dégâts reçus par les objectifs : même chiffre flottant que les champions. */
+  var shownObjectives = {};
+  function syncObjectives() {
+    var o = state.objectives || {}, pos = state.objectivePos || {};
+    if (noReserveMode()) return;
+    activeTeams3d().forEach(function (p) {
+      var was = shownObjectives[p], key = state.mapName + state.phase;
+      if (was && was.key === key && o[p] < was.hp && pos[p] && window.LuxHud) { var c = cellPos(pos[p].x, pos[p].y); LuxHud.floatAt(c.x, 1.7, c.z, o[p] - was.hp); }
+      shownObjectives[p] = { hp: o[p], key: key };
     });
-    el.innerHTML = html;
-
-    Array.prototype.forEach.call(el.querySelectorAll(".b3d-reserve-enter"), function (b) {
-      b.addEventListener("click", function () {
-        var p = b.getAttribute("data-p");
-        var idx = parseInt(b.getAttribute("data-idx"), 10);
-        var entry = (state.reserve[p] || [])[idx];
-        if (entry && typeof fieldFromReserve === "function") {
-          fieldFromReserve(p, entry);
-        }
-        sync(true);
-      });
-    });
-  }
-
-  function updateLog() {
-    var el = document.getElementById("b3d-log");
-    if (!el) return;
-    var msgs = (state.log || []).slice(-3).reverse();
-    el.innerHTML = msgs.map(function (l) {
-      return '<div class="b3d-log-line">' + ((l && l.msg) || "") + "</div>";
-    }).join("");
-  }
-
-  /* ---------------- entrées ---------------- */
-
-  function pointerToCell(clientX, clientY) {
-    if (!renderer || !camera || !cellPlane) return null;
-    var rect = renderer.domElement.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
-    ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-    raycaster.setFromCamera(ndc, camera);
-    var hit = raycaster.intersectObject(cellPlane, false)[0];
-    if (!hit) return null;
-    var x = Math.floor(hit.point.x - cur.ox + 0.5);
-    var y = Math.floor(hit.point.z - cur.oz + 0.5);
-    if (x < 0 || y < 0 || x >= cur.cols || y >= cur.rows) return null;
-    return { x: x, y: y };
-  }
-
-  function bindInput() {
-    var dom = renderer.domElement;
-    var drag = null;
-    var pointers = {};
-
-    dom.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-
-    dom.addEventListener("pointerdown", function (e) {
-      if (cine) { cineSkip(); return; }
-      pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-      try { dom.setPointerCapture(e.pointerId); } catch (err) {}
-      drag = {
-        x: e.clientX, y: e.clientY,
-        sx: e.clientX, sy: e.clientY,
-        moved: false,
-        pan: e.button === 2 || e.shiftKey,
-        t: performance.now()
-      };
-    });
-
-    dom.addEventListener("pointermove", function (e) {
-      if (pointers[e.pointerId]) {
-        pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-      }
-
-      var ids = Object.keys(pointers);
-      if (ids.length === 2) {
-        /* pincement : zoom */
-        var a = pointers[ids[0]], b = pointers[ids[1]];
-        var d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (drag && drag.pinch) {
-          cam.rT = THREE.MathUtils.clamp(cam.rT * (drag.pinch / Math.max(d, 1)), 5, 55);
-        }
-        if (drag) { drag.pinch = d; drag.moved = true; }
-        return;
-      }
-
-      if (!drag) {
-        var hc = pointerToCell(e.clientX, e.clientY);
-        if (!hc || !hoverCell || hc.x !== hoverCell.x || hc.y !== hoverCell.y) {
-          hoverCell = hc;
-          hiSig = "";
-        }
-        return;
-      }
-
-      var dx = e.clientX - drag.x;
-      var dy = e.clientY - drag.y;
-      drag.x = e.clientX;
-      drag.y = e.clientY;
-
-      if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
-      if (!drag.moved) return;
-
-      if (drag.pan) {
-        var scale = cam.r * 0.0017;
-        var right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
-        var up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
-        cam.targetT.addScaledVector(right, -dx * scale).addScaledVector(up, dy * scale);
-        cam.targetT.x = THREE.MathUtils.clamp(cam.targetT.x, -cur.cols / 2, cur.cols / 2);
-        cam.targetT.z = THREE.MathUtils.clamp(cam.targetT.z, -cur.rows / 2, cur.rows / 2);
-        cam.targetT.y = THREE.MathUtils.clamp(cam.targetT.y, 0, 4);
-      } else {
-        cam.thetaT -= dx * 0.0065;
-        cam.phiT = THREE.MathUtils.clamp(cam.phiT - dy * 0.005, 0.2, 1.45);
-      }
-    });
-
-    function endPointer(e) {
-      if (pointers[e.pointerId]) delete pointers[e.pointerId];
-
-      if (drag && !drag.moved && performance.now() - drag.t < 800) {
-        var c = pointerToCell(e.clientX, e.clientY);
-        if (c) {
-          hoverCell = c;
-          if (typeof cellClick === "function") {
-            try { cellClick(c.x, c.y); } catch (err) { console.error(err); }
-          }
-          sync(true);
-        }
-      }
-      drag = null;
-      try { dom.releasePointerCapture(e.pointerId); } catch (err) {}
-    }
-
-    dom.addEventListener("pointerup", endPointer);
-    dom.addEventListener("pointercancel", endPointer);
-
-    dom.addEventListener("wheel", function (e) {
-      e.preventDefault();
-      cam.rT = THREE.MathUtils.clamp(cam.rT * Math.pow(1.0016, e.deltaY), 5, 55);
-    }, { passive: false });
-
-    window.addEventListener("resize", resize);
   }
 
   /* ---------------- boucle de rendu ---------------- */
 
-  function applyCamera() {
-    cam.theta += (cam.thetaT - cam.theta) * 0.16;
-    cam.phi += (cam.phiT - cam.phi) * 0.16;
-    cam.r += (cam.rT - cam.r) * 0.16;
-    cam.target.lerp(cam.targetT, 0.16);
-    var sph = new THREE.Spherical(cam.r, cam.phi, cam.theta);
-    camera.position.setFromSpherical(sph).add(cam.target);
+  function applyCamera(dt) {
+    rig.update(dt);
+    /* la brume part d'après le plateau, même quand un petit écran éloigne la vue */
+    var far = Math.max(0, rig.tac.r - 24) * (rig.mode === "tactical" ? 1 : 0);
+    scene.fog.near = 34 + far; scene.fog.far = 62 + far * 1.4;
     applyCine();
+    camera.updateMatrixWorld();
+    /* un modèle collé à l'objectif s'efface : jamais de caméra dans un corps */
+    var C = camera.position, first = rig.mode === "first" && !cine;
+    Object.keys(tokenMeshes).forEach(function (id) {
+      var m = tokenMeshes[id], P = m.g.position, off = m.body ? m.body.position : P0, d = Math.hypot(C.x - P.x - off.x, C.z - P.z - off.z);
+      m.g.visible = !(C.y < heightOf(m) + 0.35 && d < (first && id === follow ? 0.95 : 0.46));
+    });
+  }
+  var P0 = { x: 0, z: 0 };
+
+  /* Étiquettes des champions : position à l'écran, lue par l'interface. */
+  var tagV = null;
+  function placeTags() {
+    if (!window.LuxHud) return;
+    tagV = tagV || new THREE.Vector3();
+    var W = hostEl.clientWidth, H = hostEl.clientHeight;
+    LuxHud.tags(function (id) {
+      var m = tokenMeshes[id];
+      if (!m || m.dying || cine || !m.g.visible || m.g.userData.spawn < 0.6) return null;
+      return project(m.g.position.x, heightOf(m) + 0.3, m.g.position.z, W, H);
+    }, function (x, y, z) { return project(x, y, z, W, H); }, function (id) { return tokenMeshes[id] ? tokenMeshes[id].hp : null; });
+  }
+  function project(x, y, z, W, H) {
+    var d = tagV.set(x, y, z).distanceTo(camera.position);
+    tagV.project(camera);
+    if (tagV.z > 1 || Math.abs(tagV.x) > 1.05 || Math.abs(tagV.y) > 1.05) return null;
+    return { x: (tagV.x + 1) / 2 * W, y: (1 - tagV.y) / 2 * H, d: d };
   }
 
   function animateDecor(t) {
@@ -1965,9 +1518,26 @@
     m.anim = { kind: kind, t: 0, dur: Math.max(0.1, dur), priority: priority };
   }
 
+  /* Effets de case des capacités sans chorégraphie dédiée. */
+  var CELL_FX = { earth: 0xc9a56b, guard: 0xfbbf24, portal: 0x67e8f9, poison: 0xa3e635, shot: 0xfca5a5, muzzle: 0xffd9a0, slash: 0xf472b6, "seven-burst": 0xffd700, gold: 0xffd97a, objective: 0xff8a2a, aura: 0x66ffb0 };
+  function cellEvent(d) {
+    var c = CELL_FX[d.fx], p = cellPos(d.x, d.y), big = d.fx === "guard" || d.fx === "seven-burst";
+    if (!c || effects.length > 50) return;
+    /* un héros animé joue déjà cet effet lui-même */
+    if (cine || Object.keys(tokenMeshes).some(function (k) { var m = tokenMeshes[k]; return m.actor && m.act && m.act.kind !== "hit" && m.act.kind !== "move"; })) return;
+    fxRingPulse(p.x, 0.15, p.z, c, big ? 2.4 : 1.1, big ? 0.8 : 0.55, 0.045);
+    fxParticles(p.x, 0.3, p.z, c, big ? 22 : 10, big ? 1.5 : 0.7, 1.8, 0.7, 0.05);
+  }
+
   function handleAnimEvent(d) {
+    if (d.kind === "cell") { cellEvent(d); return; }
     var m = tokenMeshes[d.id];
     if (!m) return;
+    if (d.kind === "attack" || d.kind === "special") {
+      var aim = d.tx === undefined ? null : cellPos(d.tx, d.ty);
+      rig.action({ x: m.g.position.x, z: m.g.position.z }, aim, !!aim && Math.hypot(aim.x - m.g.position.x, aim.z - m.g.position.z) > 1.5);
+      if (aim && !m.actor && (aim.x !== m.tx || aim.z !== m.tz)) m.yaw = yawTo(m, aim.x, aim.z);
+    }
     if (d.kind === "hit") {
       /* La règle a déjà tranché ; on attend seulement que le coup porte à l'écran. */
       if (waiting(m)) { m.wait.then.push(function () { reactHit(m, d); }); return; }
@@ -1993,9 +1563,6 @@
       }
     }
     if (m.actor && heroEvent(m, d)) return;
-    /* Périmètre : seuls les champions dotés d'un modèle 3D sont animés.
-       Les autres restent des bouteilles inchangées. */
-    if (!MODEL_MAP[m.charId]) return;
     var cfg = animCfg(d.charId || m.charId);
     if (d.kind === "move") {
       var pts = [];
@@ -2220,7 +1787,6 @@
     if (m.dying) {
       if (A.done && !m.fadeAt) m.fadeAt = now;
       A.update(dt, 0);
-      if (m.hpBar) m.hpBar.visible = false;
       if (m.prop) m.prop.visible = false;
       A.u.uFlash.value = Math.max(0, A.u.uFlash.value - dt * 4);
       A.u.uHeat.value = decayTo(A.u.uHeat.value, m.lastGlow || 0, 6, dt);
@@ -3580,7 +3146,7 @@
   /* ---------------- cinématique de capacité ---------------- */
 
   function startCine(m, a, o, dur) {
-    if (calmMotion) return;
+    if (calmMotion || !opts.cine) return;
     var P = m.g.position, best = null;
     var from = new THREE.Vector3(P.x, 0.95, P.z), dir = new THREE.Vector3(), rc = new THREE.Raycaster();
     rc.camera = camera;   // requis par les étiquettes (sprites)
@@ -3628,12 +3194,13 @@
       if (host) host.classList.remove("cine");
       document.body.classList.remove("b3d-cine-on");
     }
-    if (t >= D) { cine = null; renderer.toneMappingExposure = 1.12; }
+    if (t >= D) { cine = null; renderer.toneMappingExposure = 1.12; if (focusPass) focusPass.release(); }
   }
 
   function applyCine() {
-    var look = cam.target;
+    var look = null;
     if (cine) {
+      rig.setFov(camera.fov + (45 - camera.fov) * cine.w);
       var H = cine.m.g.position, t = cine.t, roar = easeInOutSine(clamp01((t - cine.at) / 0.4));
       /* certaines capacités montrent ensuite la cible */
       var pan = cine.pan ? easeInOutSine(clamp01((t - cine.pan) / 0.3)) : 0;
@@ -3648,39 +3215,29 @@
         P = { x: H.x + (V.x - H.x) * k, z: H.z + (V.z - H.z) * k };
         R = 4.9 + 0.45 * Math.hypot(V.x - H.x, V.z - H.z); ly = 1.5 + 0.5 * V.y; pos.y = 2.9 + 0.3 * V.y;
       }
-      look = cam.target.clone().lerp(new THREE.Vector3(P.x, ly, P.z), cine.w);
+      look = rig.look.clone().lerp(new THREE.Vector3(P.x, ly, P.z), cine.w);
       /* on tourne autour du héros au lieu de le traverser */
       var a0 = Math.atan2(camera.position.x - P.x, camera.position.z - P.z), da = Math.atan2(Math.sin(an - a0), Math.cos(an - a0));
       var r0 = Math.hypot(camera.position.x - P.x, camera.position.z - P.z), rr = r0 + (R - r0) * cine.w, aa = a0 + da * cine.w;
       camera.position.set(P.x + Math.sin(aa) * rr, camera.position.y + (pos.y - camera.position.y) * cine.w, P.z + Math.cos(aa) * rr);
     }
     if (shakeAmp > 0) {
-      camera.position.x += (Math.random() - 0.5) * shakeAmp;
-      camera.position.y += (Math.random() - 0.5) * shakeAmp;
+      var amp = shakeAmp * (rig.mode === "first" && !cine ? 0.25 : 1);
+      camera.position.x += (Math.random() - 0.5) * amp;
+      camera.position.y += (Math.random() - 0.5) * amp;
     }
-    camera.lookAt(look);
+    if (look) camera.lookAt(look);
   }
 
 
   document.addEventListener("luxeria:anim", function (ev) {
-    if (!mounted) return;
+    if (!visible()) return;
     var d = ev && ev.detail;
     if (!d || !d.kind) return;
     try { handleAnimEvent(d); } catch (err) { console.error(err); }
   });
 
   /* ---------------- animation des tokens ---------------- */
-
-  /* Les barres de PV restent face à la caméra, quel que soit l'angle. */
-  function faceBars() {
-    var e = camera.matrixWorld.elements, a = Math.atan2(e[0], e[2]), hide = !!cine;
-    Object.keys(tokenMeshes).forEach(function (id) {
-      var m = tokenMeshes[id];
-      if (!m.hpBar || m.dying) return;
-      m.hpBar.rotation.y = a - m.g.rotation.y;
-      m.hpBar.visible = !hide;
-    });
-  }
 
   function animateTokens(dt, t) {
     var now = performance.now();
@@ -3739,7 +3296,6 @@
           gTokens.remove(m.g);
           disposeToken(m.g);
           delete tokenMeshes[id];
-          delete tokenAnim[id];
         }
         return;
       }
@@ -3761,6 +3317,7 @@
         m.moveDirX = decayTo(m.moveDirX || 0, ndx, 9, dt);
         m.moveDirZ = decayTo(m.moveDirZ || 0, ndz, 9, dt);
         m.walkPhase += moved * (cfg.freq * 0.9);
+        if (moved > 0.004) m.yaw = Math.atan2(m.moveDirX, m.moveDirZ);
       }
       m.lastPos.x = m.g.position.x;
       m.lastPos.z = m.g.position.z;
@@ -3778,7 +3335,7 @@
         }
       }
       if (!pose) {
-        if (isMoving && moved > 0.0008 && MODEL_MAP[m.charId]) {
+        if (isMoving && moved > 0.0008) {
           var gy = m.g.rotation.y, c = Math.cos(gy), s = Math.sin(gy);
           var wdx = m.moveDirX || 0, wdz = m.moveDirZ || 1;
           var ld = { x: wdx * c + wdz * s, z: -wdx * s + wdz * c };
@@ -3826,7 +3383,7 @@
       m.g.position.y = 0;
 
       /* poussière de pas discrète */
-      if (isMoving && moved > 0.0008 && MODEL_MAP[m.charId] && cfg.style !== "float") {
+      if (isMoving && moved > 0.0008 && cfg.style !== "float") {
         m.stepAcc = (m.stepAcc || 0) + moved;
         if (m.stepAcc > 0.8) {
           m.stepAcc = 0;
@@ -3843,29 +3400,64 @@
 
   function frame(now) {
     requestAnimationFrame(frame);
-    if (!mounted) return;
-
-    var tab = el(SECTION_ID);
-    if (!tab || !tab.classList.contains("active")) return;
+    if (!visible()) return;
 
     var dt = Math.max(0, Math.min((now - lastFrame) / 1000, 0.05)) || 0.016;
     lastFrame = now;
     var t = now / 1000;
 
-    if (now - lastSync > 180) {
-      lastSync = now;
-      sync(false);
-    }
+    if (dirty || now - lastSync > 600) sync(false);
 
     animateDecor(t);
     if (hitStop > 0) hitStop -= dt;
     animateTokens(hitStop > 0 ? dt * 0.08 : dt, t);
     cineStep(dt);
-    faceBars();
-    applyCamera();
+    play.tick(dt, t);
+    applyCamera(dt);
+    placeTags();
     updateEffects(dt);
 
+    if (cine && focusPass && cine.w > 0.02) {
+      var f = cine.m.g.position;
+      focusPass.render(scene, camera, Math.max(1.2, Math.hypot(camera.position.x - f.x, camera.position.y - 0.9, camera.position.z - f.z)), cine.follow ? cine.w * 0.5 : cine.w);
+    } else renderer.render(scene, camera);
+    if (portraits.length) drawPortrait();
+  }
+
+  /* ---------------- portraits de l'interface ---------------- */
+
+  /* Un portrait par image au plus, pris sur le vrai modèle avec les lumières de
+     la carte : aucune image à livrer, et l'interface ressemble au plateau. */
+  var portraits = [], portraitDone = {};
+  function portrait(id, cb) { portraits.push({ id: id, cb: cb }); }
+
+  function drawPortrait() {
+    var i = portraits.findIndex(function (p) { return !MODEL_MAP[p.id] || loadedModels[p.id] || failedModels[p.id]; });
+    if (i < 0 || cine) return;
+    var q = portraits.splice(i, 1)[0];
+    if (portraitDone[q.id]) { q.cb(portraitDone[q.id]); return; }
+    var N = 128, pr = renderer.getPixelRatio(), size = renderer.getSize(new THREE.Vector2()), g = makeBottle(q.id, "A"), A = g.userData.actor, bg = scene.background, fog = scene.fog;
+    if (size.x < N || size.y < N) { disposeToken(g); return; }
+    g.children.forEach(function (c) { if (c.geometry && c.geometry.type === "TorusGeometry") c.visible = false; });
+    var hidden = [world, scenery && scenery.group].filter(Boolean), shown = hidden.map(function (o) { return o.visible; });
+    hidden.forEach(function (o) { o.visible = false; });
+    scene.add(g);
+    if (A) { A.play("idle", { fade: 0 }); A.update(0.016, 0); }
+    g.updateMatrixWorld(true);
+    var C = new THREE.PerspectiveCamera(26, 1, 0.1, 50), look = new THREE.Vector3(0, 0.55, 0), D = 2.4;
+    if (A && A.bones.head) { A.bones.head.getWorldPosition(look); look.y += 0.02; D = 1.75; }
+    C.position.set(look.x + Math.sin(0.42) * D, look.y + 0.18, look.z + Math.cos(0.42) * D); C.lookAt(look);
+    var tint = parseInt(String(CAST_COLORS[q.id] || "#4fd8e8").slice(1), 16);
+    scene.background = new THREE.Color(tint).multiplyScalar(0.3).add(new THREE.Color(0x0a1c30)); scene.fog = null;
+    renderer.setViewport(0, 0, N, N); renderer.setScissor(0, 0, N, N); renderer.setScissorTest(true);
+    renderer.render(scene, C);
+    var out = document.createElement("canvas"), dom = renderer.domElement; out.width = out.height = N;
+    out.getContext("2d").drawImage(dom, 0, dom.height - N * pr, N * pr, N * pr, 0, 0, N, N);
+    renderer.setScissorTest(false); renderer.setViewport(0, 0, size.x, size.y);
+    scene.background = bg; scene.fog = fog; scene.remove(g); disposeToken(g);
+    hidden.forEach(function (o, k) { o.visible = shown[k]; });
     renderer.render(scene, camera);
+    q.cb(portraitDone[q.id] = out.toDataURL("image/png"));
   }
 
   /* ---------------- activation de l'onglet ---------------- */
@@ -3874,7 +3466,6 @@
     ensureThree(function () {
       mount();
       if (!mounted) return;
-      loadAllModels();
       resize();
       sync(true);
       lastFrame = performance.now();
@@ -3883,103 +3474,8 @@
 
   function bindTab() {
     var btn = document.querySelector('.tab-btn[data-tab="' + TAB_ID + '"]');
-    if (!btn) return;
-    btn.addEventListener("click", function () {
-      requestAnimationFrame(activate);
-    });
-
-    var recenter = el("b3d-recenter");
-    if (recenter) recenter.addEventListener("click", function () {
-      cam.topView = false;
-      cam.savedPhi = 0.98;
-      cam.rT = Math.max(cur.cols, cur.rows) * 1.16 + 5;
-      cam.thetaT = (state.turn === "A" ? 0.85 + Math.PI : 0.85);
-      cam.phiT = 0.98;
-      cam.targetT.set(0, 0.6, 0);
-      var tv = el("b3d-topview");
-      if (tv) { tv.textContent = "⤓ Vue de haut"; tv.classList.remove("active"); }
-    });
-
-    var topview = el("b3d-topview");
-    if (topview) topview.addEventListener("click", function () {
-      if (cam.topView) {
-        cam.phiT = cam.savedPhi || 0.98;
-        cam.topView = false;
-        topview.textContent = "⤓ Vue de haut";
-        topview.classList.remove("active");
-      } else {
-        cam.savedPhi = cam.phi;
-        cam.phiT = 0.02;
-        cam.rT = Math.max(cur.cols, cur.rows) * 1.3 + 3;
-        /* Vue de haut : terrain parfaitement droit (axe X horizontal). */
-        cam.thetaT = 0;
-        cam.topView = true;
-        topview.textContent = "◉ Vue 3D";
-        topview.classList.add("active");
-      }
-    });
-
-    var fullscreen = el("b3d-fullscreen");
-    if (fullscreen) fullscreen.addEventListener("click", function () {
-      var host = el("board3d");
-      if (!host) return;
-      if (!document.fullscreenElement) {
-        document.body.classList.add("bigscreen3d");
-        if (host.requestFullscreen) host.requestFullscreen().catch(function () {});
-        else if (host.webkitRequestFullscreen) host.webkitRequestFullscreen();
-        fullscreen.textContent = "✕ Quitter";
-      } else {
-        document.body.classList.remove("bigscreen3d");
-        if (document.exitFullscreen) document.exitFullscreen();
-        fullscreen.textContent = "⛶ Grand écran";
-      }
-    });
-    document.addEventListener("fullscreenchange", function () {
-      var fs = el("b3d-fullscreen");
-      if (document.fullscreenElement) {
-        if (fs) fs.textContent = "✕ Quitter";
-      } else {
-        document.body.classList.remove("bigscreen3d");
-        if (fs) fs.textContent = "⛶ Grand écran";
-      }
-      if (mounted) { resize(); }
-    });
-
-    var stoptimer = el("b3d-stoptimer");
-    if (stoptimer) stoptimer.addEventListener("click", function () {
-      timerStopped = true;
-      stopTurnTimer();
-      stoptimer.textContent = "⏸ Arrêté";
-    });
-
-    var ability = el("b3d-ability");
-    if (ability) ability.addEventListener("click", function () {
-      if (typeof selectedTokenId !== "undefined" && selectedTokenId && typeof useAbility === "function") {
-        useAbility(selectedTokenId);
-      }
-      sync(true);
-    });
-    var next = el("b3d-next");
-    if (next) next.addEventListener("click", function () {
-      var b = el("next-turn");
-      if (b) b.click();
-      timerStopped = false;
-      var st = el("b3d-stoptimer");
-      if (st) st.textContent = "⏸ Stop chrono";
-      sync(true);
-    });
-
-    var undo = el("b3d-undo");
-    if (undo) undo.addEventListener("click", function () {
-      var b = el("undo-btn");
-      if (b) b.click();
-      sync(true);
-    });
-
-    var help = el("b3d-help");
-    if (help) help.addEventListener("click", function () {
-      help.classList.toggle("open");
-    });
+    if (btn) btn.addEventListener("click", function () { requestAnimationFrame(activate); });
+    document.addEventListener("luxeria:state", function () { dirty = true; });
   }
 
   if (document.readyState === "loading") {
@@ -3988,21 +3484,34 @@
     bindTab();
   }
 
+  /* Ce que l'interface (hud3d.js) demande à la vue. */
+  window.LuxView = {
+    set: setView, portrait: portrait, options: opts,
+    get mode() { return rig ? rig.mode : "tactical"; },
+    get top() { return !!rig && rig.mode === "tactical" && rig.tac.topView; },
+    get subject() { return follow; },
+    get play() { return play; },
+    get cine() { return !!cine; },
+    loading: function () { var ids = neededModels(); return { total: ids.length, done: ids.filter(function (id) { return loadedModels[id] || failedModels[id]; }).length }; },
+    show: function (id) { var t = tokenById(id); if (local(t)) setFollow(id); }
+  };
+
   /* Point d'accès pour les tests et le debug (console navigateur). */
   window.__lux3d = {
     get mounted() { return mounted; },
     get scene() { return scene; },
     get renderer() { return renderer; },
     get camera() { return camera; },
-    get cam() { return cam; },
-    cameraSide: cameraSide,
+    get cam() { return rig && rig.tac; },
+    get rig() { return rig; },
+    get play() { return play; },
     get loadedModels() { return loadedModels; },
     get loadingModels() { return loadingModels; },
     tokenAnimCount: function () {
       var n = 0;
       Object.keys(tokenMeshes).forEach(function (id) {
         var m = tokenMeshes[id];
-        if (m && ((m.anim && m.anim.kind !== "idle") || m.walking)) n++;
+        if (m && ((m.anim && m.anim.kind !== "idle") || m.walking || m.act)) n++;
       });
       return n;
     },
