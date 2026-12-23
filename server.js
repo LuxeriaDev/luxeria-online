@@ -86,5 +86,5 @@ process.on("SIGINT", stop);
 
 server.listen(PORT, () => {
   console.log("Luxeria en ligne -> http://localhost:" + PORT);
-  warm(["index.html", "style.css", "style3d.css", "menu.css", "three.min.js", "app.js", "game3d.js", "heroes3d.js", "data.js", "maps.js", "anim3d.js", "board3d.js", "camera3d.js", "play3d.js", "hud3d.js", "home3d.js", "menu3d.js"]);
+  warm(["index.html", "style.css", "style3d.css", "menu.css", "three.min.js", "app.js", "game3d.js", "heroes3d.js", "data.js", "maps.js", "anim3d.js", "board3d.js", "camera3d.js", "flask3d.js", "play3d.js", "hud3d.js", "home3d.js", "menu3d.js"]);
 });

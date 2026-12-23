@@ -480,7 +480,7 @@
   }
 
   window.LuxHud = {
-    refresh: refresh, toast: toast, tags: tags, hover: hover, safe: safe, icon: icon, drawer: drawer,
+    refresh: refresh, toast: toast, tags: tags, hover: hover, safe: safe, icon: icon, path: function (n) { return ICON[n] || ICON.passive; }, drawer: drawer,
     float: function (id, n) { floating({ id: id }, n); },
     floatAt: function (x, y, z, n) { floating({ x: x, y: y, z: z }, n); }
   };

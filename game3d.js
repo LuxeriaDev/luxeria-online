@@ -669,48 +669,12 @@
       if (team === "B") group.rotation.y = Math.PI;
       return group;
     }
-    var g = new THREE.Group();
-    var bodyWrap = new THREE.Group();
-    g.add(bodyWrap);
-    g.userData.body = bodyWrap;
-    var body = std(COL.white, { roughness: 0.34, metalness: 0.06, emissive: 0x2a3a52, emissiveIntensity: 0.25 });
-    var teamMat = std(teamColor3d(team), {
-      emissive: teamColor3d(team), emissiveIntensity: 0.8, roughness: 0.35, metalness: 0.4
+    /* Pas encore de modèle : une fiole à son image (flask3d.js). */
+    var c = charById(charId);
+    var g = LuxFlask.create(THREE, {
+      id: charId, role: c ? c.role : "expert", color: CAST_COLORS[charId] || "#7fd6ff", team: teamColor3d(team),
+      icon: window.LuxHud && LuxHud.path(charId)
     });
-
-    var b = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.215, 0.44, 24), body);
-    b.position.y = 0.3;
-    b.castShadow = true;
-    bodyWrap.add(b);
-
-    var shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.17, 0.14, 24), body);
-    shoulder.position.y = 0.59;
-    shoulder.castShadow = true;
-    bodyWrap.add(shoulder);
-
-    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.08, 0.14, 20), body);
-    neck.position.y = 0.73;
-    bodyWrap.add(neck);
-
-    var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.08, 20), teamMat);
-    cap.position.y = 0.84;
-    cap.castShadow = true;
-    bodyWrap.add(cap);
-
-    /* étiquette de l'équipe sur la bouteille */
-    var band = new THREE.Mesh(new THREE.CylinderGeometry(0.212, 0.212, 0.14, 24, 1, true), teamMat);
-    band.position.y = 0.26;
-    band.material.side = THREE.DoubleSide;
-    band.material.transparent = true;
-    band.material.opacity = 0.85;
-    bodyWrap.add(band);
-
-    /* socle lumineux (reste fixe) */
-    var ring = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.022, 8, 30), teamMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.055;
-    g.add(ring);
-
     if (team === "B") g.rotation.y = Math.PI;
     return g;
   }
@@ -865,7 +829,7 @@
      où le plateau tient alors dans la largeur. */
   function lean() { return camera.aspect < 1 ? 0 : 0.72; }
 
-  function heightOf(m) { return m.actor ? m.actor.def.height + 0.1 : m.charId && loadedModels[m.charId] ? 1.5 : 0.95; }
+  function heightOf(m) { return m.actor ? m.actor.def.height + 0.1 : m.charId && loadedModels[m.charId] ? 1.5 : m.g.userData.height || 0.95; }
 
   /* Hauteur des yeux : celle de la tête au repos, propre à chaque morphologie. */
   function eyeOf(m) {
