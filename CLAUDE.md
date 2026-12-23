@@ -127,7 +127,7 @@ Versions de roster : V0.1 contient les 10 champions initiaux ; V1 ajoute SE7EN, 
 ## Interfaces et animations
 
 - Accueil : sélection Local/IA/En ligne, accessibilité droitier/gaucher, difficulté (30 s débutant ou 15 s expert), versions de roster, aperçu des cartes et fiches champion.
-- Plateau : uniquement en 3D (le plateau 2D a été retiré ; il reste sous l'étiquette git `avant-refonte-interface`). Sélection, trajet, zones, équipes, journal, annulation, plein écran, chronomètre, éditeur et import/export JSON des cartes.
+- Plateau : uniquement en 3D (le plateau 2D a été retiré ; dernière version avec lui : commit `20d7859`). Sélection, trajet, zones, équipes, journal, annulation, plein écran, chronomètre, éditeur et import/export JSON des cartes.
 - Bibliothèque : recherche et filtre de rôle, construction libre ou draft.
 - Dialogue en ligne : création/rejoindre un code de 5 caractères, affichage A/B/C/D, remplissage IA par l'hôte et démarrage.
 - `renderBoard()` ne dessine rien : c'est le point unique de rafraîchissement. Il émet `luxeria:state` et diffuse l'état en ligne. `app.js` émet aussi `luxeria:anim` ; l'hébergeur les transmet aux invités avec l'état (`lanAnims`). Ne jamais faire dépendre une règle de la fin d'une animation.
