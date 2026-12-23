@@ -43,6 +43,7 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 | `tools/rig/` | Outils hors jeu : squelette (`rig.mjs`) et allègement (`light.mjs`) des GLB. Dépendances séparées. |
 | `home3d.js` | Accueil 3D décoratif, qui délègue aux actions de l'accueil courant. |
 | `style.css` / `style3d.css` | Présentation et animations CSS des vues 2D/3D. |
+| `fonts/` · `tools/font/` | Police Luxeria (400 et 700) et l'outil qui la fabrique depuis `alphabet.png`. Dans le CSS, toujours `var(--font)`. |
 | `server.js` | Fichiers statiques autorisés, WebSocket, salons, rôles A/B/C/D et relais de messages. |
 | `models/*.glb` | Dix modèles de champions pour le rendu 3D, avec repli visuel en bouteille quand un modèle manque ou échoue. |
 

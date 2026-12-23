@@ -64,7 +64,7 @@
 }
 
 .b3d-turn {
-  font-family: Cinzel, Georgia, serif;
+  font-family: var(--font);
   font-size: 0.95rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -125,7 +125,7 @@
 }
 
 .b3d-name {
-  font-family: Cinzel, Georgia, serif;
+  font-family: var(--font);
   font-size: 1rem;
   font-weight: 700;
   color: var(--text);
@@ -136,7 +136,7 @@
 }
 
 .b3d-role {
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--font);
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -213,7 +213,7 @@
 }
 
 .b3d-actions button {
-  font-family: inherit;
+  font-family: var(--font);
   font-size: 0.8rem;
   font-weight: 600;
   padding: 9px 16px;
@@ -352,7 +352,7 @@
 /* ---------- HUD enrichi (timer, objectifs, réserve, journal) ---------- */
 
 .b3d-timer {
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--font);
   font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -533,7 +533,7 @@
   gap: 7px;
   padding: 9px 16px;
   border-radius: 999px;
-  font-family: inherit;
+  font-family: var(--font);
   font-size: 0.82rem;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -599,7 +599,7 @@
 }
 
 .h3d-title {
-  font-family: "Cinzel Decorative", Cinzel, Georgia, serif;
+  font-family: var(--font);
   font-weight: 900;
   font-size: clamp(2rem, 4vw, 2.9rem);
   line-height: 1.05;
@@ -631,7 +631,7 @@
 }
 
 .h3d-btn {
-  font-family: inherit;
+  font-family: var(--font);
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -680,7 +680,7 @@
   z-index: 3;
   padding: 9px 16px;
   border-radius: 999px;
-  font-family: inherit;
+  font-family: var(--font);
   font-size: 0.82rem;
   font-weight: 700;
   color: var(--text);
@@ -772,7 +772,7 @@ body.bigscreen3d .h3d-panel {
 .b3d-cine::before { top: 0; transform: translateY(-101%); }
 .b3d-cine::after { bottom: 0; transform: translateY(101%); }
 .b3d-cine.on::before, .b3d-cine.on::after { transform: none; }
-.b3d-cine span { position: absolute; left: 6%; bottom: 15%; font-family: "Cinzel", Georgia, serif; font-size: clamp(20px, 4vw, 42px); font-weight: 700; color: #fff; text-shadow: 0 2px 0 #000, 0 0 24px var(--cine, #ff7a22); opacity: 0; transform: translateX(-40px); transition: opacity .3s, transform .45s cubic-bezier(.2, 1.2, .4, 1); }
+.b3d-cine span { position: absolute; left: 6%; bottom: 15%; font-family: var(--font); font-size: clamp(20px, 4vw, 42px); font-weight: 700; color: #fff; text-shadow: 0 2px 0 #000, 0 0 24px var(--cine, #ff7a22); opacity: 0; transform: translateX(-40px); transition: opacity .3s, transform .45s cubic-bezier(.2, 1.2, .4, 1); }
 .b3d-cine.on span { opacity: 1; transform: none; }
 #board3d.cine #b3d-hud, #board3d.cine .b3d-legend, #board3d.cine .b3d-hint { opacity: 0; pointer-events: none; transition: opacity .25s; }
 body.b3d-cine-on .ability-banner { display: none; }   /* le titre est déjà dans la cinématique */
