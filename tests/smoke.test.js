@@ -123,7 +123,7 @@ test("chaque photo de profil déclarée existe et peut être choisie", () => {
   const html = read("index.html");
   const list = read("app.js").match(/PROFILE_AVATARS = (\[[^\]]+\])/);
   assert.ok(list, "Liste PROFILE_AVATARS introuvable.");
-  const serverList = read("server.js").match(/PROFILE_AVATARS = (\[[^\]]+\])/);
+  const serverList = read("server/rooms.js").match(/PROFILE_AVATARS = (\[[^\]]+\])/);
   assert.equal(serverList && serverList[1], list[1], "Le serveur et le jeu doivent accepter les mêmes photos.");
   JSON.parse(list[1]).forEach((id) => {
     assert.ok(html.includes(`<symbol id="avatar-${id}"`), `Dessin manquant : ${id}`);
@@ -152,7 +152,7 @@ test("les ressources 3D référencées sont présentes et la configuration serve
   assert.match(render, /buildCommand:\s*npm install/);
   assert.match(render, /startCommand:\s*npm start/);
   assert.match(read("server.js"), /WebSocketServer/);
-  assert.match(read("server.js"), /\.glb.*model\/gltf-binary/);
+  assert.match(read("server/static.js"), /\.glb.*model\/gltf-binary/);
   assert.match(read(".gitignore"), /\.env/);
 });
 
@@ -208,7 +208,7 @@ test("l'écran de draft a ses éléments, ses portraits et suit la règle d'app.
   assert.ok(app.includes("window.LuxDraft.render()") && app.includes("function draftStatus("));
   assert.ok(!/state\.decks\[[^\]]+\]\.(push|pop|splice)/.test(draft), "draft.js ne doit jamais modifier une équipe.");
   const faces = JSON.parse(draft.match(/var FACES = (\[.*?\]);/)[1]);
-  ["", "-or", "-magenta"].forEach((skin) => {
+  ["", "-or", "-violet"].forEach((skin) => {
     const png = fs.readFileSync(path.join(ROOT, `portraits${skin}.png`));
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [192 * faces.length, 192]);
   });
@@ -240,6 +240,13 @@ test("les statistiques du joueur comptent chaque partie une seule fois", () => {
   assert.deepEqual([c.played, c.win, c.loss, c.draw, c.streak, c.best], [6, 3, 1, 1, 1, 2]);
   assert.deepEqual([c.versus.ai.played, c.versus.online.win, c.versus.local.played, c.versus.local.win], [4, 1, 1, 0]);
   assert.deepEqual([c.champions.braut, c.champions.jay, c.recent[0].result], [4, 1, ""]);
+  /* une partie locale en attente survit à une partie en ligne, finie ou quittée */
+  context.aiMode = true; context.careerStart();
+  context.onlineMode = true; context.careerStart(); context.careerFinish({ winner: "B", mode: "classic", finishedAt: 1 });
+  context.careerStart(); context.careerLeave(); context.onlineMode = false;
+  context.careerFinish({ winner: "A", mode: "classic", finishedAt: 1 });
+  const d = context.loadCareer();
+  assert.deepEqual([d.played, d.versus.online.played, d.versus.ai.played, d.open], [8, 2, 5, null]);
   store.luxeriaCareer = "{cassé";
   assert.equal(context.loadCareer().played, 0, "Une sauvegarde illisible ne doit pas bloquer le jeu.");
 });

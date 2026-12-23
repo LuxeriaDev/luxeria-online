@@ -6,23 +6,15 @@
   <title>Suivi de Partie — Jeu de Plateau</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap" media="print" onload="this.media='all'">
   <link rel="preload" as="image" href="loading-runner.png">
-  <link rel="stylesheet" href="style.css?v=20261224e">
-  <link rel="stylesheet" href="style3d.css?v=16">
+  <link rel="stylesheet" href="style.css?v=20261225b">
+  <link rel="stylesheet" href="style3d.css?v=17">
   <link rel="stylesheet" href="menu.css?v=8">
   <link rel="stylesheet" href="draft.css?v=2">
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/",
-      "meshopt_decoder": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/meshopt_decoder.module.js"
-    }
-  }
-  </script>
-  <!-- Moteur 3D demandé tout de suite : le champion de l'accueil en dépend -->
-  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js">
-  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js">
-  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/meshopt_decoder.module.js">
+  <!-- Chargeur de modèles demandé tout de suite : le champion de l'accueil en dépend -->
+  <link rel="modulepreload" href="vendor/three.js">
+  <link rel="modulepreload" href="vendor/BufferGeometryUtils.js">
+  <link rel="modulepreload" href="vendor/GLTFLoader.js">
+  <link rel="modulepreload" href="vendor/meshopt_decoder.js">
 </head>
 <body>
   <div class="heartbeat" aria-hidden="true">
@@ -287,6 +279,7 @@
           <div id="hud-banner">
             <div id="hud-turn" role="status" aria-live="polite"></div>
             <div id="turn-timer" class="hud-timer" aria-label="Temps restant"></div>
+            <span id="hud-net" hidden></span>
             <div id="hud-alerts"></div>
           </div>
           <div id="hud-toasts" role="status" aria-live="polite"></div>
@@ -330,6 +323,7 @@
             <h3>Partie et réglages</h3>
             <label class="opt"><input type="checkbox" id="opt-assist"> Caméra assistée</label>
             <label class="opt"><input type="checkbox" id="opt-cine"> Cinématiques des capacités</label>
+            <label class="opt" title="Adapte la finesse de l'image à votre appareil pour rester fluide"><input type="checkbox" id="opt-quality"> Fluidité automatique</label>
             <label class="opt"><input type="checkbox" id="opt-sound"> Sons de combat</label>
             <button data-act="fullscreen">Plein écran <kbd>F</kbd></button>
             <button id="stop-timer">Arrêter le chronomètre pour ce tour</button>
@@ -376,6 +370,8 @@
         <div class="win-box">
           <h2 id="win-title">Victoire !</h2>
           <p class="win-text"></p>
+          <p id="win-players" class="win-players" hidden></p>
+          <button id="win-rematch" hidden>Revanche</button>
           <button id="win-close">Fermer</button>
         </div>
       </div>
@@ -411,7 +407,7 @@
     <div class="draft-head" id="draft-head">
       <button type="button" class="draft-soft" id="draft-quit">← Quitter</button>
       <div>
-        <p id="draft-count"></p>
+        <p><span id="draft-count"></span> <b id="draft-time" class="draft-time"></b></p>
         <h1 id="draft-turn" role="status" aria-live="polite"></h1>
         <div class="draft-pips" id="draft-pips" aria-hidden="true"></div>
       </div>
@@ -441,51 +437,78 @@
       <button type="button" class="draft-soft" id="starter-quit">← Quitter</button>
       <div>
         <h2 id="starter-title">Choisissez vos titulaires</h2>
-        <p>Trois champions commencent la partie, les autres restent en réserve.</p>
+        <p>Trois champions commencent la partie, les autres restent en réserve. <b id="starter-time" class="draft-time"></b></p>
       </div>
     </div>
     <div id="starter-content"></div>
     <button type="button" id="starter-confirm" class="draft-ok"></button>
   </dialog>
 
-  <dialog id="online-dialog">
+  <dialog id="online-dialog" aria-labelledby="online-title">
     <div class="online-box">
-      <h2>Partie en ligne</h2>
-      <p class="online-info">Objectif et Rampage : 2 joueurs. 4V4V4V4 : 4 joueurs. Créez un hébergement, puis partagez le code. Le créateur est l'Équipe A, puis B, C et D rejoignent dans cet ordre.</p>
-      <div class="online-setup">
-        <label>Mode
-          <select id="online-mode">
-            <option value="classic">🎯 Objectif</option>
-            <option value="rampage">💥 Rampage</option>
-            <option value="quad">⚔️ 4V4V4V4</option>
-          </select>
-        </label>
-        <label>Places
-          <select id="online-size">
-            <option value="2">2 joueurs</option>
-          </select>
-        </label>
-        <button type="button" id="online-create" class="home-btn online-small">Créer l'hébergement</button>
-      </div>
-      <div class="online-setup">
-        <label>Code du salon
-          <input id="online-code" type="text" maxlength="5" placeholder="EXABC" autocomplete="off">
-        </label>
-        <button type="button" id="online-join" class="home-btn online-small">Rejoindre</button>
-      </div>
-      <div id="online-room" class="online-room" hidden>
-        <div class="online-room-code">Code : <strong id="online-room-code"></strong>
-          <button type="button" id="online-copy" class="lan-btn">Copier</button>
+      <header>
+        <h2 id="online-title">Jouer en ligne</h2>
+        <span id="online-link" class="online-link" data-state="off" role="status">Hors ligne</span>
+      </header>
+
+      <div id="online-home">
+        <div id="online-modes" class="online-modes" role="radiogroup" aria-label="Mode de jeu">
+          <button type="button" role="radio" data-mode="classic" aria-checked="true"><b>Objectif</b><small>2 joueurs · détruisez l'objectif adverse</small></button>
+          <button type="button" role="radio" data-mode="rampage" aria-checked="false" tabindex="-1"><b>Rampage</b><small>2 joueurs · 3 contre 3, sans réserve</small></button>
+          <button type="button" role="radio" data-mode="quad" aria-checked="false" tabindex="-1"><b>4 équipes</b><small>4 joueurs · le dernier debout gagne</small></button>
         </div>
-        <div id="online-room-players" class="online-room-players"></div>
-        <button type="button" id="online-fill-ai" class="home-btn online-small" hidden>🤖 Compléter avec l'IA</button>
-        <button type="button" id="online-start" class="home-btn online-small" hidden>▶ Lancer la partie</button>
+        <button type="button" id="online-quick" class="online-main">Trouver un adversaire</button>
+        <div class="online-cols">
+          <section>
+            <h3>Inviter des amis</h3>
+            <button type="button" id="online-create">Créer un salon</button>
+            <label class="online-check"><input type="checkbox" id="online-public"> Visible par tous</label>
+          </section>
+          <section>
+            <h3>Rejoindre un ami</h3>
+            <div class="online-join">
+              <input id="online-code" type="text" maxlength="5" placeholder="Code" aria-label="Code du salon" autocomplete="off" autocapitalize="characters" spellcheck="false">
+              <button type="button" id="online-join">Rejoindre</button>
+            </div>
+          </section>
+        </div>
+        <section hidden>
+          <h3>Salons ouverts</h3>
+          <div id="online-rooms" class="online-rooms"></div>
+        </section>
       </div>
-      <div id="online-status" class="lan-status"></div>
-      <div class="lan-actions">
-        <button type="button" id="online-quit" class="lan-btn">Quitter le salon</button>
-        <button type="button" id="online-cancel" class="lan-btn">Fermer</button>
+
+      <div id="online-queue" class="online-queue" hidden>
+        <div class="online-radar" aria-hidden="true"></div>
+        <strong id="online-queue-count">En attente d'un joueur</strong>
+        <span id="online-queue-time">0:00</span>
+        <p id="online-queue-tip" hidden>Personne pour l'instant. Gardez cette fenêtre ouverte, ou créez un salon et envoyez le lien à un ami.</p>
       </div>
+
+      <div id="online-room" hidden>
+        <div class="online-share">
+          <div><small id="online-room-title"></small><strong id="online-room-code"></strong></div>
+          <button type="button" id="online-copy">Copier</button>
+          <button type="button" id="online-share">Inviter</button>
+        </div>
+        <ul id="online-seats" class="online-seats"></ul>
+        <div id="online-options" class="online-options">
+          <label>Terrain <select id="online-map"></select></label>
+          <label>Équipes <select id="online-method">
+            <option value="free">Composition libre</option>
+            <option value="draft">Draft, chacun son tour</option>
+            <option value="random">Tirées au hasard</option>
+          </select></label>
+          <label class="online-check"><input type="checkbox" id="online-bots"> Places libres à l'ordinateur</label>
+          <label class="online-check"><input type="checkbox" id="online-open"> Visible par tous</label>
+        </div>
+        <button type="button" id="online-start" class="online-main">Lancer la partie</button>
+      </div>
+
+      <footer>
+        <p id="online-status" class="online-status" role="status"></p>
+        <button type="button" id="online-back">Fermer</button>
+      </footer>
     </div>
   </dialog>
 
@@ -540,25 +563,21 @@
 
   <script src="data.js?v=20261204e"></script>
   <script src="maps.js?v=20261125a"></script>
-  <script src="app.js?v=20261224f"></script>
-  <script src="anim3d.js?v=5"></script>
-  <script src="heroes3d.js?v=12"></script>
+  <script src="app.js?v=20261225b"></script>
+  <script src="anim3d.js?v=6"></script>
+  <script src="heroes3d.js?v=13"></script>
   <script src="board3d.js?v=1"></script>
   <script src="camera3d.js?v=1"></script>
-  <script src="play3d.js?v=3"></script>
-  <script src="game3d.js?v=122"></script>
-  <script src="hud3d.js?v=4"></script>
-  <script src="home3d.js?v=13"></script>
+  <script src="flask3d.js?v=1"></script>
+  <script src="play3d.js?v=4"></script>
+  <script src="game3d.js?v=123"></script>
+  <script src="hud3d.js?v=5"></script>
+  <script src="home3d.js?v=14"></script>
   <script src="menu3d.js?v=5"></script>
   <script src="menufx.js?v=4"></script>
   <script src="draft.js?v=2"></script>
-  <script type="module">
-    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js';
-    import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js';
-    import { MeshoptDecoder } from 'meshopt_decoder';
-    window.__THREE_MOD = THREE;
-    window.__GLTFLoader = GLTFLoader;
-    window.__MeshoptDecoder = MeshoptDecoder;
-  </script>
+  <!-- Moteur 3D et chargeur de modèles, servis avec le jeu : un seul exemplaire, aucun site tiers. -->
+  <script src="three.min.js?v=1" defer></script>
+  <script type="module" src="vendor/boot.js?v=1"></script>
 </body>
 </html>

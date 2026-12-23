@@ -2,7 +2,7 @@
 
 ## But du dépôt
 
-Luxeria est un jeu de plateau tactique tour par tour, jouable localement, contre l'IA et en ligne. L'interface et les règles sont en français. Le client est une application navigateur sans étape de compilation ; le serveur Node sert les fichiers et relaie les salons WebSocket.
+Luxeria est un jeu de plateau tactique tour par tour, jouable localement, contre l'IA et en ligne. L'interface et les règles sont en français. Le client est une application navigateur sans étape de compilation ; le serveur Node sert les fichiers, tient les salons WebSocket et arbitre les parties en ligne.
 
 Base préparée : commit public `a69ada7` (branche `main` au moment de la préparation). Toute évolution doit préserver les règles de jeu existantes avant d'ajouter une fonction.
 
@@ -22,8 +22,9 @@ Commandes utiles :
 
 ```bash
 npm run check       # syntaxe de toutes les sources JS
-npm run test:smoke  # contrats structurels sans navigateur ni dépendance externe
-npm test            # les deux vérifications
+npm run test:smoke  # contrats structurels sans navigateur
+npm run test:online # vrai serveur, vrais WebSocket : parties complètes, triche, coupures
+npm test            # tout
 ```
 
 Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm start`. Le port est fourni par `PORT` et vaut `3000` en local.
@@ -32,13 +33,14 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 
 | Fichier | Responsabilité |
 | --- | --- |
-| `index.html` | DOM de l'accueil, plateau 3D et son interface (`#hud`), dialogues, ordre de chargement des scripts et import map Three.js. |
+| `index.html` | DOM de l'accueil, plateau 3D et son interface (`#hud`), dialogues, ordre de chargement des scripts. |
 | `data.js` | Objet global `GAME` : catalogue des champions et cartes de base. |
 | `maps.js` | Enrichit `GAME.maps` avec les murs, cases spéciales et l'arène 4 équipes officielle. |
-| `app.js` | Moteur des règles, état, cartes, IA, LAN WebRTC historique, multijoueur WebSocket, sauvegarde locale et statistiques. |
+| `app.js` | Moteur des règles, état, cartes, IA, client des parties en ligne, sauvegarde locale et statistiques. |
 | `board3d.js` | Décor 3D : ambiance de chaque carte, île, ciel, cases, murs, effets de terrain et objectifs. Visuel seulement, aucun état lu. |
 | `camera3d.js` | `LuxCamera` : vues tactique, rapprochée et subjective, transitions, profondeur de champ des cinématiques. |
 | `play3d.js` | `LuxPlay` : cases colorées, trajet, survol, clics, éditeur de terrain. Transmet les choix à `app.js`. |
+| `flask3d.js` | `LuxFlask` : fioles des dix champions sans modèle 3D (carrure du rôle, liquide, emblème et objet propres). |
 | `game3d.js` | Vue 3D : rend l'état, anime, joue les cinématiques ; elle ne possède aucune règle. Expose `LuxView`. |
 | `hud3d.js` | `LuxHud` : interface de jeu (tour, équipes, actions, messages, journal, réglages, sons, raccourcis). |
 | `anim3d.js` | Moteur d'animation squelettique (visuel seulement) : poses, contact au sol, transitions, matière cartoon. |
@@ -50,12 +52,17 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 | `menufx.js` | Décor animé du menu et des Réglages : cubes, cristaux, anneaux et particules (canvas 2D). Visuel seulement. |
 | `draft.js` · `draft.css` | `LuxDraft` : écran de draft (équipes, champion consulté, liste par classe). Affichage seulement. |
 | `fonts/` · `tools/font/` | Police Luxeria (400 et 700) et l'outil qui la fabrique depuis `alphabet.png`. Dans le CSS, toujours `var(--font)`. |
-| `server.js` | Fichiers statiques autorisés, WebSocket, salons, rôles A/B/C/D et relais de messages. |
-| `models/*.glb` | Dix modèles de champions pour le rendu 3D, avec repli visuel en bouteille quand un modèle manque ou échoue. |
+| `server.js` | Démarrage : HTTP, WebSocket, limites de débit, arrêt propre. |
+| `server/rooms.js` | Salons : places, jetons de reprise, absences, bots, liste publique, partie rapide, revanche. |
+| `server/engine.js` · `server/dom.js` | Exécute `data.js`, `maps.js` et `app.js` dans un contexte isolé par partie, avec un faux DOM. |
+| `server/host.js` | Arbitre : contrôle chaque intention reçue, l'applique avec les règles de `app.js`, diffuse l'état. |
+| `server/static.js` | Fichiers autorisés, compression, cache et empreintes. |
+| `vendor/` | GLTFLoader et Meshopt servis par le jeu : aucun CDN nécessaire pour jouer. |
+| `models/*.glb` | Dix modèles de champions pour le rendu 3D, avec repli en fiole quand un modèle manque ou échoue. |
 
 ### Ordre d'exécution obligatoire
 
-`index.html` charge, dans cet ordre : `data.js` → `maps.js` → `app.js` → `anim3d.js` → `heroes3d.js` → `board3d.js` → `camera3d.js` → `play3d.js` → `game3d.js` → `hud3d.js` → `home3d.js` → `menu3d.js` → `menufx.js` → `draft.js`.
+`index.html` charge, dans cet ordre : `data.js` → `maps.js` → `app.js` → `anim3d.js` → `heroes3d.js` → `board3d.js` → `camera3d.js` → `flask3d.js` → `play3d.js` → `game3d.js` → `hud3d.js` → `home3d.js` → `menu3d.js` → `menufx.js` → `draft.js`.
 
 Ces fichiers partagent volontairement des globals (`GAME`, `state`, `cellClick`, `useAbility`, `activeTeams`, etc.). Ne les convertir ni en modules ni en fichiers réordonnés dans une petite modification : cela casserait les vues et la synchronisation. Si une modularisation est souhaitée, elle doit être une migration dédiée, testée intégralement.
 
@@ -89,7 +96,7 @@ L'état central contient les decks, titulaires, réserve, pions, objectifs, murs
 | `rampage` | A contre B, 3 champions, sans réserve ni objectif | Éliminer tous les adversaires | Feu dès la manche 3 puis toutes les 3 manches. Lors d'une élimination, le code applique actuellement +3 PV aux alliés vivants (le commentaire historique mentionne 75 % : ne pas « corriger » sans validation produit). |
 | `quad` | A/B/C/D, 4 champions par équipe, sans réserve ni objectif | Dernière équipe vivante | Arène 15×15 obligatoire, deux activations par tour, équipes éliminées sautées, +2 PV aux alliés lors de la mort d'un coéquipier si les soins ne sont pas bloqués. Le feu rétrécit le carré aux manches 3, 7, 11… |
 
-Les modes Objectif et Rampage en ligne ont exactement 2 joueurs ; `quad` en a exactement 4. Le client **et** `server.js` doivent conserver cette validation.
+Les modes Objectif et Rampage en ligne ont exactement 2 joueurs ; `quad` en a exactement 4. Le client **et** `server/rooms.js` doivent conserver cette validation.
 
 ### Cartes
 
@@ -134,18 +141,20 @@ Versions de roster : V0.1 contient les 10 champions initiaux ; V1 ajoute SE7EN, 
 - Accueil : sélection Local/IA/En ligne, accessibilité droitier/gaucher, difficulté (30 s débutant ou 15 s expert), versions de roster, aperçu des cartes et fiches champion.
 - Plateau : uniquement en 3D (le plateau 2D a été retiré ; dernière version avec lui : commit `20d7859`). Sélection, trajet, zones, équipes, journal, annulation, plein écran, chronomètre, éditeur et import/export JSON des cartes.
 - Bibliothèque : recherche et filtre de rôle, construction libre ou draft.
-- Dialogue en ligne : création/rejoindre un code de 5 caractères, affichage A/B/C/D, remplissage IA par l'hôte et démarrage.
-- `renderBoard()` ne dessine rien : c'est le point unique de rafraîchissement. Il émet `luxeria:state` et diffuse l'état en ligne. `app.js` émet aussi `luxeria:anim` ; l'hébergeur les transmet aux invités avec l'état (`lanAnims`). Ne jamais faire dépendre une règle de la fin d'une animation.
+- Dialogue en ligne : création/rejoindre un code de 5 caractères, liste des salons ouverts, partie rapide, lien d'invitation, joueurs présents, remplissage IA et démarrage par le meneur.
+- `renderBoard()` ne dessine rien : c'est le point unique de rafraîchissement. Il émet `luxeria:state` et diffuse l'état en ligne. `app.js` émet aussi `luxeria:anim` ; en ligne, le serveur joint les animations à l'état. `luxeria:online` signale l'état de la liaison et `luxeria:sent` une action envoyée. Ne jamais faire dépendre une règle de la fin d'une animation.
 
 ### Vue 3D
 
 `game3d.js` est une projection de l'état : elle lit `state` et `GAME`, et `play3d.js` transfère les choix au moteur via `cellClick` / `handleTokenClick`.
 
-Interface : `hud3d.js` ne réécrit un panneau que si son contenu change (`put`). Toute disponibilité vient de `app.js` : `abilityStatus`, `swapStatus`, `previewDamage`, `previewPath`. Une règle modifiée (dégâts, conditions d'une capacité, cible) doit l'être aussi dans ces fonctions et dans `pendingZones` (`play3d.js`). Un bouton se déclare avec `data-act="…"` et une entrée de `ACT` ; un test le vérifie. Les refus passent par `alert()` : affiché en message non bloquant sur le plateau, et renvoyé à l'invité en ligne (`notice`). Ne jamais appeler `cellClick` sur un allié à portée d'attaque : la règle le frapperait ; `play3d.js` passe par `handleTokenClick`.
+Interface : `hud3d.js` ne réécrit un panneau que si son contenu change (`put`). Toute disponibilité vient de `app.js` : `abilityStatus`, `swapStatus`, `previewDamage`, `previewPath`. Une règle modifiée (dégâts, conditions d'une capacité, cible) doit l'être aussi dans ces fonctions et dans `pendingZones` (`play3d.js`). Un bouton se déclare avec `data-act="…"` et une entrée de `ACT` ; un test le vérifie. Les refus passent par `alert()` : affiché en message non bloquant sur le plateau, et renvoyé au joueur en ligne (`notice`). Ne jamais appeler `cellClick` sur un allié à portée d'attaque : la règle le frapperait ; `play3d.js` passe par `handleTokenClick`.
 
-Caméra : `LuxView.set("tactical" | "close" | "first" | "top" | "recenter")`. Toute commande manuelle suspend le cadrage assisté. La hauteur des yeux est lue sur l'os de la tête ; un champion sans modèle utilise une hauteur équivalente. Le cadrage tactique calcule la distance qui montre tout le plateau hors de l'interface (`LuxHud.safe()`).
+Caméra : `LuxView.set("tactical" | "close" | "first" | "top" | "recenter")`. Toute commande manuelle suspend le cadrage assisté. La hauteur des yeux est lue sur l'os de la tête ; une fiole utilise une hauteur équivalente. Le cadrage tactique calcule la distance qui montre tout le plateau hors de l'interface (`LuxHud.safe()`).
 
-Le moteur Three.js local est `three.min.js`; `GLTFLoader` et `MeshoptDecoder` arrivent via l'import map CDN. Sans chargeur ni modèle, la vue conserve un repli visuel en bouteille.
+Three.js est `three.min.js` ; `vendor/boot.js` y ajoute `GLTFLoader` et `MeshoptDecoder`, servis localement. Un modèle est redemandé deux fois avant de laisser place à une fiole.
+
+Fluidité : `govern()` (`game3d.js`) mesure les images et ajuste par paliers (`STEPS`) la résolution, la cadence des ombres et le flou ; le joueur peut le couper (`luxeriaQuality`). De loin, un héros est dessiné avec le quart de ses triangles (`syncLod`, calculé au chargement par `vendor/meshopt_simplifier.js`) ; le modèle complet revient dès qu'il occupe un cinquième de l'écran. `prepare()` garde les programmes graphiques en vie et précompile la passe de flou : sans cela, la première cinématique saccade.
 
 Plateau : `buildStatic` (`game3d.js`) lit `state`/`GAME` et décrit chaque case à `LuxBoard` (`board3d.js`), qui la dessine. `THEMES` et `BY_MAP` fixent l'ambiance des cartes ; une carte personnelle en reçoit une d'après son identifiant. Le décor n'est reconstruit que si `computeStaticSig` change : y ajouter toute nouvelle donnée affichée. Garder le sol à y = 0,10, des cases de 1 unité, les couleurs de code (feu orange, soin vert, vitesse bleue, vide violet) et des lampes en nombre fixe. `blockers` contient les volumes simples que la caméra des cinématiques contourne.
 
@@ -157,18 +166,22 @@ Couleurs : passer par `lin()` ou `std()`. Three r149 prend les codes hexadécima
 
 Démarrage : il n'y a pas d'écran d'introduction. `bootHome()` (`app.js`) ouvre l'accueil derrière l'écran de chargement (`#home-screen.booting`, inerte) et ne le découvre que quand la page, la police, le décor et le champion (`LuxMenu.ready`) sont prêts, 15 s au plus.
 
-Menu principal : `setHomeMenu(0|1|2)` affiche Terrains, Accueil ou Champions et pose `.on-main` ; `setGameMode()` choisit local, IA ou en ligne. Dans `menu.css`, les tailles s'écrivent en `--u` (maquette 1920 × 1080) et `--s` suit l'image `menu-bg.png` : `FRAME_H`, `FEET` et `PX` de `menu3d.js` doivent rester accordés à `.menu-stage` pour que le héros tienne sur le podium. L'accueil montre le champion préféré ; le menu Champions (`.on-champs`) montre le champion consulté, sa fiche et le choix du préféré, dans le décor `champ-bg-bleu|or|magenta.png` de sa couleur (`data-champ-skin`), socle centré à 560 px (`--px`). Les formes ne sont plus dans ces images (fond et podium seuls) : `menufx.js` les dessine en coordonnées 1920 × 1080, calées par `.fx-frame`, et passe derrière le contour `PODIUM` ; toute nouvelle couleur demande une entrée dans `PALETTES`. Un seul rendu 3D (`follow()`) sert aux deux et s'arrête ailleurs. Accès par `LuxMenu.view(id)`. Tout héros défini par `LuxAnim.define` peut devenir le préféré. Les versions de couleur (`SKINS` dans `anim3d.js` : `or`, `magenta`) repeignent la matière du même modèle, sans GLB en plus : `LuxAnim.create(THREE, scène, id, skin)` ou `actor.setSkin(skin)`. `skin: true` dans `look` protège la peau. Le préféré est gardé dans `luxeriaMenuHero` et `luxeriaMenuSkin`. En partie, `TEAM_SKIN` (`game3d.js`) habille A en or et B en magenta. Couleurs d'équipe : A or, B magenta, C vert, D bleu, à garder identiques dans `TEAM_COLORS` (`app.js`), `COL` (`game3d.js`, `home3d.js`), `TEAM` (`hud3d.js`) et `--team-*` (`style.css`). Vérifier les formats PC, téléphone horizontal, téléphone vertical et le mode gaucher.
+Menu principal : `setHomeMenu(0|1|2)` affiche Terrains, Accueil ou Champions et pose `.on-main` ; `setGameMode()` choisit local, IA ou en ligne. Dans `menu.css`, les tailles s'écrivent en `--u` (maquette 1920 × 1080) et `--s` suit l'image `menu-bg.png` : `FRAME_H`, `FEET` et `PX` de `menu3d.js` doivent rester accordés à `.menu-stage` pour que le héros tienne sur le podium. L'accueil montre le champion préféré ; le menu Champions (`.on-champs`) montre le champion consulté, sa fiche et le choix du préféré, dans le décor `champ-bg-bleu|or|magenta.png` de sa couleur (`data-champ-skin`), socle centré à 560 px (`--px`). Les formes ne sont plus dans ces images (fond et podium seuls) : `menufx.js` les dessine en coordonnées 1920 × 1080, calées par `.fx-frame`, et passe derrière le contour `PODIUM` ; toute nouvelle couleur demande une entrée dans `PALETTES`. Un seul rendu 3D (`follow()`) sert aux deux et s'arrête ailleurs. Accès par `LuxMenu.view(id)`. Tout héros défini par `LuxAnim.define` peut devenir le préféré. Les versions de couleur (`SKINS` dans `anim3d.js` : `or`, `magenta`, `violet`) repeignent la matière du même modèle, sans GLB en plus : `LuxAnim.create(THREE, scène, id, skin)` ou `actor.setSkin(skin)`. `skin: true` dans `look` protège la peau. Le préféré est gardé dans `luxeriaMenuHero` et `luxeriaMenuSkin`. En partie, `TEAM_SKIN` (`game3d.js`) habille A en or et B en violet (`magenta` ne sert qu'au menu Champions). Couleurs d'équipe : A or, B violet `#9b55ff` (jamais rose), C vert, D bleu, à garder identiques dans `TEAM_COLORS` (`app.js`), `COL` (`game3d.js`, `home3d.js`), `TEAM` (`hud3d.js`) et `--team-*` (`style.css`). Vérifier les formats PC, téléphone horizontal, téléphone vertical et le mode gaucher.
 
-Draft : `renderBuildBanner()` appelle `LuxDraft.render()`, seul rafraîchissement de l'écran, ouvert tant que `buildMode.draft` existe. Toute disponibilité vient de `draftStatus()` (`app.js`) et un choix passe par `pickForBuild()`. Le rendu 3D du menu (`menu3d.js`) se déplace dans `#draft-stage` et montre `LuxDraft.shown`. Les visages sont dans `portraits.png`, `portraits-or.png` et `portraits-magenta.png` (192 px chacun, ordre de `FACES`) : à refaire quand un héros reçoit un modèle 3D. Titulaires (`#starter-dialog`, styles dans `draft.css`) : `showStarterTeams()` crée les cartes en local comme en ligne ; `.picked` et `data-id` portent le choix, lu par `starterPicks()`.
+Draft : `renderBuildBanner()` appelle `LuxDraft.render()`, seul rafraîchissement de l'écran, ouvert tant que `buildMode.draft` existe. Toute disponibilité vient de `draftStatus()` (`app.js`) et un choix passe par `pickForBuild()`. Le rendu 3D du menu (`menu3d.js`) se déplace dans `#draft-stage` et montre `LuxDraft.shown`. Les visages sont dans `portraits.png`, `portraits-or.png` et `portraits-violet.png` (192 px chacun, ordre de `FACES`) : à refaire quand un héros reçoit un modèle 3D. Titulaires (`#starter-dialog`, styles dans `draft.css`) : `showStarterTeams()` crée les cartes en local comme en ligne ; `.picked` et `data-id` portent le choix, lu par `starterPicks()`.
 
 `home3d.js` reste décoratif et délègue désormais Jouer, En ligne, Terrains et Champions aux éléments/actions actuels de l'accueil. Ne pas réintroduire les anciens identifiants `home-play`, `home-online`, `home-create` ou `home-maps` : ils n'existent plus dans `index.html`.
 
 ## Multijoueur et serveur
 
-- `server.js` autorise uniquement les extensions connues, refuse les chemins cachés, `..`, `node_modules` et les fichiers de configuration ; ne relâcher cette liste qu'après un besoin explicite.
-- Les salons sont en mémoire : un code de 5 caractères, A puis B/C/D, et suppression quand le dernier joueur part. Un redémarrage perd les salons, ce qui est volontaire dans l'état actuel.
-- Le serveur ne simule pas les règles. Il relaie les messages de jeu ; l'hôte client reste l'autorité qui applique les actions distantes, puis diffuse l'état. Préserver ce protocole ou planifier une refonte serveur complète, jamais un changement partiel.
-- Le mode LAN WebRTC historique partage les mêmes helpers de relais. Le multijoueur WebSocket réutilise ces mécanismes avec `onlineMode`.
+- **Le serveur est l'arbitre.** Chaque partie exécute `app.js` côté serveur, dans son propre contexte. Un navigateur n'envoie que des intentions (case choisie, attaque, capacité, fin de tour…) ; `server/host.js` vérifie l'équipe, le tour et la forme du message, applique la règle, puis diffuse l'état et les animations. Modifier l'état depuis la console n'a donc aucun effet.
+- Les règles restent écrites une seule fois, dans `app.js`. Il doit pouvoir s'exécuter sans vrai DOM : une nouvelle API du navigateur utilisée par une règle se déclare dans `server/dom.js`. Après une modification de `app.js`, `data.js` ou `maps.js`, redémarrer le serveur.
+- Le serveur tient aussi le chronomètre et joue les IA. Les fonctions de jeu du client sont remplacées en ligne par un envoi (`onlineRelay`) : toute nouvelle action de joueur doit y passer **et** être contrôlée dans `server/host.js`.
+- Un choix demandé pendant la résolution (case de KOGA, montant de MOM'S…) passe par `askChoicePrompt` / `lanAskTarget` avec l'équipe concernée ; il expire et se résout seul si le joueur ne répond pas, pour ne jamais bloquer la partie.
+- Reprise : chaque place a un jeton, gardé par le navigateur (`luxeriaOnlineSession`). Une coupure, un rechargement ou un changement de réseau rend la même place. Après 60 s d'absence en partie, l'IA joue à la place du joueur jusqu'à son retour ; un salon vide est supprimé après 4 minutes.
+- Les salons sont en mémoire : un redémarrage du serveur (donc chaque publication) interrompt les parties en cours.
+- `server/static.js` n'autorise que les extensions et fichiers connus. Dans `index.html`, `?v=…` est remplacé par l'empreinte du fichier : inutile de changer les numéros à la main. Les GLB gardent `MODEL_VERSION`.
+- Variables facultatives : `LUX_GAME_GRACE` (délai d'absence) et `LUX_SPEED` (accélère le temps, tests seulement).
 - Aucun secret, clé API, base de données ou compte payant n'est nécessaire. Ne jamais ajouter de secret dans le dépôt ; `.env` est ignoré.
 
 ## Procédure sûre pour une modification
@@ -187,16 +200,16 @@ Draft : `renderBuildBanner()` appelle `LuxDraft.render()`, seul rafraîchissemen
 | Règle de combat | État, annulation, tours, élimination, journal, IA, synchronisation en ligne, aperçus (`previewDamage`, `abilityStatus`, `pendingZones`). |
 | Carte | Dimensions, tuiles, murs, zones de départ, objectifs, compatibilité de mode, aperçu/éditeur, snapshot en ligne et rendu 3D. |
 | Interface | IDs utilisés par les scripts, navigation droitier/gaucher, clavier, mobile, mode plein écran et la vue 3D si l'action y est exposée. |
-| Serveur/protocole | Validation côté serveur, rétrocompatibilité des messages, deux clients, reconnexion/départ et aucun fichier sensible servi. |
+| Serveur/protocole | Validation côté serveur, `npm run test:online`, deux navigateurs réels, reconnexion/départ et aucun fichier sensible servi. |
 
 ## Interdits pour éviter les régressions
 
 - Ne pas déplacer de règles vers `game3d.js`, `play3d.js`, `hud3d.js` ou `home3d.js`, ni ajouter une seconde vérité de l'état.
 - Ne pas modifier les cartes officielles avec `localStorage` ; garder le contenu livré identique pour tous.
 - Ne pas supprimer les protections de ligne de vue, d'activation, de réserve, de zones de GUARD ou de rôle unique pour contourner un cas particulier.
-- Ne pas exposer `server.js`, `package*.json`, `.env`, `node_modules` ou un fichier hors liste par le serveur statique.
+- Ne pas exposer `server.js`, `server/`, `package*.json`, `.env`, `node_modules` ou un fichier hors liste par le serveur statique.
 - Ne pas changer les tailles autorisées des salons (2 pour Objectif/Rampage, 4 pour Quad) uniquement dans le client ou uniquement dans le serveur.
-- Ne pas changer les CDN/versions Three.js et Meshopt sans vérifier le chargement des GLB dans un navigateur réel.
+- Ne pas changer les versions de Three.js et de `vendor/` sans vérifier le chargement des GLB dans un navigateur réel.
 - `app.js` et les tests sont la référence des règles : ne jamais corriger une règle dans la vue ou l'interface.
 
 Consulter `docs/TESTING.md` pour les scénarios manuels de non-régression.

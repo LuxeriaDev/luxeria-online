@@ -51,6 +51,9 @@
 .hud-timer { display: none; min-width: 48px; font: 800 20px/1 var(--font); font-variant-numeric: tabular-nums; text-align: center; }
 .hud-timer.show { display: block; }
 .hud-timer.urgent { color: #ff8d7a; animation: timer-pulse .6s ease-in-out infinite; }
+#hud-net { font: 600 11px/1.2 var(--font); color: #9fc4d5; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#hud-net[hidden], #hud-net:empty { display: none; } #hud-net.slow { color: #ffcf4d; } #hud-net.bad { color: #ffb0a2; }
+.team .away { margin-left: auto; font: 600 11px/1.3 var(--font); color: #ffcf4d; white-space: nowrap; }
 #hud-alerts { position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; white-space: nowrap; }
 #hud-toasts { position: absolute; top: calc(104px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; width: min(560px, 88vw); z-index: 4; }
 .toast { padding: 9px 15px; border-radius: 8px; background: #143f60; border: 1px solid var(--edge); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); text-align: center; animation: toast-in .2s ease-out; transition: opacity .25s; }
@@ -100,7 +103,7 @@
 .hud-hint { display: none; align-items: center; gap: 9px; padding: 7px 8px 7px 13px; min-height: 36px; border-radius: 9px; background: #5a4410; border: 1px solid var(--gold); max-width: 92vw; }
 .hud-hint.on { display: flex; } #hud .hud-hint button { padding: 5px 9px; background: rgba(0, 0, 0, .3); border-color: rgba(255, 224, 140, .55); white-space: nowrap; } .hud-hint .ic { color: var(--gold); }
 #hud-bar { display: flex; align-items: stretch; gap: 10px; padding: 8px; background: var(--ink); border: 1px solid var(--edge); border-radius: 12px; box-shadow: 0 8px 26px rgba(3, 14, 26, .45); }
-#hud-card { display: flex; gap: 10px; width: 250px; align-items: center; } #hud-card > div { flex: 1; min-width: 0; display: grid; gap: 5px; } #hud .big { padding: 2px; } .big .face { width: 66px; height: 66px; font-size: 30px; }
+#hud-card { display: flex; gap: 10px; width: 258px; align-items: center; } #hud-card > div { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; } #hud .big { padding: 2px; } .big .face { width: 66px; height: 66px; font-size: 30px; }
 #hud-card h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #hud-slots { display: flex; gap: 6px; } #hud.bare #hud-card, #hud.bare #hud-slots { display: none; }
 #hud .slot { position: relative; width: 88px; min-height: 76px; padding: 8px 4px 6px; display: grid; justify-items: center; align-content: center; gap: 5px; border-bottom: 4px solid #0a3550; }
@@ -131,7 +134,7 @@
 
 /* ---------- écrans moyens, puis téléphones ---------- */
 @media (max-width: 1180px) {
-  #hud-card { width: 206px; } .big .face { width: 52px; height: 52px; } #hud .slot { width: 74px; } #hud-turnbtns button { min-width: 64px; }
+  #hud-card { width: 212px; } #hud-card h3 small { display: none; } #hud-card .num { font-size: 11.5px; } #hud-card .num b { font-size: 15px; } #hud-card .num span { margin-left: 2px; } .big .face { width: 52px; height: 52px; } #hud .slot { width: 74px; } #hud-turnbtns button { min-width: 64px; }
   #hud-views span { display: none; } #hud-views button { padding: 7px 9px; } .side { width: 160px; }
 }
 @media (max-width: 900px), (max-height: 520px) {
@@ -141,6 +144,7 @@
 }
 @media (max-width: 900px) and (orientation: portrait) {
   #hud-banner { left: 10px; right: 170px; transform: none; justify-content: space-between; padding: 5px 10px; gap: 6px; } #hud-turn { min-width: 0; text-align: left; white-space: normal; } #hud-turn strong { font-size: 15px; } #hud-turn small { font-size: 11.5px; } .hud-timer { min-width: 34px; font-size: 17px; }
+  #hud-net:not(.slow):not(.bad) { display: none; } #hud-load { top: calc(176px + env(safe-area-inset-top)); }
   @keyframes hud-pop { 0% { filter: brightness(1.8); } }
   #hud-menu { right: calc(58px + env(safe-area-inset-right)); top: 8px; gap: 4px; } #hud-menu button { width: 34px; }
   #hud-left, #hud-right { top: 66px; } #hud-left { left: 8px; } #hud-right { right: 8px; justify-items: end; } .team { display: flex; flex-wrap: wrap; gap: 3px; width: min-content; min-width: 182px; } .team header { flex: 0 0 100%; } .bench { gap: 2px; } #hud .bench .face { width: 25px; height: 25px; font-size: 9px; } .bench em { display: none; }

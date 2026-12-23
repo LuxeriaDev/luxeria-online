@@ -11,7 +11,7 @@
 
   /* Ordre des visages dans portraits*.png (192 × 192 px chacun, sur une ligne). */
   var FACES = ["abyss", "ad", "braut", "cazou", "jay", "koga", "prince", "scrab", "vini", "xixz"];
-  var SKIN = { A: "or", B: "magenta" };                // comme TEAM_SKIN en partie
+  var SKIN = { A: "or", B: "violet" };                // comme TEAM_SKIN en partie
   var STATS = [["PV", "hp"], ["Attaque", "atk"], ["Mobilité", "mouvement"], ["Portée", "range"]];
 
   var view = null, team = "", turnKey = "", counts = {}, roster = "";
@@ -139,11 +139,11 @@
     if (!taken() && !onlineMode) { cancelBuild(); return; }
     askConfirm({
       icon: "🚪", title: "Quitter la draft",
-      text: onlineMode ? "La partie en ligne s'arrêtera pour tous les joueurs." : "Les champions déjà choisis seront perdus.",
+      text: onlineMode ? "L'ordinateur jouera à votre place." : "Les champions déjà choisis seront perdus.",
       yes: "Quitter", no: "Continuer"
     }).then(function (yes) {
       if (!yes || !buildMode || !buildMode.draft) return;
-      if (onlineMode) { onlineSend({ type: "leave" }); onlineAbort(); } else cancelBuild();
+      if (onlineMode) onlineLeave(); else cancelBuild();
     });
   }
 

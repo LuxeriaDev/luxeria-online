@@ -8,7 +8,7 @@ npm test
 npm start
 ```
 
-Ouvrir `http://localhost:3000` dans un navigateur Chromium récent. Les tests automatiques vérifient la syntaxe, les données essentielles, l'ordre de chargement, les ressources GLB et la configuration. Ils ne remplacent pas la vérification visuelle et interactive ci-dessous.
+Ouvrir `http://localhost:3000` dans un navigateur Chromium récent. Les tests automatiques vérifient la syntaxe, les données essentielles, l'ordre de chargement, les ressources GLB et la configuration. `tests/online.test.js` démarre le vrai serveur et joue des parties complètes en WebSocket (Objectif, Rampage, 4 joueurs), avec triche, coupures et reprises. Ils ne remplacent pas la vérification visuelle et interactive ci-dessous.
 
 ## Parcours manuel minimal
 
@@ -27,13 +27,22 @@ Vérifier explicitement les trois surfaces :
 
 - interface (`hud3d.js`) : disponibilité, messages, dégâts annoncés ;
 - plateau 3D, qui doit rendre le même `state` sans implémenter la règle ;
-- partie en ligne, où l'hôte applique l'action puis synchronise l'état.
+- partie en ligne, où le serveur applique l'action avec le même `app.js` puis diffuse l'état.
 
 Ajouter un test sans navigateur si une convention de données, un ordre de chargement, une ressource ou une configuration serveur peut être vérifié automatiquement. Documenter les essais manuels additionnels dans ce fichier.
 
 ## Limites connues de la couverture automatisée
 
-Les tests actuels ne pilotent pas un navigateur WebGL et ne démarrent pas le serveur WebSocket. Ils protègent les contrats les plus stables et rapides. Les parcours 3D, animations, WebRTC et synchronisation multi-clients restent donc à valider manuellement après toute modification correspondante.
+Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les animations restent à valider à la main.
+
+## En ligne, avec deux navigateurs
+
+- Créer un salon, le rejoindre par code, par lien d'invitation (`?salon=CODE`), par la liste et par « Partie rapide » ; arrivées et départs visibles tout de suite.
+- Jouer une partie jusqu'à la victoire, puis la revanche : même plateau, mêmes PV et mêmes animations des deux côtés.
+- L'action demandée répond aussitôt (anneau blanc sur la case), même avec 200 ms de latence.
+- Couper le réseau, recharger la page, fermer l'onglet puis rouvrir le jeu : le joueur reprend sa place ; l'adversaire voit l'absence, puis l'IA prend le relais.
+- Modifier `state` depuis la console : rien ne change chez l'adversaire, et l'état du serveur revient.
+- Fin de partie hors ligne : « Rejouer » relance le placement avec les mêmes équipes.
 
 ## Héros animés (vue 3D)
 
@@ -79,7 +88,7 @@ Les tests actuels ne pilotent pas un navigateur WebGL et ne démarrent pas le se
 - Les flèches du clavier et les onglets passent de Terrains à Accueil puis Champions ; un aperçu ouvert se ferme en changeant de menu.
 - Espace, U ou F sur le menu n'agissent pas sur la partie en arrière-plan.
 - Contrôler PC, téléphone horizontal, téléphone vertical, puis le réglage Gaucher.
-- En partie 3D : champions de l'équipe A en or, de l'équipe B en magenta, avec anneaux, barres de PV, zones et légende assortis, même si les deux équipes ont le même champion.
+- En partie 3D : champions de l'équipe A en or, de l'équipe B en violet (pas en rose), avec anneaux, barres de PV, zones et légende assortis, même si les deux équipes ont le même champion.
 
 ## Menu Champions
 

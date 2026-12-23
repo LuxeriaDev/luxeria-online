@@ -10,7 +10,7 @@
   "use strict";
 
   var $ = function (id) { return document.getElementById(id); };
-  var TEAM = { A: "#ffc93a", B: "#f03fc8", C: "#43d9a3", D: "#4f8cff" };
+  var TEAM = { A: "#ffc93a", B: "#9b55ff", C: "#43d9a3", D: "#4f8cff" };
 
   /* ---------- icônes (tracé 24×24) ---------- */
 
@@ -137,12 +137,14 @@
     else if (editMode) { name = "Édition du terrain"; sub = "Choisissez un pinceau puis cliquez les cases"; }
     else if (placing) {
       var q = state.placingQueue[team] || [];
-      sub = isAiTeam(team) ? "L'ordinateur se place…" : state.placingStage === "objective" ? "Posez votre objectif sur une case éclairée" : q.length ? "Posez " + charById(q[0]).name + " · encore " + q.length + " à placer" : "En attente des autres équipes";
+      sub = isAiTeam(team) ? "L'ordinateur se place…" : state.placingStage === "objective" ? "Posez votre objectif" : q.length ? "Posez " + charById(q[0]).name + (q.length > 1 ? " · encore " + q.length : "") : "En attente des autres équipes";
     } else {
       sub = "Manche " + (state.turnCount || 1);
       if (isQuad()) sub += " · " + currentActionsLeft() + " activation(s)";
-      if (!acting()) sub += isAiTeam(state.turn) ? " · l'ordinateur réfléchit…" : " · en attente de son coup";
+      if (!acting()) sub += isAiTeam(state.turn) ? " · l'ordinateur réfléchit…" : onlineClock && onlineClock.hold ? " · sa connexion revient…" : " · en attente de son coup";
     }
+    /* hors tour, un joueur remplace un champion ou choisit une case */
+    if (lanMode && onlineChoice && !state.winner) { name = onlineChoice === me ? "À vous de choisir" : teamLabel(onlineChoice); sub = onlineChoice === me ? "La partie vous attend" : "choisit son remplaçant…"; team = onlineChoice; }
     var next = state.phase === "playing" && !state.winner ? nextShrinkInfo() : null, left = next ? next.round - (state.turnCount || 0) : 99;
     var fire = left >= 0 && left <= 2 ? '<span class="chip k-fire">' + (left <= 1 ? "Le feu avance à la fin de la manche" : "Le feu avance dans " + left + " manches") + "</span>" : "";
     var rain = state.healingBlocked ? '<span class="chip k-poison">Purple Rain : soins bloqués</span>' : "";
@@ -150,10 +152,19 @@
     put("hud-alerts", fire + rain);
     $("hud-banner").style.setProperty("--team", TEAM[state.winner && state.winner !== "draw" ? state.winner : team] || TEAM.A);
     $("hud-banner").classList.toggle("mine", acting() && !placing);
+    var net = $("hud-net"), bad = lanMode && onlineLinkState !== "on", slow = lanMode && !bad && onlinePing > 300;
+    net.hidden = !lanMode; net.className = bad ? "bad" : slow ? "slow" : "";
+    if (lanMode) { net.textContent = bad ? "Reconnexion…" : slow ? "Réseau lent" : onlinePing ? onlinePing + " ms" : ""; net.title = bad ? "Connexion perdue : reprise automatique" : "Temps de réponse du serveur"; }
     return team;
   }
 
   /* ---------- équipes ---------- */
+
+  /* Un joueur coupé ou parti est signalé sur son équipe. */
+  function absent(p) {
+    var o = lanMode && onlinePlayer(p); if (!o || o.status === "on") return "";
+    return '<em class="away">' + (o.status === "off" ? "se reconnecte" : "remplacé par l'IA") + "</em>";
+  }
 
   function teams() {
     var list = activeTeams(), sides = [[], []];
@@ -161,7 +172,7 @@
     sides.forEach(function (S, i) {
       put(i ? "hud-right" : "hud-left", S.map(function (p) {
         var T = state.tokens.filter(function (t) { return t.player === p && !t.dead; }), R = noReserveMode() ? [] : state.reserve[p] || [];
-        var h = '<section class="team' + (state.turn === p && state.phase === "playing" ? " on" : "") + '" style="--team:' + TEAM[p] + '"><header><b>' + esc(teamLabel(p)) + "</b>" +
+        var h = '<section class="team' + (state.turn === p && state.phase === "playing" ? " on" : "") + '" style="--team:' + TEAM[p] + '"><header><b>' + esc(teamLabel(p)) + "</b>" + absent(p) +
           (noReserveMode() ? "" : '<span class="obj" title="PV de l\'objectif">◆ ' + Math.max(0, state.objectives[p]) + "</span>") + "</header>";
         T.forEach(function (t) {
           var c = charById(t.charId), hp = hpOf(t), E = effects(t);
@@ -277,11 +288,9 @@
     setTimeout(function () { d.classList.add("k-out"); setTimeout(function () { d.remove(); }, 260); }, 2200 + text.length * 28);
   }
 
-  /* Les refus de règle s'affichent dans le jeu, sans bloquer la page. En ligne,
-     l'hébergeur renvoie ceux de l'autre joueur à celui qui a agi. */
+  /* Les refus de règle s'affichent dans le jeu, sans bloquer la page. */
   var nativeAlert = window.alert.bind(window);
   window.alert = function (text) {
-    if (lanMode && lanRole === "host" && lanApplying) { lanSend({ type: "notice", to: lanAskTarget || undefined, text: String(text) }); return; }
     if (aiRunning) return;
     if (onBoardTab() && !document.querySelector("dialog[open]")) toast(String(text), "warn"); else nativeAlert(text);
   };
@@ -441,6 +450,7 @@
     }
     option("opt-assist", "luxeriaCamAssist", function (v) { LuxView.options.assist = v; }, true);
     option("opt-cine", "luxeriaCinematics", function (v) { LuxView.options.cine = v; }, true);
+    option("opt-quality", "luxeriaAutoQuality", LuxView.autoQuality, true);
     var snd = $("opt-sound"); snd.checked = !muted; snd.addEventListener("change", function () { muted = !snd.checked; localStorage.setItem("luxeriaMute", muted ? "1" : "0"); play("select"); });
 
     document.addEventListener("luxeria:anim", function (e) {
@@ -466,10 +476,11 @@
       e.preventDefault(); refresh();
     }, true);
     document.addEventListener("fullscreenchange", refresh);
+    document.addEventListener("luxeria:online", refresh);
   }
 
   window.LuxHud = {
-    refresh: refresh, toast: toast, tags: tags, hover: hover, safe: safe, icon: icon, drawer: drawer,
+    refresh: refresh, toast: toast, tags: tags, hover: hover, safe: safe, icon: icon, path: function (n) { return ICON[n] || ICON.passive; }, drawer: drawer,
     float: function (id, n) { floating({ id: id }, n); },
     floatAt: function (x, y, z, n) { floating({ x: x, y: y, z: z }, n); }
   };

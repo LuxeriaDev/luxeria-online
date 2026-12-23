@@ -1,283 +1,90 @@
 /*
- * Luxeria - serveur de partie en ligne.
+ * Luxeria - serveur du jeu.
  *
- * Rôle :
- *   - sert les fichiers statiques du jeu (index.html, app.js, data.js, style.css, images...) ;
- *   - gère des salons de 2 ou 4 joueurs : le créateur choisit le mode et la
- *     taille, les autres rejoignent avec un code ; les rôles sont A, B, C, D ;
- *   - relaie tous les messages de jeu entre les membres d'un même salon.
- *   - conserve l'ancien matchmaking « queue » (2 joueurs) pour compatibilité.
+ *   - sert les fichiers du jeu, compressés et mis en cache (server/static.js) ;
+ *   - gère les salons, la recherche d'adversaire et la reprise après une
+ *     coupure (server/rooms.js) ;
+ *   - arbitre chaque partie en ligne avec les vrais fichiers de règles du jeu
+ *     (server/engine.js et server/host.js) : les navigateurs n'envoient que des
+ *     intentions, jamais un état.
  *
  * Lancement local :  npm install  puis  npm start  (http://localhost:3000)
  * Déploiement      :  Render (Web Service) -> Build: npm install  /  Start: npm start
  */
-
 const http = require("http");
-const fs = require("fs");
-const path = require("path");
 const { WebSocketServer } = require("ws");
+const { serveStatic, warm } = require("./server/static");
+const { createLobby } = require("./server/rooms");
 
 const PORT = process.env.PORT || 3000;
-const ROOT = __dirname;
 
-const MIME = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".gif": "image/gif",
-  ".svg": "image/svg+xml",
-  ".ico": "image/x-icon",
-  ".glb": "model/gltf-binary",
-  ".gltf": "model/gltf+json",
-  ".webmanifest": "application/manifest+json",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-  ".txt": "text/plain; charset=utf-8"
-};
-
-const EXT_OK = new Set(Object.keys(MIME));
-const FILE_DENY = new Set(["server.js", "package.json", "package-lock.json", "yarn.lock"]);
-
-function serveStatic(req, res) {
-  let urlPath;
-  try {
-    urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
-  } catch (e) {
-    res.writeHead(400);
-    res.end("Bad Request");
+const server = http.createServer((req, res) => {
+  if (req.url === "/healthz") {
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(Object.assign({ ok: true }, lobby.stats())));
     return;
   }
-  if (urlPath === "/") urlPath = "/index.html";
+  serveStatic(req, res).catch(() => { try { res.destroy(); } catch (e) {} });
+});
 
-  const rel = urlPath.replace(/^\/+/, "");
-  const base = path.basename(rel);
-  const ext = path.extname(rel).toLowerCase();
+const lobby = createLobby({
+  gameGrace: Number(process.env.LUX_GAME_GRACE) || undefined,
+  speed: Number(process.env.LUX_SPEED) || undefined
+});
 
-  if (
-    rel.includes("..") ||
-    rel.startsWith(".") ||
-    FILE_DENY.has(base) ||
-    rel.split("/").some((part) => part.startsWith(".") || part === "node_modules") ||
-    !EXT_OK.has(ext)
-  ) {
-    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("Not Found");
-    return;
-  }
-
-  const filePath = path.join(ROOT, rel);
-  if (!filePath.startsWith(ROOT)) {
-    res.writeHead(403);
-    res.end("Forbidden");
-    return;
-  }
-
-  fs.readFile(filePath, (err, data) => {
-    if (err) {
-      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Not Found");
-      return;
-    }
-    res.writeHead(200, {
-      "Content-Type": MIME[ext] || "application/octet-stream",
-      "Cache-Control": "no-cache"
-    });
-    res.end(data);
-  });
-}
-
-const server = http.createServer(serveStatic);
-const wss = new WebSocketServer({ server });
-
-const ROLE_ORDER = ["A", "B", "C", "D"];
-let waiting = [];           // matchmaking 1v1 historique
-let roomSeq = 0;
-const rooms = new Map();    // code -> { code, size, mode, members: [{ ws, role }] }
-
-function safeSend(ws, obj) {
-  if (!ws || ws.readyState !== ws.OPEN) return;
-  try { ws.send(JSON.stringify(obj)); } catch (e) {}
-}
-
-function removeFromQueue(ws, notify) {
-  const i = waiting.indexOf(ws);
-  if (i >= 0) {
-    waiting.splice(i, 1);
-    if (notify) safeSend(ws, { type: "queue-left" });
-  }
-}
-
-/* Pseudo et photo affichés dans le salon : jamais relayés sans contrôle. */
-const PROFILE_AVATARS = ["bleu", "techno", "magie"];
-function cleanProfile(p) {
-  if (!p || typeof p !== "object" || typeof p.name !== "string") return null;
-  const name = p.name.slice(0, 60).replace(/[\p{C}\s]+/gu, " ").trim().slice(0, 14).trim();
-  if (!name) return null;
-  return { name, avatar: PROFILE_AVATARS.includes(p.avatar) ? p.avatar : PROFILE_AVATARS[0] };
-}
-
-function roomInfo(room) {
-  const profiles = {};
-  room.members.forEach((m) => { if (m.ws.__profile) profiles[m.role] = m.ws.__profile; });
-  return {
-    code: room.code,
-    size: room.size,
-    mode: room.mode,
-    players: room.members.map((m) => m.role),
-    profiles
-  };
-}
-
-function broadcastRoom(room, obj, except) {
-  room.members.forEach((m) => {
-    if (m.ws !== except) safeSend(m.ws, obj);
-  });
-}
-
-function broadcastRaw(room, raw, except) {
-  room.members.forEach((m) => {
-    if (m.ws === except || m.ws.readyState !== m.ws.OPEN) return;
-    try { m.ws.send(raw); } catch (e) {}
-  });
-}
-
-function newCode() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  do {
-    code = "";
-    for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
-  } while (rooms.has(code));
-  return code;
-}
-
-function createRoom(size, mode) {
-  const cap = size === 4 ? 4 : 2;
-  const room = {
-    code: newCode(),
-    size: cap,
-    mode: mode === "quad" || mode === "rampage" ? mode : "classic",
-    members: []
-  };
-  rooms.set(room.code, room);
-  return room;
-}
-
-function addToRoom(ws, room, role) {
-  ws.__room = room.code;
-  ws.__role = role;
-  room.members.push({ ws, role });
-}
-
-function leaveRoom(ws, notify) {
-  const code = ws.__room;
-  if (!code) return;
-  const room = rooms.get(code);
-  ws.__room = null;
-  ws.__role = null;
-  if (!room) return;
-  const leaving = room.members.find((m) => m.ws === ws);
-  const leavingRole = leaving ? leaving.role : null;
-  room.members = room.members.filter((m) => m.ws !== ws);
-  if (!room.members.length) {
-    rooms.delete(code);
-    return;
-  }
-  broadcastRoom(room, { type: "room-update", ...roomInfo(room) });
-  broadcastRoom(room, { type: "peer-left", role: leavingRole });
-  if (notify) safeSend(ws, { type: "room-left" });
-}
-
-function tryMatch() {
-  while (waiting.length >= 2) {
-    const a = waiting.shift();
-    const b = waiting.shift();
-    if (a.readyState !== a.OPEN) { if (b.readyState === b.OPEN) waiting.unshift(b); continue; }
-    if (b.readyState !== b.OPEN) { waiting.unshift(a); continue; }
-
-    const room = createRoom(2, "classic");
-    addToRoom(a, room, "A");
-    addToRoom(b, room, "B");
-    safeSend(a, { type: "matched", role: "host", ...roomInfo(room) });
-    safeSend(b, { type: "matched", role: "client", ...roomInfo(room) });
-  }
-}
+const wss = new WebSocketServer({
+  server,
+  maxPayload: 128 * 1024,
+  /* Un état de partie tient en quelques Ko et se répète beaucoup. */
+  perMessageDeflate: { threshold: 700, concurrencyLimit: 8, zlibDeflateOptions: { level: 4, memLevel: 6 }, serverMaxWindowBits: 13 }
+});
 
 wss.on("connection", (ws) => {
-  ws.__room = null;
-  ws.__role = null;
-
-  ws.on("message", (raw) => {
+  ws.alive = true;
+  ws.room = null;
+  ws.team = null;
+  ws.version = "v1x";
+  ws.budget = 60;
+  ws.on("pong", () => { ws.alive = true; });
+  ws.on("message", (raw, binary) => {
+    ws.alive = true;
+    if (binary || --ws.budget < 0) return;             /* débit limité : voir plus bas */
     let msg = null;
     try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
-    if (!msg || typeof msg !== "object") return;
-    const t = msg.type;
-    if (t === "queue" || t === "create" || t === "join") ws.__profile = cleanProfile(msg.profile);
-
-    if (t === "queue") {
-      if (!waiting.includes(ws) && !ws.__room) {
-        waiting.push(ws);
-        safeSend(ws, { type: "queued" });
-        tryMatch();
-      }
-      return;
-    }
-    if (t === "create") {
-      /* Objectif et Rampage : 2 joueurs uniquement ; 4V4V4V4 : 4 uniquement. */
-      const mode = msg.mode === "quad" || msg.mode === "rampage" ? msg.mode : "classic";
-      const allowed = mode === "quad" ? 4 : 2;
-      if (Number(msg.size) !== allowed) {
-        safeSend(ws, { type: "room-error", message: `Ce mode accepte uniquement ${allowed} joueurs.` });
-        return;
-      }
-      removeFromQueue(ws, false);
-      if (ws.__room) leaveRoom(ws, true);
-      const room = createRoom(allowed, mode);
-      addToRoom(ws, room, "A");
-      safeSend(ws, { type: "room-created", role: "host", ...roomInfo(room) });
-      return;
-    }
-    if (t === "join") {
-      removeFromQueue(ws, false);
-      if (ws.__room) leaveRoom(ws, true);
-      const code = String(msg.code || "").trim().toUpperCase();
-      const room = rooms.get(code);
-      if (!room) { safeSend(ws, { type: "room-error", message: "Code introuvable." }); return; }
-      if (room.members.length >= room.size) { safeSend(ws, { type: "room-error", message: "Le salon est complet." }); return; }
-      const used = room.members.map((m) => m.role);
-      const role = ROLE_ORDER.find((r) => used.indexOf(r) < 0) || "B";
-      addToRoom(ws, room, role);
-      safeSend(ws, { type: "room-joined", role, ...roomInfo(room) });
-      broadcastRoom(room, { type: "room-update", ...roomInfo(room) }, ws);
-      return;
-    }
-    if (t === "cancel" || t === "leave") {
-      removeFromQueue(ws, true);
-      leaveRoom(ws, true);
-      return;
-    }
-
-    // Tout le reste est relayé à tous les autres membres du salon.
-    const room = ws.__room && rooms.get(ws.__room);
-    if (room) broadcastRaw(room, raw.toString(), ws);
+    if (!msg || typeof msg !== "object" || typeof msg.type !== "string") return;
+    try { lobby.onMessage(ws, msg); } catch (e) { console.error("[salon]", e); }
   });
-
-  ws.on("close", () => {
-    removeFromQueue(ws, false);
-    leaveRoom(ws, false);
-  });
-
-  ws.on("error", () => {
-    removeFromQueue(ws, false);
-    leaveRoom(ws, false);
-  });
+  ws.on("close", () => lobby.lost(ws));
+  ws.on("error", () => {});
 });
+
+/* Une connexion morte sans prévenir (tunnel, mise en veille) est repérée ici. */
+const beat = setInterval(() => {
+  wss.clients.forEach((ws) => {
+    if (!ws.alive) return ws.terminate();
+    ws.alive = false;
+    try { ws.ping(); } catch (e) {}
+  });
+}, 12000);
+const refill = setInterval(() => { wss.clients.forEach((ws) => { ws.budget = Math.min(60, ws.budget + 20); }); }, 1000);
+
+/* Une erreur isolée ne doit pas couper toutes les parties. */
+process.on("unhandledRejection", (e) => console.error("[promesse]", e));
+process.on("uncaughtException", (e) => {
+  console.error("[erreur]", e);
+  if (e && (e.code === "EADDRINUSE" || e.code === "EACCES")) process.exit(1);
+});
+
+function stop() {
+  clearInterval(beat); clearInterval(refill);
+  wss.clients.forEach((ws) => { try { ws.close(1012, "redémarrage"); } catch (e) {} });
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 1500).unref();
+}
+process.on("SIGTERM", stop);
+process.on("SIGINT", stop);
 
 server.listen(PORT, () => {
   console.log("Luxeria en ligne -> http://localhost:" + PORT);
+  warm(["index.html", "style.css", "style3d.css", "menu.css", "three.min.js", "app.js", "game3d.js", "heroes3d.js", "data.js", "maps.js", "anim3d.js", "board3d.js", "camera3d.js", "flask3d.js", "play3d.js", "hud3d.js", "home3d.js", "menu3d.js"]);
 });

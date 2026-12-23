@@ -123,6 +123,11 @@
       warm: [[0.09, 0.002, 0.07], [0.72, 0.012, 0.4], [1, 0.13, 0.62]],
       cool: [[0.025, 0.004, 0.07], [0.25, 0.016, 0.52], [0.6, 0.2, 1]],
       tint: [0.96, 0.8, 1], rim: [0.75, 0.25, 0.8], glow: 0xff3fd0
+    },
+    violet: {
+      warm: [[0.03, 0.004, 0.09], [0.15, 0.022, 0.6], [0.2, 0.12, 0.8]],
+      cool: [[0.02, 0.004, 0.07], [0.11, 0.016, 0.45], [0.18, 0.11, 0.74]],
+      tint: [0.66, 0.72, 1], rim: [0.45, 0.28, 0.95], glow: 0x9b55ff
     }
   };
   var SKIN_GLSL =
@@ -133,11 +138,13 @@
     "  float side = smoothstep(-0.12, 0.12, (c0.r - c0.b) / max(hi, 0.001));\n" +
     "  vec3 a = mix(uTone[3], uTone[0], side), b = mix(uTone[4], uTone[1], side), c = mix(uTone[5], uTone[2], side);\n" +
     "  vec3 ramp = v < 0.55 ? mix(a, b, smoothstep(0.08, 0.55, v)) : mix(b, c, smoothstep(0.55, 1.0, v));\n" +
-    "  vec3 res = mix(c0 * uTone[6], ramp, smoothstep(mix(0.2, 0.46, v), mix(0.45, 0.76, v), sat) * smoothstep(0.2, 0.36, v));\n" +
+    /* équipe violette : les pastels roses du héros glissent vers le lilas */
+    "  vec3 soft = uSkin > 1.5 ? mix(c0, vec3(c0.g, c0.g * 0.8, max(c0.r, c0.b)) * 0.85, smoothstep(0.0, 0.06, c0.b - c0.g) * step(c0.g, c0.r)) : c0;\n" +
+    "  vec3 res = mix(soft * uTone[6], ramp, smoothstep(mix(0.2, 0.46, v), mix(0.45, 0.76, v), sat) * smoothstep(0.2, 0.36, v));\n" +
     /* peau : teintes orangées, ni roses ni jaunes */
     "  float hue = (c0.g - c0.b) / max(hi - lo, 0.001);\n" +
     "  float skin = uKeep * step(c0.g, c0.r) * smoothstep(-0.14, -0.04, hue) * (1.0 - smoothstep(0.42, 0.54, hue)) * smoothstep(0.2, 0.35, sat);\n" +
-    "  diffuseColor.rgb = mix(c0, mix(res, c0, skin), uSkin);\n" +
+    "  diffuseColor.rgb = mix(c0, mix(res, c0, skin), min(uSkin, 1.0));\n" +
     "}\n";
 
   /* ---- matière cartoon : liseré de lumière, flash d'impact, échauffement ---- */
@@ -247,12 +254,12 @@
     this.update(0);
   }
 
-  /* skin : "or", "magenta", ou rien pour les couleurs d'origine. */
+  /* skin : "or", "violet" (équipes), "magenta" (menu Champions), ou rien pour les couleurs d'origine. */
   Actor.prototype.setSkin = function (skin) {
     var s = SKINS[skin], look = this.def.look || {}, u = this.u;
     this.skin = s ? skin : null;
     this.glow = s ? s.glow : look.glow;
-    u.uSkin.value = s ? 1 : 0;
+    u.uSkin.value = s ? (skin === "violet" ? 2 : 1) : 0;
     u.uRim.value.setRGB.apply(u.uRim.value, s ? s.rim : look.rim || [0.5, 0.6, 0.9]);
     if (s) s.warm.concat(s.cool, [s.tint]).forEach(function (c, i) { u.uTone.value[i].fromArray(c); });
   };
