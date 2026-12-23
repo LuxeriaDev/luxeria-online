@@ -8,7 +8,7 @@
   <link rel="preload" as="image" href="loading-runner.png">
   <link rel="stylesheet" href="style.css?v=20261224b">
   <link rel="stylesheet" href="style3d.css?v=16">
-  <link rel="stylesheet" href="menu.css?v=3">
+  <link rel="stylesheet" href="menu.css?v=4">
   <script type="importmap">
   {
     "imports": {
@@ -44,6 +44,8 @@
     <div class="home-layout" id="home-layout">
       <!-- Décor du menu Champions : une image par couleur de champion -->
       <div class="champ-bg" aria-hidden="true"><i data-bg=""></i><i data-bg="or"></i><i data-bg="magenta"></i></div>
+      <!-- Formes et particules animées, devant le décor -->
+      <div class="menu-fx" id="menu-fx" aria-hidden="true"><i class="fx-frame"></i><canvas></canvas></div>
 
       <!-- Héros en 3D sur le podium : le préféré à l'accueil, le champion consulté dans Champions -->
       <div class="menu-stage" id="menu-stage">
@@ -205,6 +207,7 @@
 
   <!-- Menu Style de jeu, accessible depuis le bouton paramètres -->
   <div id="game-settings-screen" class="game-settings-screen">
+    <div class="menu-fx" id="settings-fx" aria-hidden="true"><i class="fx-frame"></i><canvas></canvas></div>
     <div class="settings-panel">
       <button id="game-settings-back" class="settings-back">← Retour au menu</button>
       <h2 class="settings-title">RÉGLAGES</h2>
@@ -501,6 +504,7 @@
   <script src="hud3d.js?v=4"></script>
   <script src="home3d.js?v=13"></script>
   <script src="menu3d.js?v=3"></script>
+  <script src="menufx.js?v=1"></script>
   <script type="module">
     import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js';
     import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js';
