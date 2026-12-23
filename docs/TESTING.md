@@ -111,3 +111,9 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Contre l'IA : ses titulaires sont choisis d'avance et ne peuvent pas être modifiés.
 - En ligne : chacun ne voit que son équipe ; après validation, la fenêtre reste affichée et verrouillée jusqu'au début de la partie, et se ferme si un joueur part.
 - « Quitter » et Échap demandent confirmation ; Espace et U n'agissent pas sur la partie derrière.
+
+## Statistiques du joueur
+
+- Mon profil → « Voir mes statistiques » ; « ← Mon profil » revient sans perdre un pseudo en cours de saisie.
+- Une partie finie contre l'IA ou en ligne compte une victoire, une défaite ou un nul, chez l'hôte comme chez l'invité ; sur le même écran, seulement un match joué.
+- Recharger la page sur une partie finie, ou annuler puis gagner de nouveau, ne la compte pas deux fois. Une partie quittée n'est pas comptée.

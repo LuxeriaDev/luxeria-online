@@ -8,7 +8,7 @@
   <link rel="preload" as="image" href="loading-runner.png">
   <link rel="stylesheet" href="style.css?v=20261225a">
   <link rel="stylesheet" href="style3d.css?v=17">
-  <link rel="stylesheet" href="menu.css?v=6">
+  <link rel="stylesheet" href="menu.css?v=7">
   <link rel="stylesheet" href="draft.css?v=2">
 </head>
 <body>
@@ -540,11 +540,21 @@
           <label class="profile-avatar"><input type="radio" name="avatar" value="magie"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-magie"/></svg><span>Magie</span></label>
         </div>
       </fieldset>
+      <button type="button" id="profile-stats" class="profile-stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z"/></svg>Voir mes statistiques</button>
       <div class="profile-actions">
         <button type="button" id="profile-cancel">Annuler</button>
         <button type="submit" id="profile-save">Enregistrer</button>
       </div>
     </form>
+    <!-- Statistiques du joueur : rempli par renderCareer() -->
+    <section id="career" class="career" hidden>
+      <h2 id="career-title">Mes statistiques</h2>
+      <div id="career-body"></div>
+      <div class="profile-actions">
+        <button type="button" id="career-back">← Mon profil</button>
+        <button type="button" id="career-close">Fermer</button>
+      </div>
+    </section>
   </dialog>
 
   <dialog id="char-dialog">

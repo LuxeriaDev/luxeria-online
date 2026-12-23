@@ -5714,6 +5714,7 @@ function onlineLeave() {
   onlineSend({ type: "leave" });
   onlineReset();
   if (played) {
+    careerLeave();
     state = load();
     if (state.mapName && GAME.maps[state.mapName]) setActiveMap(state.mapName);
     undoStack = [];
@@ -5884,6 +5885,7 @@ function onlineOnStart(msg) {
   if (msg.map) GAME.maps[msg.mapName] = msg.map;
   if (GAME.activeMap !== msg.mapName) setActiveMap(msg.mapName);
   gameStatsFinalized = false;
+  if (!msg.resumed) careerStart();      // une reprise n'est pas une nouvelle partie
   const dlg = document.getElementById("starter-dialog");
   if (dlg && dlg.open) dlg.close();
   onlineHideWaiting();
@@ -5945,6 +5947,7 @@ function onlineKeepStats(stats) {
   if (gameStatsFinalized) return;
   gameStatsFinalized = true;
   saveGameStats(Object.assign(emptyGameStats(), { lastWinner: state.winner, lastGame: stats, attacks: stats.attacks, heals: stats.heals, abilities: stats.abilities, turns: stats.turns }));
+  careerFinish(stats);
   renderHomeStats();
 }
 
@@ -8113,6 +8116,7 @@ function resetGameStats() {
     lastWinner: s.lastWinner || null,
     lastGame: s.lastGame || null
   }));
+  careerStart();
   gameStatsFinalized = false;
   renderHomeStats();
 }
@@ -8136,7 +8140,98 @@ function finalizeGameStats() {
     finishedAt: Date.now()
   };
   saveGameStats(s);
+  careerFinish(s.lastGame);
   renderHomeStats();
+}
+
+/* ---------- Statistiques du joueur (toutes ses parties sur cet appareil) ----------
+   « open » est posé au début d'une partie et retiré quand elle est comptée :
+   recharger la page sur une partie finie ne la compte donc pas deux fois. */
+const CAREER_KEY = "luxeriaCareer";
+const CAREER_VERSUS = { online: "En ligne", ai: "Contre l'IA", local: "Même écran" };
+const CAREER_MODES = { classic: "Objectif", rampage: "Rampage", quad: "4 Joueurs" };
+function loadCareer() {
+  const empty = { played: 0, win: 0, loss: 0, draw: 0, streak: 0, best: 0, turns: 0, versus: {}, modes: {}, champions: {}, recent: [], open: null };
+  try {
+    const raw = JSON.parse(localStorage.getItem(CAREER_KEY));
+    if (raw && typeof raw === "object") Object.assign(empty, raw);
+  } catch (e) {}
+  ["versus", "modes", "champions"].forEach((k) => { if (!empty[k] || typeof empty[k] !== "object") empty[k] = {}; });
+  if (!Array.isArray(empty.recent)) empty.recent = [];
+  return empty;
+}
+function saveCareer(c) {
+  try { localStorage.setItem(CAREER_KEY, JSON.stringify(c)); } catch (e) {}
+}
+/* Équipe du propriétaire de l'appareil ; vide si plusieurs joueurs se partagent
+   l'écran, car on ne peut pas savoir lequel est lui. */
+function careerStart() {
+  const online = onlineMode || lanMode;
+  const humans = activeTeams().filter((p) => !isAiTeam(p));
+  const c = loadCareer();
+  /* La partie locale sauvegardée reprendra après celle en ligne. */
+  if (online && c.open && c.open.versus !== "online") c.held = c.open;
+  c.open = {
+    versus: online ? "online" : aiMode ? "ai" : "local",
+    team: online ? lanLocalTeam() : humans.length === 1 ? humans[0] : ""
+  };
+  saveCareer(c);
+}
+function careerFinish(game) {
+  const c = loadCareer();
+  const open = c.open;
+  if (!open) return;
+  c.open = open.versus === "online" ? c.held || null : null;
+  if (open.versus === "online") c.held = null;
+  const result = !open.team ? "" : game.winner === "draw" ? "draw" : game.winner === open.team ? "win" : "loss";
+  const bump = (group, key) => {
+    const line = group[key] = group[key] || { played: 0, win: 0, loss: 0, draw: 0 };
+    line.played++;
+    if (result) line[result]++;
+  };
+  c.played++;
+  c.turns += state.turnCount || 0;
+  if (result) c[result]++;
+  if (result === "win") { c.streak++; c.best = Math.max(c.best, c.streak); }
+  else if (result) c.streak = 0;
+  bump(c.versus, open.versus);
+  bump(c.modes, game.mode);
+  if (open.team) (state.decks[open.team] || []).forEach((id) => { c.champions[id] = (c.champions[id] || 0) + 1; });
+  c.recent.unshift({ result, versus: open.versus, mode: game.mode, rounds: state.turnCount || 0, at: game.finishedAt });
+  c.recent.length = Math.min(c.recent.length, 10);
+  saveCareer(c);
+}
+/* Partie en ligne quittée avant la fin : elle ne compte pas. */
+function careerLeave() {
+  const c = loadCareer();
+  if (!c.open || c.open.versus !== "online") return;
+  c.open = c.held || null;
+  c.held = null;
+  saveCareer(c);
+}
+function renderCareer() {
+  const c = loadCareer();
+  const decided = c.win + c.loss + c.draw;
+  const rate = decided ? Math.round(c.win / decided * 100) : 0;
+  const tile = (n, label, cls) => `<div class="${cls || ""}"><dd>${n}</dd><dt>${label}</dt></div>`;
+  const table = (title, names, group) => `<table><thead><tr><th scope="col">${title}</th><th scope="col">Joués</th><th scope="col">Victoires</th></tr></thead><tbody>${
+    Object.keys(names).map((k) => {
+      const g = group[k] || { played: 0, win: 0, loss: 0, draw: 0 };
+      return `<tr><th scope="row">${names[k]}</th><td>${g.played}</td><td>${g.win + g.loss + g.draw ? g.win : "–"}</td></tr>`;
+    }).join("")}</tbody></table>`;
+  const favourites = Object.keys(c.champions).filter(charById).sort((a, b) => c.champions[b] - c.champions[a]).slice(0, 3);
+  const words = { win: "Victoire", loss: "Défaite", draw: "Match nul" };
+  document.getElementById("career-body").innerHTML = `
+    <dl class="career-tiles">${tile(c.played, c.played > 1 ? "Matchs joués" : "Match joué")}${tile(c.win, c.win > 1 ? "Victoires" : "Victoire", "win")}${tile(c.loss, c.loss > 1 ? "Défaites" : "Défaite", "loss")}${tile(c.draw, c.draw > 1 ? "Matchs nuls" : "Match nul")}</dl>
+    <div class="career-rate"><p><span>Taux de victoire</span><b>${decided ? rate + " %" : "–"}</b></p><i><i style="width:${rate}%"></i></i></div>
+    <dl class="career-tiles small">${tile(c.streak, "Victoires de suite")}${tile(c.best, "Meilleure série")}${tile(c.turns, "Manches jouées")}</dl>
+    ${favourites.length ? `<h3>Champions les plus joués</h3><div class="career-champs">${favourites.map((id) =>
+      `<div>${window.LuxDraft ? window.LuxDraft.face(id) : ""}<b>${esc(charById(id).name)}</b><small>${c.champions[id]} match${c.champions[id] > 1 ? "s" : ""}</small></div>`).join("")}</div>` : ""}
+    ${table("Adversaire", CAREER_VERSUS, c.versus)}
+    ${table("Mode", CAREER_MODES, c.modes)}
+    ${c.recent.length ? `<h3>Derniers matchs</h3><ul class="career-recent">${c.recent.slice(0, 5).map((r) =>
+      `<li class="${words[r.result] ? r.result : ""}"><b>${words[r.result] || "Terminé"}</b><span>${CAREER_MODES[r.mode] || "Objectif"} · ${CAREER_VERSUS[r.versus] || ""}</span><small>${new Date(r.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></li>`).join("")}</ul>` : ""}
+    <p class="career-note">${c.played ? "" : "Terminez une partie pour remplir vos statistiques. "}Seuls les matchs terminés sur cet appareil comptent. À plusieurs sur le même écran, le match est compté sans victoire ni défaite.</p>`;
 }
 function trackChampionUse(charId, player) {
   const s = loadGameStats();
@@ -8533,9 +8628,27 @@ function initProfile() {
   let profile = loadProfile();
   renderProfile(profile);
   if (!button || !dialog || !form || !input) return;
+  const career = document.getElementById("career");
+  const showCareer = (on) => {
+    if (on) renderCareer();
+    form.hidden = on;
+    career.hidden = !on;
+    dialog.setAttribute("aria-labelledby", on ? "career-title" : "profile-title");
+    dialog.scrollTop = 0;
+  };
+  document.getElementById("profile-stats").addEventListener("click", () => {
+    showCareer(true);
+    document.getElementById("career-back").focus();
+  });
+  document.getElementById("career-back").addEventListener("click", () => {
+    showCareer(false);
+    document.getElementById("profile-stats").focus();
+  });
+  document.getElementById("career-close").addEventListener("click", () => dialog.close());
   button.addEventListener("click", () => {
     input.value = profile.name;
     form.elements.avatar.value = profile.avatar;
+    showCareer(false);
     dialog.showModal();
     input.select();
   });

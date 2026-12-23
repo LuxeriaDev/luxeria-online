@@ -219,3 +219,34 @@ test("la fenêtre des titulaires identifie les champions par leur id", () => {
   ["starter-quit", "starter-content", "starter-confirm", "starter-fx"].forEach((id) => assert.ok(html.includes(`id="${id}"`), `Élément absent : #${id}`));
   assert.ok(app.includes("chip.dataset.id = id") && !app.includes('textContent.split(" (")'));
 });
+
+test("les statistiques du joueur comptent chaque partie une seule fois", () => {
+  const app = read("app.js"), store = {};
+  const code = app.slice(app.indexOf('const CAREER_KEY'), app.indexOf("function renderCareer()"));
+  const context = vm.createContext({
+    localStorage: { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } },
+    onlineMode: false, lanMode: false, aiMode: true, activeTeams: () => ["A", "B"], isAiTeam: (p) => context.aiMode && p === "B",
+    lanLocalTeam: () => "B", state: { turnCount: 5, decks: { A: ["braut"], B: ["jay"] } }
+  });
+  vm.runInContext(code, context);
+  const play = (winner, times = 1) => {
+    context.careerStart();
+    for (let i = 0; i < times; i += 1) context.careerFinish({ winner, mode: "rampage", finishedAt: 1 });
+  };
+  play("A", 2); play("A"); play("B"); play("draw");
+  context.onlineMode = true; context.aiMode = false; play("B");
+  context.onlineMode = false; play("A");
+  const c = context.loadCareer();
+  assert.deepEqual([c.played, c.win, c.loss, c.draw, c.streak, c.best], [6, 3, 1, 1, 1, 2]);
+  assert.deepEqual([c.versus.ai.played, c.versus.online.win, c.versus.local.played, c.versus.local.win], [4, 1, 1, 0]);
+  assert.deepEqual([c.champions.braut, c.champions.jay, c.recent[0].result], [4, 1, ""]);
+  /* une partie locale en attente survit à une partie en ligne, finie ou quittée */
+  context.aiMode = true; context.careerStart();
+  context.onlineMode = true; context.careerStart(); context.careerFinish({ winner: "B", mode: "classic", finishedAt: 1 });
+  context.careerStart(); context.careerLeave(); context.onlineMode = false;
+  context.careerFinish({ winner: "A", mode: "classic", finishedAt: 1 });
+  const d = context.loadCareer();
+  assert.deepEqual([d.played, d.versus.online.played, d.versus.ai.played, d.open], [8, 2, 5, null]);
+  store.luxeriaCareer = "{cassé";
+  assert.equal(context.loadCareer().played, 0, "Une sauvegarde illisible ne doit pas bloquer le jeu.");
+});

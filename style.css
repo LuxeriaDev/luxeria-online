@@ -2579,9 +2579,66 @@ button:hover, .btn-random-inline:hover {
 .profile-avatar input:focus-visible + svg { outline-color: #73e4ef; }
 .profile-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .profile-actions button { padding: 11px 20px; border: 0; border-radius: 0; font-size: 16px; font-weight: 700; cursor: pointer; }
-#profile-cancel { background: #205d78; color: #e9fbff; }
-#profile-save { background: linear-gradient(#ffe5a8, #e8b861); box-shadow: 0 4px 0 #a8773d; color: #17364a; }
+#profile-cancel, #career-back { background: #205d78; color: #e9fbff; }
+#profile-save, #career-close { background: linear-gradient(#ffe5a8, #e8b861); box-shadow: 0 4px 0 #a8773d; color: #17364a; }
 .profile-actions button:hover { filter: brightness(1.1); }
+.profile-stats, .profile-stats:hover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 18px;
+  padding: 12px;
+  border: 0;
+  border-radius: 0;
+  background: #0f2a42;
+  box-shadow: inset 0 0 0 2px #36778c;
+  color: #e9fbff;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.profile-stats:hover { box-shadow: inset 0 0 0 2px #73e4ef; }
+.profile-stats svg { width: 20px; height: 20px; fill: #6addeb; }
+
+/* ---- Statistiques du joueur ---- */
+.career dl, .career dd, .career p, .career ul { margin: 0; padding: 0; }
+.career h3 { display: block; margin: 18px 0 8px; color: #bfe6ef; font-size: 16px; text-transform: none; }
+.career h3::before { content: none; }
+.career-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.career-tiles.small { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.career-tiles div { display: flex; flex-direction: column; justify-content: center; padding: 10px 4px 9px; background: #0f2a42; border-top: 3px solid #36778c; text-align: center; }
+.career-tiles .win { border-color: #4fe0a0; }
+.career-tiles .loss { border-color: #ff7d84; }
+.career-tiles dd { color: #fff; font-size: 30px; font-weight: 700; line-height: 1.1; }
+.career-tiles.small dd { font-size: 22px; }
+.career-tiles dt { color: #bfe6ef; font-size: 13px; line-height: 1.2; }
+.career-rate { margin: 14px 0; }
+.career-rate p { display: flex; justify-content: space-between; align-items: baseline; color: #bfe6ef; font-size: 16px; }
+.career-rate b { color: #ffdf9a; font-size: 22px; }
+.career-rate > i { display: block; height: 10px; margin-top: 4px; background: #0f2a42; }
+.career-rate > i > i { display: block; height: 100%; background: linear-gradient(90deg, #e8b861, #ffe5a8); }
+.career-champs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.career-champs div { overflow: hidden; padding-bottom: 7px; background: linear-gradient(#1d5c7c, #0f2a42); text-align: center; }
+.career-champs .dr-face { width: 84px; height: 84px; margin: 0 auto; }
+.career-champs .dr-face.letter { font-size: 48px; }
+.career-champs b, .career-champs small { display: block; line-height: 1.2; }
+.career-champs small { color: #bfe6ef; font-size: 13px; }
+.career table { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 16px; }
+.career th, .career td { padding: 6px 4px; border-bottom: 1px solid rgba(106, 221, 235, 0.25); text-align: right; }
+.career th:first-child { text-align: left; }
+.career thead th { color: #bfe6ef; font-size: 14px; font-weight: 400; }
+.career tbody th { font-weight: 400; }
+.career td { width: 82px; color: #fff; font-weight: 700; }
+.career-recent { display: grid; gap: 5px; list-style: none; }
+.career-recent li { display: grid; grid-template-columns: 88px 1fr auto; align-items: baseline; gap: 8px; padding: 6px 10px; border-left: 4px solid #6fb7cb; background: #0f2a42; font-size: 14px; }
+.career-recent .win { border-color: #4fe0a0; }
+.career-recent .loss { border-color: #ff7d84; }
+.career-recent small { color: #bfe6ef; }
+.career-note { margin: 16px 0 !important; color: #bfe6ef; font-size: 13px; line-height: 1.35; }
+.career .profile-actions { position: sticky; bottom: -24px; margin: 0 -26px -24px; padding: 12px 26px 18px; background: #112f4a; }
+
 @media (max-height: 480px) {
   .profile-dialog { padding: 12px 22px 16px; }
   .profile-dialog h2 { margin-bottom: 6px; font-size: 20px; }
@@ -2589,6 +2646,8 @@ button:hover, .btn-random-inline:hover {
   .profile-avatars { margin-bottom: 12px; }
   .profile-avatar svg { max-width: 72px; }
   .profile-actions button { padding: 9px 18px; }
+  .profile-stats, .profile-stats:hover { margin-bottom: 12px; padding: 8px; }
+  .career .profile-actions { bottom: -16px; margin: 0 -22px -16px; padding: 8px 22px 12px; }
 }
 
 /* ---------- Mode 4 joueurs (A/B/C/D) ---------- */
