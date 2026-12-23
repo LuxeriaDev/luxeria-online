@@ -1,0 +1,334 @@
+/* =========================================================================
+   Luxeria — champion à l'honneur du menu principal
+   -------------------------------------------------------------------------
+   Purement visuel : un héros animé (anim3d.js / heroes3d.js) se tient sur le
+   podium dessiné dans menu-bg.png, et sa fiche courte s'affiche à côté.
+   Glisser le fait tourner, cliquer joue une animation. Le rendu s'arrête dès
+   que le menu n'est plus à l'écran. Sans 3D, la fiche reste utilisable.
+   ========================================================================= */
+(function () {
+  "use strict";
+
+  var KEY = "luxeriaMenuHero", DEFAULT = "braut";
+  /* Taille du cadre en pixels de menu-bg.png : mêmes valeurs dans menu.css. */
+  var FRAME_H = 900, FEET = 90, PX = 372, FOV = 18, TILT = 0.185;
+  var CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var THREE = null, loader = null, renderer = null, scene, camera, spin, rune, runeMat, beam, beamMat, dust, dustMat;
+  var heroes = [], index = 0, models = {}, actor = null, shownId = null, failed = false;
+  var yaw = 0, yawT = 0, pop = 1, burst = 0, look = 0, lookT = 0, lastT = 0, drag = null;
+
+  function el(id) { return document.getElementById(id); }
+
+  /* ---------------- fiche courte ---------------- */
+
+  function setText(id, value) { var n = el(id); if (n) n.textContent = value; }
+
+  function renderCard() {
+    var c = heroes[index], box = el("home-hero");
+    if (!box) return;
+    box.hidden = !c;
+    if (!c) return;
+    box.style.setProperty("--role", (window.CHAMPION_ROLE_COLORS || {})[c.role] || "#3f6fcc");
+    setText("hero-count", (index + 1) + " / " + heroes.length);
+    setText("hero-name", c.name);
+    setText("hero-role", typeof roleLabel === "function" ? roleLabel(c.role) : c.role);
+    setText("hero-hp", c.hp);
+    setText("hero-atk", c.atk);
+    setText("hero-mvt", c.mouvement);
+    setText("hero-range", c.range);
+    setText("hero-ability", c.ability ? c.ability.name : "");
+    /* « Cd 4 — » est un détail de règle : il reste dans la fiche complète. */
+    setText("hero-desc", c.ability ? c.ability.desc.replace(/^(Cd \d+|Passif permanent \(aucun Cd\))\s*[—-]\s*/, "") : "");
+    var hit = el("menu-stage-hit");
+    if (hit) hit.setAttribute("aria-label", "Animer " + c.name);
+    box.classList.remove("swap");
+    void box.offsetWidth;                    // relance l'animation d'entrée du texte
+    box.classList.add("swap");
+  }
+
+  function select(i) {
+    if (!heroes.length) return;
+    index = (i + heroes.length) % heroes.length;
+    try { localStorage.setItem(KEY, heroes[index].id); } catch (e) {}
+    renderCard();
+    loadHero(heroes[index].id);
+  }
+
+  /* ---------------- scène ---------------- */
+
+  function glowTexture(draw) {
+    var c = document.createElement("canvas");
+    c.width = c.height = 256;
+    draw(c.getContext("2d"));
+    return new THREE.CanvasTexture(c);
+  }
+
+  function init() {
+    var host = el("menu-stage");
+    THREE = window.__THREE_MOD;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    } catch (e) { failed = true; return; }
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setClearColor(0x000000, 0);
+    host.insertBefore(renderer.domElement, host.firstChild);
+
+    scene = new THREE.Scene();
+    /* Même angle que le podium de l'image ; les pieds tombent à FEET du bas. */
+    camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 40);
+    var dist = FRAME_H / PX / 2 / Math.tan(FOV * Math.PI / 360);
+    var aim = (FRAME_H / 2 - FEET) / PX / Math.cos(TILT);
+    camera.position.set(0, aim + dist * Math.sin(TILT), dist * Math.cos(TILT));
+    camera.lookAt(0, aim, 0);
+
+    scene.add(new THREE.HemisphereLight(0xbfe6ff, 0x1b3a5c, 0.85));
+    var key = new THREE.DirectionalLight(0xfff0d8, 1.75);
+    key.position.set(-2, 5, 3.6);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.left = key.shadow.camera.bottom = -1.6;
+    key.shadow.camera.right = key.shadow.camera.top = 2;
+    key.shadow.bias = -0.0008;
+    key.shadow.normalBias = 0.02;
+    key.shadow.radius = 4;
+    scene.add(key);
+    var rim = new THREE.DirectionalLight(0x4fdcff, 1.5);
+    rim.position.set(3.4, 2.6, -3);
+    scene.add(rim);
+
+    spin = new THREE.Group();
+    scene.add(spin);
+
+    var floor = new THREE.Mesh(new THREE.CircleGeometry(0.47, 40), new THREE.ShadowMaterial({ opacity: 0.38 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    /* cercle runique posé sur le podium, à la couleur du héros */
+    runeMat = new THREE.MeshBasicMaterial({
+      transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
+      map: glowTexture(function (g) {
+        g.translate(128, 128);
+        g.strokeStyle = "#fff";
+        [[118, 3], [104, 1.5], [74, 1.5]].forEach(function (r) {
+          g.lineWidth = r[1]; g.beginPath(); g.arc(0, 0, r[0], 0, 7); g.stroke();
+        });
+        for (var i = 0; i < 24; i++) {
+          g.save(); g.rotate(i * Math.PI / 12); g.fillStyle = "#fff";
+          if (i % 6) g.fillRect(-1, 90, 2, i % 3 ? 7 : 12);
+          else { g.beginPath(); g.moveTo(0, 76); g.lineTo(6, 89); g.lineTo(0, 102); g.lineTo(-6, 89); g.fill(); }
+          g.restore();
+        }
+      })
+    });
+    rune = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.12), runeMat);
+    rune.rotation.x = -Math.PI / 2;
+    rune.position.y = 0.006;
+    scene.add(rune);
+
+    /* faisceau de lumière derrière le héros */
+    beamMat = new THREE.SpriteMaterial({
+      transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
+      map: glowTexture(function (g) {
+        var v = g.createLinearGradient(0, 0, 0, 256);
+        v.addColorStop(0, "rgba(255,255,255,0)"); v.addColorStop(1, "rgba(255,255,255,1)");
+        g.fillStyle = v; g.fillRect(0, 0, 256, 256);
+        g.globalCompositeOperation = "destination-in";
+        var h = g.createLinearGradient(0, 0, 256, 0);
+        h.addColorStop(0, "rgba(0,0,0,0)"); h.addColorStop(0.3, "rgba(0,0,0,.7)"); h.addColorStop(0.5, "#000");
+        h.addColorStop(0.7, "rgba(0,0,0,.7)"); h.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = h; g.fillRect(0, 0, 256, 256);
+      })
+    });
+    beam = new THREE.Sprite(beamMat);
+    beam.scale.set(1.15, 1.9, 1);
+    beam.position.set(0, 0.95, -0.5);
+    scene.add(beam);
+
+    /* poussière lumineuse qui monte du podium */
+    var n = 46, pos = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * 6.283, r = 0.2 + Math.random() * 0.75;
+      pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = Math.random() * 1.9; pos[i * 3 + 2] = Math.sin(a) * r * 0.7;
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    dustMat = new THREE.PointsMaterial({
+      size: 0.035, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
+      map: glowTexture(function (g) {
+        var s = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+        s.addColorStop(0, "#fff"); s.addColorStop(0.25, "rgba(255,255,255,.7)"); s.addColorStop(1, "rgba(255,255,255,0)");
+        g.fillStyle = s; g.fillRect(0, 0, 256, 256);
+      })
+    });
+    dust = new THREE.Points(geo, dustMat);
+    dust.frustumCulled = false;
+    scene.add(dust);
+
+    resize();
+    window.addEventListener("resize", resize);
+  }
+
+  function resize() {
+    if (!renderer) return;
+    var host = el("menu-stage"), w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+
+  /* ---------------- héros ---------------- */
+
+  function loadHero(id) {
+    if (!renderer || shownId === id) return;
+    if (models[id]) { show(id); return; }
+    var url = window.__lux3d && window.__lux3d.modelUrl(id);
+    if (!url) return;
+    el("menu-stage").classList.add("loading");
+    loader.load(url, function (gltf) {
+      models[id] = gltf.scene;
+      if (heroes[index].id === id) show(id);
+    }, undefined, function (e) {
+      console.error("Menu : modèle indisponible (" + id + ")", e);
+      if (heroes[index].id === id) el("menu-stage").classList.remove("loading");
+    });
+  }
+
+  function show(id) {
+    if (actor) { spin.remove(actor.root); actor.dispose(); }
+    actor = window.LuxAnim.create(THREE, models[id], id);
+    actor.root.scale.setScalar(actor.def.height);
+    spin.add(actor.root);
+    shownId = id;
+    yaw = yawT = 0;
+    pop = 0; burst = 1;
+    var glow = new THREE.Color((actor.def.look || {}).glow || 0x64e1ee);
+    runeMat.color.copy(glow); beamMat.color.copy(glow); dustMat.color.copy(glow);
+    el("menu-stage").classList.remove("loading");
+  }
+
+  function perform() {
+    if (!actor || actor.name !== "idle") return;
+    /* La guitare de PRINCE et la seringue d'A.D. n'existent qu'en partie. */
+    actor.play(shownId === "prince" || shownId === "ad" ? "victory" : "special");
+    burst = 1;
+  }
+
+  /* ---------------- boucle ---------------- */
+
+  function visible() {
+    var home = el("home-screen"), lay = el("home-layout"), intro = el("intro-screen");
+    return !document.hidden && home.classList.contains("open") && lay.classList.contains("on-main") &&
+      !document.querySelector("#home3d-screen.open, #game-settings-screen.open") &&
+      (!intro || getComputedStyle(intro).display === "none" || intro.classList.contains("fade"));
+  }
+
+  function frame(now) {
+    if (failed) return;
+    if (!visible()) { lastT = 0; setTimeout(function () { requestAnimationFrame(frame); }, 200); return; }
+    requestAnimationFrame(frame);
+    if (!renderer) {
+      if (!window.__THREE_MOD || !window.__GLTFLoader || !window.__MeshoptDecoder) return;
+      init();
+      if (failed) return;
+      loader = new window.__GLTFLoader();
+      loader.setMeshoptDecoder(window.__MeshoptDecoder);
+      if (heroes.length) loadHero(heroes[index].id);
+    }
+    if (!lastT) resize();
+    var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016, t = now / 1000;
+    lastT = now;
+
+    var ease = 1 - Math.exp(-dt * 9);
+    yaw += (yawT - yaw) * ease;
+    look += (lookT - look) * (1 - Math.exp(-dt * 3));
+    pop = Math.min(1, pop + dt / 0.45);
+    burst = Math.max(0, burst - dt / 1.1);
+    spin.rotation.y = yaw + look * 0.28;
+    spin.scale.setScalar(CALM ? 1 : 0.86 + 0.14 * window.LuxAnim.ease.back(pop));
+
+    if (actor) {
+      actor.update(dt, 0);
+      actor.u.uFlash.value = CALM ? 0 : Math.pow(1 - pop, 2) * 0.9;
+      var c = actor.clips[actor.name];
+      if (actor.name !== "idle" && (actor.done || (c.loop && actor.t + dt >= c.dur))) actor.play("idle", { fade: 0.35 });
+    }
+
+    rune.visible = beam.visible = !!actor;
+    rune.rotation.z = CALM ? 0 : t * 0.16;
+    rune.scale.setScalar(1 + burst * 0.22);
+    runeMat.opacity = 0.62 + 0.14 * Math.sin(t * 1.7) + burst * 0.35;
+    beamMat.opacity = 0.2 + 0.04 * Math.sin(t * 1.1) + burst * 0.3;
+    if (!CALM) {
+      var p = dust.geometry.attributes.position;
+      for (var i = 0; i < p.count; i++) {
+        var y = p.getY(i) + dt * (0.07 + (i % 7) * 0.02) * (1 + burst * 5);
+        p.setY(i, y > 1.9 ? 0 : y);
+      }
+      p.needsUpdate = true;
+    }
+    renderer.render(scene, camera);
+  }
+
+  /* ---------------- câblage ---------------- */
+
+  function wire() {
+    if (typeof GAME === "undefined" || !window.LuxAnim || !el("menu-stage")) return;
+    heroes = GAME.characters.filter(function (c) { return window.LuxAnim.has(c.id); });
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    [saved, DEFAULT].some(function (id) {
+      index = heroes.findIndex(function (c) { return c.id === id; });
+      return index >= 0;
+    });
+    index = Math.max(0, index);
+    renderCard();
+
+    el("hero-prev").addEventListener("click", function () { select(index - 1); });
+    el("hero-next").addEventListener("click", function () { select(index + 1); });
+    el("hero-sheet").addEventListener("click", function () {
+      setHomeMenu(2);
+      openChampionDetail(heroes[index]);
+    });
+
+    var hit = el("menu-stage-hit");
+    hit.addEventListener("pointerdown", function (e) {
+      drag = { x: e.clientX, yaw: yawT, moved: false };
+      hit.setPointerCapture(e.pointerId);
+    });
+    hit.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 6) drag.moved = true;
+      if (drag.moved) yawT = drag.yaw + dx * 0.012;
+    });
+    hit.addEventListener("click", function () {
+      if (!drag || !drag.moved) perform();
+      drag = null;
+    });
+    hit.addEventListener("pointercancel", function () { drag = null; });
+
+    /* le héros suit légèrement le curseur */
+    if (!CALM) window.addEventListener("pointermove", function (e) {
+      if (e.pointerType === "mouse") lookT = e.clientX / window.innerWidth * 2 - 1;
+    });
+    requestAnimationFrame(frame);
+  }
+
+  window.__luxmenu = {
+    get actor() { return actor; },
+    get renderer() { return renderer; },
+    select: function (id) { select(heroes.findIndex(function (c) { return c.id === id; })); },
+    perform: perform
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
+  else wire();
+})();

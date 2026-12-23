@@ -4000,6 +4000,8 @@
 
   /* Point d'accès pour les tests et le debug (console navigateur). */
   window.__lux3d = {
+    /* Adresse d'un modèle, partagée avec le menu (menu3d.js) : même cache. */
+    modelUrl: function (id) { return MODEL_MAP[id] ? "models/" + MODEL_MAP[id] + "?v=" + MODEL_VERSION : null; },
     get mounted() { return mounted; },
     get scene() { return scene; },
     get renderer() { return renderer; },

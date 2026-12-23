@@ -59,3 +59,11 @@ Les tests actuels ne pilotent pas un navigateur WebGL et ne démarrent pas le se
 - En partie : feu qui avance, case laissée par KOGA, murs d'ARK, caisses, dôme de GUARD et PV des objectifs se mettent à jour.
 - Cinématiques : ni mur ni flamme ne doit masquer le héros.
 - Changer plusieurs fois de carte : `__lux3d.stats()` doit rester stable (environ 80 appels de dessin avec quatre héros).
+
+## Menu principal
+
+- Le héros se tient sur le podium ; glisser le tourne, cliquer l'anime, les flèches de sa fiche en changent et le choix est gardé après rechargement.
+- Local, IA et En ligne lancent chacun le bon écran depuis JOUER ; Entrée fait de même.
+- Les flèches du clavier et les onglets passent de Terrains à Accueil puis Champions ; un aperçu ouvert se ferme en changeant de menu.
+- Espace, U ou F sur le menu n'agissent pas sur la partie en arrière-plan.
+- Contrôler PC, téléphone horizontal, téléphone vertical, puis le réglage Gaucher.

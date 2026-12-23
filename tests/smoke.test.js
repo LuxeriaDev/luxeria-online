@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "game3d.js", "home3d.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "game3d.js", "home3d.js", "menu3d.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "game3d.js", "home3d.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "game3d.js", "home3d.js", "menu3d.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -71,6 +71,17 @@ test("le point d'entrée conserve l'ordre de chargement et les interfaces critiq
   assert.ok(home3d.includes('el("home-play-main")'), "L'accueil 3D doit déléguer au bouton Jouer actuel.");
   assert.ok(home3d.includes("window.openOnlineLobby"), "L'accueil 3D doit ouvrir le salon en ligne actuel.");
   assert.ok(home3d.includes("[data-tab=\""), "L'accueil 3D doit atteindre les onglets existants.");
+});
+
+test("le menu principal possède tous les éléments utilisés par ses scripts", () => {
+  const html = read("index.html");
+  [...read("menu3d.js").matchAll(/(?:el|setText)\("([a-z0-9-]+)"/g)].forEach(([, id]) => {
+    assert.ok(html.includes(`id="${id}"`), `Élément absent du menu : #${id}`);
+  });
+  const modes = [...html.matchAll(/data-game-mode="([a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(modes, ["local", "ai", "online"], "Le menu doit proposer les trois modes.");
+  assert.deepEqual([...html.matchAll(/data-menu="(\d)"/g)].map((m) => m[1]), ["0", "1", "2"]);
+  assert.ok(html.indexOf("menu.css") > html.indexOf("style.css"), "menu.css doit suivre style.css.");
 });
 
 test("chaque photo de profil déclarée existe et peut être choisie", () => {
