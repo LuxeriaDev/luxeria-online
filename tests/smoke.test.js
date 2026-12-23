@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js", "menufx.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js", "menufx.js", "draft.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js", "menufx.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js", "menufx.js", "draft.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -200,4 +200,16 @@ test("le décor animé du menu a ses deux emplacements et ses trois couleurs", (
   });
   ["or", "magenta"].forEach((skin) => assert.match(fx, new RegExp(`^    ${skin}: +\\["#`, "m"), `Palette absente : ${skin}`));
   assert.ok(fx.includes("prefers-reduced-motion"));
+});
+
+test("l'écran de draft a ses éléments, ses portraits et suit la règle d'app.js", () => {
+  const html = read("index.html"), draft = read("draft.js"), app = read("app.js");
+  [...draft.matchAll(/\bel\("(draft-[a-z]+)"\)/g)].forEach((m) => assert.ok(html.includes(`id="${m[1]}"`), `Élément absent : #${m[1]}`));
+  assert.ok(app.includes("window.LuxDraft.render()") && app.includes("function draftStatus("));
+  assert.ok(!/state\.decks\[[^\]]+\]\.(push|pop|splice)/.test(draft), "draft.js ne doit jamais modifier une équipe.");
+  const faces = JSON.parse(draft.match(/var FACES = (\[.*?\]);/)[1]);
+  ["", "-or", "-violet"].forEach((skin) => {
+    const png = fs.readFileSync(path.join(ROOT, `portraits${skin}.png`));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [192 * faces.length, 192]);
+  });
 });

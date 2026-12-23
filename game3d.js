@@ -3500,7 +3500,7 @@
     requestAnimationFrame(frame);
     if (!visible()) return;
 
-    var dt = Math.max(0, Math.min((now - lastFrame) / 1000, 0.05)) || 0.016;
+    var dt = Math.max(0, Math.min((now - lastFrame) / 1000, 0.25)) || 0.016;
     govern(now - lastFrame);
     lastFrame = now;
     var t = now / 1000;
@@ -3509,12 +3509,16 @@
 
     animateDecor(t);
     if (hitStop > 0) hitStop -= dt;
-    animateTokens(hitStop > 0 ? dt * 0.08 : dt, t);
-    cineStep(dt);
-    play.tick(dt, t);
-    applyCamera(dt);
+    /* sur un appareil lent, plusieurs petits pas par image : l'action garde sa
+       vraie vitesse au lieu de passer au ralenti */
+    for (var k = Math.ceil(dt / 0.05), h = dt / k; k > 0; k--) {
+      animateTokens(hitStop > 0 ? h * 0.08 : h, t);
+      cineStep(h);
+      applyCamera(h);
+      updateEffects(h);
+    }
+    play.tick(Math.min(dt, 0.1), t);
     placeTags();
-    updateEffects(dt);
 
     if (cine && focusPass && cine.w > 0.02 && STEPS[perf.step].blur) {
       var f = cine.m.g.position;

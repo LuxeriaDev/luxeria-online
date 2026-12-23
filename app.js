@@ -606,11 +606,17 @@ function undoLast() {
   if (aiBlocksInput()) return;
   /* Annulation pendant le draft : retire le dernier champion choisi. */
   if (buildMode && buildMode.draft && buildMode.draftHistory && buildMode.draftHistory.length) {
-    const last = buildMode.draftHistory.pop();
-    const idx = state.decks[last.player].lastIndexOf(last.charId);
-    if (idx >= 0) state.decks[last.player].splice(idx, 1);
-    buildMode.pickCount = last.prevPickCount;
-    buildMode.player = last.prevPlayer;
+    /* Les choix de l'IA qui ont suivi sont repris aussi : on revient toujours
+       au dernier choix d'un joueur humain. */
+    if (!buildMode.draftHistory.some((h) => !isAiTeam(h.player))) return;
+    let last;
+    do {
+      last = buildMode.draftHistory.pop();
+      const idx = state.decks[last.player].lastIndexOf(last.charId);
+      if (idx >= 0) state.decks[last.player].splice(idx, 1);
+      buildMode.pickCount = last.prevPickCount;
+      buildMode.player = last.prevPlayer;
+    } while (isAiTeam(last.player));
     save();
     renderLibrary();
     renderDecks();
@@ -1050,6 +1056,7 @@ function beginTeamBuild() {
 }
 
 function renderBuildBanner() {
+  if (window.LuxDraft) window.LuxDraft.render();
   const banner = document.getElementById("build-banner");
   if (!banner) return;
   if (!buildMode) {
@@ -1206,6 +1213,20 @@ function draftCanPick(player, charId) {
   return canAddToTeam(player, charId);
 }
 
+/* Peut-on choisir ce champion maintenant ? Sinon, pourquoi (texte du bouton). */
+function draftStatus(charId) {
+  const c = charById(charId);
+  if (!c || !buildMode || !buildMode.draft) return { ok: false, label: "" };
+  const cur = buildMode.player;
+  const deck = state.decks[cur] || [];
+  if (isAiTeam(cur)) return { ok: false, label: "L'IA réfléchit…" };
+  if (onlineMode && cur !== lanLocalTeam()) return { ok: false, label: "Tour de l'adversaire" };
+  if (deck.indexOf(charId) >= 0) return { ok: false, label: "Déjà choisi" };
+  if (deck.length >= teamSizeTarget()) return { ok: false, label: "Équipe complète" };
+  if (!draftCanPick(cur, charId)) return { ok: false, label: `Classe ${roleLabel(c.role)} déjà prise` };
+  return { ok: true, label: `Choisir pour l'équipe ${cur}` };
+}
+
 function draftPick(charId) {
   if (!buildMode || !buildMode.draft) return;
   const cur = buildMode.player;
@@ -1228,11 +1249,16 @@ function afterDraftPickLocal() {
   const next = nextDraftPlayer();
   if (next) {
     buildMode.player = next;
-    if (isAiTeam(next)) { aiDraftPick(); return; }
+    /* Un court instant, pour voir l'IA choisir. */
+    if (isAiTeam(next)) {
+      clearTimeout(aiDraftTimer);
+      aiDraftTimer = setTimeout(aiDraftPick, 700);
+    }
   }
   renderLibrary();
 }
 
+let aiDraftTimer = 0;
 function aiDraftPick() {
   if (!buildMode || !buildMode.draft) return;
   const p = buildMode.player;
@@ -1670,25 +1696,11 @@ function renderLibrary() {
       const deck = state.decks[cur] || [];
       const picked = deck.indexOf(c.id) >= 0;
       const roleTaken = !picked && roleAlreadyPicked(cur, c.role);
-      const notMyTurn = buildMode.draft && onlineMode && cur !== lanLocalTeam();
-      if (notMyTurn) {
-        card.classList.add("build-disabled");
-        btnLabel = "Tour de l'adversaire";
-        btnDisabled = true;
-      } else if (buildMode.draft) {
-        if (picked) {
-          btnLabel = "Déjà choisi";
-          btnDisabled = true;
-        } else if (deck.length >= teamSizeTarget()) {
-          btnLabel = "Équipe complète";
-          btnDisabled = true;
-        } else if (roleTaken) {
-          card.classList.add("build-disabled");
-          btnLabel = `Classe ${roleLabel(c.role)} déjà présente`;
-          btnDisabled = true;
-        } else {
-          btnLabel = `Choisir pour l'équipe ${cur}`;
-        }
+      if (buildMode.draft) {
+        const status = draftStatus(c.id);
+        btnLabel = status.label;
+        btnDisabled = !status.ok;
+        if (btnDisabled) card.classList.add("build-disabled");
       } else if (picked) {
         card.classList.add("build-picked");
         btnLabel = `Retirer de l'équipe ${cur}`;
@@ -5634,6 +5646,7 @@ function onlineReset() {
   if (onlineSavedRoster) { GAME.characters = onlineSavedRoster; onlineSavedRoster = null; }
   const starter = document.getElementById("starter-dialog");
   if (starter && starter.open) starter.close();
+  renderBuildBanner();                  // referme l'écran de draft
   stopTurnTimer();
 }
 let onlineSavedRoster = null;
@@ -5692,7 +5705,9 @@ function onlineShowWaiting(text, seconds, hideAfter) {
   const draw = () => {
     const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
     el.textContent = seconds ? text + " · " + left + " s" : text;
-    document.getElementById("starter-time").textContent = seconds ? "Il reste " + left + " s" : "";   /* la fenêtre couvre le bandeau */
+    document.getElementById("starter-time").textContent = seconds ? "Il reste " + left + " s" : "";   /* la fenêtre et la draft couvrent le bandeau */
+    const draftTime = document.getElementById("draft-time");
+    if (draftTime) { draftTime.textContent = seconds ? left + " s" : ""; draftTime.classList.toggle("urgent", !!seconds && left <= 10); }
     el.classList.toggle("urgent", !!seconds && left <= 10);
   };
   draw();
@@ -5705,7 +5720,7 @@ function onlineHideWaiting() {
   clearInterval(onlineSetupTimer);
   const el = document.getElementById("online-toast");
   if (el) el.classList.remove("show", "urgent");
-  document.getElementById("starter-time").textContent = "";
+  ["starter-time", "draft-time"].forEach((id) => { const e = document.getElementById(id); if (e) e.textContent = ""; });
 }
 
 /* Le clic sur l'onglet monte aussi la vue 3D : au lancement, il est obligatoire. */

@@ -8,7 +8,8 @@
   <link rel="preload" as="image" href="loading-runner.png">
   <link rel="stylesheet" href="style.css?v=20261225a">
   <link rel="stylesheet" href="style3d.css?v=17">
-  <link rel="stylesheet" href="menu.css?v=4">
+  <link rel="stylesheet" href="menu.css?v=5">
+  <link rel="stylesheet" href="draft.css?v=1">
 </head>
 <body>
   <div class="heartbeat" aria-hidden="true">
@@ -401,6 +402,35 @@
     </section>
   </main>
 
+  <!-- Écran de draft -->
+  <div id="draft-screen" class="draft-screen" role="region" aria-label="Draft">
+    <div class="menu-fx" id="draft-fx" aria-hidden="true"><i class="fx-frame"></i><canvas></canvas></div>
+    <div class="draft-head" id="draft-head">
+      <button type="button" class="draft-soft" id="draft-quit">← Quitter</button>
+      <div>
+        <p><span id="draft-count"></span> <b id="draft-time" class="draft-time"></b></p>
+        <h1 id="draft-turn" role="status" aria-live="polite"></h1>
+        <div class="draft-pips" id="draft-pips" aria-hidden="true"></div>
+      </div>
+      <button type="button" class="draft-soft" id="draft-undo" title="Revenir au choix précédent (U)">↩ Annuler le choix</button>
+    </div>
+    <div class="draft-side" id="draft-left"></div>
+    <div class="draft-mid">
+      <div class="draft-focus">
+        <div class="draft-stage" id="draft-stage"><div class="draft-flat" id="draft-flat"></div></div>
+        <article class="draft-sheet">
+          <div class="draft-info" id="draft-info"></div>
+          <div class="draft-actions">
+            <button type="button" class="draft-ok" id="draft-ok"></button>
+            <button type="button" class="draft-soft" id="draft-random" title="Montrer un champion tiré au sort">Au hasard</button>
+          </div>
+        </article>
+      </div>
+      <div class="draft-roster" id="draft-roster"></div>
+    </div>
+    <div class="draft-side" id="draft-right"></div>
+  </div>
+
   <dialog id="starter-dialog">
     <h2>Choisir les titulaires</h2>
     <p id="starter-time"></p>
@@ -528,7 +558,8 @@
   <script src="hud3d.js?v=5"></script>
   <script src="home3d.js?v=14"></script>
   <script src="menu3d.js?v=3"></script>
-  <script src="menufx.js?v=1"></script>
+  <script src="menufx.js?v=2"></script>
+  <script src="draft.js?v=1"></script>
   <!-- Moteur 3D et chargeur de modèles, servis avec le jeu : un seul exemplaire, aucun site tiers. -->
   <script src="three.min.js?v=1" defer></script>
   <script type="module" src="vendor/boot.js?v=1"></script>
