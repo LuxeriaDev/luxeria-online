@@ -1112,7 +1112,12 @@
   function updateHud() {
     var turnEl = el("b3d-turn");
     if (turnEl) {
-      var who = "Équipe " + state.turn;
+      var name = typeof teamLabel === "function" ? teamLabel : function (t) { return "Équipe " + t; };
+      var who = name(state.turn);
+      ["a", "b"].forEach(function (t) {
+        var legend = el("b3d-legend-" + t);
+        if (legend) legend.textContent = name(t.toUpperCase());
+      });
       var extra = state.phase === "placement" ? " · placement" : " · tour " + (state.turnCount || 1);
       if (typeof isQuad === "function" && isQuad() && state.phase === "playing") {
         extra += " · " + (typeof currentActionsLeft === "function" ? currentActionsLeft() : 2) + " action(s)";

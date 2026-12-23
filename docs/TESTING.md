@@ -19,7 +19,7 @@ Ouvrir `http://localhost:3000` dans un navigateur Chromium récent. Les tests au
 5. 4 Joueurs : vérifier les équipes A/B/C/D, les deux activations, le saut d'une équipe éliminée, le soin de cohésion et le feu carré.
 6. Capacités : vérifier au moins une capacité à cible, une à effet différé, une à soin et une passive ; contrôler cooldown, journal, dégâts/soins, élimination et undo.
 7. 3D : activer l'accueil 3D et ses quatre boutons, ouvrir le plateau 3D, sélectionner, déplacer, attaquer, utiliser une capacité, passer en vue de haut et revenir en 2D. Les règles et le journal doivent rester identiques.
-8. En ligne : dans deux profils de navigateur distincts, créer/rejoindre un salon Objectif ; vérifier A/B, la composition, le draft ou l'aléatoire, le placement, une action distante et le départ d'un joueur. Chaque joueur voit le pseudo et la photo des autres dans le salon. Pour le mode Quad, répéter avec quatre profils ou compléter les places par IA.
+8. En ligne : dans deux profils de navigateur distincts, créer/rejoindre un salon Objectif ; vérifier A/B, la composition, le draft ou l'aléatoire, le placement, une action distante et le départ d'un joueur. Chaque joueur voit le pseudo et la photo des autres dans le salon, puis les pseudos pendant la partie (tour, colonnes, victoire). Pour le mode Quad, répéter avec quatre profils ou compléter les places par IA.
 
 ## Quand une règle évolue
 

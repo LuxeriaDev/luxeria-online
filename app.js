@@ -1105,7 +1105,7 @@ function renderBuildBanner() {
   activeTeams().forEach((p) => { done[p] = teamComplete(p); });
   banner.style.display = "flex";
   const teamsHtml = onlineMode
-    ? `<span class="build-teams"><span class="build-team-btn active">Équipe ${cur}</span></span>`
+    ? `<span class="build-teams"><span class="build-team-btn active">${esc(teamLabel(cur))}</span></span>`
     : draft
       ? `<span class="build-teams"><button class="build-cancel">Annuler</button></span>`
       : `<span class="build-teams">
@@ -1116,7 +1116,7 @@ function renderBuildBanner() {
     ? "Équipe complète !"
     : `${filled}/${target} champions · 1 classe par équipe · doublons entre équipes autorisés`;
   banner.innerHTML = `
-    <span class="build-title player-${cur.toLowerCase()}">${draft ? "Draft — " : ""}Équipe ${cur} — ${filled}/${target}</span>
+    <span class="build-title player-${cur.toLowerCase()}">${draft ? "Draft — " : ""}${esc(teamLabel(cur))} — ${filled}/${target}</span>
     <span class="build-progress">${progressText}</span>
     ${teamsHtml}
   `;
@@ -2961,7 +2961,7 @@ if (t.charId === "cazou") {
 
   const turnLabel = document.getElementById("turn-label");
   if (state.phase === "placement") {
-turnLabel.textContent = `Tour 0 - Placement - équipe ${lanMode && state.phase === "placement" ? lanLocalTeam() : state.placingPlayer}`;
+turnLabel.textContent = `Tour 0 - Placement - ${teamLabel(lanMode ? lanLocalTeam() : state.placingPlayer)}`;
     turnLabel.className = "player-" + state.placingPlayer.toLowerCase();
   } else {
     const shrinkNext = nextShrinkInfo();
@@ -2973,8 +2973,8 @@ turnLabel.textContent = `Tour 0 - Placement - équipe ${lanMode && state.phase =
       ? ` · ${currentActionsLeft()} action(s) restante(s)`
       : "";
     turnLabel.textContent = state.winner
-      ? (state.winner === "draw" ? "Match nul !" : `Victoire de l'équipe ${state.winner} !`)
-      : `Tour ${state.turnCount} — Équipe ${state.turn}${actionHint}${shrinkHint}`;
+      ? (state.winner === "draw" ? "Match nul !" : `Victoire : ${teamLabel(state.winner)} !`)
+      : `Tour ${state.turnCount} — ${teamLabel(state.turn)}${actionHint}${shrinkHint}`;
     turnLabel.className = "player-" + state.turn.toLowerCase();
   }
 
@@ -3002,10 +3002,10 @@ turnLabel.textContent = `Tour 0 - Placement - équipe ${lanMode && state.phase =
         ? "Plus aucune équipe n'a de champion en jeu."
         : "Les deux objectifs ont été détruits par le feu au même moment.";
     } else {
-      winTitle.textContent = `Victoire de l'équipe ${state.winner} !`;
+      winTitle.textContent = `Victoire : ${teamLabel(state.winner)} !`;
       winText.textContent = noReserveMode()
-        ? `L'équipe ${state.winner} élimine toutes les autres équipes et remporte la partie !`
-        : `L'équipe ${state.winner} détruit l'objectif adverse et remporte la partie !`;
+        ? `${teamLabel(state.winner)} élimine toutes les autres équipes et remporte la partie !`
+        : `${teamLabel(state.winner)} détruit l'objectif adverse et remporte la partie !`;
     }
   }
 
@@ -3247,9 +3247,9 @@ function updatePlacementBanner() {
   const queue = state.placingQueue[player] || [];
   const upcoming = queue.length ? ` Titulaires à poser ensuite : ${queue.map((id) => charById(id).name).join(", ")}.` : "";
   if (state.placingStage === "objective") {
-    banner.textContent = `Placement — Équipe ${player} : cliquez sur une case libre de votre zone pour poser votre OBJECTIF ◆${upcoming}`;
+    banner.textContent = `Placement — ${teamLabel(player)} : cliquez sur une case libre de votre zone pour poser votre OBJECTIF ◆${upcoming}`;
   } else {
-    banner.textContent = `Placement — Équipe ${player} : placez ${queue.length} champion(s) restant(s) : ${queue.map((id) => charById(id).name).join(", ")}`;
+    banner.textContent = `Placement — ${teamLabel(player)} : placez ${queue.length} champion(s) restant(s) : ${queue.map((id) => charById(id).name).join(", ")}`;
   }
   if (isQuad()) banner.textContent += ` · ${TEAMS.join(" → ")}`;
 }
@@ -5755,7 +5755,7 @@ function renderRosters() {
   activeTeams().forEach((player) => {
     const box = document.createElement("div");
     box.className = `roster player-${player.toLowerCase()}`;
-    box.innerHTML = `<h3>Équipe ${player}</h3>`;
+    box.innerHTML = `<h3>${esc(teamLabel(player))}</h3>`;
 
     if (noReserveMode()) {
       const note = document.createElement("div");
@@ -6846,6 +6846,13 @@ function onlineSetProfiles(msg) {
   });
 }
 
+/* Nom affiché d'une équipe : le pseudo en ligne, sinon « Équipe A ». Un pseudo
+   vient d'un autre joueur : passer par esc() avant tout innerHTML. */
+function teamLabel(team) {
+  const p = onlineMode && onlineProfiles[team];
+  return p ? p.name + " (" + team + ")" : "Équipe " + team;
+}
+
 function onlinePlayerLabel(team) {
   const p = onlineProfiles[team];
   return p ? p.name + " (" + team + ")" : team;
@@ -7193,7 +7200,7 @@ function onlineBeginDraft(role) {
   renderLibrary();
   onlineShowWaiting(role === "host" && onlineTeam === "A"
     ? "Draft — à vous de choisir (équipe A)."
-    : "Draft — en attente de l'équipe " + buildMode.player + "…");
+    : "Draft — en attente : " + teamLabel(buildMode.player) + "…");
 }
 
 function onlineRandomHost() {
@@ -7302,7 +7309,7 @@ function onlineClientDraftState(msg) {
   renderLibrary();
   onlineShowWaiting(msg.turn === lanLocalTeam()
     ? "Draft — à vous de choisir !"
-    : "Draft — au tour de l'équipe " + msg.turn + "…");
+    : "Draft — à jouer : " + teamLabel(msg.turn) + "…");
 }
 
 function onlineDraftFinishHost() {
@@ -7374,7 +7381,7 @@ function onlineMaybeProceedHost() {
     return !(onlineRemoteDeck[p] && onlineRemoteDeck[p].length >= teamSizeTarget());
   });
   if (waiting.length) {
-    onlineShowWaiting("En attente des équipes : " + waiting.join(", ") + "…");
+    onlineShowWaiting("En attente : " + waiting.map(teamLabel).join(", ") + "…");
     return;
   }
   activeTeams().forEach((p) => {
@@ -7460,7 +7467,7 @@ function onlineMaybeStartHost() {
   if (!onlineIsHost() || !onlineStartersRequested || !onlineLocalStarters) return;
   const missing = onlineHumanTeams().filter((p) => p !== "A" && !onlineRemoteStarters[p]);
   if (missing.length) {
-    onlineShowWaiting("En attente des titulaires : " + missing.join(", ") + "…");
+    onlineShowWaiting("En attente des titulaires : " + missing.map(teamLabel).join(", ") + "…");
     return;
   }
   state.starters = teamMap((p) =>
