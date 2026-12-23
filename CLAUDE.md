@@ -32,23 +32,26 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 
 | Fichier | Responsabilité |
 | --- | --- |
-| `index.html` | DOM de l'accueil, plateau 2D/3D, dialogues, ordre de chargement des scripts et import map Three.js. |
+| `index.html` | DOM de l'accueil, plateau 3D et son interface (`#hud`), dialogues, ordre de chargement des scripts et import map Three.js. |
 | `data.js` | Objet global `GAME` : catalogue des champions et cartes de base. |
 | `maps.js` | Enrichit `GAME.maps` avec les murs, cases spéciales et l'arène 4 équipes officielle. |
-| `app.js` | Moteur des règles, état, UI 2D, cartes, IA, LAN WebRTC historique, multijoueur WebSocket, sauvegarde locale et statistiques. |
+| `app.js` | Moteur des règles, état, cartes, IA, LAN WebRTC historique, multijoueur WebSocket, sauvegarde locale et statistiques. |
 | `board3d.js` | Décor 3D : ambiance de chaque carte, île, ciel, cases, murs, effets de terrain et objectifs. Visuel seulement, aucun état lu. |
-| `game3d.js` | Vue 3D jouable : rend l'état et délègue les clics à `cellClick(x, y)` ; elle ne possède aucune règle. |
+| `camera3d.js` | `LuxCamera` : vues tactique, rapprochée et subjective, transitions, profondeur de champ des cinématiques. |
+| `play3d.js` | `LuxPlay` : cases colorées, trajet, survol, clics, éditeur de terrain. Transmet les choix à `app.js`. |
+| `game3d.js` | Vue 3D : rend l'état, anime, joue les cinématiques ; elle ne possède aucune règle. Expose `LuxView`. |
+| `hud3d.js` | `LuxHud` : interface de jeu (tour, équipes, actions, messages, journal, réglages, sons, raccourcis). |
 | `anim3d.js` | Moteur d'animation squelettique (visuel seulement) : poses, contact au sol, transitions, matière cartoon. |
 | `heroes3d.js` | Définition de chaque héros animé : posture, vitesse, animations, instants d'impact. |
 | `tools/rig/` | Outils hors jeu : squelette (`rig.mjs`) et allègement (`light.mjs`) des GLB. Dépendances séparées. |
 | `home3d.js` | Accueil 3D décoratif, qui délègue aux actions de l'accueil courant. |
-| `style.css` / `style3d.css` | Présentation et animations CSS des vues 2D/3D. |
+| `style.css` / `style3d.css` | Accueil, bibliothèque, terrains, dialogues / plateau 3D, interface de jeu, accueil 3D. |
 | `server.js` | Fichiers statiques autorisés, WebSocket, salons, rôles A/B/C/D et relais de messages. |
 | `models/*.glb` | Dix modèles de champions pour le rendu 3D, avec repli visuel en bouteille quand un modèle manque ou échoue. |
 
 ### Ordre d'exécution obligatoire
 
-`index.html` charge, dans cet ordre : `data.js` → `maps.js` → `app.js` → `anim3d.js` → `heroes3d.js` → `board3d.js` → `game3d.js` → `home3d.js`.
+`index.html` charge, dans cet ordre : `data.js` → `maps.js` → `app.js` → `anim3d.js` → `heroes3d.js` → `board3d.js` → `camera3d.js` → `play3d.js` → `game3d.js` → `hud3d.js` → `home3d.js`.
 
 Ces fichiers partagent volontairement des globals (`GAME`, `state`, `cellClick`, `useAbility`, `activeTeams`, etc.). Ne les convertir ni en modules ni en fichiers réordonnés dans une petite modification : cela casserait les vues et la synchronisation. Si une modularisation est souhaitée, elle doit être une migration dédiée, testée intégralement.
 
@@ -124,14 +127,20 @@ Versions de roster : V0.1 contient les 10 champions initiaux ; V1 ajoute SE7EN, 
 ## Interfaces et animations
 
 - Accueil : sélection Local/IA/En ligne, accessibilité droitier/gaucher, difficulté (30 s débutant ou 15 s expert), versions de roster, aperçu des cartes et fiches champion.
-- Plateau 2D : grille, sélection, trajet, cases atteignables/attaquables, roster, historique, annulation, plein écran, chronomètre, éditeur et import/export JSON des cartes.
+- Plateau : uniquement en 3D (le plateau 2D a été retiré ; il reste sous l'étiquette git `avant-refonte-interface`). Sélection, trajet, zones, équipes, journal, annulation, plein écran, chronomètre, éditeur et import/export JSON des cartes.
 - Bibliothèque : recherche et filtre de rôle, construction libre ou draft.
 - Dialogue en ligne : création/rejoindre un code de 5 caractères, affichage A/B/C/D, remplissage IA par l'hôte et démarrage.
-- `app.js` produit les événements `luxeria:anim` et les effets 2D (projectiles, impacts, bannières, sons Web Audio). Ne jamais faire dépendre une règle de la fin d'une animation.
+- `renderBoard()` ne dessine rien : c'est le point unique de rafraîchissement. Il émet `luxeria:state` et diffuse l'état en ligne. `app.js` émet aussi `luxeria:anim` ; l'hébergeur les transmet aux invités avec l'état (`lanAnims`). Ne jamais faire dépendre une règle de la fin d'une animation.
 
 ### Vue 3D
 
-`game3d.js` est une projection de l'état 2D : elle lit `state` et `GAME`, puis transfère les choix au moteur via `cellClick`. Elle dispose d'une caméra orbitale, zoom, vue tactique verticale, recentrage, plein écran, HUD, surbrillances, VFX et animations procédurales. Le moteur Three.js local est `three.min.js`; `GLTFLoader` et `MeshoptDecoder` arrivent via l'import map CDN. Sans chargeur/modèle, la vue conserve un repli visuel en bouteille.
+`game3d.js` est une projection de l'état : elle lit `state` et `GAME`, et `play3d.js` transfère les choix au moteur via `cellClick` / `handleTokenClick`.
+
+Interface : `hud3d.js` ne réécrit un panneau que si son contenu change (`put`). Toute disponibilité vient de `app.js` : `abilityStatus`, `swapStatus`, `previewDamage`, `previewPath`. Une règle modifiée (dégâts, conditions d'une capacité, cible) doit l'être aussi dans ces fonctions et dans `pendingZones` (`play3d.js`). Un bouton se déclare avec `data-act="…"` et une entrée de `ACT` ; un test le vérifie. Les refus passent par `alert()` : affiché en message non bloquant sur le plateau, et renvoyé à l'invité en ligne (`notice`). Ne jamais appeler `cellClick` sur un allié à portée d'attaque : la règle le frapperait ; `play3d.js` passe par `handleTokenClick`.
+
+Caméra : `LuxView.set("tactical" | "close" | "first" | "top" | "recenter")`. Toute commande manuelle suspend le cadrage assisté. La hauteur des yeux est lue sur l'os de la tête ; un champion sans modèle utilise une hauteur équivalente. Le cadrage tactique calcule la distance qui montre tout le plateau hors de l'interface (`LuxHud.safe()`).
+
+Le moteur Three.js local est `three.min.js`; `GLTFLoader` et `MeshoptDecoder` arrivent via l'import map CDN. Sans chargeur ni modèle, la vue conserve un repli visuel en bouteille.
 
 Plateau : `buildStatic` (`game3d.js`) lit `state`/`GAME` et décrit chaque case à `LuxBoard` (`board3d.js`), qui la dessine. `THEMES` et `BY_MAP` fixent l'ambiance des cartes ; une carte personnelle en reçoit une d'après son identifiant. Le décor n'est reconstruit que si `computeStaticSig` change : y ajouter toute nouvelle donnée affichée. Garder le sol à y = 0,10, des cases de 1 unité, les couleurs de code (feu orange, soin vert, vitesse bleue, vide violet) et des lampes en nombre fixe. `blockers` contient les volumes simples que la caméra des cinématiques contourne.
 
@@ -157,26 +166,26 @@ Couleurs : passer par `lin()` ou `std()`. Three r149 prend les codes hexadécima
 2. Modifier le minimum de fichiers : règles dans `app.js`, données dans `data.js`/`maps.js`, rendu dans les vues, jamais l'inverse.
 3. Si la donnée est persistante ou synchronisée, traiter valeur par défaut, anciennes sauvegardes, snapshot en ligne, IA et vue 3D.
 4. Ajouter ou adapter un test structurel si le contrat est vérifiable sans navigateur ; compléter la checklist manuelle de `docs/TESTING.md` si nécessaire.
-5. Exécuter `npm test`, puis faire les scénarios manuels concernés en 2D et 3D. Tester à deux sessions séparées tout changement en ligne.
+5. Exécuter `npm test`, puis faire les scénarios manuels concernés. Tester à deux sessions séparées tout changement en ligne.
 
 ### Checklist spécialisée
 
 | Changement | Points obligatoires |
 | --- | --- |
 | Champion | `data.js`, versions du roster, validations dans `useAbility`/`resolvePendingOnCell`, cooldowns, dégâts/soins, IA, fiches, effets, mapping/animation 3D éventuel, test de roster. |
-| Règle de combat | État, annulation, tours, élimination, journal, IA, synchronisation en ligne, 2D et 3D. |
+| Règle de combat | État, annulation, tours, élimination, journal, IA, synchronisation en ligne, aperçus (`previewDamage`, `abilityStatus`, `pendingZones`). |
 | Carte | Dimensions, tuiles, murs, zones de départ, objectifs, compatibilité de mode, aperçu/éditeur, snapshot en ligne et rendu 3D. |
 | Interface | IDs utilisés par les scripts, navigation droitier/gaucher, clavier, mobile, mode plein écran et la vue 3D si l'action y est exposée. |
 | Serveur/protocole | Validation côté serveur, rétrocompatibilité des messages, deux clients, reconnexion/départ et aucun fichier sensible servi. |
 
 ## Interdits pour éviter les régressions
 
-- Ne pas déplacer de règles vers `game3d.js` ou `home3d.js`, ni ajouter une seconde vérité de l'état.
+- Ne pas déplacer de règles vers `game3d.js`, `play3d.js`, `hud3d.js` ou `home3d.js`, ni ajouter une seconde vérité de l'état.
 - Ne pas modifier les cartes officielles avec `localStorage` ; garder le contenu livré identique pour tous.
 - Ne pas supprimer les protections de ligne de vue, d'activation, de réserve, de zones de GUARD ou de rôle unique pour contourner un cas particulier.
 - Ne pas exposer `server.js`, `package*.json`, `.env`, `node_modules` ou un fichier hors liste par le serveur statique.
 - Ne pas changer les tailles autorisées des salons (2 pour Objectif/Rampage, 4 pour Quad) uniquement dans le client ou uniquement dans le serveur.
 - Ne pas changer les CDN/versions Three.js et Meshopt sans vérifier le chargement des GLB dans un navigateur réel.
-- Ne pas valider une modification seulement via la vue 3D : le plateau 2D et les tests sont la référence des règles.
+- `app.js` et les tests sont la référence des règles : ne jamais corriger une règle dans la vue ou l'interface.
 
 Consulter `docs/TESTING.md` pour les scénarios manuels de non-régression.

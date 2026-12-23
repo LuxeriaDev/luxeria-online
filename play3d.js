@@ -29,7 +29,7 @@
       if (kind === "range") { x.fillStyle = W + "0.22)"; box(4, 16); x.fill(); x.strokeStyle = W + "0.7)"; x.lineWidth = 4; box(8, 14); x.stroke(); }
       if (kind === "hatch") { hatch(0.75, 26, 8); x.strokeStyle = W + "0.8)"; x.lineWidth = 4; box(8, 14); x.stroke(); }
       if (kind === "target") {
-        x.fillStyle = W + "0.42)"; box(6, 14); x.fill(); x.strokeStyle = W + "1)"; x.lineWidth = 11; x.lineCap = "round";
+        x.fillStyle = W + "0.55)"; box(6, 14); x.fill(); x.strokeStyle = W + "1)"; x.lineWidth = 15; x.lineCap = "round";
         [[0, 0, 1, 1], [1, 0, -1, 1], [0, 1, 1, -1], [1, 1, -1, -1]].forEach(function (k) { var a = 10 + k[0] * 108, b = 10 + k[1] * 108; x.beginPath(); x.moveTo(a + k[2] * 34, b); x.lineTo(a, b); x.lineTo(a, b + k[3] * 34); x.stroke(); });
       }
       if (kind === "step") { x.fillStyle = W + "1)"; x.beginPath(); x.moveTo(64, 26); x.lineTo(98, 82); x.lineTo(64, 66); x.lineTo(30, 82); x.closePath(); x.fill(); }
@@ -133,7 +133,7 @@
       var s = signature();
       if (!force && s === sig) return;
       sig = s;
-      if (focus && !selected()) focus = null;
+      if (selectedTokenId !== lastSel) { lastSel = selectedTokenId; focus = null; }
       var I = inspected ? tokenById(inspected) : null;
       if (inspected && (!I || I.dead)) inspected = I = null;
       zones = pendingAbility ? pendingZones() : null;
@@ -157,8 +157,8 @@
       put(layer(root, "move", "fill", COL.move, 0.92, 0.118), move);
       put(layer(root, "range", "range", COL.attack, 0.75, 0.12), range);
       put(layer(root, "place", "fill", COL.place, 0.85, 0.121, 1), place);
-      put(layer(root, "hit", "target", COL.attack, 1, 0.123, 1), zones ? zones.target : hit);
-      put(layer(root, "ally", "target", COL.ally, 1, 0.123, 1), zones ? zones.ally : []);
+      put(layer(root, "hit", "target", COL.attack, 1, 0.15, 1), zones ? zones.target : hit);
+      put(layer(root, "ally", "target", COL.ally, 1, 0.15, 1), zones ? zones.ally : []);
       dirtyHover = true;
     }
 
@@ -275,7 +275,7 @@
       if (sel) cellClick(x, y);                                // case neutre : app.js désélectionne
     }
 
-    function setFocus(f) { focus = f && selected() ? f : null; sig = ""; refresh(); if (window.LuxHud) LuxHud.refresh(); }
+    function setFocus(f) { lastSel = selectedTokenId; focus = f && selected() ? f : null; sig = ""; refresh(); if (window.LuxHud) LuxHud.refresh(); }
 
     /* ---------- souris, doigts, clavier ---------- */
 
@@ -348,10 +348,10 @@
       if (ring.visible) {
         ring.position.x = S.g.position.x; ring.position.z = S.g.position.z; arcs.rotation.y = t * 0.9; arc2.rotation.y = arcs.rotation.y + Math.PI;
         gem.visible = S.g.visible; gem.position.y = g.heightOf(S) + 0.5 + 0.04 * Math.sin(t * 3); gem.rotation.y = t * 1.6;
+        var near = Math.min(1, g.camera.position.distanceTo(S.g.position) / 13); gem.scale.set(near, near * 1.5, near);
       }
       foeRing.visible = !!I && !I.dying && I !== S;
       if (foeRing.visible) { foeRing.position.x = I.g.position.x; foeRing.position.z = I.g.position.z; }
-      if (selectedTokenId !== lastSel) { lastSel = selectedTokenId; focus = null; }
     }
 
     bind();

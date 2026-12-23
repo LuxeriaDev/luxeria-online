@@ -89,7 +89,6 @@
 
   var tokenMeshes = {};        // id -> { g, body, label, tx, tz, hp, phase, dying }
   var effects = [];            // VFX 3D ephemeres
-  var effectPool = { geo: {}, mat: {} };
   var cur = { cols: 15, rows: 10, ox: 0, oz: 0, mapId: null };
   var staticSig = "";
   var dirty = true;                                // l'état a changé depuis la dernière image
@@ -519,7 +518,7 @@
     g.userData.actor = actor;
     var ring = new THREE.Mesh(
       new THREE.TorusGeometry(0.43, 0.035, 10, 36),
-      std(teamColor3d(team), { emissive: teamColor3d(team), emissiveIntensity: 0.6, roughness: 0.4, metalness: 0 })
+      std(teamColor3d(team), { emissive: teamColor3d(team), emissiveIntensity: 0.18, roughness: 0.4, metalness: 0 })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.115;
@@ -592,7 +591,7 @@
       group.userData.body = body;
       var ring = new THREE.Mesh(
         new THREE.TorusGeometry(0.45, 0.04, 10, 32),
-        std(teamColor3d(team), { emissive: teamColor3d(team), emissiveIntensity: 0.8, roughness: 0.3, metalness: 0.5 })
+        std(teamColor3d(team), { emissive: teamColor3d(team), emissiveIntensity: 0.25, roughness: 0.3, metalness: 0.5 })
       );
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.02;

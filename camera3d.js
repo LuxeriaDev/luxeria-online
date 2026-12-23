@@ -211,7 +211,7 @@
       eye.at.x += (S.x - eye.at.x) * k; eye.at.z += (S.z - eye.at.z) * k; eye.at.y += (S.eye - eye.at.y) * ease(6, dt);
       var y = eye.yaw + eye.look, p = clamp(eye.pitch + eye.tilt, -1.1, 0.6), c = Math.cos(p);
       pos.copy(eye.at); look.set(pos.x + Math.sin(y) * c * 3, pos.y + Math.sin(p) * 3, pos.z + Math.cos(y) * c * 3);
-      fov = 64;
+      fov = camera.aspect < 1 ? 82 : 64;   // écran vertical : champ élargi pour voir sur les côtés
     }
 
     function setFov(v) { if (Math.abs(camera.fov - v) > 0.01) { camera.fov = v; camera.updateProjectionMatrix(); } }

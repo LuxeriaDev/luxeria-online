@@ -100,17 +100,17 @@
   function effects(t) {
     var o = [], b = t.buffs || {};
     function add(c, s, d) { o.push({ c: c, s: s, d: d }); }
-    if (t.stunned > 0) add("cold", "Immobilisé", "Ne peut pas agir à son prochain tour.");
-    if (t.poison > 0) add("poison", "Poison " + t.poison, "Perd " + t.poison + " PV au début de chacun de ses tours. Un soin le dissipe.");
-    if (b.braut) add("fire", "Frappe prête", "Sa prochaine attaque inflige 6 dégâts, 7 contre un Colosse.");
-    if (b.abyss) add("cold", "Solidifié", "La prochaine attaque reçue est réduite de moitié.");
-    if (b.vini) add("gold", "Reflet", "La prochaine attaque reçue est renvoyée à l'attaquant.");
-    if (t.jayAura) add("heal", "Aura " + (t.jayAuraTurns || 0), "Soigne les alliés à 2 cases ou moins, encore " + (t.jayAuraTurns || 0) + " tour(s).");
-    if (t.bettaRegen > 0) add("heal", "Enchanté " + (t.bettaRoundsLeft || 0), "+1 PV au début de ses tours, encore " + (t.bettaRoundsLeft || 0) + " manche(s).");
-    if (t.flurry) add("fire", "Déferlement", "Attaques de 3 dégâts en cours.");
-    if (inGuardDome(t)) add("gold", "Sous dôme", "Aucune attaque ne traverse le Dôme de Verre.");
-    if (!t.dead && typeof xixzPacifActive === "function" && xixzPacifActive(t)) add("cold", "Protégé", "XIXZ réduit de 1 les dégâts d'attaque reçus.");
-    if (state.phase === "playing" && isFire(t.x, t.y)) add("fire", "En feu", "Perd 1 PV au début de son tour s'il reste ici.");
+    if (t.stunned > 0) add("k-cold", "Immobilisé", "Ne peut pas agir à son prochain tour.");
+    if (t.poison > 0) add("k-poison", "Poison " + t.poison, "Perd " + t.poison + " PV au début de chacun de ses tours. Un soin le dissipe.");
+    if (b.braut) add("k-fire", "Frappe prête", "Sa prochaine attaque inflige 6 dégâts, 7 contre un Colosse.");
+    if (b.abyss) add("k-cold", "Solidifié", "La prochaine attaque reçue est réduite de moitié.");
+    if (b.vini) add("k-gold", "Reflet", "La prochaine attaque reçue est renvoyée à l'attaquant.");
+    if (t.jayAura) add("k-heal", "Aura " + (t.jayAuraTurns || 0), "Soigne les alliés à 2 cases ou moins, encore " + (t.jayAuraTurns || 0) + " tour(s).");
+    if (t.bettaRegen > 0) add("k-heal", "Enchanté " + (t.bettaRoundsLeft || 0), "+1 PV au début de ses tours, encore " + (t.bettaRoundsLeft || 0) + " manche(s).");
+    if (t.flurry) add("k-fire", "Déferlement", "Attaques de 3 dégâts en cours.");
+    if (inGuardDome(t)) add("k-gold", "Sous dôme", "Aucune attaque ne traverse le Dôme de Verre.");
+    if (!t.dead && typeof xixzPacifActive === "function" && xixzPacifActive(t)) add("k-cold", "Protégé", "XIXZ réduit de 1 les dégâts d'attaque reçus.");
+    if (state.phase === "playing" && isFire(t.x, t.y)) add("k-fire", "En feu", "Perd 1 PV au début de son tour s'il reste ici.");
     return o;
   }
   function chips(t) { return effects(t).map(function (e) { return '<span class="chip ' + e.c + '" title="' + esc(e.d) + '">' + esc(e.s) + "</span>"; }).join(""); }
@@ -143,8 +143,8 @@
       if (!acting()) sub += isAiTeam(state.turn) ? " · l'ordinateur réfléchit…" : " · en attente de son coup";
     }
     var next = state.phase === "playing" && !state.winner ? nextShrinkInfo() : null, left = next ? next.round - (state.turnCount || 0) : 99;
-    var fire = left >= 0 && left <= 2 ? '<span class="chip fire">' + (left <= 1 ? "Le feu avance à la fin de la manche" : "Le feu avance dans " + left + " manches") + "</span>" : "";
-    var rain = state.healingBlocked ? '<span class="chip poison">Purple Rain : soins bloqués</span>' : "";
+    var fire = left >= 0 && left <= 2 ? '<span class="chip k-fire">' + (left <= 1 ? "Le feu avance à la fin de la manche" : "Le feu avance dans " + left + " manches") + "</span>" : "";
+    var rain = state.healingBlocked ? '<span class="chip k-poison">Purple Rain : soins bloqués</span>' : "";
     put("hud-turn", "<strong>" + esc(name) + "</strong><small>" + esc(sub) + "</small>");
     put("hud-alerts", fire + rain);
     $("hud-banner").style.setProperty("--team", TEAM[state.winner && state.winner !== "draw" ? state.winner : team] || TEAM.A);
@@ -267,7 +267,7 @@
     var d = document.createElement("div"); d.className = "toast " + (kind || ""); d.textContent = text; box.appendChild(d);
     while (box.children.length > 3) box.removeChild(box.firstChild);
     if (kind === "warn") play("warn");
-    setTimeout(function () { d.classList.add("out"); setTimeout(function () { d.remove(); }, 260); }, 2200 + text.length * 28);
+    setTimeout(function () { d.classList.add("k-out"); setTimeout(function () { d.remove(); }, 260); }, 2200 + text.length * 28);
   }
 
   /* Les refus de règle s'affichent dans le jeu, sans bloquer la page. En ligne,
@@ -281,7 +281,16 @@
 
   /* ---------- étiquettes au-dessus des champions ---------- */
 
-  var tagEls = {}, floats = [];
+  var tagEls = {}, floats = [], aimed = {}, tagTop = 0;
+  /* Cibles que l'on peut toucher maintenant, avec les dégâts annoncés. */
+  function aim() {
+    aimed = {};
+    var P = LuxView.play, s = selected(); if (!P || !acting()) return;
+    P.targets.forEach(function (c) {
+      var t = state.tokens.find(function (k) { return !k.dead && k.x === c[0] && k.y === c[1]; }); if (!t) return;
+      aimed[t.id] = !pendingAbility && s ? "−" + previewDamage(s, t) : t.player === state.turn ? "✚" : "◎";
+    });
+  }
   function tags(at, spot, hp) {
     var live = {}, box = $("hud-tags"), changed = false, spots = [];
     state.tokens.forEach(function (t) {
@@ -293,10 +302,11 @@
       if (!p) { if (!e.off) { e.off = true; e.style.display = "none"; } return; }
       if (e.off) { e.off = false; e.style.display = ""; }
       c = charById(t.charId);
-      var F = effects(t), sig = v + "|" + t.cd + "|" + F.map(function (f) { return f.c; }).join();
-      if (e.sig !== sig) { e.sig = sig; e.innerHTML = "<b>" + v + "</b>" + hpBar(v, c.hp) + (F.length ? "<i>" + F.slice(0, 4).map(function (f) { return '<u class="' + f.c + '"></u>'; }).join("") + "</i>" : ""); }
+      var F = effects(t), sig = v + "|" + t.cd + "|" + F.map(function (f) { return f.c; }).join() + "|" + (aimed[t.id] || "");
+      if (e.sig !== sig) { e.sig = sig; e.innerHTML = "<b>" + v + "</b>" + hpBar(v, c.hp) + (F.length ? "<i>" + F.slice(0, 4).map(function (f) { return '<u class="' + f.c + '"></u>'; }).join("") + "</i>" : "") + (aimed[t.id] ? "<em>" + aimed[t.id] + "</em>" : ""); e.className = "tag3" + (aimed[t.id] ? t.player === state.turn ? " aim ally" : " aim" : ""); }
       var k = Math.max(0.72, Math.min(1.15, 15 / p.d));
-      spots.push({ e: e, x: p.x, y: p.y, k: k, d: p.d });
+      /* une étiquette ne passe jamais sous le bandeau */
+      spots.push({ e: e, x: p.x, y: Math.max(p.y, tagTop), k: k, d: p.d });
     });
     /* deux étiquettes ne se recouvrent jamais : la plus lointaine passe au-dessus */
     spots.sort(function (a, b) { return b.y - a.y; });
@@ -400,9 +410,9 @@
   var lastTurn = null, lastSel = null, lastTick = null, lastWin = null;
   function refresh() {
     if (!onBoardTab() || !window.LuxView) return;
-    banner(); teams(); card(); hint(); foe(); sides();
+    aim(); banner(); tagTop = Math.round(safe().top * $("hud").clientHeight) + 14; teams(); card(); hint(); foe(); sides();
     if (state.phase === "playing" && !state.winner && lastTurn !== state.turn + state.turnCount) {
-      if (lastTurn !== null) { play("turn"); var b = $("hud-banner"); b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
+      if (lastTurn !== null) { play("turn"); var b = $("hud-banner"); b.classList.remove("pop"); void b.offsetWidth; b.classList.add("k-pop"); }
       lastTurn = state.turn + state.turnCount;
     }
     if (selectedTokenId !== lastSel) { lastSel = selectedTokenId; if (lastSel) play("select"); }
@@ -429,7 +439,7 @@
     document.addEventListener("luxeria:anim", function (e) {
       if (!onBoardTab()) return;
       var k = e.detail && e.detail.kind;
-      if (k === "move" || k === "attack") play(k); else if (k === "special" && e.detail.phase !== "release") { play("special"); var s = document.querySelector("#hud-slots .gold"); if (s) { s.classList.remove("cast"); void s.offsetWidth; s.classList.add("cast"); } }
+      if (k === "move" || k === "attack") play(k); else if (k === "special" && e.detail.phase !== "release") { play("special"); var s = document.querySelector("#hud-slots .gold"); if (s) { s.classList.remove("cast"); void s.offsetWidth; s.classList.add("k-cast"); } }
     });
     /* chronomètre : un battement discret dans les cinq dernières secondes */
     new MutationObserver(function () { var t = $("turn-timer"); if (t.classList.contains("urgent") && t.textContent !== lastTick) { lastTick = t.textContent; play("tick"); } }).observe($("turn-timer"), { childList: true });

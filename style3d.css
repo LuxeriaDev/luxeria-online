@@ -17,6 +17,7 @@
 }
 #board3d.cine #hud { opacity: 0; }
 #board3d.cine #hud * { pointer-events: none !important; }
+#hud header { background: none; border: 0; box-shadow: none; padding: 0; position: static; backdrop-filter: none; }
 #hud button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; background: rgba(16, 52, 82, .9); border: 1px solid var(--edge); border-radius: 7px; transition: background .12s, border-color .12s, transform .08s, filter .12s; }
 #hud button:hover { background: rgba(28, 78, 116, .95); border-color: var(--line); }
 #hud button:active { transform: translateY(1px); }
@@ -37,7 +38,7 @@
 .hp.mid i { background: linear-gradient(#ffe07a, #f0a32a); }
 .hp.low i { background: linear-gradient(#ff9a8a, #e63b3b); }
 .chip { display: inline-block; padding: 3px 7px; border-radius: 5px; font-size: 12px; line-height: 1.15; background: #31566f; color: #fff; }
-.chip.fire, u.fire { background: #b4481a; } .chip.cold, u.cold { background: #1f6fa8; } .chip.poison, u.poison { background: #6b3fa8; } .chip.heal, u.heal { background: #1b8450; } .chip.gold, u.gold { background: #9a6d12; }
+.chip.k-fire, u.k-fire { background: #b4481a; } .chip.k-cold, u.k-cold { background: #1f6fa8; } .chip.k-poison, u.k-poison { background: #6b3fa8; } .chip.k-heal, u.k-heal { background: #1b8450; } .chip.k-gold, u.k-gold { background: #9a6d12; }
 #hud u { display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, .75); }
 
 #hud-banner { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 7px 16px; background: var(--ink); border: 1px solid var(--edge); border-bottom: 3px solid var(--team); border-radius: 10px; }
@@ -60,7 +61,7 @@
 #hud-left { left: calc(12px + env(safe-area-inset-left)); } #hud-right { right: calc(12px + env(safe-area-inset-right)); top: calc(66px + env(safe-area-inset-top)); }
 .team { padding: 7px; background: var(--ink); border: 1px solid var(--edge); border-left: 3px solid var(--team); border-radius: 9px; display: grid; gap: 4px; }
 .team.on { box-shadow: 0 0 0 1px var(--team), 0 0 18px color-mix(in srgb, var(--team) 45%, transparent); }
-.team header { display: flex; justify-content: space-between; gap: 8px; padding: 0 3px 2px; font-size: 13px; }
+#hud .team header { display: flex; justify-content: space-between; gap: 8px; padding: 0 3px 2px; font-size: 13px; }
 .team header b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .team .obj { color: var(--gold); white-space: nowrap; font-variant-numeric: tabular-nums; }
 #hud .mate { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 7px 3px 3px; text-align: left; background: rgba(20, 60, 92, .55); border-color: transparent; }
@@ -90,7 +91,7 @@
 .legend { font-size: 12.5px; line-height: 1.9; } .legend i { display: inline-block; width: 12px; height: 12px; margin: 0 4px 0 8px; border-radius: 3px; background: var(--c); vertical-align: -1px; }
 
 #hud-foe { display: none; position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(118px + env(safe-area-inset-bottom)); width: 270px; padding: 11px; pointer-events: auto; border-left: 3px solid var(--team, var(--edge)); }
-#hud-foe.on { display: grid; gap: 7px; } #hud-foe header { display: flex; gap: 10px; padding-right: 26px; } #hud-foe header > div { flex: 1; display: grid; gap: 6px; align-content: center; } #hud-foe .face { width: 48px; height: 48px; }
+#hud-foe.on { display: grid; gap: 7px; } #hud #hud-foe header { display: flex; gap: 10px; padding-right: 26px; } #hud-foe header > div { flex: 1; display: grid; gap: 6px; align-content: center; } #hud-foe .face { width: 48px; height: 48px; }
 #hud-foe h3 small { display: block; margin: 2px 0 0; } #hud .x { position: absolute; right: 6px; top: 6px; width: 28px; height: 28px; font-size: 18px; line-height: 1; }
 .num { font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; color: #c9e3ef; } .num b { color: #fff; font-size: 16px; } .num span { margin-left: 6px; } .fx { display: flex; flex-wrap: wrap; gap: 4px; } .fx:empty { display: none; }
 .abi { display: flex; align-items: center; gap: 7px; } .abi em { margin-left: auto; font-style: normal; font-size: 12.5px; color: #9fe8ff; } #hud .more { padding: 7px; }
@@ -119,7 +120,8 @@
 #hud-edit { display: none; position: absolute; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); transform: translateX(-50%); gap: 6px; padding: 7px; } #hud-edit.on { display: flex; } #hud-edit button { padding: 9px 13px; min-height: 40px; }
 
 #hud-tags { position: absolute; inset: 0; overflow: hidden; } #hud-tags > * { position: absolute; left: 0; top: 0; will-change: transform; }
-.tag3 { display: flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 6px; background: rgba(6, 22, 38, .82); border-bottom: 2px solid var(--team); } .tag3 b { font: 800 12.5px/1 Inter, sans-serif; min-width: 14px; text-align: center; font-variant-numeric: tabular-nums; } .tag3 .hp { width: 34px; height: 5px; } .tag3 i:last-child { display: flex; gap: 2px; } #hud .tag3 u { width: 7px; height: 7px; }
+.tag3 { display: flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 6px; background: rgba(6, 22, 38, .82); border-bottom: 2px solid var(--team); } .tag3 b { font: 800 12.5px/1 Inter, sans-serif; min-width: 14px; text-align: center; font-variant-numeric: tabular-nums; } .tag3 .hp { width: 34px; height: 5px; } .tag3 > i { display: flex; gap: 2px; } #hud .tag3 u { width: 7px; height: 7px; }
+.tag3 em { font: 800 12.5px/1 Inter, sans-serif; padding: 2px 4px; border-radius: 4px; background: #d63a2f; color: #fff; } .tag3.aim { box-shadow: 0 0 0 2px #ff5a4a; } .tag3.ally em { background: #1b8450; } .tag3.aim.ally { box-shadow: 0 0 0 2px #5dff9e; }
 .float b { position: absolute; transform: translate(-50%, 0); font: 900 28px/1 Inter, sans-serif; white-space: nowrap; text-shadow: 0 2px 0 #06182a, 0 0 7px #06182a, 0 0 3px #06182a; animation: rise 1.25s ease-out forwards; } .float.bad b { color: #ff8674; } .float.good b { color: #7dffb0; }
 @keyframes rise { 0% { transform: translate(-50%, 6px) scale(.5); opacity: 0; } 14% { transform: translate(-50%, -8px) scale(1.25); opacity: 1; } 30% { transform: translate(-50%, -14px) scale(1); } 75% { opacity: 1; } 100% { transform: translate(-50%, -46px); opacity: 0; } }
 
@@ -384,4 +386,5 @@
 .b3d-cine.on::before, .b3d-cine.on::after { transform: none; }
 .b3d-cine span { position: absolute; left: 6%; bottom: 15%; font-family: "Cinzel", Georgia, serif; font-size: clamp(20px, 4vw, 42px); font-weight: 700; color: #fff; text-shadow: 0 2px 0 #000, 0 0 24px var(--cine, #ff7a22); opacity: 0; transform: translateX(-40px); transition: opacity .3s, transform .45s cubic-bezier(.2, 1.2, .4, 1); }
 .b3d-cine.on span { opacity: 1; transform: none; }
+body.b3d-cine-on .nav-menu-btn { opacity: 0; pointer-events: none; }
 body.b3d-cine-on .ability-banner { display: none; }   /* le titre est déjà dans la cinématique */
