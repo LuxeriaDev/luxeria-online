@@ -1955,40 +1955,88 @@ askDialog.addEventListener("cancel", (e) => {
 
 const starterDialog = document.getElementById("starter-dialog");
 
-function openStarterDialog(opts) {
-  const askMap = !opts || opts.askMap !== false;
+/* Cartes d'une équipe : toucher un champion le fait passer de la réserve aux
+   titulaires et inversement. « .picked » est la seule trace du choix. */
+function starterTeam(player) {
+  const deck = (state.decks[player] || []).filter(charById);
+  const locked = isAiTeam(player);
+  const col = document.createElement("section");
+  col.className = "starter-col" + (locked ? " locked" : "");
+  col.style.setProperty("--team", `var(--team-${player.toLowerCase()})`);
+  col.innerHTML = `<h3><span>${esc(teamLabel(player))}${locked ? " · IA" : ""}</span><em></em></h3><div class="starter-cards"></div>`;
+  deck.forEach((id) => {
+    const c = charById(id);
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "starter-chip";
+    chip.dataset.player = player;
+    chip.dataset.id = id;
+    chip.disabled = locked;
+    chip.style.setProperty("--role", CHAMPION_ROLE_COLORS[c.role]);
+    chip.innerHTML = `${window.LuxDraft ? window.LuxDraft.face(id, player) : ""}
+      <span class="starter-name"><b>${esc(c.name)}</b><small>${roleLabel(c.role)} · ${esc(c.ability.name)}</small></span>
+      <span class="starter-stats"><i><b>${c.hp}</b>PV</i><i><b>${c.atk}</b>Att.</i><i><b>${c.mouvement}</b>Mob.</i><i><b>${c.range}</b>Portée</i></span>
+      <span class="starter-tag"></span>`;
+    chip.addEventListener("click", () => {
+      /* Déjà complet : il faut d'abord remettre un titulaire en réserve. */
+      if (!chip.classList.contains("picked") && starterPicks(player).length >= starterTarget(player)) return;
+      chip.classList.toggle("picked");
+      updateStarterConfirm();
+    });
+    col.querySelector(".starter-cards").appendChild(chip);
+  });
+  return col;
+}
+
+function starterTarget(player) {
+  return Math.min(3, (state.decks[player] || []).length);
+}
+
+function starterPicks(player) {
+  return Array.from(document.querySelectorAll(`.starter-chip.picked[data-player="${player}"]`)).map((chip) => chip.dataset.id);
+}
+
+/* Équipes affichées : toutes en local, seulement la sienne en ligne. */
+function showStarterTeams(teams, label) {
   const content = document.getElementById("starter-content");
   content.innerHTML = "";
-  activeTeams().forEach((player) => {
-    const col = document.createElement("div");
-    col.className = "starter-col";
-    const pickCount = Math.min(3, (state.decks[player] || []).length);
-    col.innerHTML = `<h3>Équipe ${player} — choisissez ${pickCount} titulaires</h3>`;
-    state.decks[player].forEach((id) => {
-      const c = charById(id);
-      if (!c) return;
-      const chip = document.createElement("button");
-      chip.className = "starter-chip";
-      chip.dataset.player = player;
-      chip.textContent = `${c.name} (${roleLabel(c.role)})`;
-      chip.addEventListener("click", () => {
-        chip.classList.toggle("picked");
-        updateStarterConfirm();
-      });
-      col.appendChild(chip);
-    });
-    content.appendChild(col);
+  content.dataset.teams = teams.join("");
+  teams.forEach((player) => content.appendChild(starterTeam(player)));
+  starterDialog.classList.remove("sent");
+  starterDialog.dataset.label = label;
+  updateStarterConfirm();
+}
+
+function quitStarters() {
+  askConfirm({
+    icon: "🚪", title: "Quitter la partie",
+    text: onlineMode ? "La partie en ligne s'arrêtera pour tous les joueurs." : "Les équipes choisies seront perdues.",
+    yes: "Quitter", no: "Continuer"
+  }).then((yes) => {
+    if (!yes || !starterDialog.open) return;
+    starterDialog.close();
+    if (onlineMode) { onlineSend({ type: "leave" }); onlineAbort(); }
+    else showHome();
   });
+}
+document.getElementById("starter-quit").addEventListener("click", quitStarters);
+/* Échap ne doit pas laisser le joueur sans écran. */
+starterDialog.addEventListener("cancel", (e) => {
+  if (e.target !== starterDialog) return;
+  e.preventDefault();
+  quitStarters();
+});
+/* Les raccourcis de la partie (Espace, U…) n'agissent pas derrière la fenêtre. */
+starterDialog.addEventListener("keydown", (e) => e.stopPropagation());
+
+function openStarterDialog(opts) {
+  const askMap = !opts || opts.askMap !== false;
+  showStarterTeams(activeTeams(), "Déployer les équipes");
 
   const confirmBtn = document.getElementById("starter-confirm");
   confirmBtn.disabled = true;
   confirmBtn.onclick = async () => {
-    const picks = teamMap([]);
-    document.querySelectorAll(".starter-chip.picked").forEach((chip) => {
-      if (picks[chip.dataset.player]) picks[chip.dataset.player].push(chip.textContent.split(" (")[0]);
-    });
-    const byId = (name) => GAME.characters.find((c) => c.name === name).id;
-    const starters = teamMap((p) => picks[p].map(byId));
+    const starters = teamMap(starterPicks);
 
     const mapIds = Object.keys(GAME.maps).filter((id) => GAME.maps[id]);
     let wantRandom = false;
@@ -2015,21 +2063,30 @@ function openStarterDialog(opts) {
     starterDialog.close();
     startGame();
   };
-  updateStarterConfirm();
   /* Mode IA : l'ordinateur choisit lui-même ses 3 titulaires. */
   if (aiMode) aiPickStartersInDialog();
   starterDialog.showModal();
 }
 
 function updateStarterConfirm() {
-  const picked = teamMap(0);
-  document.querySelectorAll(".starter-chip.picked").forEach((chip) => {
-    if (picked[chip.dataset.player] != null) picked[chip.dataset.player]++;
+  let missing = 0;
+  document.querySelectorAll("#starter-content .starter-chip").forEach((chip) => {
+    const on = chip.classList.contains("picked");
+    chip.setAttribute("aria-pressed", on ? "true" : "false");
+    chip.querySelector(".starter-tag").textContent = on ? "Titulaire" : "Réserve";
+  });
+  document.querySelectorAll("#starter-content .starter-col").forEach((col, i) => {
+    const player = document.getElementById("starter-content").dataset.teams[i];
+    const n = starterPicks(player).length, target = starterTarget(player);
+    col.classList.toggle("full", n >= target);
+    col.querySelector("em").textContent = `${n}/${target}`;
+    missing += target - n;
   });
   const confirmBtn = document.getElementById("starter-confirm");
-  const ok = activeTeams().every((p) => picked[p] === Math.min(3, (state.decks[p] || []).length));
-  confirmBtn.disabled = !ok;
-  if (ok) confirmBtn.textContent = "Déployer les équipes";
+  confirmBtn.disabled = missing > 0;
+  confirmBtn.textContent = missing
+    ? `Encore ${missing} titulaire${missing > 1 ? "s" : ""} à choisir`
+    : starterDialog.dataset.label;
 }
 
 /* ---------- Partie / Plateau ---------- */
@@ -6168,51 +6225,29 @@ function onlineMaybeProceedHost() {
 
 function onlineOpenStarterPicker() {
   const team = lanLocalTeam();
-  const dlg = document.getElementById("starter-dialog");
-  const content = document.getElementById("starter-content");
-  if (!dlg || !content) return;
-  content.innerHTML = "";
-  const col = document.createElement("div");
-  col.className = "starter-col";
-  col.innerHTML = `<h3>Équipe ${team} — choisissez 3 titulaires</h3>`;
-  (state.decks[team] || []).forEach((id) => {
-    const c = charById(id);
-    if (!c) return;
-    const chip = document.createElement("button");
-    chip.className = "starter-chip";
-    chip.dataset.player = team;
-    chip.textContent = `${c.name} (${roleLabel(c.role)})`;
-    col.appendChild(chip);
-  });
-  content.appendChild(col);
+  showStarterTeams([team], "Valider mes titulaires");
   const confirmBtn = document.getElementById("starter-confirm");
-  confirmBtn.textContent = "Valider mes titulaires";
-  confirmBtn.disabled = true;
-  const update = () => {
-    confirmBtn.disabled = content.querySelectorAll(".starter-chip.picked").length !== 3;
-  };
-  content.querySelectorAll(".starter-chip").forEach((chip) => {
-    chip.addEventListener("click", () => { chip.classList.toggle("picked"); update(); });
-  });
   confirmBtn.onclick = () => {
-    const picks = [];
-    content.querySelectorAll(".starter-chip.picked").forEach((chip) => {
-      const name = chip.textContent.split(" (")[0];
-      const c = GAME.characters.find((x) => x.name === name);
-      if (c) picks.push(c.id);
-    });
+    const picks = starterPicks(team);
     if (picks.length !== 3) return;
-    dlg.close();
+    onlineStartersSent("En attente de l'hôte…");
     if (onlineIsHost()) {
       onlineLocalStarters = picks.slice();
       onlineMaybeStartHost();
     } else {
       onlineSend({ type: "starters", team, starters: picks.slice() });
-      onlineShowWaiting("Titulaires validés. En attente de l'hôte…");
     }
   };
-  update();
-  dlg.showModal();
+  if (!starterDialog.open) starterDialog.showModal();
+}
+
+/* Choix envoyé : la fenêtre reste affichée, verrouillée, jusqu'au début. */
+function onlineStartersSent(txt) {
+  starterDialog.classList.add("sent");
+  starterDialog.querySelectorAll(".starter-chip").forEach((chip) => { chip.disabled = true; });
+  const confirmBtn = document.getElementById("starter-confirm");
+  confirmBtn.disabled = true;
+  confirmBtn.textContent = txt;
 }
 
 function onlineHostReceiveStarters(msg) {
@@ -6227,12 +6262,13 @@ function onlineMaybeStartHost() {
   if (!onlineIsHost() || !onlineStartersRequested || !onlineLocalStarters) return;
   const missing = onlineHumanTeams().filter((p) => p !== "A" && !onlineRemoteStarters[p]);
   if (missing.length) {
-    onlineShowWaiting("En attente des titulaires : " + missing.map(teamLabel).join(", ") + "…");
+    onlineStartersSent("En attente de " + missing.map(teamLabel).join(", ") + "…");
     return;
   }
   state.starters = teamMap((p) =>
     p === "A" ? onlineLocalStarters.slice() : (onlineRemoteStarters[p] || []).slice()
   );
+  if (starterDialog.open) starterDialog.close();
   save();
   renderDecks();
   onlineSetupPhase = false;
@@ -6322,6 +6358,7 @@ function onlineDisconnect(closeSocket) {
   lanApplying = false;
   buildMode = null;
   renderBuildBanner();
+  if (starterDialog.open) starterDialog.close();
   onlineResetLobbyState();
   onlineRenderRoomUI();
   onlineHideWaiting();

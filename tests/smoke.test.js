@@ -213,3 +213,9 @@ test("l'écran de draft a ses éléments, ses portraits et suit la règle d'app.
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [192 * faces.length, 192]);
   });
 });
+
+test("la fenêtre des titulaires identifie les champions par leur id", () => {
+  const html = read("index.html"), app = read("app.js");
+  ["starter-quit", "starter-content", "starter-confirm", "starter-fx"].forEach((id) => assert.ok(html.includes(`id="${id}"`), `Élément absent : #${id}`));
+  assert.ok(app.includes("chip.dataset.id = id") && !app.includes('textContent.split(" (")'));
+});

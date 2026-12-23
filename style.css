@@ -822,56 +822,6 @@ main {
   box-shadow: none;
 }
 
-/* ---- Dialogue titulaires ---- */
-
-#starter-content {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin: 12px 0;
-}
-
-.starter-col h3 {
-  font-size: 0.95rem;
-  margin-bottom: 8px;
-}
-
-.starter-chip {
-  display: block;
-  width: 100%;
-  text-align: left;
-  background: var(--panel2);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 9px 12px;
-  margin-bottom: 6px;
-  cursor: pointer;
-  font-size: 0.9rem;
-}
-
-.starter-chip.picked {
-  border-color: var(--accent);
-  background: #3a301c;
-}
-
-#starter-confirm {
-  width: 100%;
-  padding: 12px;
-  background: var(--accent);
-  color: #1a1203;
-  border: none;
-  border-radius: 10px;
-  font-weight: 700;
-  font-size: 1rem;
-  cursor: pointer;
-}
-
-#starter-confirm:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
 dialog {
   background: var(--panel);
   color: var(--text);

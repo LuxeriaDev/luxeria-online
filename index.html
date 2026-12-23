@@ -6,10 +6,10 @@
   <title>Suivi de Partie — Jeu de Plateau</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap">
   <link rel="preload" as="image" href="loading-runner.png">
-  <link rel="stylesheet" href="style.css?v=20261224b">
+  <link rel="stylesheet" href="style.css?v=20261224c">
   <link rel="stylesheet" href="style3d.css?v=16">
-  <link rel="stylesheet" href="menu.css?v=5">
-  <link rel="stylesheet" href="draft.css?v=1">
+  <link rel="stylesheet" href="menu.css?v=6">
+  <link rel="stylesheet" href="draft.css?v=2">
   <script type="importmap">
   {
     "imports": {
@@ -436,10 +436,18 @@
     <div class="draft-side" id="draft-right"></div>
   </div>
 
-  <dialog id="starter-dialog">
-    <h2>Choisir les titulaires</h2>
+  <!-- Titulaires : rempli par showStarterTeams() -->
+  <dialog id="starter-dialog" aria-labelledby="starter-title">
+    <div class="menu-fx" id="starter-fx" aria-hidden="true"><i class="fx-frame"></i><canvas></canvas></div>
+    <div class="starter-head">
+      <button type="button" class="draft-soft" id="starter-quit">← Quitter</button>
+      <div>
+        <h2 id="starter-title">Choisissez vos titulaires</h2>
+        <p>Trois champions commencent la partie, les autres restent en réserve.</p>
+      </div>
+    </div>
     <div id="starter-content"></div>
-    <button id="starter-confirm">Déployer les équipes</button>
+    <button type="button" id="starter-confirm" class="draft-ok"></button>
   </dialog>
 
   <dialog id="online-dialog">
@@ -524,7 +532,7 @@
 
   <script src="data.js?v=20261204e"></script>
   <script src="maps.js?v=20261125a"></script>
-  <script src="app.js?v=20261224c"></script>
+  <script src="app.js?v=20261224d"></script>
   <script src="anim3d.js?v=5"></script>
   <script src="heroes3d.js?v=12"></script>
   <script src="board3d.js?v=1"></script>
@@ -534,8 +542,8 @@
   <script src="hud3d.js?v=4"></script>
   <script src="home3d.js?v=13"></script>
   <script src="menu3d.js?v=4"></script>
-  <script src="menufx.js?v=2"></script>
-  <script src="draft.js?v=1"></script>
+  <script src="menufx.js?v=3"></script>
+  <script src="draft.js?v=2"></script>
   <script type="module">
     import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js';
     import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js';
