@@ -8003,6 +8003,7 @@ function bootHome() {
   if (!home.classList.contains("booting")) return;   // règles exécutées par le serveur : aucun écran
   const fill = document.getElementById("loading-bar-fill");
   const runner = document.getElementById("loading-runner");
+  const screen = document.getElementById("loading-screen");
   let pct = 0, done = 0;
   const image = new Image();
   image.src = "menu-bg.png";
@@ -8028,6 +8029,7 @@ function bootHome() {
     pct = value;
     if (fill) fill.style.width = pct + "%";
     if (runner) runner.style.left = pct + "%";
+    if (screen) screen.style.setProperty("--lit", (pct / 100 * pct / 100).toFixed(3));   // le fond s'éclaire vers l'accueil
   };
   /* La barre suit les étapes terminées et avance doucement entre deux. */
   const bar = setInterval(() => {
@@ -8043,7 +8045,7 @@ function bootHome() {
       home.classList.remove("booting");
       home.inert = false;
       hideLoadingScreen();
-    }, 250);
+    }, 450);
   });
 }
 
@@ -8051,7 +8053,7 @@ function hideLoadingScreen() {
   const ls = document.getElementById("loading-screen");
   if (!ls) return;
   ls.classList.add("hidden");
-  setTimeout(() => ls.classList.add("gone"), 500);
+  setTimeout(() => ls.classList.add("gone"), 1500);
 }
 
 /* ---------- Menu d'accueil (mockup) ---------- */
