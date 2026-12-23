@@ -268,7 +268,7 @@
   --muted: #8fa1b3;
   --accent: #f6c24b;
   --team-a: #ffc93a;
-  --team-b: #b066ff;
+  --team-b: #9b55ff;
 }
 
 * {
@@ -511,7 +511,7 @@ main {
 }
 
 .cell.spawn-a { box-shadow: inset 0 0 0 2px rgba(255, 201, 58, 0.35); }
-.cell.spawn-b { box-shadow: inset 0 0 0 2px rgba(176, 102, 255, 0.35); }
+.cell.spawn-b { box-shadow: inset 0 0 0 2px rgba(155, 85, 255, 0.35); }
 .cell.reachable { background: #2b3d2e; cursor: pointer; box-shadow: inset 0 0 0 2px #67c46a55; transition: background 0.1s; }
 .cell.reachable:hover { background: #33503a; }
 
@@ -1494,7 +1494,7 @@ dialog::backdrop {
   --muted: #7fb3c4;
   --accent: #ffb74d;
   --team-a: #ffc93a;
-  --team-b: #b066ff;
+  --team-b: #9b55ff;
   --bp-line: rgba(77, 208, 225, 0.22);
 }
 
@@ -1551,7 +1551,7 @@ button:hover, .btn-random-inline:hover {
 }
 
 .cell.spawn-a { box-shadow: inset 0 0 0 1px rgba(255, 201, 58, 0.55); }
-.cell.spawn-b { box-shadow: inset 0 0 0 1px rgba(176, 102, 255, 0.55); }
+.cell.spawn-b { box-shadow: inset 0 0 0 1px rgba(155, 85, 255, 0.55); }
 
 .cell.reachable {
   background: rgba(77, 208, 225, 0.09);
@@ -2663,7 +2663,7 @@ button:hover, .btn-random-inline:hover {
 
 /* Aperçus de terrain dans la galerie */
 .map-preview .mp-cell.zone-a { box-shadow: inset 0 0 0 1px rgba(255, 201, 58, 0.7); }
-.map-preview .mp-cell.zone-b { box-shadow: inset 0 0 0 1px rgba(176, 102, 255, 0.7); }
+.map-preview .mp-cell.zone-b { box-shadow: inset 0 0 0 1px rgba(155, 85, 255, 0.7); }
 .map-preview .mp-cell.zone-c { box-shadow: inset 0 0 0 1px rgba(67, 217, 163, 0.7); }
 .map-preview .mp-cell.zone-d { box-shadow: inset 0 0 0 1px rgba(79, 140, 255, 0.7); }
 
@@ -2676,11 +2676,27 @@ main { padding: 8px 16px; }
 }
 
 /* ---- Noms des champions colorés par équipe ---- */
-.char-card[data-team="A"] .char-name { color: var(--team-a); }
-.char-card[data-team="B"] .char-name { color: var(--team-b); }
-.char-card[data-team="C"] .char-name { color: var(--team-c); }
-.char-card[data-team="D"] .char-name { color: var(--team-d); }
+.char-card[data-team] .char-name { box-shadow: 0 0 0 2px #0b2239, 0 0 0 4px var(--team); }
+.char-card[data-team="A"] { --team: var(--team-a); }
+.char-card[data-team="B"] { --team: var(--team-b); }
+.char-card[data-team="C"] { --team: var(--team-c); }
+.char-card[data-team="D"] { --team: var(--team-d); }
 
+/* ---- Composition : draft et titulaires ---- */
+.build-banner { padding-right: 74px; }
+.build-picks { flex-basis: 100%; display: grid; gap: 5px; }
+.build-picks p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.build-picks b { min-width: 104px; color: var(--team); }
+.build-picks span, .build-picks i { min-width: 74px; height: 26px; padding: 0 9px; border: 1px solid var(--team); border-radius: 6px; background: color-mix(in srgb, var(--team) 22%, transparent); font-size: 0.85rem; font-weight: 700; line-height: 24px; text-align: center; }
+.build-picks i { border-style: dashed; background: none; opacity: 0.4; }
+@media (max-width: 560px) { .build-picks b { flex-basis: 100%; } .build-picks span, .build-picks i { min-width: 0; flex: 1 1 52px; padding: 0 4px; font-size: 0.72rem; } }
+#starter-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; max-height: 92vh; }
+#starter-dialog .starter-col:only-child { grid-column: 1 / -1; }
+#starter-time { margin: 0 0 4px; color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+#starter-time:empty { display: none; }
+.online-toast.show { display: block; width: max-content; text-align: center; opacity: 1; transform: translate(-50%, 0); font-family: var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
+.online-toast.urgent { border-color: #ff9a85; color: #ffd2c8; }
+#starter-dialog .starter-chip { min-height: 42px; }
 
 /* ---- Ajustements pour la police Luxeria ---- */
 .home-play-main, .home-main-title, .home-profile-name, .home-panel-heading, .mode-btn,

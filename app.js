@@ -4,7 +4,7 @@ const STORAGE_KEY = "boardgame_tracker_v2";
 const TEAMS = ["A", "B", "C", "D"];
 const TEAM_COLORS = {
   A: "#ffc93a",
-  B: "#b066ff",
+  B: "#9b55ff",
   C: "#43d9a3",
   D: "#4f8cff"
 };
@@ -1065,8 +1065,14 @@ function renderBuildBanner() {
   const done = {};
   activeTeams().forEach((p) => { done[p] = teamComplete(p); });
   banner.style.display = "flex";
+  /* En draft, chacun voit ce que l'autre a déjà pris. */
+  const picksHtml = !draft ? "" : `<div class="build-picks">${activeTeams().map((p) =>
+    `<p style="--team:${TEAM_COLORS[p]}"><b>${esc(teamLabel(p))}</b>${Array.from({ length: target }, (_, i) => {
+      const c = charById(state.decks[p][i]);
+      return c ? `<span>${esc(c.name)}</span>` : "<i></i>";
+    }).join("")}</p>`).join("")}</div>`;
   const teamsHtml = onlineMode
-    ? `<span class="build-teams"><span class="build-team-btn active">${esc(teamLabel(cur))}</span></span>`
+    ? ""
     : draft
       ? `<span class="build-teams"><button class="build-cancel">Annuler</button></span>`
       : `<span class="build-teams">
@@ -1080,6 +1086,7 @@ function renderBuildBanner() {
     <span class="build-title player-${cur.toLowerCase()}">${draft ? "Draft — " : ""}${esc(teamLabel(cur))} — ${filled}/${target}</span>
     <span class="build-progress">${progressText}</span>
     ${teamsHtml}
+    ${picksHtml}
   `;
   if (!onlineMode && !draft) {
     banner.querySelectorAll(".build-team-btn").forEach((b) => {
@@ -4021,7 +4028,7 @@ async function resolvePendingOnCell(x, y) {
   if (pa.type === "moms") {
     const target = state.tokens.find((t) => !t.dead && t.x === x && t.y === y && pa.targets.includes(t.id));
     if (!target) {
-      alert("Choisissez un allié blessé entouré en rose.");
+      alert("Choisissez un allié blessé éclairé.");
       return;
     }
     const maxHp = charById(target.charId).hp;
@@ -5681,6 +5688,7 @@ function onlineShowWaiting(text, seconds, hideAfter) {
   const draw = () => {
     const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
     el.textContent = seconds ? text + " · " + left + " s" : text;
+    document.getElementById("starter-time").textContent = seconds ? "Il reste " + left + " s" : "";   /* la fenêtre couvre le bandeau */
     el.classList.toggle("urgent", !!seconds && left <= 10);
   };
   draw();
@@ -5693,6 +5701,7 @@ function onlineHideWaiting() {
   clearInterval(onlineSetupTimer);
   const el = document.getElementById("online-toast");
   if (el) el.classList.remove("show", "urgent");
+  document.getElementById("starter-time").textContent = "";
 }
 
 /* Le clic sur l'onglet monte aussi la vue 3D : au lancement, il est obligatoire. */
@@ -5752,7 +5761,7 @@ function onlineOnDraft(msg) {
 function onlineOnSetupWait(msg) {
   const mine = msg.teams.indexOf(lanLocalTeam()) >= 0;
   if (Array.isArray(msg.deck)) { state.decks[lanLocalTeam()] = msg.deck.slice(); onlineRefreshBuild(); }
-  if (msg.phase === "free" && mine) onlineShowWaiting("Composez votre équipe : " + teamSizeTarget() + " champions, une classe chacun", msg.left);
+  if (msg.phase === "free" && mine) onlineShowWaiting("Choisissez vos " + teamSizeTarget() + " champions", msg.left);
   else if (msg.phase === "starters" && mine) onlineShowWaiting("Choisissez vos 3 titulaires", msg.left);
   else if (msg.teams.length) onlineShowWaiting("En attente de " + msg.teams.map(teamLabel).join(", "), msg.left);
 }
@@ -5771,7 +5780,8 @@ function onlineOnStarters(msg) {
   const dlg = document.getElementById("starter-dialog"), content = document.getElementById("starter-content"), ok = document.getElementById("starter-confirm");
   const col = document.createElement("div"), title = document.createElement("h3");
   col.className = "starter-col";
-  title.textContent = "Choisissez vos 3 titulaires";
+  const count = () => { title.textContent = "Ils commencent la partie, les 2 autres restent en réserve · " + picks.length + "/3"; };
+  count();
   col.appendChild(title);
   state.decks[team].forEach((id) => {
     const c = charById(id), chip = document.createElement("button");
@@ -5785,6 +5795,7 @@ function onlineOnStarters(msg) {
       if (i >= 0) picks.splice(i, 1); else if (picks.length < 3) picks.push(id); else return;
       chip.classList.toggle("picked", i < 0);
       ok.disabled = picks.length !== 3;
+      count();
     });
     col.appendChild(chip);
   });

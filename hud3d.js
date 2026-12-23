@@ -10,7 +10,7 @@
   "use strict";
 
   var $ = function (id) { return document.getElementById(id); };
-  var TEAM = { A: "#ffc93a", B: "#b066ff", C: "#43d9a3", D: "#4f8cff" };
+  var TEAM = { A: "#ffc93a", B: "#9b55ff", C: "#43d9a3", D: "#4f8cff" };
 
   /* ---------- icônes (tracé 24×24) ---------- */
 
@@ -137,7 +137,7 @@
     else if (editMode) { name = "Édition du terrain"; sub = "Choisissez un pinceau puis cliquez les cases"; }
     else if (placing) {
       var q = state.placingQueue[team] || [];
-      sub = isAiTeam(team) ? "L'ordinateur se place…" : state.placingStage === "objective" ? "Posez votre objectif sur une case éclairée" : q.length ? "Posez " + charById(q[0]).name + " · encore " + q.length + " à placer" : "En attente des autres équipes";
+      sub = isAiTeam(team) ? "L'ordinateur se place…" : state.placingStage === "objective" ? "Posez votre objectif" : q.length ? "Posez " + charById(q[0]).name + (q.length > 1 ? " · encore " + q.length : "") : "En attente des autres équipes";
     } else {
       sub = "Manche " + (state.turnCount || 1);
       if (isQuad()) sub += " · " + currentActionsLeft() + " activation(s)";
@@ -154,7 +154,7 @@
     $("hud-banner").classList.toggle("mine", acting() && !placing);
     var net = $("hud-net"), bad = lanMode && onlineLinkState !== "on", slow = lanMode && !bad && onlinePing > 300;
     net.hidden = !lanMode; net.className = bad ? "bad" : slow ? "slow" : "";
-    if (lanMode) { net.textContent = bad ? "Reconnexion…" : onlinePing ? onlinePing + " ms" : ""; net.title = bad ? "Connexion perdue : reprise automatique" : "Temps de réponse du serveur"; }
+    if (lanMode) { net.textContent = bad ? "Reconnexion…" : slow ? "Réseau lent" : onlinePing ? onlinePing + " ms" : ""; net.title = bad ? "Connexion perdue : reprise automatique" : "Temps de réponse du serveur"; }
     return team;
   }
 

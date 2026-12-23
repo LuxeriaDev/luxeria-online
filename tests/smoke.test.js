@@ -123,7 +123,7 @@ test("chaque photo de profil déclarée existe et peut être choisie", () => {
   const html = read("index.html");
   const list = read("app.js").match(/PROFILE_AVATARS = (\[[^\]]+\])/);
   assert.ok(list, "Liste PROFILE_AVATARS introuvable.");
-  const serverList = read("server.js").match(/PROFILE_AVATARS = (\[[^\]]+\])/);
+  const serverList = read("server/rooms.js").match(/PROFILE_AVATARS = (\[[^\]]+\])/);
   assert.equal(serverList && serverList[1], list[1], "Le serveur et le jeu doivent accepter les mêmes photos.");
   JSON.parse(list[1]).forEach((id) => {
     assert.ok(html.includes(`<symbol id="avatar-${id}"`), `Dessin manquant : ${id}`);
@@ -152,7 +152,7 @@ test("les ressources 3D référencées sont présentes et la configuration serve
   assert.match(render, /buildCommand:\s*npm install/);
   assert.match(render, /startCommand:\s*npm start/);
   assert.match(read("server.js"), /WebSocketServer/);
-  assert.match(read("server.js"), /\.glb.*model\/gltf-binary/);
+  assert.match(read("server/static.js"), /\.glb.*model\/gltf-binary/);
   assert.match(read(".gitignore"), /\.env/);
 });
 

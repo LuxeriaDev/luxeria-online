@@ -24,7 +24,7 @@
   var COL = {
     bg: 0x1b2636,
     teamA: 0xffc93a,
-    teamB: 0xa050ff,
+    teamB: 0x9b55ff,
     teamC: 0x43d9a3,
     teamD: 0x4f8cff,
     white: 0xf4f8ff
