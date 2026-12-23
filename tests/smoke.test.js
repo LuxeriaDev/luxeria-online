@@ -186,3 +186,9 @@ test("chaque équipe possède ses propres listes (réserve, deck, titulaires)", 
   reserve.A.push("ark");
   assert.deepEqual([reserve.A, reserve.B, reserve.C, reserve.D], [["ark"], [], [], []]);
 });
+
+test("le personnage du chargement est léger et affiché dès l'ouverture", () => {
+  assert.match(read("index.html"), /rel="preload" as="image" href="loading-runner\.png"/);
+  assert.match(read("style.css"), /url\("loading-runner\.png"\)/);
+  assert.ok(fs.statSync(file("loading-runner.png")).size < 1e5, "loading-runner.png doit rester sous 100 Ko.");
+});

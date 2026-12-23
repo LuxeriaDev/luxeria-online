@@ -2001,24 +2001,27 @@ button:hover, .btn-random-inline:hover {
 }
 .loading-runner-wrap {
   position: absolute;
-  bottom: calc(18% + 12px);
+  bottom: calc(18% + 8px);
   left: 50%;
   transform: translateX(-50%);
   width: min(60vw, 360px);
-  height: 96px;
+  --runner: min(110px, 21vh);
+  height: var(--runner);
   pointer-events: none;
-  overflow: visible;
 }
+/* loading-runner.png : 8 images carrées côte à côte, une foulée complète. */
 .loading-runner {
   position: absolute;
   bottom: 0;
   left: 0;
-  width: 96px;
-  height: 96px;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.4));
+  width: var(--runner);
+  height: var(--runner);
+  margin-left: calc(var(--runner) / -2);
+  background: url("loading-runner.png") 0 0 / 800% 100% no-repeat;
+  animation: loading-run 0.72s steps(8, jump-none) infinite;
+  transition: left 0.25s ease;
 }
+@keyframes loading-run { to { background-position-x: 100%; } }
 .loading-bar-fill {
   height: 100%;
   width: 0%;

@@ -8180,155 +8180,44 @@ setInterval(() => {
 /* ---------- Intro / Splash ---------- */
 var introPlayed = false;
 var introBgUrl = null;
-var runnerFrames = [];
 
-function removeBackground(ctx, w, h) {
-  const imgData = ctx.getImageData(0, 0, w, h);
-  const data = imgData.data;
-  // Check if image already has transparency
-  let hasAlpha = false;
-  for (let i = 3; i < data.length; i += 4) {
-    if (data[i] < 250) { hasAlpha = true; break; }
-  }
-  if (hasAlpha) return;
-  // Find most common color (background)
-  const colorCount = {};
-  for (let i = 0; i < data.length; i += 4) {
-    const key = data[i] + "," + data[i+1] + "," + data[i+2];
-    colorCount[key] = (colorCount[key] || 0) + 1;
-  }
-  let maxKey = "", maxCount = 0;
-  for (const k in colorCount) {
-    if (colorCount[k] > maxCount) { maxCount = colorCount[k]; maxKey = k; }
-  }
-  const [br, bg, bb] = maxKey.split(",").map(Number);
-  const tol = 40;
-  let removed = 0;
-  const total = data.length / 4;
-  for (let i = 0; i < data.length; i += 4) {
-    const r = data[i], g = data[i+1], b = data[i+2];
-    if (Math.abs(r - br) < tol && Math.abs(g - bg) < tol && Math.abs(b - bb) < tol) {
-      data[i+3] = 0;
-      removed++;
-    }
-  }
-  if (removed <= total * 0.8) {
-    ctx.putImageData(imgData, 0, 0);
-  }
-}
-
-function processSpriteSheet(img) {
-  const cols = 4, rows = 2;
-  const fw = Math.floor(img.width / cols);
-  const fh = Math.floor(img.height / rows);
-  const frames = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const canvas = document.createElement("canvas");
-      canvas.width = fw;
-      canvas.height = fh;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, c * fw, r * fh, fw, fh, 0, 0, fw, fh);
-      removeBackground(ctx, fw, fh);
-      frames.push(canvas);
-    }
-  }
-  return frames;
-}
-
+/* Le personnage court en CSS (style.css) : ici on ne fait que l'avancer avec la barre. */
 function preloadIntroImage() {
   const fill = document.getElementById("loading-bar-fill");
-  const runnerCanvas = document.getElementById("loading-runner");
+  const runner = document.getElementById("loading-runner");
   let done = false;
-  let spriteReady = false;
-  let mapReady = false;
+  let pct = 0;
+
+  const setProgress = (value) => {
+    pct = value;
+    if (fill) fill.style.width = pct + "%";
+    if (runner) runner.style.left = pct + "%";
+  };
+
+  const barTimer = setInterval(() => {
+    setProgress(Math.min(90, pct + Math.random() * 4 + 2));
+  }, 150);
 
   const finish = () => {
     if (done) return;
     done = true;
-    if (fill) fill.style.width = "100%";
-    if (runnerCanvas && runnerFrames.length) {
-      const ctx = runnerCanvas.getContext("2d");
-      ctx.clearRect(0, 0, runnerCanvas.width, runnerCanvas.height);
-      const f = runnerFrames[runnerFrames.length - 1];
-      const scale = Math.min(runnerCanvas.width / f.width, runnerCanvas.height / f.height);
-      const dw = f.width * scale, dh = f.height * scale;
-      ctx.drawImage(f, (runnerCanvas.width - dw) / 2, (runnerCanvas.height - dh) / 2, dw, dh);
-    }
+    clearInterval(barTimer);
+    setProgress(100);
     setTimeout(() => {
       hideLoadingScreen();
       showIntro();
     }, 400);
   };
 
-  const tryFinish = () => {
-    if (done) return;
-    if (!spriteReady || !mapReady) return;
-    finish();
-  };
-
-  let runnerFrameIdx = 0;
-  const animTimer = setInterval(() => {
-    if (done) { clearInterval(animTimer); return; }
-    if (runnerFrames.length && runnerCanvas) {
-      runnerFrameIdx = (runnerFrameIdx + 1) % runnerFrames.length;
-      const ctx = runnerCanvas.getContext("2d");
-      ctx.clearRect(0, 0, runnerCanvas.width, runnerCanvas.height);
-      const f = runnerFrames[runnerFrameIdx];
-      const scale = Math.min(runnerCanvas.width / f.width, runnerCanvas.height / f.height);
-      const dw = f.width * scale, dh = f.height * scale;
-      ctx.drawImage(f, (runnerCanvas.width - dw) / 2, (runnerCanvas.height - dh) / 2, dw, dh);
-    } else if (runnerCanvas) {
-      const ctx = runnerCanvas.getContext("2d");
-      ctx.clearRect(0, 0, runnerCanvas.width, runnerCanvas.height);
-      ctx.fillStyle = "rgba(106, 69, 224, 0.6)";
-      ctx.fillRect(4, 4, runnerCanvas.width - 8, runnerCanvas.height - 8);
-    }
-    if (runnerCanvas) {
-      const wrap = document.querySelector(".loading-runner-wrap");
-      const wrapWidth = (wrap && wrap.offsetWidth) || 360;
-      const runnerWidth = runnerCanvas.offsetWidth || 96;
-      let pct = fill ? parseFloat(fill.style.width) || 0 : 0;
-      runnerCanvas.style.left = ((wrapWidth - runnerWidth) * (pct / 100)) + "px";
-    }
-  }, 100);
-
-  let pct = 0;
-  const barTimer = setInterval(() => {
-    if (done) { clearInterval(barTimer); return; }
-    pct = Math.min(90, pct + Math.random() * 4 + 2);
-    if (fill) fill.style.width = pct + "%";
-  }, 150);
-
-  const spriteImg = new Image();
-  spriteImg.onload = () => {
-    try {
-      runnerFrames = processSpriteSheet(spriteImg);
-    } catch (e) {
-      runnerFrames = [];
-    }
-    spriteReady = true;
-    tryFinish();
-  };
-  spriteImg.onerror = () => {
-    spriteReady = true;
-    tryFinish();
-  };
-  spriteImg.src = "lycan-sprite.png";
-
   const img = new Image();
   img.onload = () => {
     introBgUrl = img.src;
-    mapReady = true;
-    tryFinish();
+    finish();
   };
-  img.onerror = () => {
-    mapReady = true;
-    tryFinish();
-  };
+  img.onerror = finish;
   img.src = "luxeria-map.png";
 
-  setTimeout(() => { clearInterval(barTimer); clearInterval(animTimer); mapReady = true; spriteReady = true; finish(); }, 15000);
+  setTimeout(finish, 15000);
 }
 
 function hideLoadingScreen() {
