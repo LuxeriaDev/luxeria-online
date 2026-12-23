@@ -1,4 +1,7 @@
-@import url("https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Cinzel:wght@700;900&family=Permanent+Marker&display=swap");
+/* Police du jeu, fabriquée par tools/font/build.py. Cinzel ne sert qu'aux rares signes absents. */
+@font-face { font-family: "Luxeria"; src: url("fonts/luxeria-400.woff2?v=1") format("woff2"); font-weight: 100 500; font-display: swap; }
+@font-face { font-family: "Luxeria"; src: url("fonts/luxeria-700.woff2?v=1") format("woff2"); font-weight: 600 900; font-display: swap; }
+:root { --font: "Luxeria", "Cinzel", Georgia, serif; }
 
 * {
   box-sizing: border-box;
@@ -37,7 +40,7 @@
   margin-bottom: 4px;
 }
 .home-box h1.home-title {
-  font-family: "Cinzel Decorative", "Cinzel", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font);
   font-weight: 900;
   font-size: 4.2rem;
   line-height: 1.05;
@@ -269,20 +272,20 @@
 }
 
 * {
-  font-family: "Cinzel", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font);
 }
 code, pre, kbd, samp, .log-list, .mono {
-  font-family: "Consolas", "SF Mono", ui-monospace, "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font);
 }
   color: var(--text);
-  font-family: "Cinzel", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font);
   min-height: 100vh;
   background-image: radial-gradient(1200px 600px at 50% -100px, #1d2633 0%, var(--bg) 60%);
   background-attachment: fixed;
 }
 
 h1, h2 {
-  font-family: "Cinzel Decorative", "Cinzel", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font);
 }
 }
 
@@ -2556,7 +2559,7 @@ body.bigscreen .bigscreen-actions {
   z-index: 9999;
   pointer-events: none;
   background: radial-gradient(circle, rgba(124, 58, 237, 0.28) 0%, rgba(30, 10, 60, 0.85) 100%);
-  font-family: inherit;
+  font-family: var(--font);
   font-size: clamp(26px, 6vw, 72px);
   font-weight: 800;
   letter-spacing: 4px;
@@ -4046,7 +4049,7 @@ body.bigscreen .bigscreen-actions {
 }
 
 body {
-  font-family: "Consolas", "SF Mono", ui-monospace, "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font);
   background-color: var(--bg);
   background-image:
     linear-gradient(rgba(77, 208, 225, 0.055) 1px, transparent 1px),
@@ -4073,7 +4076,7 @@ h1, h2, h3, h4 {
 
 button, .btn-random-inline, select {
   border-radius: 2px;
-  font-family: inherit;
+  font-family: var(--font);
   letter-spacing: 0.6px;
 }
 
@@ -4414,7 +4417,7 @@ button:hover, .btn-random-inline:hover {
   border: 1.5px solid var(--team-a);
   border-radius: 50%;
   color: #e0f2f1;
-  font-family: inherit;
+  font-family: var(--font);
   letter-spacing: 0.5px;
   text-transform: uppercase;
   text-shadow: none;
@@ -4436,7 +4439,7 @@ button:hover, .btn-random-inline:hover {
   border: 1px solid currentColor;
   font-size: 9px;
   letter-spacing: 0.4px;
-  font-family: inherit;
+  font-family: var(--font);
 }
 .token-hp { color: #ff8f7a; }
 .token-cd { color: #8fd6ea; }
@@ -4486,7 +4489,7 @@ button:hover, .btn-random-inline:hover {
 }
 .rain-badge {
   border-radius: 0;
-  font-family: inherit;
+  font-family: var(--font);
   letter-spacing: 1.4px;
   text-transform: uppercase;
   color: #d6f4fb;
@@ -4499,7 +4502,7 @@ button:hover, .btn-random-inline:hover {
 /* ---------- Divers ---------- */
 
 .heal-float, .dmg-float {
-  font-family: inherit;
+  font-family: var(--font);
   text-shadow: none;
   box-shadow: 0 0 0 1px rgba(6, 22, 39, 0.9);
 }
@@ -4752,7 +4755,7 @@ button:hover, .btn-random-inline:hover {
   background: #101823;
   color: #c9d6e6;
   padding: 10px;
-  font-family: monospace;
+  font-family: var(--font);
   font-size: 0.9rem;
   line-height: 1.4;
 }
@@ -4945,7 +4948,7 @@ button:hover, .btn-random-inline:hover {
 .loading-screen.gone { display: none; }
 .loading-text {
   color: #ffffff;
-  font-family: "Cinzel Decorative", "Cinzel", serif;
+  font-family: var(--font);
   font-size: clamp(2rem, 6vw, 4rem);
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -5034,7 +5037,7 @@ button:hover, .btn-random-inline:hover {
   border: 2px solid #f5c542;
   background: linear-gradient(180deg, #f5c542, #d4a017);
   color: #1a1200;
-  font-family: "Cinzel Decorative", "Cinzel", serif;
+  font-family: var(--font);
   font-size: 1.8rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -5202,7 +5205,7 @@ button:hover, .btn-random-inline:hover {
   border: 3px solid #151515;
   border-radius: 9px 6px 10px 7px;
   color: #111;
-  font-family: "Permanent Marker", "Comic Sans MS", cursive;
+  font-family: var(--font);
   font-size: 0.95rem;
   padding: 8px 12px;
   cursor: pointer;
@@ -5232,7 +5235,7 @@ button:hover, .btn-random-inline:hover {
 .terrain-preview-title {
   margin: 0;
   color: #ffd21e;
-  font-family: "Permanent Marker", "Comic Sans MS", cursive;
+  font-family: var(--font);
   font-size: clamp(1rem, 1.8vw, 1.8rem);
   text-align: center;
   text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
@@ -5251,7 +5254,7 @@ button:hover, .btn-random-inline:hover {
   color: #111;
   border: 3px solid #141414;
   border-radius: 10px 7px 12px 8px / 8px 12px 7px 11px;
-  font-family: "Permanent Marker", "Comic Sans MS", cursive;
+  font-family: var(--font);
   font-size: clamp(0.7rem, 1vw, 0.95rem);
   cursor: pointer;
   transition: transform 0.15s;
@@ -5311,7 +5314,7 @@ button:hover, .btn-random-inline:hover {
   margin: 0 0 8px;
   text-align: center;
   color: #ffd21e;
-  font-family: "Permanent Marker", "Comic Sans MS", cursive;
+  font-family: var(--font);
   font-size: clamp(1.1rem, 2vw, 2rem);
   letter-spacing: 0.04em;
   text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
@@ -5320,7 +5323,7 @@ button:hover, .btn-random-inline:hover {
   margin: 0 0 18px;
   text-align: center;
   color: #fff;
-  font-family: "Permanent Marker", "Comic Sans MS", cursive;
+  font-family: var(--font);
   font-size: clamp(0.7rem, 1vw, 1rem);
   text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.6);
 }
@@ -5344,7 +5347,7 @@ button:hover, .btn-random-inline:hover {
 .champion-class-title {
   flex: 0 0 auto;
   color: #ffd21e;
-  font-family: "Cinzel Decorative", "Cinzel", serif;
+  font-family: var(--font);
   font-size: clamp(0.82rem, 1.2vw, 1.2rem);
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -5381,7 +5384,7 @@ button:hover, .btn-random-inline:hover {
   color: #111;
   cursor: pointer;
   padding: 10px 12px;
-  font-family: "Permanent Marker", "Comic Sans MS", cursive;
+  font-family: var(--font);
   text-align: center;
   transition: transform 0.2s;
 }
@@ -5397,7 +5400,7 @@ button:hover, .btn-random-inline:hover {
 .champion-card { font-size: 0.82rem; }
 .terrain-card small, .champion-card small {
   display: block;
-  font-family: "Permanent Marker", cursive;
+  font-family: var(--font);
   font-size: 0.7rem;
   margin-top: 4px;
 }
@@ -5411,7 +5414,7 @@ button:hover, .btn-random-inline:hover {
   border: 3px solid #141414;
   border-radius: 10px 7px 12px 8px;
   color: #111;
-  font-family: "Permanent Marker", cursive;
+  font-family: var(--font);
   font-size: 0.85rem;
   padding: 7px 14px;
   cursor: pointer;
@@ -5435,7 +5438,7 @@ button:hover, .btn-random-inline:hover {
   border-top: 7px solid var(--role-color, #8a55d6);
   border-radius: 14px 20px 12px 18px / 18px 12px 20px 14px;
   box-shadow: 4px 4px 0 rgba(255, 255, 255, 0.3), 0 16px 42px rgba(0, 0, 0, 0.62);
-  font-family: "Permanent Marker", "Comic Sans MS", cursive;
+  font-family: var(--font);
   font-size: var(--sheet-font, 14px);
 }
 .sheet-header {
@@ -5455,7 +5458,7 @@ button:hover, .btn-random-inline:hover {
 .sheet-section { background: rgba(0, 0, 0, 0.28); border-left: 3px solid var(--role-color, #8a55d6); border-radius: 5px; padding: 0.3em 0.45em; }
 .sheet-section h4 { margin: 0 0 0.12em; font-size: 0.57em; letter-spacing: 0.1em; text-transform: uppercase; color: #ffd21e; border-bottom: 1px solid rgba(255, 210, 30, 0.28); padding-bottom: 0.12em; }
 .sheet-section strong { display: block; font-size: 0.72em; color: #fff; text-shadow: 1px 1px 0 #000; margin-bottom: 0.12em; }
-.sheet-section p { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; font-size: 0.64em; line-height: 1.25; color: #dce4f2; }
+.sheet-section p { margin: 0; font-family: var(--font); font-size: 0.64em; line-height: 1.25; color: #dce4f2; }
 .sheet-foot { margin-top: auto; text-align: center; font-size: 0.5em; letter-spacing: 0.12em; color: #ffd21e; border-top: 1px solid rgba(255, 210, 30, 0.35); padding-top: 0.25em; }
 
 /* ---- Menu Style de jeu (paramètres) ---- */
@@ -5489,7 +5492,7 @@ button:hover, .btn-random-inline:hover {
   border: 3px solid #141414;
   border-radius: 10px 7px 12px 8px;
   color: #111;
-  font-family: "Permanent Marker", "Comic Sans MS", cursive;
+  font-family: var(--font);
   font-size: 0.85rem;
   padding: 7px 14px;
   cursor: pointer;
@@ -5498,7 +5501,7 @@ button:hover, .btn-random-inline:hover {
   margin: 6px 0 26px;
   text-align: center;
   color: #ffd21e;
-  font-family: "Permanent Marker", "Comic Sans MS", cursive;
+  font-family: var(--font);
   font-size: clamp(1.4rem, 3vw, 2.6rem);
   letter-spacing: 0.05em;
   text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6);
@@ -5507,7 +5510,7 @@ button:hover, .btn-random-inline:hover {
 .settings-group h3 {
   margin: 0 0 10px;
   color: #fff;
-  font-family: "Permanent Marker", "Comic Sans MS", cursive;
+  font-family: var(--font);
   font-size: clamp(0.85rem, 1.4vw, 1.2rem);
   letter-spacing: 0.06em;
   text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
@@ -5520,7 +5523,7 @@ button:hover, .btn-random-inline:hover {
   border: 3px solid rgba(255, 255, 255, 0.7);
   border-radius: 12px 8px 14px 9px / 8px 13px 9px 12px;
   color: #fff;
-  font-family: "Permanent Marker", "Comic Sans MS", cursive;
+  font-family: var(--font);
   font-size: clamp(0.8rem, 1.2vw, 1.05rem);
   padding: 12px 14px;
   cursor: pointer;
@@ -5559,14 +5562,14 @@ button:hover, .btn-random-inline:hover {
 .version-confirm-box h3 {
   margin: 0 0 12px;
   color: #ffd21e;
-  font-family: "Permanent Marker", "Comic Sans MS", cursive;
+  font-family: var(--font);
   font-size: clamp(1.1rem, 2.2vw, 1.8rem);
   letter-spacing: 0.04em;
 }
 .version-confirm-box p {
   margin: 0 0 20px;
   color: #e4ebf6;
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font);
   font-size: clamp(0.85rem, 1.2vw, 1rem);
   line-height: 1.45;
 }
@@ -5603,7 +5606,7 @@ button:hover, .btn-random-inline:hover {
   --u: min(0.0520833vw, 0.0925926vh);
   --haut: 0px;                              /* décalage du bandeau du haut */
   --milieu: calc(50% - 540 * var(--u));     /* origine de la colonne de gauche */
-  --menu-font: "Segoe UI", "Noto Sans", system-ui, sans-serif;
+  --menu-font: var(--font);
   --nuit: #12334f;
   --cyan: #73e4ef;
   background-color: #1a6a9e;                /* visible pendant le chargement du fond */
@@ -5623,7 +5626,7 @@ button:hover, .btn-random-inline:hover {
 }
 .home-layout.on-main::before { opacity: 1; }
 .home-center *,
-.home-stats-panel * { font-family: var(--menu-font); letter-spacing: 0; }
+.home-stats-panel * { font-family: var(--font); letter-spacing: 0; }
 
 /* ---- Titre ---- */
 .home-main-title {
@@ -5636,7 +5639,7 @@ button:hover, .btn-random-inline:hover {
   padding-left: calc(25 * var(--u));
   line-height: calc(73 * var(--u));
   color: #e3f9ff;
-  font-family: var(--menu-font);
+  font-family: var(--font);
   font-size: calc(29 * var(--u));
   font-weight: 700;
   white-space: nowrap;
@@ -5918,7 +5921,7 @@ button:hover, .btn-random-inline:hover {
   border-radius: 0;
   background: #205d78;
   color: #e9fbff;
-  font-family: var(--menu-font);
+  font-family: var(--font);
   font-weight: 600;
 }
 .home-layout.on-main .mode-btn:hover { background: #2a7594; }
@@ -5994,7 +5997,7 @@ button:hover, .btn-random-inline:hover {
   color: #e9fbff;
 }
 .profile-dialog::backdrop { background: rgba(6, 22, 38, 0.72); }
-.profile-dialog * { font-family: "Segoe UI", "Noto Sans", system-ui, sans-serif; letter-spacing: 0; }
+.profile-dialog * { font-family: var(--font); letter-spacing: 0; }
 .profile-dialog h2 { margin: 0 0 16px; color: #e9fbff; font-size: 24px; font-weight: 700; }
 .profile-label { display: block; margin-bottom: 6px; padding: 0; color: #bfe6ef; font-size: 15px; }
 .profile-dialog input[type="text"] {
@@ -6382,3 +6385,9 @@ body.board-side-collapsed #board-side-toggle { right: 8px; border-radius: 6px; }
 .roster-hp { color: var(--text); }
 .roster-cd-num { color: #9fc0ff; font-weight: 700; }
 
+/* ---- Ajustements pour la police Luxeria ---- */
+.home-play-main, .home-main-title, .home-profile-name, .home-panel-heading, .mode-btn, .champion-back,
+.settings-title, .settings-back, .settings-group h3, .setting-option, .version-confirm-box h3 { font-weight: 700; }
+#next-turn { letter-spacing: 0; font-size: 0.78rem; }
+.champion-card strong { font-size: 0.86em; letter-spacing: 0; }
+.token { letter-spacing: 0; }
