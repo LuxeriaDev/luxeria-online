@@ -103,7 +103,7 @@
 .hud-hint { display: none; align-items: center; gap: 9px; padding: 7px 8px 7px 13px; min-height: 36px; border-radius: 9px; background: #5a4410; border: 1px solid var(--gold); max-width: 92vw; }
 .hud-hint.on { display: flex; } #hud .hud-hint button { padding: 5px 9px; background: rgba(0, 0, 0, .3); border-color: rgba(255, 224, 140, .55); white-space: nowrap; } .hud-hint .ic { color: var(--gold); }
 #hud-bar { display: flex; align-items: stretch; gap: 10px; padding: 8px; background: var(--ink); border: 1px solid var(--edge); border-radius: 12px; box-shadow: 0 8px 26px rgba(3, 14, 26, .45); }
-#hud-card { display: flex; gap: 10px; width: 250px; align-items: center; } #hud-card > div { flex: 1; min-width: 0; display: grid; gap: 5px; } #hud .big { padding: 2px; } .big .face { width: 66px; height: 66px; font-size: 30px; }
+#hud-card { display: flex; gap: 10px; width: 258px; align-items: center; } #hud-card > div { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; } #hud .big { padding: 2px; } .big .face { width: 66px; height: 66px; font-size: 30px; }
 #hud-card h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #hud-slots { display: flex; gap: 6px; } #hud.bare #hud-card, #hud.bare #hud-slots { display: none; }
 #hud .slot { position: relative; width: 88px; min-height: 76px; padding: 8px 4px 6px; display: grid; justify-items: center; align-content: center; gap: 5px; border-bottom: 4px solid #0a3550; }
@@ -134,7 +134,7 @@
 
 /* ---------- écrans moyens, puis téléphones ---------- */
 @media (max-width: 1180px) {
-  #hud-card { width: 206px; } .big .face { width: 52px; height: 52px; } #hud .slot { width: 74px; } #hud-turnbtns button { min-width: 64px; }
+  #hud-card { width: 212px; } #hud-card h3 small { display: none; } #hud-card .num { font-size: 11.5px; } #hud-card .num b { font-size: 15px; } #hud-card .num span { margin-left: 2px; } .big .face { width: 52px; height: 52px; } #hud .slot { width: 74px; } #hud-turnbtns button { min-width: 64px; }
   #hud-views span { display: none; } #hud-views button { padding: 7px 9px; } .side { width: 160px; }
 }
 @media (max-width: 900px), (max-height: 520px) {

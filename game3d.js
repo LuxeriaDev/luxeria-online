@@ -486,7 +486,7 @@
   }
 
   /* ---------------- modèles vus de loin ----------------
-     En vue tactique un héros fait une centaine de pixels : le quart de ses
+     En vue tactique un héros occupe un dixième de l'écran : le quart de ses
      triangles suffit. Mêmes sommets, même squelette, même matière ; le modèle
      complet revient dès que la caméra approche. */
   var simplifier = null, lodQueue = [];
@@ -522,8 +522,9 @@
     var o = m.actor.mesh, full = o.userData.full || (o.userData.full = o.geometry);
     if (!full.userData.lod) return;
     lodV = lodV || new THREE.Vector3();
-    var px = m.actor.def.height / Math.max(0.1, camera.position.distanceTo(m.g.getWorldPosition(lodV))) / (2 * Math.tan(camera.fov * Math.PI / 360)) * renderer.domElement.height;
-    var far = px < (o.geometry === full ? 190 : 230);
+    /* part de la hauteur de l'écran occupée par le héros */
+    m.size = m.actor.def.height / Math.max(0.1, camera.position.distanceTo(m.g.getWorldPosition(lodV))) / (2 * Math.tan(camera.fov * Math.PI / 360));
+    var far = m.size < (o.geometry === full ? 0.2 : 0.23);
     if (far !== (o.geometry !== full)) o.geometry = far ? full.userData.lod : full;
   }
 
