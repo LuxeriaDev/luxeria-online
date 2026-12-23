@@ -2141,9 +2141,13 @@ function renderBoard() {
       winTitle.textContent = `Victoire : ${teamLabel(state.winner)} !`;
       winText.textContent = noReserveMode()
         ? `${teamLabel(state.winner)} élimine toutes les autres équipes et remporte la partie !`
-        : `${teamLabel(state.winner)} détruit l'objectif adverse et remporte la partie !`;
+        : state.objectives[turnOfOther(state.winner)] <= 0
+          ? `${teamLabel(state.winner)} détruit l'objectif adverse et remporte la partie !`
+          : `${teamLabel(state.winner)} élimine tous les champions adverses et remporte la partie !`;
     }
   }
+
+  onlineRenderWin();
 
   const blockBtn = document.getElementById("reserve-block");
   blockBtn.classList.toggle("active", state.healingBlocked);
@@ -5943,9 +5947,9 @@ function onlineRenderWin() {
   const btn = document.getElementById("win-rematch"), info = document.getElementById("win-players");
   if (!btn) return;
   const on = onlineMode && !!state.winner && !!onlineRoom;
-  btn.hidden = !on;
+  btn.hidden = !state.winner || (onlineMode && !on);
   info.hidden = !on;
-  if (!on) return;
+  if (!on) { btn.disabled = false; btn.textContent = "Rejouer"; return; }
   const votes = onlineRoom.rematch || [], here = onlineRoom.players.filter((p) => p.status === "on" || p.status === "off");
   const asked = votes.indexOf(onlineTeam) >= 0;
   btn.disabled = asked;
@@ -5956,7 +5960,14 @@ function onlineRenderWin() {
     : want.length ? want.join(", ") + (want.length > 1 ? " veulent" : " veut") + " une revanche !"
     : asked ? "En attente de " + others.map((p) => p.name || "Équipe " + p.team).join(", ") + "…" : "";
 }
-document.getElementById("win-rematch").addEventListener("click", () => { onlineSend({ type: "rematch" }); });
+document.getElementById("win-rematch").addEventListener("click", () => {
+  if (onlineMode) { onlineSend({ type: "rematch" }); return; }
+  /* Hors ligne : mêmes équipes, même terrain, on repart au placement. */
+  if (!state.winner) return;
+  undoStack = [];
+  busy = false;
+  startGame();
+});
 document.getElementById("win-close").addEventListener("click", (e) => {
   if (!onlineMode) return;
   e.stopImmediatePropagation();

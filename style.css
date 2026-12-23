@@ -1123,6 +1123,8 @@ dialog::backdrop {
   margin-bottom: 8px;
 }
 
+.win-box .win-text { color: #eaf6fb; line-height: 1.45; }
+
 .win-overlay.team-a .win-box { border-color: var(--team-a); }
 .win-overlay.team-b .win-box { border-color: var(--team-b); }
 .win-overlay.team-a .win-box h2 { color: var(--team-a); }
