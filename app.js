@@ -4,7 +4,7 @@ const STORAGE_KEY = "boardgame_tracker_v2";
 const TEAMS = ["A", "B", "C", "D"];
 const TEAM_COLORS = {
   A: "#ffc93a",
-  B: "#f03fc8",
+  B: "#b066ff",
   C: "#43d9a3",
   D: "#4f8cff"
 };
@@ -5448,7 +5448,7 @@ function onlineSeat(team) {
   const sub = document.createElement("small");
   const bits = ["Équipe " + team];
   if (team === onlineTeam) bits.push("vous");
-  if (p && team === onlineRoom.leader) bits.push("lance la partie");
+  if (p && team === onlineRoom.leader) bits.push("hôte");
   if (p && p.status === "off") bits.push("reconnexion…");
   sub.textContent = bits.join(" · ");
   text.append(name, sub);
@@ -8043,7 +8043,7 @@ function preloadIntroImage() {
     spriteReady = true;
     tryFinish();
   };
-  spriteImg.src = "lycan-sprite.png";
+  spriteImg.src = "lycan-sprite.webp";
 
   const img = new Image();
   img.onload = () => {
@@ -8055,7 +8055,7 @@ function preloadIntroImage() {
     mapReady = true;
     tryFinish();
   };
-  img.src = "luxeria-map.png";
+  img.src = "luxeria-map.webp";
 
   setTimeout(() => { clearInterval(barTimer); clearInterval(animTimer); mapReady = true; spriteReady = true; finish(); }, 15000);
 }
@@ -8073,7 +8073,7 @@ function showIntro() {
   introPlayed = true;
   const bg = intro.querySelector(".intro-bg");
   if (bg) {
-    bg.style.backgroundImage = 'url("' + (introBgUrl || "luxeria-map.png") + '")';
+    bg.style.backgroundImage = 'url("' + (introBgUrl || "luxeria-map.webp") + '")';
     bg.style.backgroundSize = "cover";
     bg.style.backgroundPosition = "center";
   }

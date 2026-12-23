@@ -18,7 +18,7 @@
     wall: 0x141b25,
     wallCap: 0xf6c24b,
     teamA: 0xffc93a,
-    teamB: 0xf03fc8,
+    teamB: 0xa050ff,
     fire: 0xff7a2f,
     heal: 0x39d98a,
     speed: 0x4fd1ff,

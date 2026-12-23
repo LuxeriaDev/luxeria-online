@@ -4,19 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Suivi de Partie — Jeu de Plateau</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="style.css?v=20261225a">
   <link rel="stylesheet" href="style3d.css?v=17">
   <link rel="stylesheet" href="menu.css?v=3">
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/",
-      "meshopt_decoder": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/meshopt_decoder.module.js"
-    }
-  }
-  </script>
 </head>
 <body>
   <div class="heartbeat" aria-hidden="true">
@@ -328,6 +319,7 @@
             <h3>Partie et réglages</h3>
             <label class="opt"><input type="checkbox" id="opt-assist"> Caméra assistée</label>
             <label class="opt"><input type="checkbox" id="opt-cine"> Cinématiques des capacités</label>
+            <label class="opt" title="Adapte la finesse de l'image à votre appareil pour rester fluide"><input type="checkbox" id="opt-quality"> Fluidité automatique</label>
             <label class="opt"><input type="checkbox" id="opt-sound"> Sons de combat</label>
             <button data-act="fullscreen">Plein écran <kbd>F</kbd></button>
             <button id="stop-timer">Arrêter le chronomètre pour ce tour</button>
@@ -455,8 +447,8 @@
       <div id="online-room" hidden>
         <div class="online-share">
           <div><small id="online-room-title"></small><strong id="online-room-code"></strong></div>
-          <button type="button" id="online-copy">Copier le code</button>
-          <button type="button" id="online-share">Envoyer le lien</button>
+          <button type="button" id="online-copy">Copier</button>
+          <button type="button" id="online-share">Inviter</button>
         </div>
         <ul id="online-seats" class="online-seats"></ul>
         <div id="online-options" class="online-options">
@@ -521,22 +513,17 @@
   <script src="data.js?v=20261204e"></script>
   <script src="maps.js?v=20261125a"></script>
   <script src="app.js?v=20261225a"></script>
-  <script src="anim3d.js?v=5"></script>
+  <script src="anim3d.js?v=6"></script>
   <script src="heroes3d.js?v=13"></script>
   <script src="board3d.js?v=1"></script>
   <script src="camera3d.js?v=1"></script>
   <script src="play3d.js?v=4"></script>
   <script src="game3d.js?v=123"></script>
   <script src="hud3d.js?v=5"></script>
-  <script src="home3d.js?v=13"></script>
+  <script src="home3d.js?v=14"></script>
   <script src="menu3d.js?v=3"></script>
-  <script type="module">
-    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js';
-    import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js';
-    import { MeshoptDecoder } from 'meshopt_decoder';
-    window.__THREE_MOD = THREE;
-    window.__GLTFLoader = GLTFLoader;
-    window.__MeshoptDecoder = MeshoptDecoder;
-  </script>
+  <!-- Moteur 3D et chargeur de modèles, servis avec le jeu : un seul exemplaire, aucun site tiers. -->
+  <script src="three.min.js?v=1" defer></script>
+  <script type="module" src="vendor/boot.js?v=1"></script>
 </body>
 </html>

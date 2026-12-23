@@ -268,7 +268,7 @@
   --muted: #8fa1b3;
   --accent: #f6c24b;
   --team-a: #ffc93a;
-  --team-b: #f03fc8;
+  --team-b: #b066ff;
 }
 
 * {
@@ -511,7 +511,7 @@ main {
 }
 
 .cell.spawn-a { box-shadow: inset 0 0 0 2px rgba(255, 201, 58, 0.35); }
-.cell.spawn-b { box-shadow: inset 0 0 0 2px rgba(240, 63, 200, 0.35); }
+.cell.spawn-b { box-shadow: inset 0 0 0 2px rgba(176, 102, 255, 0.35); }
 .cell.reachable { background: #2b3d2e; cursor: pointer; box-shadow: inset 0 0 0 2px #67c46a55; transition: background 0.1s; }
 .cell.reachable:hover { background: #33503a; }
 
@@ -1494,7 +1494,7 @@ dialog::backdrop {
   --muted: #7fb3c4;
   --accent: #ffb74d;
   --team-a: #ffc93a;
-  --team-b: #f03fc8;
+  --team-b: #b066ff;
   --bp-line: rgba(77, 208, 225, 0.22);
 }
 
@@ -1551,7 +1551,7 @@ button:hover, .btn-random-inline:hover {
 }
 
 .cell.spawn-a { box-shadow: inset 0 0 0 1px rgba(255, 201, 58, 0.55); }
-.cell.spawn-b { box-shadow: inset 0 0 0 1px rgba(240, 63, 200, 0.55); }
+.cell.spawn-b { box-shadow: inset 0 0 0 1px rgba(176, 102, 255, 0.55); }
 
 .cell.reachable {
   background: rgba(77, 208, 225, 0.09);
@@ -1643,7 +1643,7 @@ button:hover, .btn-random-inline:hover {
 }
 
 .token.player-a { background: rgba(44, 32, 6, 0.92); border-color: var(--team-a); color: #fff0c4; }
-.token.player-b { background: rgba(46, 8, 40, 0.92); border-color: var(--team-b); color: #ffd6f5; }
+.token.player-b { background: rgba(30, 12, 56, 0.92); border-color: var(--team-b); color: #ead9ff; }
 
 .token.selected {
   outline: 2px dashed var(--accent);
@@ -2099,7 +2099,7 @@ button:hover, .btn-random-inline:hover {
 .intro-bg {
   position: absolute;
   inset: -8%;
-  background: url("luxeria-map.png") center / cover no-repeat;
+  background: url("luxeria-map.webp") center / cover no-repeat;
   filter: blur(8px) brightness(0.55) saturate(1.1);
   transform: scale(1.12);
   transition: transform 1.7s cubic-bezier(.15,.85,.25,1), filter 1.7s ease;
@@ -2453,7 +2453,7 @@ button:hover, .btn-random-inline:hover {
   display: none;
   align-items: center;
   justify-content: center;
-  background: url("luxeria-map.png") center center / cover no-repeat;
+  background: url("luxeria-map.webp") center center / cover no-repeat;
 }
 .game-settings-screen.open { display: flex; }
 .settings-panel {
@@ -2663,7 +2663,7 @@ button:hover, .btn-random-inline:hover {
 
 /* Aperçus de terrain dans la galerie */
 .map-preview .mp-cell.zone-a { box-shadow: inset 0 0 0 1px rgba(255, 201, 58, 0.7); }
-.map-preview .mp-cell.zone-b { box-shadow: inset 0 0 0 1px rgba(240, 63, 200, 0.7); }
+.map-preview .mp-cell.zone-b { box-shadow: inset 0 0 0 1px rgba(176, 102, 255, 0.7); }
 .map-preview .mp-cell.zone-c { box-shadow: inset 0 0 0 1px rgba(67, 217, 163, 0.7); }
 .map-preview .mp-cell.zone-d { box-shadow: inset 0 0 0 1px rgba(79, 140, 255, 0.7); }
 

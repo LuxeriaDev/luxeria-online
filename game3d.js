@@ -24,7 +24,7 @@
   var COL = {
     bg: 0x1b2636,
     teamA: 0xffc93a,
-    teamB: 0xf03fc8,
+    teamB: 0xa050ff,
     teamC: 0x43d9a3,
     teamD: 0x4f8cff,
     white: 0xf4f8ff
@@ -93,7 +93,7 @@
   var staticSig = "";
   var dirty = true;                                // l'état a changé depuis la dernière image
   var follow = null, lastPov = null, lastPhase = null, framed = false;
-  var opts = { assist: true, cine: true };         // réglages du joueur (hud3d.js)
+  var opts = { assist: true, cine: true, autoQuality: true };         // réglages du joueur (hud3d.js)
   var lastSync = 0;
   var lastFrame = 0;
   var mounted = false;
@@ -360,13 +360,15 @@
     if (!hostEl) return;
 
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    if (opts.autoQuality) { try { perf.step = Math.min(STEPS.length - 1, Math.max(0, (parseInt(localStorage.getItem("luxeriaQuality"), 10) || 0) - 1)); } catch (e) { perf.step = 0; } }
+    renderer.setPixelRatio(pixelRatio(perf.step));
     renderer.setSize(hostEl.clientWidth || 800, hostEl.clientHeight || 520);
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;       // cadencé par govern()
     hostEl.appendChild(renderer.domElement);
 
     scene = new THREE.Scene();
@@ -426,6 +428,61 @@
     resize();
   }
 
+  /* ---------------- fluidité ----------------
+     La finesse de l'image suit ce que l'appareil sait afficher : si les images
+     tardent, on réduit par paliers la définition, puis la fréquence des ombres ;
+     on remonte quand il y a de la marge. Modèles, lumières et effets ne changent
+     pas. Un palier qui n'apporte rien (écran à 30 Hz, processeur limitant) est
+     annulé : inutile de dégrader l'image pour rien. */
+  var STEPS = [
+    { px: 2, shadow: 1, blur: true }, { px: 1.5, shadow: 1, blur: true }, { px: 1.25, shadow: 2, blur: true },
+    { px: 1, shadow: 2, blur: false }, { px: 0.8, shadow: 3, blur: false }, { px: 0.65, shadow: 4, blur: false }
+  ];
+  var perf = { step: 0, floor: STEPS.length - 1, sum: 0, n: 0, good: 0, before: 0, wait: 0, up: 0, count: 0 };
+
+  function pixelRatio(i) { return Math.min(window.devicePixelRatio || 1, STEPS[i].px); }
+  function setStep(i) {
+    perf.step = i; perf.sum = perf.n = perf.good = 0; perf.wait = 20;
+    if (Math.abs(renderer.getPixelRatio() - pixelRatio(i)) > 0.01) renderer.setPixelRatio(pixelRatio(i));
+    try { localStorage.setItem("luxeriaQuality", String(i)); } catch (e) { /* stockage bloqué */ }
+  }
+  function govern(ms) {
+    renderer.shadowMap.needsUpdate = ++perf.count % STEPS[perf.step].shadow === 0;
+    if (!opts.autoQuality) return;
+    if (ms > 1500 || LuxView.loading().done < LuxView.loading().total) { perf.sum = perf.n = 0; perf.wait = 20; return; }
+    if (perf.wait > 0) { perf.wait--; return; }
+    perf.sum += ms;
+    if (++perf.n < 50 && !(perf.sum > 2000 && perf.n >= 6)) return;
+    var avg = perf.sum / perf.n, i = perf.step;
+    perf.sum = perf.n = 0;
+    if (perf.before) {                                   // le dernier palier a-t-il servi ?
+      var gain = avg < perf.before * 0.93; perf.before = 0;
+      if (!gain) { perf.floor = Math.max(0, i - 1); setStep(perf.floor); return; }
+    }
+    if (avg > 23 && i < perf.floor) {
+      /* paliers sans effet sur cet écran (définition déjà basse) : sautés */
+      var k = Math.min(perf.floor, i + (avg > 55 ? 2 : 1));
+      while (k < perf.floor && pixelRatio(k) === pixelRatio(i) && STEPS[k].shadow === STEPS[i].shadow) k++;
+      perf.before = avg; setStep(k); perf.up = perf.up || 6;
+    } else if (avg < 17.6 && i > 0 && ++perf.good > (perf.up || 6)) { setStep(i - 1); perf.up = (perf.up || 6) * 3; }
+  }
+  /* Tout ce qui se compile ou s'alloue une seule fois l'est pendant l'entrée des
+     champions, jamais au milieu d'un coup. Les cinématiques passent par une image
+     intermédiaire, pour laquelle chaque matière a sa propre version. */
+  var prepared = "";
+  function prepare() {
+    renderer.info.programs.forEach(function (p) { if (!p.kept) { p.kept = true; p.usedTimes++; } });   // gardés d'un effet à l'autre
+    var L = LuxView.loading(), key = L.total + ":" + state.mapName + ":" + state.phase;
+    if (cine || L.done < L.total || !L.total || prepared === key || !Object.keys(tokenMeshes).length) return;
+    prepared = key;
+    if (focusPass && STEPS[perf.step].blur) { focusPass.render(scene, camera, 20, 0); renderer.render(scene, camera); }
+    perf.wait = 20;
+  }
+  function setAutoQuality(on) {
+    opts.autoQuality = on;
+    if (renderer && !on) setStep(0);
+  }
+
   function resize() {
     if (!renderer || !hostEl) return;
     var w = hostEl.clientWidth || 800;
@@ -481,7 +538,7 @@
       domes: (state.guardZones || []).filter(Boolean).map(function (z) { return { x: z.x, y: z.y, color: teamColor3d(z.player) }; }),
       /* objectifs : aucun en mode sans réserve ; ailleurs, seulement une fois posés */
       objectives: typeof noReserveMode === "function" && noReserveMode() ? [] : activeTeams3d().filter(function (p) { return state.objectivePos && state.objectivePos[p]; }).map(function (p) {
-        return { team: p, x: state.objectivePos[p].x, y: state.objectivePos[p].y, color: teamColor3d(p), css: p === "A" ? "#ffe39a" : "#ffb0ea", hp: state.objectives && typeof state.objectives[p] === "number" ? state.objectives[p] : 20 };
+        return { team: p, x: state.objectivePos[p].x, y: state.objectivePos[p].y, color: teamColor3d(p), css: p === "A" ? "#ffe39a" : "#d9b8ff", hp: state.objectives && typeof state.objectives[p] === "number" ? state.objectives[p] : 20 };
       })
     };
     var key = state.mapName + "," + cur.cols + "x" + cur.rows;
@@ -518,8 +575,8 @@
 
   function isHero(charId) { return !!(window.LuxAnim && LuxAnim.has(charId)); }
 
-  /* L'équipe A joue en or, la B en magenta ; C et D gardent les couleurs d'origine. */
-  var TEAM_SKIN = { A: "or", B: "magenta" };
+  /* L'équipe A joue en or, la B en violet ; C et D gardent les couleurs d'origine. */
+  var TEAM_SKIN = { A: "or", B: "violet" };
 
   function makeHero(charId, team) {
     var g = new THREE.Group(), pivot = new THREE.Group();
@@ -3418,6 +3475,7 @@
     if (!visible()) return;
 
     var dt = Math.max(0, Math.min((now - lastFrame) / 1000, 0.05)) || 0.016;
+    govern(now - lastFrame);
     lastFrame = now;
     var t = now / 1000;
 
@@ -3432,11 +3490,12 @@
     placeTags();
     updateEffects(dt);
 
-    if (cine && focusPass && cine.w > 0.02) {
+    if (cine && focusPass && cine.w > 0.02 && STEPS[perf.step].blur) {
       var f = cine.m.g.position;
       focusPass.render(scene, camera, Math.max(1.2, Math.hypot(camera.position.x - f.x, camera.position.y - 0.9, camera.position.z - f.z)), cine.follow ? cine.w * 0.5 : cine.w);
     } else renderer.render(scene, camera);
     if (portraits.length) drawPortrait();
+    prepare();
   }
 
   /* ---------------- portraits de l'interface ---------------- */
@@ -3508,7 +3567,9 @@
     get play() { return play; },
     get cine() { return !!cine; },
     loading: function () { var ids = neededModels(); return { total: ids.length, done: ids.filter(function (id) { return loadedModels[id] || failedModels[id]; }).length }; },
-    show: function (id) { var t = tokenById(id); if (local(t)) setFollow(id); }
+    show: function (id) { var t = tokenById(id); if (local(t)) setFollow(id); },
+    autoQuality: setAutoQuality,
+    get quality() { return { step: perf.step, ratio: renderer ? renderer.getPixelRatio() : 0 }; }
   };
 
   /* Point d'accès pour les tests et le debug (console navigateur). */

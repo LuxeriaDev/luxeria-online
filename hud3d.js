@@ -10,7 +10,7 @@
   "use strict";
 
   var $ = function (id) { return document.getElementById(id); };
-  var TEAM = { A: "#ffc93a", B: "#f03fc8", C: "#43d9a3", D: "#4f8cff" };
+  var TEAM = { A: "#ffc93a", B: "#b066ff", C: "#43d9a3", D: "#4f8cff" };
 
   /* ---------- icônes (tracé 24×24) ---------- */
 
@@ -450,6 +450,7 @@
     }
     option("opt-assist", "luxeriaCamAssist", function (v) { LuxView.options.assist = v; }, true);
     option("opt-cine", "luxeriaCinematics", function (v) { LuxView.options.cine = v; }, true);
+    option("opt-quality", "luxeriaAutoQuality", LuxView.autoQuality, true);
     var snd = $("opt-sound"); snd.checked = !muted; snd.addEventListener("change", function () { muted = !snd.checked; localStorage.setItem("luxeriaMute", muted ? "1" : "0"); play("select"); });
 
     document.addEventListener("luxeria:anim", function (e) {
