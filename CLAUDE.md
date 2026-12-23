@@ -151,7 +151,7 @@ Caméra : `LuxView.set("tactical" | "close" | "first" | "top" | "recenter")`. To
 
 Three.js est `three.min.js` ; `vendor/boot.js` y ajoute `GLTFLoader` et `MeshoptDecoder`, servis localement. Un modèle est redemandé deux fois avant de laisser place à une fiole.
 
-Fluidité : `govern()` (`game3d.js`) mesure les images et ajuste par paliers (`STEPS`) la résolution, la cadence des ombres et le flou ; le joueur peut le couper (`luxeriaQuality`). `prepare()` garde les programmes graphiques en vie et précompile la passe de flou : sans cela, la première cinématique saccade.
+Fluidité : `govern()` (`game3d.js`) mesure les images et ajuste par paliers (`STEPS`) la résolution, la cadence des ombres et le flou ; le joueur peut le couper (`luxeriaQuality`). De loin, un héros est dessiné avec le quart de ses triangles (`syncLod`, calculé au chargement par `vendor/meshopt_simplifier.js`) ; le modèle complet revient dès qu'il occupe un cinquième de l'écran. `prepare()` garde les programmes graphiques en vie et précompile la passe de flou : sans cela, la première cinématique saccade.
 
 Plateau : `buildStatic` (`game3d.js`) lit `state`/`GAME` et décrit chaque case à `LuxBoard` (`board3d.js`), qui la dessine. `THEMES` et `BY_MAP` fixent l'ambiance des cartes ; une carte personnelle en reçoit une d'après son identifiant. Le décor n'est reconstruit que si `computeStaticSig` change : y ajouter toute nouvelle donnée affichée. Garder le sol à y = 0,10, des cases de 1 unité, les couleurs de code (feu orange, soin vert, vitesse bleue, vide violet) et des lampes en nombre fixe. `blockers` contient les volumes simples que la caméra des cinématiques contourne.
 
