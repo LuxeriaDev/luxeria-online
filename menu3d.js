@@ -9,7 +9,7 @@
 (function () {
   "use strict";
 
-  var KEY = "luxeriaMenuHero", DEFAULT = "braut";
+  var KEY = "luxeriaMenuHero", DEFAULT = "braut", SKIN_KEY = "luxeriaMenuSkin", skin = "";
   /* Taille du cadre en pixels de menu-bg.png : mêmes valeurs dans menu.css. */
   var FRAME_H = 900, FEET = 90, PX = 372, FOV = 18, TILT = 0.185;
   var CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -203,15 +203,32 @@
 
   function show(id) {
     if (actor) { spin.remove(actor.root); actor.dispose(); }
-    actor = window.LuxAnim.create(THREE, models[id], id);
+    actor = window.LuxAnim.create(THREE, models[id], id, skin);
     actor.root.scale.setScalar(actor.def.height);
     spin.add(actor.root);
     shownId = id;
     yaw = yawT = 0;
-    pop = 0; burst = 1;
-    var glow = new THREE.Color((actor.def.look || {}).glow || 0x64e1ee);
-    runeMat.color.copy(glow); beamMat.color.copy(glow); dustMat.color.copy(glow);
+    pop = 0;
+    applyGlow();
     el("menu-stage").classList.remove("loading");
+  }
+
+  function applyGlow() {
+    var glow = new THREE.Color(actor.glow || 0x64e1ee);
+    [runeMat, beamMat, dustMat].forEach(function (m) { m.color.copy(glow); });
+    burst = 1;
+  }
+
+  /* Couleur du champion : origine (""), "or" ou "magenta". */
+  function setSkin(value) {
+    skin = window.LuxAnim.skins.indexOf(value) >= 0 ? value : "";
+    try { localStorage.setItem(SKIN_KEY, skin); } catch (e) {}
+    document.querySelectorAll("[data-skin]").forEach(function (b) {
+      var on = b.getAttribute("data-skin") === skin;
+      b.setAttribute("aria-checked", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+    });
+    if (actor) { actor.setSkin(skin); applyGlow(); pop = Math.min(pop, 0.35); }
   }
 
   function perform() {
@@ -290,6 +307,21 @@
     });
     index = Math.max(0, index);
     renderCard();
+    var savedSkin = "";
+    try { savedSkin = localStorage.getItem(SKIN_KEY); } catch (e) {}
+    setSkin(savedSkin);
+    var swatches = Array.from(document.querySelectorAll("[data-skin]"));
+    swatches.forEach(function (b, i) {
+      b.addEventListener("click", function () { setSkin(b.getAttribute("data-skin")); });
+      b.addEventListener("keydown", function (e) {
+        var step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        var next = swatches[(i + step + swatches.length) % swatches.length];
+        setSkin(next.getAttribute("data-skin"));
+        next.focus();
+      });
+    });
 
     el("hero-prev").addEventListener("click", function () { select(index - 1); });
     el("hero-next").addEventListener("click", function () { select(index + 1); });
@@ -326,6 +358,7 @@
     get actor() { return actor; },
     get renderer() { return renderer; },
     select: function (id) { select(heroes.findIndex(function (c) { return c.id === id; })); },
+    setSkin: setSkin,
     perform: perform
   };
 

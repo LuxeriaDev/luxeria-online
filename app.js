@@ -10306,7 +10306,7 @@ function initHomeMenu() {
     if (!home || !home.classList.contains("open") || e.ctrlKey || e.metaKey || e.altKey) return;
     if (document.querySelector("dialog[open]")) return;
     const above = document.querySelector("#home3d-screen.open, #game-settings-screen.open");
-    const inMode = e.target && e.target.closest && e.target.closest("[data-game-mode]");
+    const inMode = e.target && e.target.closest && e.target.closest("[data-game-mode], [data-skin]");
     if (e.key === "Escape") {
       if (modeMenu) modeMenu.style.display = "none";
       if (settingsScreen) settingsScreen.classList.remove("open");

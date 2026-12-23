@@ -67,3 +67,4 @@ Les tests actuels ne pilotent pas un navigateur WebGL et ne démarrent pas le se
 - Les flèches du clavier et les onglets passent de Terrains à Accueil puis Champions ; un aperçu ouvert se ferme en changeant de menu.
 - Espace, U ou F sur le menu n'agissent pas sur la partie en arrière-plan.
 - Contrôler PC, téléphone horizontal, téléphone vertical, puis le réglage Gaucher.
+- Les trois pastilles de la fiche passent le héros en couleurs d'origine, jaune or ou violet magenta ; le choix est gardé après rechargement.

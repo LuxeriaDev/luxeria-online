@@ -348,7 +348,7 @@
     height: 1.46, reflect: true,
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,
     stride: { walk: 1.1, run: 1.54 },
-    look: { metal: 0, rough: 0.55, saturation: 1.08, rim: [1.0, 0.6, 0.85], heat: [1.0, 0.45, 0.85], glow: 0xff7ac8 },
+    look: { metal: 0, rough: 0.55, saturation: 1.08, rim: [1.0, 0.6, 0.85], heat: [1.0, 0.45, 0.85], glow: 0xff7ac8, skin: true },
     solids: [
       { b: "foot", p: [0, -0.09, -0.012] }, { b: "toe", p: [0, -0.03, 0.045] }, { b: "shin", p: [0, 0, 0], r: 0.035 },
       { b: "hand", p: [0.03, 0, 0], r: 0.015 }, { b: "foreArm", p: [0, 0, 0], r: 0.025 },
@@ -500,7 +500,7 @@
     height: 1.52, drain: true,
     speed: { walk: 1.6, run: 3.1 }, runFrom: 4,
     stride: { walk: 1.27, run: 1.77 },
-    look: { metal: 0, rough: 0.7, saturation: 1.1, rim: [0.34, 0.38, 0.28], heat: [1.0, 0.72, 0.15], glow: 0xffc93a },
+    look: { metal: 0, rough: 0.7, saturation: 1.1, rim: [0.34, 0.38, 0.28], heat: [1.0, 0.72, 0.15], glow: 0xffc93a, skin: true },
     solids: [
       { b: "foot", p: [0, -0.085, -0.055] }, { b: "toe", p: [0, -0.03, 0.055] }, { b: "shin", p: [0, 0, 0], r: 0.06 },
       { b: "hand", p: [0.05, 0, 0], r: 0.02 }, { b: "foreArm", p: [0, 0, 0], r: 0.03 },
@@ -788,7 +788,7 @@
     height: 1.5, aimed: true,
     speed: { walk: 1.7, run: 3.1 }, runFrom: 4,
     stride: { walk: 1.26, run: 1.63 },
-    look: { metal: 0, rough: 0.7, saturation: 1.12, rim: [0.26, 0.26, 0.24], heat: [0.15, 0.9, 0.35], glow: 0x4dff8c },
+    look: { metal: 0, rough: 0.7, saturation: 1.12, rim: [0.26, 0.26, 0.24], heat: [0.15, 0.9, 0.35], glow: 0x4dff8c, skin: true },
     solids: [
       { b: "foot", p: [0, -0.105, -0.055] }, { b: "toe", p: [0, -0.03, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.04 },
       { b: "hand", p: [0.05, 0, 0], r: 0.02 }, { b: "foreArm", p: [0.06, 0, 0], r: 0.045 },
@@ -1239,7 +1239,7 @@
     height: 1.56,
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,
     stride: { walk: 1.34, run: 1.82 },
-    look: { metal: 0, rough: 0.5, saturation: 1.15, rim: [0.62, 0.42, 0.95], heat: [0.65, 0.2, 1.0], glow: 0xb45cff },
+    look: { metal: 0, rough: 0.5, saturation: 1.15, rim: [0.62, 0.42, 0.95], heat: [0.65, 0.2, 1.0], glow: 0xb45cff, skin: true },
     axe: function (name, t, dur) {
       if (name === "attack") return t > 0.03 && t < dur - 0.3 ? "swing" : null;
       if (name === "far") return t < dur - 0.22 ? "play" : null;

@@ -84,6 +84,13 @@ test("le menu principal possède tous les éléments utilisés par ses scripts",
   assert.ok(html.indexOf("menu.css") > html.indexOf("style.css"), "menu.css doit suivre style.css.");
 });
 
+test("les versions de couleur du menu existent dans la matière des héros", () => {
+  const anim = read("anim3d.js");
+  const offered = [...read("index.html").matchAll(/data-skin="([a-z]*)"/g)].map((m) => m[1]);
+  assert.deepEqual(offered, ["", "or", "magenta"]);
+  offered.filter(Boolean).forEach((skin) => assert.match(anim, new RegExp(`\\n    ${skin}: \\{`)));
+});
+
 test("chaque photo de profil déclarée existe et peut être choisie", () => {
   const html = read("index.html");
   const list = read("app.js").match(/PROFILE_AVATARS = (\[[^\]]+\])/);

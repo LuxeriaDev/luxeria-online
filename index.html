@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap">
   <link rel="stylesheet" href="style.css?v=20261223g">
   <link rel="stylesheet" href="style3d.css?v=13">
-  <link rel="stylesheet" href="menu.css?v=1">
+  <link rel="stylesheet" href="menu.css?v=2">
   <script type="importmap">
   {
     "imports": {
@@ -133,6 +133,11 @@
           <p class="hero-kicker"><span>Champion à l'honneur</span><span id="hero-count"></span></p>
           <h2 id="hero-name"></h2>
           <span class="hero-role" id="hero-role"></span>
+          <div class="hero-skins" role="radiogroup" aria-label="Couleur du champion">
+            <button type="button" role="radio" data-skin="" title="Couleurs d'origine" aria-label="Couleurs d'origine"></button>
+            <button type="button" role="radio" data-skin="or" title="Jaune or" aria-label="Jaune or"></button>
+            <button type="button" role="radio" data-skin="magenta" title="Violet magenta" aria-label="Violet magenta"></button>
+          </div>
           <dl class="hero-stats">
             <div><dt>PV</dt><dd id="hero-hp"></dd></div>
             <div><dt>Attaque</dt><dd id="hero-atk"></dd></div>
@@ -468,13 +473,13 @@
 
   <script src="data.js?v=20261204e"></script>
   <script src="maps.js?v=20261125a"></script>
-  <script src="app.js?v=20261223g"></script>
-  <script src="anim3d.js?v=3"></script>
-  <script src="heroes3d.js?v=10"></script>
+  <script src="app.js?v=20261223h"></script>
+  <script src="anim3d.js?v=4"></script>
+  <script src="heroes3d.js?v=11"></script>
   <script src="board3d.js?v=1"></script>
   <script src="game3d.js?v=119"></script>
   <script src="home3d.js?v=11"></script>
-  <script src="menu3d.js?v=1"></script>
+  <script src="menu3d.js?v=2"></script>
   <script type="module">
     import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.module.js';
     import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.149.0/examples/jsm/loaders/GLTFLoader.js';

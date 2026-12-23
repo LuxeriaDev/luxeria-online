@@ -109,8 +109,39 @@
     return out;
   }
 
+  /* ---- versions de couleur : le même modèle, repeint dans la matière ----
+     Deux tons par version (parties chaudes / parties froides du héros), du plus
+     sombre au plus clair. Le noir et le blanc sont à peine teintés ; `skin: true`
+     dans `look` garde la couleur de la peau. Valeurs linéaires. */
+  var SKINS = {
+    or: {
+      warm: [[0.13, 0.045, 0.004], [0.86, 0.42, 0.012], [1, 0.66, 0.1]],
+      cool: [[0.1, 0.034, 0.003], [0.74, 0.29, 0.01], [1, 0.72, 0.24]],
+      tint: [1, 0.86, 0.56], rim: [0.75, 0.5, 0.14], glow: 0xffc93a
+    },
+    magenta: {
+      warm: [[0.09, 0.002, 0.07], [0.72, 0.012, 0.4], [1, 0.13, 0.62]],
+      cool: [[0.025, 0.004, 0.07], [0.25, 0.016, 0.52], [0.6, 0.2, 1]],
+      tint: [0.96, 0.8, 1], rim: [0.75, 0.25, 0.8], glow: 0xff3fd0
+    }
+  };
+  var SKIN_GLSL =
+    "if (uSkin > 0.0) {\n" +
+    "  vec3 c0 = diffuseColor.rgb;\n" +
+    "  float hi = max(c0.r, max(c0.g, c0.b)), lo = min(c0.r, min(c0.g, c0.b)), sat = (hi - lo) / max(hi, 0.001);\n" +
+    "  float v = pow(clamp(mix(hi, dot(c0, vec3(0.3, 0.59, 0.11)), 0.45), 0.0, 1.0), 0.4545);\n" +
+    "  float side = smoothstep(-0.12, 0.12, (c0.r - c0.b) / max(hi, 0.001));\n" +
+    "  vec3 a = mix(uTone[3], uTone[0], side), b = mix(uTone[4], uTone[1], side), c = mix(uTone[5], uTone[2], side);\n" +
+    "  vec3 ramp = v < 0.55 ? mix(a, b, smoothstep(0.08, 0.55, v)) : mix(b, c, smoothstep(0.55, 1.0, v));\n" +
+    "  vec3 res = mix(c0 * uTone[6], ramp, smoothstep(mix(0.2, 0.46, v), mix(0.45, 0.76, v), sat) * smoothstep(0.2, 0.36, v));\n" +
+    /* peau : teintes orangées, ni roses ni jaunes */
+    "  float hue = (c0.g - c0.b) / max(hi - lo, 0.001);\n" +
+    "  float skin = uKeep * step(c0.g, c0.r) * smoothstep(-0.14, -0.04, hue) * (1.0 - smoothstep(0.42, 0.54, hue)) * smoothstep(0.2, 0.35, sat);\n" +
+    "  diffuseColor.rgb = mix(c0, mix(res, c0, skin), uSkin);\n" +
+    "}\n";
+
   /* ---- matière cartoon : liseré de lumière, flash d'impact, échauffement ---- */
-  function heroMaterial(src, def) {
+  function heroMaterial(src, def, THREE) {
     var m = src.clone(), u = { uFlash: { value: 0 }, uHeat: { value: 0 }, uTime: { value: 0 } };
     var look = def.look || {};
     if (look.metal !== undefined) m.metalness = look.metal;
@@ -119,9 +150,14 @@
     u.uRim = { value: m.color.clone().setRGB.apply(m.color.clone(), look.rim || [0.5, 0.6, 0.9]) };
     u.uHeatCol = { value: m.color.clone().setRGB.apply(m.color.clone(), look.heat || [1, 0.35, 0.05]) };
     u.uSat = { value: look.saturation || 1 };
+    u.uSkin = { value: 0 };
+    u.uKeep = { value: look.skin ? 1 : 0 };
+    u.uTone = { value: [0, 1, 2, 3, 4, 5, 6].map(function () { return new THREE.Vector3(); }) };
     m.onBeforeCompile = function (sh) {
       for (var k in u) sh.uniforms[k] = u[k];
-      sh.fragmentShader = "uniform float uFlash,uHeat,uTime,uSat;uniform vec3 uRim,uHeatCol;\n" + sh.fragmentShader.replace("#include <output_fragment>",
+      sh.fragmentShader = "uniform float uFlash,uHeat,uTime,uSat,uSkin,uKeep;uniform vec3 uRim,uHeatCol,uTone[7];\n" + sh.fragmentShader
+        .replace("#include <map_fragment>", "#include <map_fragment>\n" + SKIN_GLSL)
+        .replace("#include <output_fragment>",
         "float lxF = 1.0 - saturate(dot(normalize(vViewPosition), normal));\n" +
         "float lxL = dot(outgoingLight, vec3(0.299,0.587,0.114));\n" +
         "outgoingLight = max(vec3(0.0), mix(vec3(lxL), outgoingLight, uSat));\n" +
@@ -179,7 +215,7 @@
   }
 
   /* ---- acteur : une copie animable d'un héros ---- */
-  function Actor(THREE, source, id) {
+  function Actor(THREE, source, id, skin) {
     var def = DEFS[id], self = this, bones = {}, mat = null;
     this.id = id; this.def = def; this.bones = bones;
     this.root = source.clone(true);
@@ -192,12 +228,13 @@
       var s = srcSkins[i++];
       o.skeleton = new s.skeleton.constructor(s.skeleton.bones.map(function (b) { return bones[b.name]; }), s.skeleton.boneInverses);
       o.bindMatrix.copy(s.bindMatrix); o.bindMatrixInverse.copy(s.bindMatrixInverse);
-      o.material = mat = heroMaterial(s.material, def);
+      o.material = mat = heroMaterial(s.material, def, THREE);
       o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true;
       o.userData.shared = true;           // géométrie partagée : jamais libérée ici
       self.mesh = o;
     });
     this.u = mat.userData.u; this.mat = mat;
+    this.setSkin(skin);
     this.order = Object.keys(bones);
     this.rest = bones.hips.position.clone();
     this.clips = BAKED[id] || (BAKED[id] = bake(THREE, id, bones, this.order));
@@ -209,6 +246,16 @@
     this.cloth = makeCloth(THREE, this);
     this.update(0);
   }
+
+  /* skin : "or", "magenta", ou rien pour les couleurs d'origine. */
+  Actor.prototype.setSkin = function (skin) {
+    var s = SKINS[skin], look = this.def.look || {}, u = this.u;
+    this.skin = s ? skin : null;
+    this.glow = s ? s.glow : look.glow;
+    u.uSkin.value = s ? 1 : 0;
+    u.uRim.value.setRGB.apply(u.uRim.value, s ? s.rim : look.rim || [0.5, 0.6, 0.9]);
+    if (s) s.warm.concat(s.cool, [s.tint]).forEach(function (c, i) { u.uTone.value[i].fromArray(c); });
+  };
 
   Actor.prototype.play = function (name, o) {
     o = o || {};
@@ -263,7 +310,8 @@
     define: function (id, def) { def.stance = expand(def.stance); DEFS[id] = def; },
     has: function (id) { return !!DEFS[id]; },
     def: function (id) { return DEFS[id]; },
-    create: function (THREE, source, id) { return new Actor(THREE, source, id); },
+    create: function (THREE, source, id, skin) { return new Actor(THREE, source, id, skin); },
+    skins: Object.keys(SKINS),
     ease: EASE
   };
 })();
