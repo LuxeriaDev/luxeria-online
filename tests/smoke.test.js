@@ -237,6 +237,40 @@ test("la fenêtre des titulaires identifie les champions par leur id", () => {
   assert.ok(app.includes("chip.dataset.id = id") && !app.includes('textContent.split(" (")'));
 });
 
+test("l'arène à 4 équipes n'est jamais proposée à deux joueurs", () => {
+  const app = read("app.js"), context = vm.createContext({ GAME: { maps: {
+    map1: { cols: 15, rows: 10 }, map4: { cols: 15, rows: 15, startZones: { A: [], B: [], C: [], D: [] } }
+  } } });
+  vm.runInContext(app.slice(app.indexOf("function mapDefHasFourZones("), app.indexOf("function currentMode()")), context);
+  assert.deepEqual(["classic", "rampage", "quad"].map((m) => [...context.mapIdsForMode(m)]), [["map1"], ["map1"], ["map4"]]);
+  /* aucun menu ne liste les terrains sans tenir compte du mode */
+  assert.ok(!app.includes("Object.keys(GAME.maps).filter((id) => GAME.maps[id])"));
+  const start = app.slice(app.indexOf("function presentMatch()"), app.indexOf("function quitVersus()"));
+  assert.ok(start.includes("mapIdsForMode(currentMode())"), "dernier contrôle avant chaque partie locale");
+});
+
+test("l'aura de JAY ne soigne que son équipe", () => {
+  const { createEngine } = require("../server/engine");
+  for (const mode of ["classic", "rampage", "quad"]) for (const side of ["A", "B"]) {
+    const game = createEngine({ mode, version: "v1x", turnSeconds: 30, send() {} });
+    try {
+      const hp = JSON.parse(vm.runInContext(`(() => {
+        setActiveMap("${mode === "quad" ? "map4" : "map1"}");
+        state = Object.assign(defaultState(), { mode: "${mode}", phase: "playing", turn: "${side}" });
+        state.objectivePos = Object.assign(teamMap(null), { A: { x: 0, y: 0 }, B: { x: 14, y: 9 } });
+        const foe = "${side}" === "A" ? "B" : "A";
+        [["${side}", "jay", 7, 5], ["${side}", "koga", 6, 5], [foe, "braut", 8, 5], [foe, "prince", 5, 4]].forEach(([player, charId, x, y]) =>
+          state.tokens.push({ id: player + charId, player, charId, x, y, hp: 3, buffs: {}, cd: 0, poison: 0, stunned: 0 }));
+        Object.assign(state.tokens[0], { jayAura: true, jayAuraTurns: 8 });
+        for (let i = 0; i < 8; i++) endPlayerTurn();
+        return JSON.stringify(state.tokens.map((t) => t.hp));
+      })()`, game.context));
+      assert.ok(hp[0] > 3 && hp[1] > 3, "JAY et son allié sont soignés");
+      assert.deepEqual(hp.slice(2), [3, 3], "aucun adversaire n'est soigné");
+    } finally { game.dispose(); }
+  }
+});
+
 test("noms des équipes : hôte, invités et bots numérotés de 1 à 10", () => {
   const app = read("app.js");
   const cut = (from, to) => app.slice(app.indexOf(from), app.indexOf(to));

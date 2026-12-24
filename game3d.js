@@ -3151,10 +3151,10 @@
       items.push({ x: c[0] + sx * (0.28 + rnd(i + 0.3) * 0.13), z: c[1] + sz * (0.28 + rnd(i + 0.6) * 0.13), d: Math.hypot(c[0], c[1]) / 2.83, s: 0.85 + rnd(i + 0.8) * 0.5, r: rnd(i + 0.1) * 6.28 });
       fl.setColorAt(i, lin([0x8a3ff0, 0xe9dcff, 0xf0509f][Math.floor(rnd(i + 0.45) * 3)]));
     }
-    /* liseré de la zone, coupé aux bords du plateau */
+    /* liseré à la couleur de l'équipe que JAY soigne, coupé aux bords du plateau */
     var xs = cells.map(function (c) { return c[0]; }), zs = cells.map(function (c) { return c[1]; });
     var x0 = Math.min.apply(null, xs) - 0.47, x1 = Math.max.apply(null, xs) + 0.47, z0 = Math.min.apply(null, zs) - 0.47, z1 = Math.max.apply(null, zs) + 0.47;
-    var edge = fxMat(0x62d92a, 0, false), line = new THREE.Group();
+    var edge = fxMat(teamColor3d(t.player), 0, false), line = new THREE.Group();
     [[x0, x1, z0, z0], [x0, x1, z1, z1], [x0, x0, z0, z1], [x1, x1, z0, z1]].forEach(function (b) {
       var q = new THREE.Mesh(new THREE.BoxGeometry(b[1] - b[0] + 0.05, 0.02, b[3] - b[2] + 0.05), edge);
       q.position.set((b[0] + b[1]) / 2, 0.125, (b[2] + b[3]) / 2); q.raycast = function () {}; line.add(q);

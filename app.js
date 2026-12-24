@@ -2013,7 +2013,7 @@ function openStarterDialog(opts) {
   confirmBtn.onclick = async () => {
     const starters = teamMap(starterPicks);
 
-    const mapIds = Object.keys(GAME.maps).filter((id) => GAME.maps[id]);
+    const mapIds = mapIdsForMode(currentMode());
     let wantRandom = false;
     if (askMap && mapIds.length > 1) {
       wantRandom = await askConfirm({
@@ -2085,6 +2085,13 @@ function versusTeams() {
 
 let versusRun = null;                    // le versus affiché ; un ancien n'agit plus
 function presentMatch() {
+  /* Dernier contrôle : l'arène 15×15 n'accueille que les parties à 4 équipes. */
+  const fits = mapIdsForMode(currentMode());
+  if (fits.length && !fits.includes(GAME.activeMap)) {
+    setActiveMap(fits[Math.floor(Math.random() * fits.length)]);
+    state.mapName = GAME.activeMap;
+    save();
+  }
   if (!window.LuxVersus) { startGame(); return; }
   const ready = versusRun = [];
   const check = (team) => {
@@ -5080,8 +5087,7 @@ function initMapSelect() {
 /* ---------- Selecteur de terrain aleatoire ---------- */
 
 function randomMapFor() {
-  let ids = mapIdsForMode(currentMode());
-  if (!ids.length) ids = Object.keys(GAME.maps).filter((id) => GAME.maps[id]);
+  const ids = mapIdsForMode(currentMode());
   if (!ids.length) return;
   const names = ids.map((id) => GAME.maps[id].name);
   const pick = ids[Math.floor(Math.random() * ids.length)];
@@ -7883,7 +7889,7 @@ function askSelectionMethodAI(mode) {
 }
 
 function aiOpenTerrainPicker(mode) {
-  const ids = Object.keys(GAME.maps).filter((id) => GAME.maps[id]);
+  const ids = mapIdsForMode(mode);
   if (!ids.length) { alert("Aucun terrain disponible."); showHome(); return; }
   const options = ids.map((id) => ({ label: GAME.maps[id].name, value: id }));
   options.push({ label: "🎲 Au hasard", value: "__random__" });
@@ -7903,7 +7909,7 @@ function aiOpenTerrainPicker(mode) {
 
 function aiStartRandomGame(mode) {
   setAiTeams(["B"]);
-  const ids = Object.keys(GAME.maps).filter((id) => GAME.maps[id]);
+  const ids = mapIdsForMode(mode);
   const id = ids.length ? ids[Math.floor(Math.random() * ids.length)] : null;
   if (!id) { alert("Aucun terrain disponible."); showHome(); return; }
   aiSetupGame(id, mode, "random");
