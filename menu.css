@@ -190,6 +190,38 @@
   transform: none;
   transition: box-shadow 0.15s ease;
 }
+/* Couleur du champion : en face du bouton Options, menu Champions seulement.
+   Le disque montre la couleur affichée. */
+.home-layout .champ-color, .home-layout .champ-color:hover {
+  --tint: linear-gradient(135deg, #9beaff, #2aa3dc 50%, #125a94);
+  position: absolute;
+  z-index: 7;
+  left: calc(62 * var(--u));
+  top: calc(40 * var(--u));
+  width: calc(80 * var(--u));
+  height: calc(80 * var(--u));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(var(--panel-top), var(--panel-low));
+  box-shadow: inset 0 0 0 max(1px, calc(2 * var(--u))) var(--line-dim), 0 calc(6 * var(--u)) calc(14 * var(--u)) rgba(4, 18, 34, 0.4);
+  transform: none;
+  cursor: pointer;
+}
+.home-layout:not(.on-champs) .champ-color, .champ-color[hidden] { display: none; }
+.home-layout[data-champ-skin="or"] .champ-color { --tint: linear-gradient(135deg, #ffe48a, #f2b21c 50%, #a65c0c); }
+.home-layout[data-champ-skin="magenta"] .champ-color { --tint: linear-gradient(135deg, #ff8be0, #d81fa8 50%, #5b1fb5); }
+.champ-color::before {
+  content: "";
+  position: absolute;
+  inset: 21%;
+  border-radius: 50%;
+  background: var(--tint);
+  box-shadow: 0 0 0 max(2px, calc(3 * var(--u))) #fff;
+  transition: transform 0.15s ease;
+}
+.champ-color:hover::before { transform: scale(1.1); }
+.champ-color:active::before { transform: scale(0.88); }
 .home-layout .home-mode-btn:hover { box-shadow: inset 0 0 0 max(2px, calc(3 * var(--u))) var(--line); }
 .home-layout .home-mode-btn span,
 .home-layout .home-mode-btn span:nth-child(n) {
@@ -450,34 +482,6 @@
   font-weight: 700;
   line-height: 1.1;
 }
-.hero-skins { display: flex; }
-.hero-skins[hidden] { display: none; }
-.hero-skins button, .hero-skins button:hover {
-  width: calc(52 * var(--u));
-  height: calc(52 * var(--u));
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  box-shadow: none;
-  transform: none;
-  cursor: pointer;
-}
-.hero-skins button::before {
-  content: "";
-  display: block;
-  box-sizing: border-box;
-  width: calc(34 * var(--u));
-  height: calc(34 * var(--u));
-  margin: auto;
-  border-radius: 50%;
-  background: conic-gradient(#e2763a, #f3d9b8, #8a4fe0, #4fb4e8, #6cc04a, #e2763a);
-  box-shadow: 0 0 0 max(1px, calc(2 * var(--u))) rgba(6, 24, 44, 0.9);
-}
-.hero-skins [data-skin="or"]::before { background: linear-gradient(135deg, #ffe48a, #f2b21c 50%, #a65c0c); }
-.hero-skins [data-skin="magenta"]::before { background: linear-gradient(135deg, #ff8be0, #d81fa8 50%, #5b1fb5); }
-.hero-skins button:hover::before { filter: brightness(1.15); }
-.hero-skins [aria-checked="true"]::before { box-shadow: 0 0 0 calc(3 * var(--u)) #12385a, 0 0 0 max(3px, calc(6 * var(--u))) #fff; }
 .hero-stats { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; margin-top: calc(18 * var(--u)); }
 .hero-stats div { display: flex; flex-direction: column-reverse; align-items: center; }
 .hero-stats div + div { border-left: max(1px, calc(1.4 * var(--u))) solid var(--line-dim); }
@@ -579,6 +583,7 @@
 .home-layout.gaucher .home-play-main { left: auto; right: calc(64 * var(--u)); }
 .home-layout.gaucher .home-hero { right: auto; left: calc(64 * var(--u)); }
 .home-layout.gaucher .home-mode-wrap { right: auto; left: calc(62 * var(--u)); }
+.home-layout.gaucher .champ-color { left: auto; right: calc(62 * var(--u)); }
 .home-layout.gaucher .home-foot { left: auto; right: calc(64 * var(--u)); }
 .home-layout.gaucher .home-keys { right: auto; left: calc(64 * var(--u)); }
 .home-layout.gaucher .home-tabs { flex-direction: row-reverse; }
@@ -658,7 +663,6 @@
 .champ-sheet { display: flex; flex-direction: column; align-items: flex-start; padding: calc(24 * var(--u)) calc(28 * var(--u)); color: var(--ice); }
 .champ-sheet > * { margin: 0; }
 .champ-sheet h2 { color: #fff; font-size: calc(68 * var(--u)); font-weight: 700; line-height: 1.12; letter-spacing: 0; }
-.champ-sheet .hero-skins { margin: calc(12 * var(--u)) 0 0 calc(-9 * var(--u)); }
 .champ-sheet .hero-stats { margin-top: calc(14 * var(--u)); padding: calc(12 * var(--u)) 0; background: var(--cell); }
 .champ-text { flex: 1 1 0; min-height: 0; width: 100%; margin: calc(20 * var(--u)) 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .champ-text strong { color: var(--gold); font-size: calc(26 * var(--u)); line-height: 1.2; }
@@ -800,6 +804,8 @@
   .home-profile-name { left: calc(92 * var(--u)); right: calc(12 * var(--u)); }
   .home-layout .home-mode-wrap { top: calc(12 * var(--u)); right: calc(48 * var(--u)); }
   .home-layout.gaucher .home-mode-wrap { left: calc(48 * var(--u)); }
+  .home-layout .champ-color, .home-layout .champ-color:hover { left: calc(48 * var(--u)); top: calc(12 * var(--u)); width: calc(88 * var(--u)); height: calc(88 * var(--u)); }
+  .home-layout.gaucher .champ-color { left: auto; right: calc(48 * var(--u)); }
   .home-layout .home-mode-btn, .home-layout .home-mode-btn:hover { width: calc(88 * var(--u)); height: calc(88 * var(--u)); }
   .home-foot, .home-keys { display: none; }
   .hero-ability p { -webkit-line-clamp: 3; font-size: calc(23 * var(--u)); }
@@ -818,7 +824,6 @@
   .champ-page { right: calc(48 * var(--u)); top: calc(112 * var(--u)); width: calc(950 * var(--u)); height: calc(100% - 136 * var(--u)); grid-template-columns: calc(405 * var(--u)) 1fr; }
   .champ-sheet { padding: calc(14 * var(--u)) calc(20 * var(--u)) calc(18 * var(--u)); }
   .champ-sheet h2 { font-size: calc(56 * var(--u)); }
-  .champ-sheet .hero-skins { margin-top: calc(4 * var(--u)); }
   .champ-sheet .hero-stats { margin-top: calc(6 * var(--u)); padding: calc(6 * var(--u)) 0; }
   .champ-text { margin: calc(12 * var(--u)) 0; }
   .champ-text p { font-size: calc(24 * var(--u)); }
@@ -849,6 +854,8 @@
   .home-profile-name { left: calc(86 * var(--u)); right: calc(10 * var(--u)); font-size: calc(30 * var(--u)); }
   .home-profile-name.long { font-size: calc(19 * var(--u)); }
   .home-layout .home-mode-wrap { right: calc(50% - 376 * var(--u)); top: calc(25 * var(--u)); }
+  .home-layout .champ-color, .home-layout .champ-color:hover { left: calc(50% - 376 * var(--u)); top: calc(25 * var(--u)); width: calc(88 * var(--u)); height: calc(88 * var(--u)); }
+  .home-layout.gaucher .champ-color { left: auto; right: calc(50% - 376 * var(--u)); }
   .home-layout .home-mode-btn, .home-layout .home-mode-btn:hover { width: calc(88 * var(--u)); height: calc(88 * var(--u)); }
   .home-tabs { top: calc(140 * var(--u)); }
   .home-tabs .menu-dot, .home-tabs .menu-dot:hover, .home-tabs .menu-dot.active { height: calc(84 * var(--u)); font-size: calc(30 * var(--u)); }
@@ -946,7 +953,6 @@
     padding: calc(14 * var(--u)) calc(24 * var(--u)) calc(20 * var(--u));
   }
   .champ-sheet h2 { grid-area: 2 / 1; font-size: calc(60 * var(--u)); }
-  .champ-sheet .hero-skins { grid-area: 1 / 2; justify-self: end; margin: 0; }
   .champ-sheet .hero-kicker { grid-area: 1 / 1; align-self: center; }
   .champ-sheet .hero-role { grid-area: 3 / 1; }
   .champ-sheet .hero-stats { grid-area: 2 / 2 / 4 / 3; align-self: center; margin: 0; }

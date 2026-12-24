@@ -103,7 +103,8 @@ test("le menu Champions a sa fiche, ses décors et son choix de préféré", () 
 
 test("les versions de couleur du menu existent dans la matière des héros", () => {
   const anim = read("anim3d.js");
-  const offered = [...read("index.html").matchAll(/data-skin="([a-z]*)"/g)].map((m) => m[1]);
+  const offered = JSON.parse(read("menu3d.js").match(/var COLORS = (\[[^\]]*\])/)[1]);
+  assert.match(read("index.html"), /id="champ-color"/);
   assert.deepEqual(offered, ["", "or", "magenta"]);
   offered.filter(Boolean).forEach((skin) => assert.match(anim, new RegExp(`\\n    ${skin}: \\{`)));
 });

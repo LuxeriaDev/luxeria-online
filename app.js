@@ -8759,7 +8759,7 @@ function initHomeMenu() {
     if (document.querySelector("dialog[open]")) return;
     if (home.classList.contains("booting")) { e.stopPropagation(); return; }   // chargement en cours
     const above = document.querySelector("#home3d-screen.open, #game-settings-screen.open");
-    const inMode = e.target && e.target.closest && e.target.closest("[data-game-mode], [data-skin]");
+    const inMode = e.target && e.target.closest && e.target.closest("[data-game-mode]");
     if (e.key === "Escape") {
       if (modeMenu) modeMenu.style.display = "none";
       if (settingsScreen) settingsScreen.classList.remove("open");

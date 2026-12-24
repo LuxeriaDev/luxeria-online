@@ -10,6 +10,8 @@
   "use strict";
 
   var KEY = "luxeriaMenuHero", DEFAULT = "braut", SKIN_KEY = "luxeriaMenuSkin";
+  /* Couleurs proposées par le bouton du menu Champions, dans l'ordre des appuis. */
+  var COLORS = ["", "or", "magenta"], COLOR_NAMES = { "": "origine", or: "or", magenta: "magenta" };
   /* Taille du cadre en pixels de menu-bg.png : mêmes valeurs dans menu.css. */
   var FRAME_H = 900, FEET = 90, PX = 372, FOV = 18, TILT = 0.185;
   var CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -65,7 +67,7 @@
     el("champ-passive-box").hidden = !p;
     if (p) { setText("champ-passive", "Passif : " + p.name); setText("champ-passive-desc", p.desc); }
     document.querySelector(".champ-text").scrollTop = 0;
-    el("champ-skins").hidden = !has3d;
+    el("champ-color").hidden = !has3d;
     el("stage-note").hidden = has3d;
     renderFav();
   }
@@ -100,11 +102,7 @@
   function setSkin(value) {
     view.skin = window.LuxAnim.skins.indexOf(value) >= 0 ? value : "";
     el("home-layout").setAttribute("data-champ-skin", view.skin);
-    document.querySelectorAll("#champ-skins [data-skin]").forEach(function (b) {
-      var on = b.getAttribute("data-skin") === view.skin;
-      b.setAttribute("aria-checked", on ? "true" : "false");
-      b.tabIndex = on ? 0 : -1;
-    });
+    el("champ-color").setAttribute("aria-label", "Changer la couleur du champion, actuellement : " + (COLOR_NAMES[view.skin] || COLOR_NAMES[""]));
     if (view.id === fav.id && fav.skin !== view.skin) { fav.skin = view.skin; saveFav(); }
   }
 
@@ -387,17 +385,8 @@
     renderHome();
     renderSheet();
     setSkin(fav.skin);
-    var swatches = Array.from(document.querySelectorAll("#champ-skins [data-skin]"));
-    swatches.forEach(function (b, i) {
-      b.addEventListener("click", function () { setSkin(b.getAttribute("data-skin")); });
-      b.addEventListener("keydown", function (e) {
-        var step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-        if (!step) return;
-        e.preventDefault();
-        var next = swatches[(i + step + swatches.length) % swatches.length];
-        setSkin(next.getAttribute("data-skin"));
-        next.focus();
-      });
+    el("champ-color").addEventListener("click", function () {
+      setSkin(COLORS[(COLORS.indexOf(view.skin) + 1) % COLORS.length]);
     });
 
     el("champ-fav").addEventListener("click", function () { fav = { id: view.id, skin: view.skin }; saveFav(); burst = 1; });

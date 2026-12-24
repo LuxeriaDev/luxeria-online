@@ -93,7 +93,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 ## Menu Champions
 
 - Cliquer un champion affiche sa fiche et le montre en 3D sur le socle ; sans modèle 3D, le socle annonce « Modèle 3D à venir » et le champion ne peut pas être préféré.
-- Les pastilles changent la couleur du champion et le décor : bleu (origine), or, magenta.
+- Le bouton rond en haut à gauche (en haut à droite en mode gaucher) change la couleur du champion et le décor à chaque appui : bleu (origine), or, magenta, puis bleu. Il n'apparaît que dans Champions, pour les champions en 3D.
 - « Choisir comme préféré » change le champion de l'accueil, couleur comprise, et le choix reste après rechargement. Consulter un autre champion ne change pas le préféré.
 - « Changer de champion », à l'accueil, ouvre la fiche du préféré.
 
