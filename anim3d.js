@@ -398,7 +398,7 @@
     this.glow = s ? s.glow : look.glow;
     u.uSkin.value = s ? 1 : 0;
     u.uRim.value.setRGB.apply(u.uRim.value, s ? s.rim : look.rim || [0.5, 0.6, 0.9]);
-    if (s) s.tone.forEach(function (c, i) { u.uTone.value[i].fromArray(c); });
+    if (s) (look.tons && look.tons[skin] || s.tone).forEach(function (c, i) { u.uTone.value[i].fromArray(c); });      // look.tons : tons propres au champion
   };
 
   Actor.prototype.play = function (name, o) {

@@ -1937,12 +1937,12 @@
 
   var BONE = 0xf0dfb0, OCHRE = 0xffc23a;
   /* fémur posé sur l'épaule droite, comme il a été sculpté */
-  var CLUB = { ua: [-28, -30, -58], fa: [0, -118, 0], ha: [0, 0, 0] };
+  var CLUB = { ua: [1.8, 9.7, -74.1], fa: [0, -127.6, 0], ha: [-6.2, -24.8, 16.9] };   /* fémur posé sur l'épaule droite */
   function rattle(u, A, K, lean, arm, bob) {           /* pas d'ossements : ballant, sec, la mâchoire tressaute */
     var p = gait(u, A, K, 14, lean, arm, bob), c = cos(u * PI2), s = sin(u * PI2);
     p.hips = [lean * 0.4, -10 * c, 7 * s]; p.spine = [lean * 0.5, 5 * c, -5 * s]; p.chest = [lean * 0.4, 10 * c, -5 * s]; p.head = [-lean * 0.8 + 4 * Math.abs(s), -5 * c, -5 * s];
     p.uaR = [CLUB.ua[0] - 4 * c, CLUB.ua[1], CLUB.ua[2] + 4 * Math.abs(s)]; p.faR = CLUB.fa; p.haR = CLUB.ha; p.uaL = [arm * c - 4, 0, -58]; p.faL = [0, -30 - arm * 0.6 * max(0, -c), 0];
-    p.jaw = [5 + 7 * Math.abs(s), 0, 0];
+    p.jaw = [9 + 7 * Math.abs(s), 0, 0];
     return p;
   }
 
@@ -1950,30 +1950,31 @@
     height: 1.72, aimed: true, builds: "wall",
     speed: { walk: 1.45, run: 2.5 }, runFrom: 4,
     stride: { walk: 1.28, run: 1.75 },
-    look: { rim: [0.62, 0.5, 0.28], heat: [1.0, 0.66, 0.12], glow: OCHRE },
+    look: { rim: [0.62, 0.5, 0.28], heat: [1.0, 0.66, 0.12], glow: OCHRE,
+      tons: { or: [[0.013, 0.0065, 0.0006], [0.095, 0.047, 0.003], [0.275, 0.133, 0.005], [0.546, 0.287, 0.013], [0.807, 0.515, 0.084]] } },   // l'or de sa planche
     free: ["jaw"],
     solids: [
-      { b: "foot", p: [0, -0.06, -0.05] }, { b: "toe", p: [0, -0.03, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.045 },
+      { b: "foot", p: [0, -0.098, -0.05] }, { b: "toe", p: [0, -0.028, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.045 },
       { b: "hand", p: [0.05, 0, 0], r: 0.025 }, { b: "foreArm", p: [0, 0, 0], r: 0.035 },
       { b: "head", p: [0, 0.08, 0], r: 0.09 }, { b: "chest", p: [0, 0, 0], r: 0.09 }, { b: "hips", p: [0, 0, 0], r: 0.07 }
     ],
     cloth: [
-      { b: "capeL", tip: [0.05, -0.36, -0.06], legs: "L", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.45; }, k: 60, c: 5, max: 50 },
-      { b: "capeM", tip: [0, -0.38, -0.08], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.45; }, k: 55, c: 5, max: 50 },
-      { b: "capeR", tip: [-0.05, -0.36, -0.06], legs: "R", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.45; }, k: 60, c: 5, max: 50 }
+      { b: "capeL", tip: [0, -0.38, -0.02], legs: "L", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.45; }, k: 60, c: 5, max: 50 },
+      { b: "capeM", tip: [0, -0.40, -0.02], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.45; }, k: 55, c: 5, max: 50 },
+      { b: "capeR", tip: [0, -0.38, -0.02], legs: "R", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.45; }, k: 60, c: 5, max: 50 }
     ],
     stance: {
-      hips: [4, 0, 0], spine: [6, 0, 0], chest: [2, 0, 0], neck: [-4, 0, 0], head: [-4, 0, 0], jaw: [3, 0, 0],
-      sh: [0, 0, 0], uaL: [0, 0, -60], faL: [0, -26, 0], haL: [0, 0, 0], uaR: CLUB.ua, faR: CLUB.fa, haR: CLUB.ha, thL: [-16, 0, 6], skL: [24, 0, 0], thR: [-10, 0, 6], skR: [20, 0, 0], ft: 0
+      hips: [2, 0, 0], spine: [3, 0, 0], chest: [1, 0, 0], neck: [-2, 0, 0], head: [-2, 0, 0], jaw: [12, 0, 0],
+      sh: [0, 0, 0], uaL: [0, 0, -76], faL: [0, -18, 0], haL: [60, 0, 0], uaR: CLUB.ua, faR: CLUB.fa, haR: CLUB.ha, thL: [-10, 0, 5], skL: [15, 0, 0], thR: [-6, 0, 5], skR: [12, 0, 0], ft: 0
     },
     clips: {
       /* se balance, tapote son fémur, claque des dents en regardant l'ennemi */
       idle: { dur: 5.2, loop: true, fn: function (u) {
         var s = sin(u * PI2), b = sin(u * PI2 * 2), l = Math.pow(max(0, sin(u * PI2 - 0.4)), 3), cl = Math.pow(max(0, sin(u * PI2 + 2.6)), 3), tap = Math.pow(max(0, sin(u * PI2 * 6)), 2) * l;
         return {
-          hips: [4, 0, 3 * s], pos: [0.012 * s, 0, 0], spine: [6 - b, 0, -3 * s], chest: [2 - 1.5 * b, 4 * s, 0], neck: [-4, 12 * l - 8 * cl, 0], head: [-4 + 2 * b - 5 * cl, 18 * l - 14 * cl, -6 * l], jaw: [3 + b + 20 * cl * Math.abs(sin(u * PI2 * 9)), 0, 0],
-          uaR: [CLUB.ua[0], CLUB.ua[1], CLUB.ua[2] + 5 * tap], faR: [0, CLUB.fa[1] + 7 * tap, 0], uaL: [2 * s, 0, -60 + 2 * b], faL: [0, -26 - 6 * b, 0], haL: [0, 0, 6 * s],
-          thL: [-16 - 2 * s, 0, 6], skL: [24 + 2 * b, 0, 0], thR: [-10 + 2 * s, 0, 6], skR: [20 + 2 * b, 0, 0]
+          hips: [2, 0, 3 * s], pos: [0.012 * s, 0, 0], spine: [3 - b, 0, -3 * s], chest: [1 - 1.5 * b, 4 * s, 0], neck: [-2, 12 * l - 8 * cl, 0], head: [-2 + 2 * b - 5 * cl, 18 * l - 14 * cl, -6 * l], jaw: [12 + b - 13 * cl * Math.abs(sin(u * PI2 * 9)), 0, 0],
+          uaR: [CLUB.ua[0], CLUB.ua[1], CLUB.ua[2] + 5 * tap], faR: [0, CLUB.fa[1] + 7 * tap, 0], uaL: [2 * s, 0, -76 + 2 * b], faL: [0, -18 - 6 * b, 0], haL: [60, 0, 6 * s],
+          thL: [-10 - 2 * s, 0, 5], skL: [15 + 2 * b, 0, 0], thR: [-6 + 2 * s, 0, 5], skR: [12 + 2 * b, 0, 0]
         };
       } },
       walk: { dur: 1.06, loop: true, fn: function (u) { return rattle(u, 29, 48, 8, 22, 0); } },
