@@ -140,6 +140,8 @@
     clearTimeout(quip);
     step = n; touched = null; rested = 0;
     var s = now(), next = document.getElementById("tuto-next");
+    /* « Attaquer » resté choisi masquerait la case verte demandée */
+    if (s.cell && LuxView.play && LuxView.play.focus) LuxView.play.setFocus(null);
     speak(s.say, s.note);
     next.hidden = !s.end;
     next.textContent = lesson === COUNT - 1 ? "Terminer" : "Leçon suivante";
@@ -219,6 +221,8 @@
     };
   }
   function onCell(s, x, y) { var t = s.token && tokenById(s.token); return t ? t.x === x && t.y === y : !!s.cell && s.cell[0] === x && s.cell[1] === y; }
+  /* Ce champion est-il celui que l'étape demande de toucher ? (play3d.js) */
+  function wants(x, y) { var s = now(); return !!s && !s.end && !!s.token && onCell(s, x, y); }
   guard("cellClick", onCell);
   guard("attackAt", onCell);
   guard("handleTokenClick", function (s, t) { return s.token === t.id; });
@@ -371,5 +375,5 @@
     hello();
   })();
 
-  window.LuxTuto = { open: list, start: start, leave: leave, get lesson() { return lesson; }, get step() { return step; }, lessons: LESSONS };
+  window.LuxTuto = { open: list, start: start, leave: leave, wants: wants, get lesson() { return lesson; }, get step() { return step; }, lessons: LESSONS };
 })();

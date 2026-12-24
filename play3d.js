@@ -231,6 +231,8 @@
       });
       if (!body) return h;
       if (near || !h) return body;
+      /* leçon : le champion demandé passe avant la case verte cachée derrière lui */
+      if (tutorial && window.LuxTuto && LuxTuto.wants(body.x, body.y)) return body;
       return actionable(h.x, h.y) || tokenOn(h.x, h.y) ? h : body;
     }
 

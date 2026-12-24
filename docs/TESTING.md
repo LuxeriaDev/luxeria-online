@@ -156,6 +156,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 - Première visite (stockage vidé) : le guide propose les leçons une seule fois ; jamais avec un lien d’invitation.
 - Faire les six leçons : un geste faux est refusé sans rien perdre, la leçon suivante s’ouvre, la sixième tient en deux minutes environ.
+- Leçons 2 et 3 : toucher le corps d'ARK, et pas seulement ses pieds ; leçon 2 aussi après avoir choisi « Attaquer ».
 - Quitter pendant une leçon, y compris pendant le tour adverse : la partie commencée avant est intacte, les statistiques n’ont pas bougé.
 - À la fin : la photo « Guide » se choisit dans « Mon profil » ; avant, elle est verrouillée.
 - PC, téléphone horizontal et vertical, gaucher.
