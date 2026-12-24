@@ -438,4 +438,18 @@ test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) =>
   assert.ok(!p || !p.ability, "PRINCE ne lance pas la pluie trop tôt.");
   p = scene([["A", "braut", 1, 5], ["B", "ad", 13, 5], ["B", "xixz", 12, 5, 3]]);
   assert.deepEqual([p.tokenId, !!p.ability], ["B-ad", true], "A.D. soigne un allié très blessé.");
+  /* feu : la sortie se compte murs compris, et un champion n'y reste pas sans rien faire */
+  assert.equal(run(`state.shrinkStep = 1; aiReadFire(); return aiFireDepth(5, 0);`) >= 1, true);
+  p = run(`state.shrinkStep = 1; state.tokens = [["A","braut",1,5],["B","prince",13,0]].map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: 8, dead: false, cd: 0, buffs: {}, poison: 0, stunned: 0 }; });
+    var q = aiChoosePlan("B", "confirme"); return { to: q && q.to, fire: !q || !q.to || isFire(q.to[0], q.to[1]) };`);
+  assert.equal(p.fire, false, "PRINCE sort du feu.");
+  /* attente : plus personne ne frappe, l'IA s'enhardit ; un coup porté la calme */
+  assert.deepEqual(run(`aiTempo = { hits: 0, since: 1, wait: 0 }; state.score = {}; state.turnCount = 9; aiReadTempo(); var w = aiTempo.wait;
+    state.score = { "A:braut": { d: 4, h: 0, k: 0 } }; aiReadTempo(); return [w, aiTempo.wait];`), [6, 0]);
+  /* Intermédiaire : l'adversaire qui frappe l'objectif est attaqué */
+  const hits = run(`state = defaultState(); state.mode = "classic"; state.phase = "playing"; state.turn = "B"; state.turnCount = 5;
+    state.objectivePos = JSON.parse(JSON.stringify(GAME.map.objectives)); var o = state.objectivePos.B;
+    state.tokens = [["A","braut",o.x,o.y+1],["B","prince",o.x+2,o.y+1]].map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: charById(t[1]).hp, dead: false, cd: 9, buffs: {}, poison: 0, stunned: 0 }; });
+    var n = 0; for (var i = 0; i < 20; i++) { var q = aiChoosePlan("B", "intermediaire"); if (q && q.target) n++; } return n;`);
+  assert.ok(hits >= 15, "PRINCE défend son objectif (" + hits + "/20).");
 });

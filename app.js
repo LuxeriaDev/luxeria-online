@@ -6416,7 +6416,7 @@ renderBoard();
 const AI_DIFF = {
   /* Le niveau « confirme » a son propre jugement (aiBestPlan). « facile » : dernière leçon seulement. */
   facile:        { noise: 3.2, maxMoves: 6,  abilityChance: 0.3,  aggro: 0.55 },
-  intermediaire: { noise: 0.7, maxMoves: 12, abilityChance: 0.85, aggro: 0.85 }
+  intermediaire: { noise: 0.7, maxMoves: 12, abilityChance: 0.85, aggro: 0.85, hurt: 3, guard: 2.5 }
 };
 
 const AI_PASSIVE = ["koga", "xixz"]; // passifs : aucune capacité manuelle
@@ -6572,7 +6572,7 @@ function aiTerminalScore(s, me) {
 
 /* ---------- Évaluation heuristique (du point de vue de « me ») ---------- */
 
-function aiEvaluate(s, me, aggro) {
+function aiEvaluate(s, me, aggro, cfg) {
   const foe = aiOther(me);
   if (aggro == null) aggro = 1;
   const term = aiTerminalScore(s, me);
@@ -6604,7 +6604,7 @@ function aiEvaluate(s, me, aggro) {
   const champVal = (t) => {
     const c = charById(t.charId);
     const frac = c.hp ? t.hp / c.hp : 0;
-    return 1.8 + 0.18 * c.atk + 0.95 * frac;
+    return 1.8 + 0.18 * c.atk + (cfg && cfg.hurt || 0.95) * frac;
   };
     myAlive.forEach((t) => (v += champVal(t)));
     foeAlive.forEach((t) => (v -= champVal(t) * 1.04));
@@ -6627,7 +6627,14 @@ function aiEvaluate(s, me, aggro) {
       foeAlive.forEach((t) => {
         const d = distanceCheb(t.x, t.y, myNexus.x, myNexus.y);
         v -= 0.55 * aggro * Math.max(0, 7 - d);
+        /* un adversaire qui peut frapper notre objectif : l'affaiblir passe avant le reste */
+        if (cfg && cfg.guard && d <= charById(t.charId).range + 1) v -= cfg.guard * (0.4 + t.hp / charById(t.charId).hp);
       });
+      /* et quelqu'un doit revenir le défendre */
+      if (cfg && cfg.guard) {
+        const raider = foeAlive.find((t) => distanceCheb(t.x, t.y, myNexus.x, myNexus.y) <= 3);
+        if (raider && myAlive.length) v -= 0.5 * cfg.guard * Math.max(0, Math.min.apply(null, myAlive.map((t) => aiGap(t, raider))) - 2);
+      }
     }
   }
 
@@ -7014,9 +7021,9 @@ function aiBestAbilityOption(s, me, tk, x, y, opts, cfg) {
     const t2 = aiTok(s2, tk.id);
     if (!t2) continue;
     t2.x = x; t2.y = y;
-    const before = aiEvaluate(s2, me, cfg.aggro);
+    const before = aiEvaluate(s2, me, cfg.aggro, cfg);
     const bonus = aiApplyAbility(s2, t2, me, o.ability);
-    const after = aiEvaluate(s2, me, cfg.aggro);
+    const after = aiEvaluate(s2, me, cfg.aggro, cfg);
     const sc = after - before + (bonus || 0);
     if (sc > bestScore) { bestScore = sc; best = o.ability; }
   }
@@ -7402,7 +7409,7 @@ function aiRoleAttackBonus(charId) {
 function aiScorePlan(s, me, p, cfg) {
   const s2 = aiCloneState(s);
   aiApplyPlan(s2, me, p);
-  let sc = aiEvaluate(s2, me, cfg.aggro);
+  let sc = aiEvaluate(s2, me, cfg.aggro, cfg);
   if (p.type === "attack" || p.type === "move_attack") {
     const tok = (s.tokens || []).find((t) => t.id === p.tokenId);
     if (tok) sc += aiRoleAttackBonus(tok.charId) * (s.mode === "rampage" ? 1.35 : 1);
@@ -7428,7 +7435,10 @@ function aiScorePlan(s, me, p, cfg) {
 }
 
 function aiChoosePlan(me, diff) {
-  if (diff === "confirme") return aiBestPlan(aiLightClone(state), me).plan;
+  if (diff === "confirme") {
+    aiReadTempo();
+    return aiBestPlan(aiLightClone(state), me).plan;
+  }
   const cfg = AI_DIFF[diff] || AI_DIFF.intermediaire;
   const s = aiCloneState(state);
   const plans = aiGeneratePlans(s, me, cfg);
@@ -7468,7 +7478,16 @@ function aiHasTrait(charId, trait) {
 
 /* Poids du jugement, réglés en faisant jouer l'IA contre elle-même. */
 /* graze : un chasseur accepte un coup, pas un coup fatal. */
-const AI_W = { life: 7, objMine: 1, objFoe: 1.5, danger: 0.8, spread: 0.15, graze: 0.5, chance: 0.35, near: 0.25, advice: 1 };
+const AI_W = { life: 7, objMine: 1, objFoe: 1.5, danger: 0.8, spread: 0.15, graze: 0.5, chance: 0.35, near: 0.25, advice: 1, fire: 5, deep: 3.5, soon: 3, later: 0.25, push: 0.35 };
+
+/* Manches sans aucun coup porté : l'IA prend alors de plus en plus de risques,
+   sinon deux équipes prudentes s'attendent sans fin. */
+let aiTempo = { hits: 0, since: 1, wait: 0 };
+function aiReadTempo() {
+  const hits = Object.values(state.score || {}).reduce((sum, c) => sum + c.d, 0);
+  if (hits !== aiTempo.hits || state.turnCount < aiTempo.since) aiTempo = { hits, since: state.turnCount, wait: 0 };
+  aiTempo.wait = Math.min(8, Math.max(0, state.turnCount - aiTempo.since - 2));
+}
 
 function aiLightClone(s) {
   const c = Object.assign({}, s);
@@ -7530,11 +7549,17 @@ function aiBestStrike(team, targets, objective, graze) {
 
 function aiGap(a, b) { return Math.abs(a.x - b.x) + Math.abs(a.y - b.y); }
 
-/* Le prochain palier de feu, s'il est proche : on quitte ces cases à temps. */
+/* Le prochain palier de feu, s'il est proche : on quitte ces cases à temps.
+   Un seul champion bouge par tour, il faut donc s'y prendre plusieurs manches avant. */
 function aiSoonBurned() {
   const next = nextShrinkInfo();
-  const out = new Set();
-  if (next && next.round - state.turnCount <= 1) shrinkCellsFor(next).forEach(([x, y]) => out.add(x + "," + y));
+  const out = new Map();
+  const left = next ? next.round - state.turnCount : 99;
+  const after = activeShrinkSchedule()[state.shrinkStep + 1];
+  if (after && AI_W.later) shrinkCellsFor(after).forEach(([x, y]) => out.set(x + "," + y, AI_W.later));
+  if (next && (AI_W.later || left <= AI_W.soon)) {
+    shrinkCellsFor(next).forEach(([x, y]) => out.set(x + "," + y, left <= 1 ? 1.5 : left <= AI_W.soon ? 0.8 : AI_W.later * 2));
+  }
   return out;
 }
 
@@ -7547,6 +7572,7 @@ function aiJudge(me, soon) {
   const foe = aiOther(me);
   const nexus = objective ? Object.assign({ team: foe }, state.objectivePos[foe]) : null;
   const home = objective ? Object.assign({ team: me }, state.objectivePos[me]) : null;
+  const bold = 1 + AI_W.push * aiTempo.wait;
   const worth = (t) => AI_W.life + charById(t.charId).atk + t.hp;
   const bench = (p) => (state.reserve[p] || []).reduce((sum, r) => sum + AI_W.life + charById(r.charId).atk + r.hp * 0.9, 0);
   let v = 0;
@@ -7569,7 +7595,7 @@ function aiJudge(me, soon) {
       if (friends.length) v -= 0.3 * Math.max(0, mate - 2);
       v -= 0.05 * goal;
     } else {
-      v -= AI_W.near * (guard ? 1.3 : 1) * goal;
+      v -= AI_W.near * bold * (guard ? 1.3 : 1) * goal;
       if (friends.length) v -= 0.1 * Math.max(0, mate - 4);
     }
     if (guard) friends.forEach((a) => {
@@ -7587,8 +7613,9 @@ function aiJudge(me, soon) {
     if (t.charId === "jay" && t.jayAura && !state.healingBlocked) mine.forEach((a) => {
       if (distanceCheb(t.x, t.y, a.x, a.y) <= 2) v += a.hp < charById(a.charId).hp ? 0.7 : 0.1;
     });
-    if (isFire(t.x, t.y)) v -= 2.5;
-    else if (soon.has(t.x + "," + t.y)) v -= 1.5;
+    /* rester dans le feu coûte 1 PV par tour, et plus la sortie est loin, plus on y reste */
+    if (isFire(t.x, t.y)) v -= Math.min(worth(t), AI_W.fire + AI_W.deep * aiFireDepth(t.x, t.y) + (t.hp <= 1 ? AI_W.life : 0));
+    else if (soon.has(t.x + "," + t.y)) v -= soon.get(t.x + "," + t.y);
     else if (healCellKindAt(t.x, t.y) && t.hp < charById(t.charId).hp && !state.healingBlocked) v += 0.8;
     if (t.poison > 0) v -= t.poison * 2;
   });
@@ -7599,23 +7626,33 @@ function aiJudge(me, soon) {
   });
 
   teamsForMode(state).forEach((p) => {
-    if (p !== me) v -= AI_W.danger * aiBestStrike(p, mine, home, AI_W.graze) * (p === foe ? 1 : 0.5);
+    if (p !== me) v -= AI_W.danger / bold * aiBestStrike(p, mine, home, AI_W.graze) * (p === foe ? 1 : 0.5);
   });
   return v + AI_W.chance * Math.min(30, aiBestStrike(me, foes, nexus, 1));
 }
 
-/* Nombre de pas pour sortir du feu : plus c'est long, plus y être posé coûte cher. */
-function aiFireDepth(x, y) {
-  for (let d = 1; d < 5; d++) {
-    for (let dx = -d; dx <= d; dx++) {
-      for (const dy of [d - Math.abs(dx), Math.abs(dx) - d]) {
-        const cx = x + dx, cy = y + dy;
-        if (cx >= 0 && cy >= 0 && cx < GAME.map.cols && cy < GAME.map.rows && isPassable(cx, cy) && !isFire(cx, cy)) return d;
-      }
-    }
+/* Nombre de pas pour sortir du feu, murs et vides compris (8 : aucune sortie
+   proche). Plus c'est long, plus y être posé coûte cher. Calculé une fois par décision. */
+let aiFireSteps = new Map();
+function aiReadFire() {
+  const key = (c) => c[0] + "," + c[1];
+  let edge = [];
+  aiFireSteps = new Map();
+  for (let y = 0; y < GAME.map.rows; y++) {
+    for (let x = 0; x < GAME.map.cols; x++) if (isPassable(x, y) && !isFire(x, y) && !objectiveCellAt(x, y)) edge.push([x, y]);
   }
-  return 5;
+  edge.forEach((c) => aiFireSteps.set(key(c), 0));
+  for (let d = 1; d < 8 && edge.length; d++) {
+    const next = [];
+    edge.forEach(([cx, cy]) => [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]].forEach((c) => {
+      if (aiFireSteps.has(key(c)) || !isPassable(c[0], c[1]) || edgeWalled(cx, cy, c[0], c[1]) || objectiveCellAt(c[0], c[1])) return;
+      aiFireSteps.set(key(c), d);
+      next.push(c);
+    }));
+    edge = next;
+  }
 }
+function aiFireDepth(x, y) { return aiFireSteps.get(x + "," + y) || 8; }
 
 /* CAZOU : les cases utiles seulement — le feu, au plus loin de nous, ou sous nos coups. */
 function aiCazouDrops(tk, enemy) {
@@ -7661,7 +7698,7 @@ function aiAdvice(tk, ab, me) {
       if (!isFire(ab.cell[0], ab.cell[1])) return 0;
       const victim = alive.find((t) => t.x === ab.targetCell[0] && t.y === ab.targetCell[1]);
       const slow = victim && charById(victim.charId).mouvement <= 2;
-      return aiFireDepth(ab.cell[0], ab.cell[1]) + (slow ? 2 : 0);
+      return Math.min(5, aiFireDepth(ab.cell[0], ab.cell[1])) + (slow ? 2 : 0);
     }
     case "prince": {
       /* seulement contre un adversaire affaibli qui pourrait se soigner */
@@ -7742,6 +7779,7 @@ function aiRatePlan(s, me, p, soon) {
 function aiBestPlan(s, me) {
   return aiWithState(s, () => {
     const soon = aiSoonBurned();
+    aiReadFire();
     let best = { plan: null, score: aiJudge(me, soon) };      // passer son tour reste possible
     aiAllPlans(me).forEach((p) => {
       const score = aiRatePlan(s, me, p, soon) + Math.random() * 0.05;
@@ -7756,6 +7794,7 @@ function aiChooseSwap(me) {
   if (noReserveMode() || swapCooldown(me) > 0 || !(state.reserve[me] || []).length) return null;
   const hurt = state.tokens.filter((t) => !t.dead && t.player === me && t.hp <= charById(t.charId).hp * 0.45 && swapStatus(t).ready);
   if (!hurt.length) return null;
+  aiReadTempo();
   const tk = hurt.sort((a, b) => a.hp - b.hp)[0];
   const s = aiLightClone(state);
   const stay = aiBestPlan(s, me).score;
@@ -8144,8 +8183,10 @@ function aiPlacementStep() {
 
 function aiPickSpawnCell(player) {
   const me = player || aiPlayer;
-  const cells = freeSpawnCells(me);
+  let cells = freeSpawnCells(me);
   if (!cells.length) return null;
+  const cool = cells.filter(([x, y]) => !isFire(x, y));      // un remplaçant n'entre pas dans le feu
+  if (cool.length) cells = cool;
   const foe = aiOther(me);
   const nexus = state.objectivePos && state.objectivePos[foe];
   if (nexus) {
