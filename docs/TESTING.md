@@ -162,3 +162,8 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Quitter pendant une leçon, y compris pendant le tour adverse : la partie commencée avant est intacte, les statistiques n’ont pas bougé.
 - À la fin : la photo « Guide » se choisit dans « Mon profil » ; avant, elle est verrouillée.
 - PC, téléphone horizontal et vertical, gaucher.
+
+## Niveaux de l'IA
+
+- Contre l'IA : seuls Intermédiaire et Confirmé sont proposés.
+- Confirmé : jouer une partie entière en Objectif et en Rampage. Observer un repli après une attaque, le changement d'un titulaire blessé, l'aura de JAY lancée seulement quand un allié est blessé, et la case laissée par KOGA.
