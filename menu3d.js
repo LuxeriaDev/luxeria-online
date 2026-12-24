@@ -19,6 +19,7 @@
   var THREE = null, loader = null, renderer = null, scene, camera, spin, rune, runeMat, beam, beamMat, dust, dustMat;
   var models = {}, actor = null, shown = "", failed = false;
   var fav = { id: DEFAULT, skin: "" }, view = null;      // { id, skin } : préféré, consulté
+  var spot = null;                                       // podium affiché : centre, pieds, hauteur
   var early = null;                                      // { id, data } : préféré demandé avant le moteur 3D
   var QUALITY = [2, 1.5, 1], quality = 0, slow = 0, seen = 0, steady = 0, firstT = 0, ready = false;
   var yaw = 0, yawT = 0, pop = 1, burst = 0, lean = 0, lookT = 0, lastT = 0, drag = null;
@@ -225,8 +226,20 @@
     window.addEventListener("resize", resize);
   }
 
+  function place() { var s = stage(); return { x: s.offsetLeft, feet: s.offsetTop + s.offsetHeight * (1 - FEET / FRAME_H), h: s.offsetHeight }; }
+
+  /* Même champion d'un menu à l'autre : il glisse de son ancien podium au nouveau. */
+  function glide(a, b) {
+    if (CALM || !a || !a.h || !b.h || !stage().animate) return;
+    stage().animate([
+      { transform: "translateX(-50%) translate(" + (a.x - b.x) + "px," + (a.feet - b.feet) + "px) scale(" + a.h / b.h + ")" },
+      { transform: "translateX(-50%)" }
+    ], { duration: 650, easing: "cubic-bezier(0.45, 0, 0.15, 1)" });
+  }
+
   function resize() {
     if (!renderer) return;
+    spot = place();
     var host = stage(), w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY[quality]));
@@ -240,7 +253,7 @@
   function onChamps() { return el("home-layout").classList.contains("on-champs"); }
 
   /* Appelé à chaque image : charge puis montre le champion du menu affiché. */
-  function follow() {
+  function follow(onStage) {
     var d = drafted(), champs = onChamps(), w = d || (champs ? view : fav), key = (d ? "d:" : champs ? "c:" : "h:") + w.id + ":" + w.skin;
     if (renderer.domElement.parentNode !== stage()) { stage().insertBefore(renderer.domElement, stage().firstChild); resize(); }
     if (key === shown) return;
@@ -250,6 +263,13 @@
     shown = key;
     stage().classList.remove("loading");
     if (actor && actor.id === w.id && was[0] === key.charAt(0)) { actor.setSkin(w.skin); pop = Math.min(pop, 0.35); }
+    else if (actor && actor.id === w.id && !d && was[0] !== "d") {
+      var from = spot;
+      actor.setSkin(w.skin);
+      yawT = 0;
+      resize();
+      if (onStage) glide(from, spot);
+    }
     else {
       clear();
       actor = window.LuxAnim.create(THREE, models[w.id], w.id, w.skin);
@@ -329,8 +349,9 @@
       loader = new window.__GLTFLoader();
       loader.setMeshoptDecoder(window.__MeshoptDecoder);
     }
-    if (!lastT) resize();
-    follow();
+    var paused = !lastT;                     // retour de Terrains ou d'une partie : rien à faire glisser
+    if (paused) resize();
+    follow(!paused);
     pace(now, lastT ? now - lastT : 0);
     var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016, t = now / 1000;
     lastT = now;

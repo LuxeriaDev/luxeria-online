@@ -8351,6 +8351,7 @@ function setGameMode(id) {
 var currentMenu = 1;
 function setHomeMenu(idx) {
   const next = Math.max(0, Math.min(2, idx));
+  const from = currentMenu;
   currentMenu = next;
   const center = document.getElementById("home-center");
   const left = document.getElementById("panel-terrains");
@@ -8359,6 +8360,11 @@ function setHomeMenu(idx) {
   const detailSpace = document.getElementById("home-detail-space");
   if (center) center.classList.toggle("hidden", next !== 1);
   const layout = document.getElementById("home-layout");
+  /* Pour l'animation (menu.css) : onglet choisi et sens du mouvement à l'écran. */
+  if (layout) {
+    layout.setAttribute("data-menu-at", next);
+    if (next !== from) layout.setAttribute("data-go", (next > from) !== layout.classList.contains("gaucher") ? "1" : "-1");
+  }
   if (layout) layout.classList.toggle("on-main", next === 1);
   if (layout) layout.classList.toggle("on-champs", next === 2);
   if (left) left.classList.toggle("active", next === 0);

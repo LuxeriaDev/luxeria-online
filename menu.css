@@ -38,7 +38,7 @@
   inset: 0;
   z-index: 0;
   opacity: 0;
-  transition: opacity 0.4s ease;
+  transition: opacity 0.55s ease;
   pointer-events: none;
 }
 .home-layout::before { background: url("menu-bg.png") center bottom / calc(1920 * var(--s)) auto no-repeat; }
@@ -94,26 +94,49 @@
 }
 .home-logo svg { display: block; width: 100%; height: calc(24 * var(--u)); fill: #a5ecfa; }
 
-/* ---- Onglets ---- */
+/* ---- Onglets ----
+   Une pastille glisse sous l'onglet choisi : le bord qui mène part le premier,
+   l'autre le rattrape. --at : place de l'onglet à l'écran (0 à 2). */
 .home-tabs {
+  --at: 1;
+  --pad: calc(6 * var(--u));
   position: absolute;
   z-index: 9;
   left: 50%;
-  top: calc(48 * var(--u));
+  top: calc(44 * var(--u));
   display: flex;
   gap: 0;
   width: max-content;
+  padding: var(--pad);
   transform: translateX(-50%);
-  background: rgba(9, 32, 54, 0.72);
-  border-bottom: max(1px, calc(2 * var(--u))) solid var(--line-dim);
+  border-radius: 999px;
+  background: rgba(9, 32, 54, 0.78);
+  box-shadow: inset 0 0 0 max(1px, calc(2 * var(--u))) var(--line-dim), 0 calc(8 * var(--u)) calc(20 * var(--u)) rgba(4, 18, 34, 0.35);
 }
+.home-layout[data-menu-at="0"] .home-tabs, .home-layout.gaucher[data-menu-at="2"] .home-tabs { --at: 0; }
+.home-layout[data-menu-at="2"] .home-tabs, .home-layout.gaucher[data-menu-at="0"] .home-tabs { --at: 2; }
+.home-tabs::before {
+  content: "";
+  position: absolute;
+  top: var(--pad);
+  bottom: var(--pad);
+  left: calc(var(--pad) + (100% - 2 * var(--pad)) * var(--at) / 3);
+  right: calc(var(--pad) + (100% - 2 * var(--pad)) * (2 - var(--at)) / 3);
+  border-radius: 999px;
+  background: linear-gradient(#3fa9cf, #1f6d93);
+  box-shadow: inset 0 0 0 max(1.5px, calc(3 * var(--u))) var(--gold), 0 0 calc(22 * var(--u)) rgba(100, 225, 238, 0.4);
+  transition: left 0.3s var(--soft), right 0.3s var(--soft);
+}
+.home-layout { --soft: cubic-bezier(0.3, 0.9, 0.3, 1); }
+.home-layout[data-go="1"] .home-tabs::before { transition-duration: 0.55s, 0.28s; }
+.home-layout[data-go="-1"] .home-tabs::before { transition-duration: 0.28s, 0.55s; }
 .home-tabs .menu-dot, .home-tabs .menu-dot:hover, .home-tabs .menu-dot.active {
   position: relative;
   width: calc(var(--tab, 200) * var(--u));
-  height: calc(64 * var(--u));
+  height: calc(60 * var(--u));
   padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: 999px;
   background: none;
   box-shadow: none;
   color: var(--mist);
@@ -122,19 +145,10 @@
   letter-spacing: 0.02em;
   transform: none;
   cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease;
+  transition: color 0.3s ease, background 0.2s ease;
 }
-.home-tabs .menu-dot:hover { color: #fff; background: rgba(106, 221, 235, 0.14); }
-.home-tabs .menu-dot.active { color: #fff; background: linear-gradient(rgba(106, 221, 235, 0.06), rgba(106, 221, 235, 0.3)); }
-.home-tabs .menu-dot.active::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(-2 * var(--u));
-  height: max(3px, calc(5 * var(--u)));
-  background: var(--gold);
-}
+.home-tabs .menu-dot:not(.active):hover { color: #fff; background: rgba(106, 221, 235, 0.14); }
+.home-tabs .menu-dot.active { color: #fff; }
 
 /* ---- Profil ---- */
 .home-profile, .home-profile:hover {
@@ -262,7 +276,6 @@
   height: calc(436 * var(--u));
   padding: calc(20 * var(--u)) calc(24 * var(--u));
 }
-.home-stats-panel.hidden { display: none; }
 .home-stats-panel .home-panel-title {
   margin: 0 0 calc(6 * var(--u));
   height: calc(50 * var(--u));
@@ -404,6 +417,7 @@
   width: calc(900 * var(--hs));
   height: calc(900 * var(--hs));
   transform: translateX(-50%);
+  transform-origin: 50% 90%;                /* les pieds du héros */
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -569,6 +583,24 @@
 #home-screen.open .home-layout.on-main .home-mode-select { animation: menu-slide 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) 0.18s backwards; }
 #home-screen.open .home-layout.on-main .home-play-main { animation: menu-slide 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) 0.26s backwards; }
 #home-screen.open .home-layout.on-main .home-hero { --from: 1; animation: menu-slide 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) 0.18s backwards; }
+/* ---- D'un menu à l'autre ----
+   data-go : 1 quand on avance vers la droite de l'écran, -1 vers la gauche. Le menu
+   quitté part d'un côté, le suivant arrive de l'autre ; le héros, lui, glisse d'un
+   podium à l'autre (menu3d.js). */
+.home-layout[data-go="1"] { --go: 1; }
+.home-layout[data-go="-1"] { --go: -1; }
+#home-screen.open .home-layout[data-go].on-main :is(.home-stats-panel, .home-mode-select, .home-play-main, .home-hero) { animation-name: menu-come; }
+.home-layout .home-center, .home-stats-panel { transition: opacity 0.4s ease, transform 0.5s var(--soft), visibility 0s; }
+.home-layout .home-center.hidden, .home-stats-panel.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(calc(-130 * var(--u) * var(--go, 1)));
+  transition: opacity 0.25s ease, transform 0.45s ease-in, visibility 0s 0.45s;
+}
+.home-layout .side-panel { transition: opacity 0.35s ease, transform 0.55s var(--soft); }
+.home-layout .side-panel:not(.active) { transform: translateX(calc(-130 * var(--u) * var(--side, 1))); transition: opacity 0.25s ease, transform 0.45s ease-in; }
+@keyframes menu-come { from { opacity: 0; transform: translateX(calc(130 * var(--u) * var(--go, 1))); } }
 .home-layout.gaucher { --side: -1; }
 @keyframes menu-drop { from { opacity: 0; transform: translateY(calc(-40 * var(--u))); } }
 @keyframes menu-slide { from { opacity: 0; transform: translateX(calc(-70 * var(--u) * var(--side, 1) * (1 - 2 * var(--from, 0)))); } }
@@ -595,7 +627,7 @@
    --px : centre du socle depuis le bord ; il vaut 560 px dans champ-bg-*.png.
    ========================================================== */
 .home-layout { overflow: clip; --px: min(560 * var(--u), 560 * var(--s)); }
-.champ-bg { position: absolute; inset: 0; overflow: hidden; background: #0f3757; opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
+.champ-bg { position: absolute; inset: 0; overflow: hidden; background: #0f3757; opacity: 0; pointer-events: none; transition: opacity 0.55s ease; }
 .on-champs .champ-bg { opacity: 1; }
 .champ-bg i {
   position: absolute;
@@ -646,10 +678,10 @@
   gap: calc(16 * var(--u));
   opacity: 0;
   visibility: hidden;
-  transform: translateX(calc(50 * var(--u)));
-  transition: opacity 0.3s ease, transform 0.3s ease, visibility 0s 0.3s;
+  transform: translateX(calc(130 * var(--u) * var(--side, 1)));
+  transition: opacity 0.25s ease, transform 0.45s ease-in, visibility 0s 0.45s;
 }
-.champ-page.active { opacity: 1; visibility: visible; transform: none; transition: opacity 0.3s ease, transform 0.3s ease; }
+.champ-page.active { opacity: 1; visibility: visible; transform: none; transition: opacity 0.35s ease 0.08s, transform 0.55s var(--soft) 0.08s; }
 .champ-sheet, .champ-roster {
   box-sizing: border-box;
   min-width: 0;
@@ -795,7 +827,7 @@
   .home-logo { top: calc(6 * var(--u)); left: calc(64 * var(--u)); width: calc(396 * var(--u)); }
   .home-logo h1 { font-size: calc(78 * var(--u)); }
   .home-logo svg { display: none; }
-  .home-tabs { top: calc(12 * var(--u)); }
+  .home-tabs { top: calc(8 * var(--u)); }
   .home-tabs .menu-dot, .home-tabs .menu-dot:hover, .home-tabs .menu-dot.active { height: calc(92 * var(--u)); font-size: calc(27 * var(--u)); }
   .home-profile, .home-profile:hover { top: calc(14 * var(--u)); right: calc(150 * var(--u)); width: calc(300 * var(--u)); height: calc(92 * var(--u)); }
   .home-layout.gaucher .home-profile { left: calc(150 * var(--u)); }
@@ -860,7 +892,7 @@
   .home-layout .champ-color, .home-layout .champ-color:hover { left: calc(50% - 376 * var(--u)); top: calc(25 * var(--u)); width: calc(92 * var(--u)); height: calc(92 * var(--u)); }
   .home-layout.gaucher .champ-color { left: auto; right: calc(50% - 376 * var(--u)); }
   .home-layout .home-mode-btn, .home-layout .home-mode-btn:hover { width: calc(92 * var(--u)); height: calc(92 * var(--u)); }
-  .home-tabs { top: calc(140 * var(--u)); }
+  .home-tabs { top: calc(134 * var(--u)); }
   .home-tabs .menu-dot, .home-tabs .menu-dot:hover, .home-tabs .menu-dot.active { height: calc(92 * var(--u)); font-size: calc(30 * var(--u)); }
   .home-layout .menu-arrow { display: none; }
 
