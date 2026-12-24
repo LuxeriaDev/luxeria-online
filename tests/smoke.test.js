@@ -452,4 +452,26 @@ test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) =>
     state.tokens = [["A","braut",o.x,o.y+1],["B","prince",o.x+2,o.y+1]].map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: charById(t[1]).hp, dead: false, cd: 9, buffs: {}, poison: 0, stunned: 0 }; });
     var n = 0; for (var i = 0; i < 20; i++) { var q = aiChoosePlan("B", "intermediaire"); if (q && q.target) n++; } return n;`);
   assert.ok(hits >= 15, "PRINCE défend son objectif (" + hits + "/20).");
+  /* Confirmé : positions d'une partie analysée avec l'utilisateur (carte Royaume, objectif B en 12,4) */
+  const royaume = (round, hp, list) => run(`setActiveMap("map2"); state = defaultState(); state.mode = "classic"; state.phase = "playing"; state.turn = "B"; state.turnCount = ${round};
+    state.shrinkStep = activeShrinkSchedule().filter(function (e) { return e.round <= ${round}; }).length;
+    state.objectivePos = { A: { x: 0, y: 4 }, B: { x: 12, y: 4 } }; state.objectives = { A: 12, B: ${hp} }; aiTempo = { hits: 0, since: ${round}, wait: 0 };
+    state.tokens = ${JSON.stringify(list)}.map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: t[4], cd: t[5] || 0, dead: false, buffs: {}, poison: 0, stunned: 0 }; });
+    var q = aiChoosePlan("B", "confirme"); var u = aiTok(state, "B-abyss"), to = q && q.tokenId === u.id && (q.retreat || q.to) || [u.x, u.y];
+    return { id: q && q.tokenId, target: q && q.target, abyss: to };`);
+  p = royaume(18, 10, [["A", "ad", 13, 4, 4], ["A", "prince", 1, 5, 10], ["A", "braut", 3, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 12, 6, 13, 3], ["B", "scrab", 12, 3, 8, 3]]);
+  assert.deepEqual([p.id, p.target], ["B-abyss", [13, 4]], "ABYSS élimine celui qui frappe l'objectif.");
+  p = royaume(15, 14, [["A", "ad", 12, 6, 9], ["A", "prince", 1, 5, 10], ["A", "braut", 2, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 11, 3, 13, 3], ["B", "scrab", 12, 3, 8, 3]]);
+  assert.deepEqual(p.target, [12, 6], "l'équipe riposte contre celui qui frappe l'objectif.");
+  p = royaume(34, 6, [["A", "prince", 11, 4, 8, 3], ["A", "braut", 10, 4, 7], ["B", "jay", 13, 6, 9, 3], ["B", "abyss", 11, 6, 12], ["B", "scrab", 13, 5, 8, 3]]);
+  assert.ok(p.abyss[1] === 6, "ABYSS garde l'accès du bas au lieu de l'ouvrir : " + p.abyss);
+  /* un défenseur dans le passage fait baisser la menace sur l'objectif */
+  const [open, shut] = run(`aiReadFire(); var a = state.tokens.filter(function (t) { return t.player === "A"; }), g = { team: "B", x: 12, y: 4 };
+    return [aiPressure(a, [], g), aiPressure(a, [{ x: 12, y: 3 }, { x: 11, y: 6 }], g)];`);
+  assert.ok(shut < open, "boucher un accès protège l'objectif.");
+  /* Intermédiaire : l'objectif n'est pas posé là où le feu arrive tôt */
+  run(`aiDifficulty = "intermediaire"; return 0;`);
+  ["map1", "map2", "user-1790786227257"].forEach((id) => ["A", "B"].forEach((team) => assert.equal(run(`setActiveMap("${id}"); state = defaultState(); state.mode = "classic"; state.phase = "placing";
+    state.placingPlayer = "${team}"; state.placingStage = "objective"; var o = aiChoosePlacementCell();
+    return activeShrinkSchedule().slice(0, 4).some(function (e) { return shrinkCellsFor(e).some(function (k) { return k[0] === o[0] && k[1] === o[1]; }); });`), false, id + team)));
 });

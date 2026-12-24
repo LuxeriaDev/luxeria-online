@@ -7479,7 +7479,7 @@ function aiHasTrait(charId, trait) {
 
 /* Poids du jugement, réglés en faisant jouer l'IA contre elle-même. */
 /* graze : un chasseur accepte un coup, pas un coup fatal. */
-const AI_W = { life: 7, objMine: 1, objFoe: 1.5, danger: 0.8, spread: 0.15, graze: 0.5, chance: 0.35, near: 0.25, advice: 1, fire: 5, deep: 3.5, soon: 3, later: 0.25, push: 0.35 };
+const AI_W = { life: 7, objMine: 1, objFoe: 1.5, danger: 0.8, spread: 0.15, graze: 0.5, chance: 0.35, near: 0.25, advice: 1, fire: 5, deep: 3.5, soon: 3, later: 0.25, push: 0.35, guard: 2.5, raid: 1.4, brink: 0.5, walk: 1, need: 1, pack: 1 };
 
 /* Manches sans aucun coup porté : l'IA prend alors de plus en plus de risques,
    sinon deux équipes prudentes s'attendent sans fin. */
@@ -7582,11 +7582,18 @@ function aiJudge(me, soon) {
   if (objective) {
     v += bench(me) - bench(foe);
     v += AI_W.objMine * state.objectives[me] - AI_W.objFoe * state.objectives[foe];
+    /* les derniers PV d'un objectif valent plus cher */
+    v += AI_W.brink * (Math.max(0, 8 - state.objectives[foe]) - Math.max(0, 8 - state.objectives[me]));
+    v += AI_W.raid * aiPressure(mine, foes, nexus) - AI_W.guard * aiPressure(foes, mine, home);
   }
+  /* un adversaire tué par ce coup compte encore ici : sinon l'éliminer passerait pour s'éloigner du combat */
+  const marks = AI_W.walk ? state.tokens.filter((t) => t.player !== me && (!t.dead || aiFoesAlive.has(t.id))) : foes;
+  const walk = AI_W.walk ? aiWalk(marks.map((t) => [t.x, t.y])) : null;
 
   mine.forEach((t) => {
     const near = foes.reduce((d, f) => Math.min(d, aiGap(t, f)), 99);
-    const goal = nexus ? Math.min(near, aiGap(t, nexus)) : near;
+    const far = walk ? Math.min(30, walk[t.y * GAME.map.cols + t.x]) : near;      // pas réels, murs compris
+    const goal = nexus ? Math.min(far, aiGap(t, nexus)) : far;
     const friends = mine.filter((a) => a !== t);
     const mate = friends.reduce((d, a) => Math.min(d, aiGap(t, a)), 99);
     const guard = aiHasTrait(t.charId, "protecteur");
@@ -7605,6 +7612,9 @@ function aiJudge(me, soon) {
       const danger = foes.reduce((b, f) => (!b || aiGap(a, f) < aiGap(a, b) ? f : b), null);
       if (danger && aiGap(t, a) <= 4 && aiGap(t, danger) < aiGap(a, danger)) v += 0.4;
     });
+    /* ne pas partir seul contre plusieurs : attendre que l'équipe suive */
+    const crowd = foes.filter((f) => aiGap(t, f) <= 5).length - 1 - friends.filter((a) => aiGap(t, a) <= 5).length;
+    if (crowd > 0) v -= AI_W.pack * crowd;
     if (t.charId === "xixz") {
       v += 0.45 * friends.filter((a) => distanceCheb(t.x, t.y, a.x, a.y) <= 1).length;
       if (near === 2) v += 0.5; else if (near < 2) v -= 0.5;
@@ -7635,7 +7645,68 @@ function aiJudge(me, soon) {
 /* Nombre de pas pour sortir du feu, murs et vides compris (8 : aucune sortie
    proche). Plus c'est long, plus y être posé coûte cher. Calculé une fois par décision. */
 let aiFireSteps = new Map();
+let aiRoads = [];
+let aiFoesAlive = new Set();
+/* Passages entre cases voisines, murs et vides compris : lus une fois par décision. */
+function aiReadRoads() {
+  const { cols, rows } = GAME.map;
+  aiRoads = [];
+  aiFoesAlive = new Set(state.tokens.filter((t) => !t.dead).map((t) => t.id));
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const next = [];
+    if (isPassable(x, y) && !objectiveCellAt(x, y)) [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].forEach(([nx, ny]) => {
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || !isPassable(nx, ny) || edgeWalled(x, y, nx, ny)) return;
+      next.push([ny * cols + nx, isFire(x, y) ? 3 : 1]);      // entrer ici depuis la voisine
+    });
+    aiRoads.push(next);
+  }
+}
+/* Pas à faire depuis chaque case pour rejoindre l'une des cases « goals ». Traverser
+   le feu compte triple ; les champions de « wall » bouchent le passage. */
+function aiWalk(goals, wall) {
+  const cols = GAME.map.cols, steps = new Array(aiRoads.length).fill(99), queue = [];
+  const shut = new Set((wall || []).map((t) => t.y * cols + t.x));
+  goals.forEach(([x, y]) => { const c = y * cols + x; steps[c] = 0; queue.push(c); });
+  for (let i = 0; i < queue.length; i++) {
+    const c = queue[i];
+    aiRoads[c].forEach(([n, cost]) => {
+      if (steps[c] + cost >= steps[n] || shut.has(n)) return;
+      steps[n] = steps[c] + cost;
+      queue.push(n);
+    });
+  }
+  return steps;
+}
+/* Menace d'une équipe sur un objectif : plus ses champions sont à peu de tours d'une
+   case d'où le frapper, plus elle est forte. Un accès bouché par un défenseur la
+   fait tomber : c'est ainsi que l'IA tient les passages. */
+function aiPressure(attackers, defenders, objective) {
+  if (objective.x === undefined) return 0;                     // aucun objectif posé
+  const { cols, rows } = GAME.map, byRange = {};
+  const hp = state.objectives[objective.team];
+  let sum = 0;
+  attackers.forEach((t) => {
+    const c = charById(t.charId);
+    const steps = byRange[c.range] || (byRange[c.range] = (() => {
+      const goals = [];
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+        for (let i = 1; i <= c.range; i++) {
+          const x = objective.x + dx * i, y = objective.y + dy * i;
+          if (x < 0 || y < 0 || x >= cols || y >= rows || edgeWalled(x - dx, y - dy, x, y)) return;
+          if (defenders.some((d) => d.x === x && d.y === y)) return;
+          if (isPassable(x, y)) goals.push([x, y]);
+        }
+      });
+      return aiWalk(goals, defenders);
+    })());
+    const far = steps[t.y * cols + t.x];
+    if (far >= 99) return;
+    sum += c.atk * (0.5 + 0.5 * t.hp / c.hp) / (1 + far / c.mouvement);
+  });
+  return sum * (1 + AI_W.need * Math.pow(Math.max(0, 20 - hp) / 10, 2));
+}
 function aiReadFire() {
+  aiReadRoads();
   const key = (c) => c[0] + "," + c[1];
   let edge = [];
   aiFireSteps = new Map();
@@ -8104,7 +8175,12 @@ function aiChoosePlacementCell() {
       return cells[0];
     }
     if (diff === "intermediaire") {
-      /* Normal : au fond de la zone, le plus opposé au camp adverse. */
+      /* Intermédiaire : au fond de la zone, mais jamais là où le feu arrive
+         dans les premiers paliers (il y perdait l'essentiel de ses PV). */
+      const early = new Set([].concat(...activeShrinkSchedule().slice(0, 4).map(shrinkCellsFor)).map(String));
+      const safe = cells.filter((c) => !early.has(String(c)));
+      if (safe.length) cells.splice(0, cells.length, ...safe);
+      const minFront = Math.min.apply(null, cells.map(front));
       cells.sort((a, b) => {
         const da = Math.abs(front(a) - minFront);
         const db = Math.abs(front(b) - minFront);
@@ -8190,6 +8266,11 @@ function aiPickSpawnCell(player, excludeTokenId) {
   if (!cells.length) return null;
   const cool = cells.filter(([x, y]) => !isFire(x, y));      // un remplaçant n'entre pas dans le feu
   if (cool.length) cells = cool;
+  else {                                                       // tout brûle : la case la plus proche d'une sortie
+    aiReadFire();
+    const least = Math.min.apply(null, cells.map(([x, y]) => aiFireDepth(x, y)));
+    cells = cells.filter(([x, y]) => aiFireDepth(x, y) === least);
+  }
   const foe = aiOther(me);
   const nexus = state.objectivePos && state.objectivePos[foe];
   if (nexus) {
