@@ -414,3 +414,26 @@ test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statist
   assert.ok(tuto.includes("GAME.characters = GAME.allCharacters") && tuto.includes("GAME.characters = saved.roster"), "Les leçons doivent marcher avec toutes les versions du jeu, puis rendre celle du joueur.");
   assert.match(app, /luxeriaTuto[^;]*done >= 6/, "La photo du guide se gagne avec la sixième leçon.");
 });
+
+test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) => {
+  const { createEngine } = require("../server/engine");
+  const app = read("app.js");
+  assert.deepEqual([...app.matchAll(/label: "[^"]+", value: "(facile|intermediaire|normal|difficile|expert|confirme)"/g)].map((m) => m[1]), ["intermediaire", "confirme"]);
+  const game = createEngine({ mode: "rampage", version: "v0.1", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  const run = (code) => JSON.parse(vm.runInContext("JSON.stringify((function () {" + code + "})())", game.context));
+  run(`setActiveMap("map1"); return 0;`);
+  const scene = (list) => run(`state = defaultState(); state.mode = "rampage"; state.phase = "playing"; state.turn = "B"; state.turnCount = 1;
+    state.tokens = ${JSON.stringify(list)}.map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: t[4] || charById(t[1]).hp, dead: false, cd: 0, buffs: {}, poison: 0, stunned: 0 }; });
+    return aiChoosePlan("B", "confirme");`);
+  let p = scene([["A", "braut", 1, 5], ["B", "abyss", 13, 5]]);
+  assert.equal(p.ability !== undefined, true, "ABYSS se protège quand personne n'est proche.");
+  p = scene([["A", "koga", 8, 5], ["B", "abyss", 9, 5]]);
+  assert.ok(p.target, "ABYSS frappe l'adversaire devant lui.");
+  p = scene([["A", "braut", 1, 5], ["B", "jay", 13, 5]]);
+  assert.ok(!p || !p.ability, "JAY garde son aura si personne n'est blessé.");
+  p = scene([["A", "braut", 1, 5], ["B", "prince", 13, 5]]);
+  assert.ok(!p || !p.ability, "PRINCE ne lance pas la pluie trop tôt.");
+  p = scene([["A", "braut", 1, 5], ["B", "ad", 13, 5], ["B", "xixz", 12, 5, 3]]);
+  assert.deepEqual([p.tokenId, !!p.ability], ["B-ad", true], "A.D. soigne un allié très blessé.");
+});

@@ -144,7 +144,7 @@ function numberBots(teams, numbers) {
 function isAiTeam(player) {
   return aiMode && aiTeams.indexOf(player) >= 0;
 }
-let aiDifficulty = "normal";
+let aiDifficulty = "intermediaire";      // ou "confirme" ; "facile" ne sert qu'au didacticiel
 let aiRunning = false;
 let aiAutoChoice = undefined;
 
@@ -2991,7 +2991,7 @@ function kogaDeathZone(x, y, player) {
   /* IA : l'ordinateur choisit tout seul la case laissée par KOGA (feu pour
      punir les adversaires proches, sinon obstacle). Aucune fenêtre bloquante. */
   if (aiMode && isAiTeam(player)) {
-    const enemy = aiOther(player);
+    if (aiDifficulty === "confirme") { leaveKogaTile(x, y, aiKogaTile(x, y, player)); return; }
     const nearEnemy = state.tokens.some((t) =>
       !t.dead && isAiTeam(t.player) === false && t.player !== player
         && Math.abs(t.x - x) <= 1 && Math.abs(t.y - y) <= 1);
@@ -6414,10 +6414,9 @@ renderBoard();
    publiquement affichée : positions, PV, cooldowns, objectifs. */
 
 const AI_DIFF = {
-  facile:    { depth: 1, reply: 0,   noise: 3.2, maxMoves: 6,  abilityChance: 0.3,  aggro: 0.55 },
-  normal:    { depth: 1, reply: 0,   noise: 0.7, maxMoves: 12, abilityChance: 0.85, aggro: 0.85 },
-  difficile: { depth: 1, reply: 0,   noise: 0.12,maxMoves: 20, abilityChance: 1,    aggro: 1.05 },
-  expert:    { depth: 2, reply: 0.9, noise: 0,   maxMoves: 24, abilityChance: 1,    aggro: 1.2 }
+  /* Le niveau « confirme » a son propre jugement (aiBestPlan). « facile » : dernière leçon seulement. */
+  facile:        { noise: 3.2, maxMoves: 6,  abilityChance: 0.3,  aggro: 0.55 },
+  intermediaire: { noise: 0.7, maxMoves: 12, abilityChance: 0.85, aggro: 0.85 }
 };
 
 const AI_PASSIVE = ["koga", "xixz"]; // passifs : aucune capacité manuelle
@@ -6493,6 +6492,7 @@ function aiPacifActive(s, target) {
    remplacement par la réserve volontairement non simulés : approximation.) */
 function aiOnDeath(s, target) {
   s.guardZones = (s.guardZones || []).filter((z) => z.ownerId !== target.id);
+  s.healingBlocked = false;                 // une élimination arrête la pluie de PRINCE
   if ((target.bettaRegen || 0) > 0) {
     target.bettaRegen = 0;
     target.bettaRoundsLeft = 0;
@@ -6501,19 +6501,19 @@ function aiOnDeath(s, target) {
   if (s.mode === "rampage") {
     (s.tokens || []).forEach((t) => {
       if (t.dead || t.player !== target.player) return;
-      t.hp = Math.max(t.hp, rampageFloor(charById(t.charId).hp));
+      t.hp = Math.min(charById(t.charId).hp, t.hp + 3);
     });
   }
 }
 
-function aiApplyDamage(s, target, amount, source) {
+function aiApplyDamage(s, target, amount, source, terrain) {
   if (!target || target.dead || amount <= 0) return 0;
   let dmg = amount;
   if (target.buffs && target.buffs.abyss) {
     dmg = Math.floor(dmg / 2);
     target.buffs.abyss = false;
   }
-  if (aiPacifActive(s, target)) dmg = Math.max(0, dmg - 1);
+  if (!terrain && aiPacifActive(s, target)) dmg = Math.max(0, dmg - 1);
   const before = target.hp;
   target.hp = Math.max(0, target.hp - dmg);
   const dealt = before - target.hp;
@@ -6522,7 +6522,7 @@ function aiApplyDamage(s, target, amount, source) {
     aiApplyDamage(s, source, dealt, null);
   }
   /* Passif KOGA : récupère 1 PV à chaque attaque qui inflige des dégâts. */
-  if (source && source.charId === "koga" && dealt > 0 && source.id !== target.id && !source.dead) {
+  if (source && source.charId === "koga" && dealt > 0 && source.id !== target.id && !source.dead && !s.healingBlocked) {
     const kMax = charById(source.charId).hp;
     source.hp = Math.min(kMax, source.hp + 1);
   }
@@ -6570,43 +6570,9 @@ function aiTerminalScore(s, me) {
   return null;
 }
 
-/* Menaces tactiques : dégâts que l'adversaire peut m'infliger au prochain tour
-   depuis sa position, moins ceux que j'exerce sur lui. Favorise la mise à
-   distance et la couverture de l'ennemi. Coûteux : réservé à l'éval principale. */
-function aiThreats(s, me) {
-  const mine = (s.tokens || []).filter((t) => !t.dead && t.player === me);
-  /* En 4J on surveille TOUS les voisins, pas seulement l'adversaire "principal". */
-  const foes = s.mode === "quad"
-    ? teamsForMode(s).filter((t) => t !== me && (s.tokens || []).some((tk) => !tk.dead && tk.player === t))
-    : [aiOther(me)];
-  let sc = 0;
-  for (const foe of foes) {
-    const theirs = (s.tokens || []).filter((t) => !t.dead && t.player === foe);
-    for (const t of theirs) {
-      const ac = aiAttackCellsAt(s, t, t.x, t.y);
-      if (!ac.length) continue;
-      const dmg = charById(t.charId).atk;
-      for (const m of mine) {
-        if (!ac.some(([x, y]) => x === m.x && y === m.y)) continue;
-        sc -= (dmg >= m.hp ? 2.4 : 0.7 + 0.15 * Math.min(dmg, m.hp));
-      }
-    }
-    for (const m of mine) {
-      const ac = aiAttackCellsAt(s, m, m.x, m.y);
-      if (!ac.length) continue;
-      const dmg = charById(m.charId).atk;
-      for (const t of theirs) {
-        if (!ac.some(([x, y]) => x === t.x && y === t.y)) continue;
-        sc += 0.5 * (dmg >= t.hp ? 2.2 : 0.6 + 0.15 * Math.min(dmg, t.hp));
-      }
-    }
-  }
-  return sc;
-}
-
 /* ---------- Évaluation heuristique (du point de vue de « me ») ---------- */
 
-function aiEvaluate(s, me, aggro, withThreats) {
+function aiEvaluate(s, me, aggro) {
   const foe = aiOther(me);
   if (aggro == null) aggro = 1;
   const term = aiTerminalScore(s, me);
@@ -6803,9 +6769,6 @@ function aiEvaluate(s, me, aggro, withThreats) {
   v -= 0.5 * ((s.reserve && s.reserve[foe] && s.reserve[foe].length) || 0);
   if ((s.bettaCharges || 0) > 0 && myAlive.some((t) => t.charId === "betta")) v += 0.4;
 
-  /* Menaces tactiques : uniquement dans l'évaluation principale (coût CPU). */
-  if (withThreats) v += aggro * aiThreats(s, me);
-
   return v;
 }
 
@@ -6862,7 +6825,8 @@ function aiAbilityReady(s, tk) {
   if (tk.charId === "braut" && tk.buffs && tk.buffs.braut) return false;
   if (tk.charId === "vini" && tk.buffs && tk.buffs.vini) return false;
   if (tk.charId === "moms" && tk.hp <= 1) return false;
-  if (tk.charId === "cazou" && tk.hp <= 5) return false;
+  if (tk.charId === "cazou" && tk.hp <= 3) return false;
+  if (tk.charId === "fakie" && tk.hp <= 2) return false;
   if (tk.charId === "guard" && (s.guardZones || []).some((z) => z.ownerId === tk.id)) return false;
   if (tk.charId === "prince" && s.healingBlocked) return false;
   return true;
@@ -7041,8 +7005,8 @@ function aiAbilityOptionsAt(s, me, tk, x, y) {
 /* Choisit la meilleure cible/type pour une capacité donnée (sur clone). */
 function aiBestAbilityOption(s, me, tk, x, y, opts, cfg) {
   if (!opts.length) return null;
-  const diff = (typeof aiDifficulty === "string") ? aiDifficulty : "normal";
-  const jaySpam = tk.charId === "jay" && (diff === "facile" || diff === "normal");
+  const diff = aiDifficulty;
+  const jaySpam = tk.charId === "jay" && (diff === "facile" || diff === "intermediaire");
   if (!jaySpam && cfg.abilityChance < 1 && Math.random() > cfg.abilityChance) return null;
   let best = null, bestScore = -Infinity;
   for (const o of opts) {
@@ -7106,8 +7070,8 @@ function aiApplyAbility(s, tk, me, ab) {
       const enemies = (s.tokens || []).filter((t) => !t.dead && t.player === foe);
       let near = 99;
       enemies.forEach((e) => { near = Math.min(near, distanceCheb(tk.x, tk.y, e.x, e.y)); });
-      const diff = (typeof aiDifficulty === "string") ? aiDifficulty : "normal";
-      if (diff === "facile" || diff === "normal") bonus += 0.8;
+      const diff = aiDifficulty;
+      if (diff === "facile" || diff === "intermediaire") bonus += 0.8;
       else if (near <= 4 || hurt > 0) bonus += 1.2;
       return bonus;
     }
@@ -7136,19 +7100,20 @@ function aiApplyAbility(s, tk, me, ab) {
         target.x = ox; target.y = oy;
         aiApplyDamage(s, target, 2, tk);
       }
-      tk.cd = 5;
+      tk.hp -= 2;
+      tk.cd = 6;
       return 0;
     }
     case "dicrum": {
       const target = (s.tokens || []).find((t) => !t.dead && t.x === cell[0] && t.y === cell[1]);
       if (target) aiApplyDamage(s, target, 8, tk);
-      tk.cd = 5;
+      tk.cd = 6;
       return 0;
     }
     case "ad": {
       const target = (s.tokens || []).find((t) => !t.dead && t.x === cell[0] && t.y === cell[1]);
-      if (target) target.hp = Math.min(charById(target.charId).hp, target.hp + 4);
-      tk.cd = 4;
+      if (target && !s.healingBlocked) target.hp = Math.min(charById(target.charId).hp, target.hp + 4);
+      tk.cd = 5;
       return 0;
     }
     case "cazou": {
@@ -7156,12 +7121,13 @@ function aiApplyAbility(s, tk, me, ab) {
       const target = (s.tokens || []).find(
         (t) => !t.dead && ab.targetCell && t.x === ab.targetCell[0] && t.y === ab.targetCell[1]
       );
-      tk.hp = Math.max(1, tk.hp - 4);
+      tk.hp -= 3;
+      tk.cd = 6;
       let bonus = 0;
       if (target && cell) {
         if (cazouT && !cazouDestInRange9(cazouT, cell[0], cell[1])) return -9999;
         target.x = cell[0]; target.y = cell[1];
-        if (aiWithState(s, () => isFire(cell[0], cell[1]))) bonus += 2.2;   // poussé dans le feu
+        if (aiWithState(s, () => isFire(cell[0], cell[1]))) { bonus += 2.2; aiApplyDamage(s, target, 1, null, true); }   // poussé dans le feu
         const myObj = s.objectivePos && s.objectivePos[me];
         if (myObj && s.mode !== "rampage" && distanceCheb(cell[0], cell[1], myObj.x, myObj.y) >= 4) {
           bonus += 0.8;   // éloigné de notre objectif (défense)
@@ -7172,7 +7138,7 @@ function aiApplyAbility(s, tk, me, ab) {
     case "scrab": {
       const target = (s.tokens || []).find((t) => !t.dead && t.x === cell[0] && t.y === cell[1]);
       if (target) { target.stunned = 1; aiApplyDamage(s, target, 1, tk); }
-      tk.cd = 5;
+      tk.cd = 3;
       /* Le gel sert à achever une cible entamée, ou à se protéger quand on est
          encerclé (un adversaire qui fuit avec peu de PV). */
       let bonus = 0.4;
@@ -7424,24 +7390,6 @@ function aiResolveAttack(s, tok, x, y) {
   if (target) aiApplyDamage(s, target, aiAttackValue(s, tok, target), tok);
 }
 
-function aiBestReply(s, foe, cfg) {
-  const base = aiEvaluate(s, foe, cfg.aggro);
-  const cfg2 = {
-    depth: 1, reply: 0, noise: 0,
-    maxMoves: Math.min(10, cfg.maxMoves),
-    abilityChance: cfg.abilityChance, aggro: cfg.aggro
-  };
-  const plans = aiGeneratePlans(s, foe, cfg2);
-  let bestGain = 0;
-  for (const p of plans) {
-    const s3 = aiCloneState(s);
-    aiApplyPlan(s3, foe, p);
-    const g = aiEvaluate(s3, foe, cfg.aggro) - base;
-    if (g > bestGain) bestGain = g;
-  }
-  return bestGain;
-}
-
 /* Les ravageurs et assassins frappent plus fort : on bonifie leurs plans
    d'attaque pour que l'IA les préfère aux rôles moins offensifs. */
 function aiRoleAttackBonus(charId) {
@@ -7454,7 +7402,7 @@ function aiRoleAttackBonus(charId) {
 function aiScorePlan(s, me, p, cfg) {
   const s2 = aiCloneState(s);
   aiApplyPlan(s2, me, p);
-  let sc = aiEvaluate(s2, me, cfg.aggro, cfg.depth >= 2);
+  let sc = aiEvaluate(s2, me, cfg.aggro);
   if (p.type === "attack" || p.type === "move_attack") {
     const tok = (s.tokens || []).find((t) => t.id === p.tokenId);
     if (tok) sc += aiRoleAttackBonus(tok.charId) * (s.mode === "rampage" ? 1.35 : 1);
@@ -7476,15 +7424,12 @@ function aiScorePlan(s, me, p, cfg) {
       }
     }
   }
-  if (cfg.depth >= 2 && cfg.reply > 0) {
-    const foe = aiOther(me);
-    sc -= cfg.reply * aiBestReply(s2, foe, cfg);
-  }
   return sc;
 }
 
 function aiChoosePlan(me, diff) {
-  const cfg = AI_DIFF[diff] || AI_DIFF.normal;
+  if (diff === "confirme") return aiBestPlan(aiLightClone(state), me).plan;
+  const cfg = AI_DIFF[diff] || AI_DIFF.intermediaire;
   const s = aiCloneState(state);
   const plans = aiGeneratePlans(s, me, cfg);
   if (!plans.length) return null;
@@ -7497,6 +7442,347 @@ function aiChoosePlan(me, diff) {
     return scored[Math.floor(Math.random() * scored.length)].p;
   }
   return scored[0].p;
+}
+
+/* ---------- Niveau Confirmé ----------
+   Conseils de l'utilisateur, champion par champion. Pour chaque coup possible, on
+   simule le résultat puis on regarde la meilleure réponse adverse : une
+   équipe ne joue qu'un champion par tour, seul le pire coup compte vraiment. */
+
+const AI_TRAITS = {
+  abyss: ["protecteur"],
+  xixz: ["protecteur", "chasseur"],
+  vini: ["protecteur", "chasseur"],
+  braut: ["chasseur"],
+  jay: ["soutien"],
+  ad: ["soutien"],
+  koga: [],
+  scrab: ["farceur", "chasseur"],
+  cazou: ["farceur"],
+  prince: ["farceur"]
+};
+const AI_TRAIT_BY_ROLE = { colosse: "protecteur", ravageur: "chasseur", assassin: "chasseur", soutien: "soutien", expert: "farceur" };
+function aiHasTrait(charId, trait) {
+  return (AI_TRAITS[charId] || [AI_TRAIT_BY_ROLE[charById(charId).role]]).indexOf(trait) >= 0;
+}
+
+/* Poids du jugement, réglés en faisant jouer l'IA contre elle-même. */
+/* graze : un chasseur accepte un coup, pas un coup fatal. */
+const AI_W = { life: 7, objMine: 1, objFoe: 1.5, danger: 0.8, spread: 0.15, graze: 0.5, chance: 0.35, near: 0.25, advice: 1 };
+
+function aiLightClone(s) {
+  const c = Object.assign({}, s);
+  c.log = [];
+  c.score = {};
+  c.tokens = s.tokens.map((t) => Object.assign({}, t, { buffs: Object.assign({}, t.buffs) }));
+  c.objectives = Object.assign({}, s.objectives);
+  ["guardZones", "arkWalls", "specialCells"].forEach((k) => { c[k] = (s[k] || []).map((o) => Object.assign({}, o)); });
+  return c;
+}
+
+/* Tout ce qui suit travaille sur « state », remplacé par une copie (aiWithState). */
+function aiCanHit(t, x, y) {
+  const r = charById(t.charId).range;
+  if (!inStraightLine(t.x, t.y, x, y, r)) return false;
+  return hasClearLoS(t.x, t.y, x, y) && !inGuardZone(t.x, t.y) && !inGuardZone(x, y) && !lineCrossesGuardZone(t.x, t.y, x, y);
+}
+function aiCells(t) {
+  return [[t.x, t.y]].concat(inGuardZone(t.x, t.y) ? [] : reachableFrom(t.x, t.y, movementOf(t), t.player));
+}
+function aiHitPower(t, target) {
+  const c = charById(t.charId);
+  if (!target) return c.atk;
+  let dmg = t.buffs.braut ? (charById(target.charId).role === "colosse" ? 7 : 6) : c.atk;
+  if (target.buffs.abyss) dmg = Math.floor(dmg / 2);
+  if (aiPacifActive(state, target)) dmg = Math.max(0, dmg - 1);
+  return Math.min(dmg, target.hp);
+}
+
+/* Meilleur coup que « team » pourrait porter à son prochain tour. */
+function aiBestStrike(team, targets, objective, graze) {
+  const worst = {};
+  state.tokens.forEach((t) => {
+    if (t.dead || t.player !== team || t.stunned > 0) return;
+    const reach = charById(t.charId).range;
+    const ox = t.x, oy = t.y, cells = aiCells(t);
+    const reaches = (x, y) => cells.some(([cx, cy]) => {
+      if (!(cx === x && Math.abs(cy - y) <= reach || cy === y && Math.abs(cx - x) <= reach)) return false;
+      t.x = cx; t.y = cy;
+      const ok = aiCanHit(t, x, y);
+      t.x = ox; t.y = oy;
+      return ok;
+    });
+    targets.forEach((m) => {
+      const dmg = aiHitPower(t, m);
+      let loss = dmg >= m.hp ? dmg + AI_W.life + charById(m.charId).atk : dmg * (aiHasTrait(m.charId, "chasseur") ? graze : 1);
+      if (m.buffs.vini) loss -= dmg >= t.hp ? dmg + AI_W.life : dmg;      // reflet : l'attaquant le paie
+      if (loss > (worst[m.id] || 0) && reaches(m.x, m.y)) worst[m.id] = loss;
+    });
+    if (objective) {
+      const hp = state.objectives[objective.team];
+      const loss = charById(t.charId).atk >= hp ? 500 : charById(t.charId).atk;
+      if (loss > (worst.objective || 0) && reaches(objective.x, objective.y)) worst.objective = loss;
+    }
+  });
+  const list = Object.values(worst).sort((a, b) => b - a);
+  return (list[0] || 0) + AI_W.spread * list.slice(1).reduce((a, b) => a + b, 0);
+}
+
+function aiGap(a, b) { return Math.abs(a.x - b.x) + Math.abs(a.y - b.y); }
+
+/* Le prochain palier de feu, s'il est proche : on quitte ces cases à temps. */
+function aiSoonBurned() {
+  const next = nextShrinkInfo();
+  const out = new Set();
+  if (next && next.round - state.turnCount <= 1) shrinkCellsFor(next).forEach(([x, y]) => out.add(x + "," + y));
+  return out;
+}
+
+function aiJudge(me, soon) {
+  const end = aiTerminalScore(state, me);
+  if (end !== null) return end;
+  const alive = state.tokens.filter((t) => !t.dead);
+  const mine = alive.filter((t) => t.player === me), foes = alive.filter((t) => t.player !== me);
+  const objective = !noReserveMode();
+  const foe = aiOther(me);
+  const nexus = objective ? Object.assign({ team: foe }, state.objectivePos[foe]) : null;
+  const home = objective ? Object.assign({ team: me }, state.objectivePos[me]) : null;
+  const worth = (t) => AI_W.life + charById(t.charId).atk + t.hp;
+  const bench = (p) => (state.reserve[p] || []).reduce((sum, r) => sum + AI_W.life + charById(r.charId).atk + r.hp * 0.9, 0);
+  let v = 0;
+  mine.forEach((t) => { v += worth(t); });
+  foes.forEach((t) => { v -= worth(t); });
+  if (objective) {
+    v += bench(me) - bench(foe);
+    v += AI_W.objMine * state.objectives[me] - AI_W.objFoe * state.objectives[foe];
+  }
+
+  mine.forEach((t) => {
+    const near = foes.reduce((d, f) => Math.min(d, aiGap(t, f)), 99);
+    const goal = nexus ? Math.min(near, aiGap(t, nexus)) : near;
+    const friends = mine.filter((a) => a !== t);
+    const mate = friends.reduce((d, a) => Math.min(d, aiGap(t, a)), 99);
+    const guard = aiHasTrait(t.charId, "protecteur");
+    if (aiHasTrait(t.charId, "soutien")) {
+      /* fragile : derrière l'équipe, mais assez près pour soigner */
+      if (near < 5) v -= 0.4 * (5 - near);
+      if (friends.length) v -= 0.3 * Math.max(0, mate - 2);
+      v -= 0.05 * goal;
+    } else {
+      v -= AI_W.near * (guard ? 1.3 : 1) * goal;
+      if (friends.length) v -= 0.1 * Math.max(0, mate - 4);
+    }
+    if (guard) friends.forEach((a) => {
+      /* protecteur : se tenir entre l'allié et l'adversaire qui le menace */
+      if (aiHasTrait(a.charId, "protecteur")) return;
+      const danger = foes.reduce((b, f) => (!b || aiGap(a, f) < aiGap(a, b) ? f : b), null);
+      if (danger && aiGap(t, a) <= 4 && aiGap(t, danger) < aiGap(a, danger)) v += 0.4;
+    });
+    if (t.charId === "xixz") {
+      v += 0.45 * friends.filter((a) => distanceCheb(t.x, t.y, a.x, a.y) <= 1).length;
+      if (near === 2) v += 0.5; else if (near < 2) v -= 0.5;
+    }
+    if (t.charId === "koga" && friends.some((a) => aiGap(t, a) <= 2 && (aiHasTrait(a.charId, "protecteur") || charById(a.charId).hp > 10))) v += 0.6;
+    if (t.charId === "scrab") v += near >= 3 ? 0.4 : near <= 1 ? -0.6 : 0;
+    if (t.charId === "jay" && t.jayAura && !state.healingBlocked) mine.forEach((a) => {
+      if (distanceCheb(t.x, t.y, a.x, a.y) <= 2) v += a.hp < charById(a.charId).hp ? 0.7 : 0.1;
+    });
+    if (isFire(t.x, t.y)) v -= 2.5;
+    else if (soon.has(t.x + "," + t.y)) v -= 1.5;
+    else if (healCellKindAt(t.x, t.y) && t.hp < charById(t.charId).hp && !state.healingBlocked) v += 0.8;
+    if (t.poison > 0) v -= t.poison * 2;
+  });
+  foes.forEach((t) => {
+    if (isFire(t.x, t.y)) v += 1.5;
+    if (t.poison > 0) v += t.poison * 2;
+    if (t.jayAura && !state.healingBlocked) v -= 1;
+  });
+
+  teamsForMode(state).forEach((p) => {
+    if (p !== me) v -= AI_W.danger * aiBestStrike(p, mine, home, AI_W.graze) * (p === foe ? 1 : 0.5);
+  });
+  return v + AI_W.chance * Math.min(30, aiBestStrike(me, foes, nexus, 1));
+}
+
+/* Nombre de pas pour sortir du feu : plus c'est long, plus y être posé coûte cher. */
+function aiFireDepth(x, y) {
+  for (let d = 1; d < 5; d++) {
+    for (let dx = -d; dx <= d; dx++) {
+      for (const dy of [d - Math.abs(dx), Math.abs(dx) - d]) {
+        const cx = x + dx, cy = y + dy;
+        if (cx >= 0 && cy >= 0 && cx < GAME.map.cols && cy < GAME.map.rows && isPassable(cx, cy) && !isFire(cx, cy)) return d;
+      }
+    }
+  }
+  return 5;
+}
+
+/* CAZOU : les cases utiles seulement — le feu, au plus loin de nous, ou sous nos coups. */
+function aiCazouDrops(tk, enemy) {
+  const mine = state.tokens.filter((t) => !t.dead && t.player === tk.player);
+  const home = !noReserveMode() && state.objectivePos[tk.player];
+  let fire = null, far = null, close = null, fs = 0, ds = -1, cs = 1e9;
+  for (let y = Math.max(0, tk.y - 4); y <= Math.min(GAME.map.rows - 1, tk.y + 4); y++) {
+    for (let x = Math.max(0, tk.x - 4); x <= Math.min(GAME.map.cols - 1, tk.x + 4); x++) {
+      if (!cazouCellFree(x, y, tk.player)) continue;
+      const p = { x, y }, gap = mine.reduce((d, t) => Math.min(d, aiGap(t, p)), 99) + (home ? aiGap(home, p) * 0.5 : 0);
+      if (isFire(x, y)) { const depth = aiFireDepth(x, y) + gap * 0.01; if (depth > fs) { fs = depth; fire = [x, y]; } continue; }
+      if (gap > ds) { ds = gap; far = [x, y]; }
+      const sum = mine.reduce((d, t) => d + aiGap(t, p), 0);
+      if (sum < cs) { cs = sum; close = [x, y]; }
+    }
+  }
+  return [fire, far, close].filter(Boolean).map((cell) => ({ targetCell: [enemy.x, enemy.y], cell }));
+}
+
+/* Ce que l'utilisateur conseille pour chaque capacité, une fois le champion sur sa case. */
+function aiAdvice(tk, ab, me) {
+  const max = (t) => charById(t.charId).hp;
+  const alive = state.tokens.filter((t) => !t.dead);
+  const mine = alive.filter((t) => t.player === me), foes = alive.filter((t) => t.player !== me);
+  const near = foes.reduce((d, f) => Math.min(d, aiGap(tk, f)), 99);
+  const target = ab.cell && alive.find((t) => t.x === ab.cell[0] && t.y === ab.cell[1]);
+  const foeObj = !noReserveMode() && state.objectivePos[aiOther(me)];
+  switch (tk.charId) {
+    case "abyss": return near <= 2 ? -3 : 2;
+    case "braut": return near <= 3 || foeObj && aiGap(tk, foeObj) <= 3 ? -2 : 2.2;
+    case "vini": return near <= 5 ? 2.2 : 1;
+    case "jay": {
+      const hurt = mine.reduce((sum, a) => sum + (distanceCheb(tk.x, tk.y, a.x, a.y) <= 2 ? Math.min(4, max(a) - a.hp) : 0), 0);
+      return state.healingBlocked || hurt < 1 ? -4 : 0.8 + 0.5 * Math.min(8, hurt);
+    }
+    case "ad": {
+      if (!target || state.healingBlocked) return -9;
+      const healed = Math.min(4, max(target) - target.hp);
+      return healed < 3 ? -2 : target === tk ? 0 : 1 + (target.hp <= 4 ? 1 : 0);
+    }
+    case "scrab": return target ? 0.3 + 0.25 * charById(target.charId).atk : 0;
+    case "cazou": {
+      if (!isFire(ab.cell[0], ab.cell[1])) return 0;
+      const victim = alive.find((t) => t.x === ab.targetCell[0] && t.y === ab.targetCell[1]);
+      const slow = victim && charById(victim.charId).mouvement <= 2;
+      return aiFireDepth(ab.cell[0], ab.cell[1]) + (slow ? 2 : 0);
+    }
+    case "prince": {
+      /* seulement contre un adversaire affaibli qui pourrait se soigner */
+      const healer = foes.some((f) => f.charId === "jay" || f.charId === "ad" && f.cd <= 1);
+      const weak = foes.some((f) => f.hp <= max(f) * 0.4 && (healer || f.charId === "koga"));
+      const need = mine.some((a) => a.charId === "jay" || a.charId === "ad")
+        ? mine.filter((a) => a.hp <= max(a) * 0.5).length : 0;
+      return weak ? 3.5 - 1.5 * need : -6;
+    }
+    default: return null;
+  }
+}
+
+/* Tous les coups d'une équipe, avec le feu traversé pour atteindre chaque case. */
+function aiAllPlans(me) {
+  const plans = [];
+  const foe = aiOther(me);
+  const nexus = !noReserveMode() && state.objectivePos[foe];
+  const marks = state.tokens.filter((t) => !t.dead && t.player !== me).map((t) => [t.x, t.y]);
+  if (nexus) marks.push([nexus.x, nexus.y]);
+  state.tokens.filter((t) => !t.dead && t.player === me).forEach((tk) => {
+    if ((state.activatedTokenIds || []).indexOf(tk.id) >= 0 || tk.stunned > 0 || inGuardZone(tk.x, tk.y)) return;
+    const ox = tk.x, oy = tk.y, cells = aiCells(tk);
+    const burnt = {};
+    if (cells.some(([x, y]) => isFire(x, y))) cells.slice(1).forEach(([x, y]) => {
+      burnt[x + "," + y] = (pathTo(tk, x, y) || []).slice(1).filter(([px, py]) => isFire(px, py)).length;
+    });
+    const ready = aiAbilityReady(state, tk);
+    cells.forEach(([x, y], i) => {
+      const base = { tokenId: tk.id, burn: burnt[x + "," + y] || 0 };
+      if (base.burn >= tk.hp) return;
+      if (i) { base.to = [x, y]; plans.push(Object.assign({ type: "move" }, base)); }
+      tk.x = x; tk.y = y;
+      marks.forEach((m) => {
+        if (!aiCanHit(tk, m[0], m[1])) return;
+        plans.push(Object.assign({ type: i ? "move_attack" : "attack", target: m }, base));
+        /* frapper puis se replier */
+        if (!i) cells.slice(1).forEach(([rx, ry]) => {
+          const burn = burnt[rx + "," + ry] || 0;
+          if (burn < tk.hp) plans.push({ type: "attack_move", tokenId: tk.id, target: m, retreat: [rx, ry], burn });
+        });
+      });
+      if (ready && !(i && tk.charId === "rapido")) {
+        const options = tk.charId === "cazou"
+          ? [].concat(...state.tokens.filter((t) => !t.dead && t.player !== me && cazouInRange5(tk, t) && !inGuardZone(t.x, t.y)).map((t) => aiCazouDrops(tk, t)))
+          : aiAbilityOptions(state, me, tk).map((o) => o.ability);
+        options.forEach((ability) => plans.push(Object.assign({ type: i ? "move_ability" : "ability", ability }, base)));
+      }
+      tk.x = ox; tk.y = oy;
+    });
+  });
+  return plans;
+}
+
+function aiRatePlan(s, me, p, soon) {
+  const s2 = aiLightClone(s);
+  return aiWithState(s2, () => {
+    const tk = aiTok(s2, p.tokenId);
+    let extra = 0;
+    if (p.burn) tk.hp -= p.burn;
+    if (p.to) {
+      tk.x = p.to[0]; tk.y = p.to[1];
+      if (healCellKindAt(tk.x, tk.y) && !s2.healingBlocked) tk.hp = Math.min(charById(tk.charId).hp, tk.hp + 1);
+    }
+    if (p.target) {
+      aiResolveAttack(s2, tk, p.target[0], p.target[1]);
+      if (aiHasTrait(tk.charId, "chasseur")) extra += 0.5;
+      if (p.retreat && !tk.dead) { tk.x = p.retreat[0]; tk.y = p.retreat[1]; }
+    } else if (p.ability) {
+      const advice = aiAdvice(tk, p.ability, me);
+      const usual = aiApplyAbility(s2, tk, me, p.ability);
+      extra += advice === null ? usual * 0.5 : advice * AI_W.advice;
+    }
+    return aiJudge(me, soon) + extra;
+  });
+}
+
+function aiBestPlan(s, me) {
+  return aiWithState(s, () => {
+    const soon = aiSoonBurned();
+    let best = { plan: null, score: aiJudge(me, soon) };      // passer son tour reste possible
+    aiAllPlans(me).forEach((p) => {
+      const score = aiRatePlan(s, me, p, soon) + Math.random() * 0.05;
+      if (score > best.score) best = { plan: p, score };
+    });
+    return best;
+  });
+}
+
+/* Changer un blessé menacé ne coûte pas l'action du tour : on compare avec et sans. */
+function aiChooseSwap(me) {
+  if (noReserveMode() || swapCooldown(me) > 0 || !(state.reserve[me] || []).length) return null;
+  const hurt = state.tokens.filter((t) => !t.dead && t.player === me && t.hp <= charById(t.charId).hp * 0.45 && swapStatus(t).ready);
+  if (!hurt.length) return null;
+  const tk = hurt.sort((a, b) => a.hp - b.hp)[0];
+  const s = aiLightClone(state);
+  const stay = aiBestPlan(s, me).score;
+  let best = null;
+  state.reserve[me].forEach((r, idx) => {
+    if (r.hp <= tk.hp + 2) return;
+    const s2 = aiLightClone(state);
+    s2.reserve = Object.assign({}, state.reserve, { [me]: state.reserve[me].filter((_, i) => i !== idx).concat({ charId: tk.charId, hp: tk.hp }) });
+    const t2 = aiTok(s2, tk.id);
+    Object.assign(t2, { charId: r.charId, hp: r.hp, cd: 0, poison: 0, jayAura: false, rainActive: false, buffs: {} });
+    const score = aiBestPlan(s2, me).score;
+    if (score > stay + 1.5 && (!best || score > best.score)) best = { score, idx, tokenId: tk.id, cell: [tk.x, tk.y] };
+  });
+  return best;
+}
+
+/* Dernière volonté de KOGA, selon les conseils de l'utilisateur. */
+function aiKogaTile(x, y, player) {
+  const here = { x, y };
+  const mine = state.tokens.filter((t) => !t.dead && t.player === player);
+  const foes = state.tokens.filter((t) => !t.dead && t.player !== player);
+  const missing = mine.reduce((sum, t) => sum + (aiGap(t, here) <= 5 ? charById(t.charId).hp - t.hp : 0), 0);
+  const near = foes.reduce((d, f) => Math.min(d, aiGap(f, here)), 99);
+  if (near > 2 && missing >= 5 && !isBurned(x, y)) return "heal";
+  if (near > 2 && mine.some((t) => charById(t.charId).mouvement <= 2 && aiGap(t, here) <= 4)) return "speed";
+  const home = !noReserveMode() && state.objectivePos[player];
+  return home && aiGap(home, here) <= 4 ? "block" : near <= 2 ? "fire" : "block";
 }
 
 /* ---------- Exécution (uniquement via les fonctions du jeu) ---------- */
@@ -7630,8 +7916,20 @@ async function aiExecutePlan(plan) {
     return;
   }
 
-  /* Simple déplacement : si une attaque vient de s'ouvrir, on en profite. */
-  if (plan.type === "move") {
+  if (plan.type === "attack_move") {
+    await aiPerformAttack(plan.tokenId, plan.target[0], plan.target[1]);
+    await aiWaitIdle();
+    await aiPause(AI_ACTION_PAUSE_MS);
+    const t = tokenById(plan.tokenId);
+    if (state.winner || !t || t.dead || !pathTo(t, plan.retreat[0], plan.retreat[1])) return;
+    moveToken(plan.tokenId, plan.retreat[0], plan.retreat[1]);
+    await aiWaitIdle();
+    return;
+  }
+
+  /* Simple déplacement : si une attaque vient de s'ouvrir, on en profite.
+     Le Confirmé l'a déjà comparée : s'il ne frappe pas, c'est voulu. */
+  if (plan.type === "move" && aiDifficulty !== "confirme") {
     const t = tokenById(plan.tokenId);
     if (t && !t.dead && !t.hasAttacked && !t.abilityUsed) {
       const ac = attackCellsOf(t).filter(([ax, ay]) => aiIsTargetCellReal(t.player, ax, ay));
@@ -7673,6 +7971,15 @@ async function aiTurnLoop() {
            state.phase === "playing" && currentActionsLeft() > 0) {
       await aiPause(AI_PLAN_START_MS);
       if (state.winner || state.turn !== me || state.phase !== "playing") break;
+      if (aiDifficulty === "confirme") {
+        const swap = aiChooseSwap(me);
+        if (swap) {
+          pendingSpawn = { mode: "swap", player: me, reserveIdx: swap.idx, tokenId: swap.tokenId };
+          commitSpawnPlacement(swap.cell[0], swap.cell[1]);
+          await aiPause(AI_MOVE_PAUSE_MS);
+          if (state.winner) break;
+        }
+      }
       const before = currentActionsLeft();
       const plan = aiChoosePlan(me, aiDifficulty);
       if (!plan) break;
@@ -7742,7 +8049,7 @@ function aiChoosePlacementCell() {
   const front = ([x]) => (player === "A" ? x : cols - 1 - x);
   const minFront = Math.min.apply(null, cells.map(front));
   if (state.placingStage === "objective") {
-    const diff = (typeof aiDifficulty === "string") ? aiDifficulty : "normal";
+    const diff = aiDifficulty;
     const mapCx = (cols - 1) / 2;
     if (diff === "facile") {
       /* Facile : objectif au centre de la zone (facile à atteindre). */
@@ -7754,7 +8061,7 @@ function aiChoosePlacementCell() {
       });
       return cells[0];
     }
-    if (diff === "normal") {
+    if (diff === "intermediaire") {
       /* Normal : au fond de la zone, le plus opposé au camp adverse. */
       cells.sort((a, b) => {
         const da = Math.abs(front(a) - minFront);
@@ -7763,10 +8070,10 @@ function aiChoosePlacementCell() {
       });
       return cells[0];
     }
-      /* Difficile : case de la zone la plus proche du centre de la map (colonne
+      /* Confirmé : case de la zone la plus proche du centre de la map (colonne
          avant, ligne centrale) -> le feu gagne depuis les bords, l'objectif est
          donc brûlé le plus tard possible.
-         Expert : idem, mais on privilégie les cases « cachées » par les murs.
+         On privilégie aussi les cases « cachées » par les murs.
          Un mur adjacent coupe une ligne de tir : moins l'objectif est exposé,
          moins il est attaquable. */
       const wallAt = (x, y) => {
@@ -7777,7 +8084,7 @@ function aiChoosePlacementCell() {
         (wallAt(x - 1, y) ? 1 : 0) + (wallAt(x + 1, y) ? 1 : 0) +
         (wallAt(x, y - 1) ? 1 : 0) + (wallAt(x, y + 1) ? 1 : 0);
       const distCenter = (c) => Math.abs(c[0] - mapCx) + Math.abs(c[1] - centerY);
-      if (diff === "expert") {
+      if (diff === "confirme") {
         cells.sort((a, b) => {
           const da = distCenter(a) - 1.0 * cover(a);
           const db = distCenter(b) - 1.0 * cover(b);
@@ -7955,6 +8262,11 @@ function aiPickStartersInDialog() {
       const j = Math.floor(Math.random() * (i + 1));
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
+    /* Confirmé : toujours un protecteur devant et un soutien derrière. */
+    if (aiDifficulty === "confirme") {
+      const rank = (chip) => (["colosse", "soutien"].indexOf(charRole(chip.dataset.id)) >= 0 ? 0 : 1);
+      shuffled.sort((a, b) => rank(a) - rank(b));
+    }
     const n = Math.min(3, chips.length);
     for (let i = 0; i < n; i++) shuffled[i].classList.add("picked");
   });
@@ -7985,13 +8297,11 @@ function aiOpenMode() {
     icon: "🤖",
     title: "Jouer contre l'IA",
     text: "Choisissez la difficulté de l'ordinateur.",
-    hint: "Facile : impulsif · Normal : solide · Difficile : tactique · Expert : anticipe vos ripostes.",
+    hint: "Intermédiaire : solide, fait des erreurs. Confirmé : chaque champion tient son rôle et anticipe vos coups.",
     cancel: "Annuler",
     options: [
-      { label: "😌 Facile", value: "facile" },
-      { label: "🙂 Normal", value: "normal" },
-      { label: "😈 Difficile", value: "difficile" },
-      { label: "🔥 Expert", value: "expert" }
+      { label: "🙂 Intermédiaire", value: "intermediaire" },
+      { label: "🔥 Confirmé", value: "confirme" }
     ]
   }).then((d) => {
     if (!d) { showHome(); return; }
