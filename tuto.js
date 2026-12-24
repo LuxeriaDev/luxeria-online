@@ -69,21 +69,21 @@
     },
     {
       name: "À l'attaque", what: "Viser et frapper",
-      set: function () { scene([tok("A", "prince", 3, 5), tok("B", "ark", 4, 4)]); selectToken("A-prince"); },
+      set: function () { scene([tok("A", "prince", 3, 5), tok("B", "xixz", 4, 4)]); selectToken("A-prince"); },
       steps: [
-        { say: "Voici ton adversaire : ARK. Touche-le.", keep: "A-prince", token: "B-ark", until: function () { return touched === "B-ark"; } },
+        { say: "Voici ton adversaire : XIXZ. Touche-le.", keep: "A-prince", token: "B-xixz", until: function () { return touched === "B-xixz"; } },
         { say: "On n'attaque pas en diagonale, seulement en ligne droite.", note: "Déplace PRINCE sur la case entourée.", keep: "A-prince", cell: [2, 4], until: function () { return at("A-prince", 2, 4); } },
-        { say: "PRINCE est bien aligné. Touche ARK pour l'attaquer.", keep: "A-prince", token: "B-ark", until: function () { return foeHp("B-ark") < 14; } },
-        { say: "Bien joué ! ARK perd 3 points de vie.", note: OK, end: true }
+        { say: "PRINCE est bien aligné. Touche XIXZ pour l'attaquer.", keep: "A-prince", token: "B-xixz", until: function () { return foeHp("B-xixz") < 12; } },
+        { say: "Bien joué ! XIXZ perd 3 points de vie.", note: OK, end: true }
       ]
     },
     {
       name: "Coup spécial", what: "Utiliser une capacité",
-      set: function () { scene([tok("A", "scrab", 3, 5), tok("B", "ark", 6, 5)]); selectToken("A-scrab"); },
+      set: function () { scene([tok("A", "scrab", 3, 5), tok("B", "xixz", 6, 5)]); selectToken("A-scrab"); },
       steps: [
         { say: "Chaque champion a un coup spécial. Celui de SCRAB est Gel : appuie dessus.", keep: "A-scrab", act: "ability", until: function () { return !!pendingAbility; } },
-        { say: "Touche ARK pour le geler.", token: "B-ark", back: function () { return !pendingAbility && !busy && foeHp("B-ark") === 14; }, until: function () { return foeHp("B-ark") < 14; } },
-        { say: "Bien joué ! ARK est gelé : il ne pourra pas agir à son prochain tour.", note: "Il faut 3 tours pour recharger ce coup.", end: true }
+        { say: "Touche XIXZ pour le geler.", token: "B-xixz", back: function () { return !pendingAbility && !busy && foeHp("B-xixz") === 12; }, until: function () { return foeHp("B-xixz") < 12; } },
+        { say: "Bien joué ! XIXZ est gelé : il ne pourra pas agir à son prochain tour.", note: "Il faut 3 tours pour recharger ce coup.", end: true }
       ]
     },
     {
@@ -99,7 +99,7 @@
     {
       name: "L'objectif", what: "Comment gagner",
       set: function () {
-        scene([tok("A", "braut", 3, 5), tok("B", "ark", 9, 4)], { objectivePos: Object.assign(teamMap(null), { A: { x: 0, y: 5 }, B: { x: 6, y: 5 } }), objectives: Object.assign(teamMap(20), { B: 4 }) });
+        scene([tok("A", "braut", 3, 5), tok("B", "xixz", 9, 4)], { objectivePos: Object.assign(teamMap(null), { A: { x: 0, y: 5 }, B: { x: 6, y: 5 } }), objectives: Object.assign(teamMap(20), { B: 4 }) });
         selectToken("A-braut");
       },
       steps: [
@@ -114,7 +114,7 @@
          traverser la carte. Celui de l'adversaire est affaibli (trois coups de BRAUT). */
       set: function () {
         aiDifficulty = "facile";
-        scene([tok("A", "braut", 3, 5), tok("A", "scrab", 3, 4), tok("A", "prince", 2, 5), tok("B", "ark", 10, 4, 8), tok("B", "vini", 11, 5, 7), tok("B", "koga", 12, 5, 7)],
+        scene([tok("A", "braut", 3, 5), tok("A", "scrab", 3, 4), tok("A", "prince", 2, 5), tok("B", "xixz", 10, 4, 8), tok("B", "vini", 11, 5, 7), tok("B", "koga", 12, 5, 7)],
           { objectivePos: Object.assign(teamMap(null), { A: { x: 2, y: 4 }, B: { x: 12, y: 4 } }), objectives: Object.assign(teamMap(20), { B: 10 }) });
       },
       steps: [
@@ -258,9 +258,7 @@
   function start(n) {
     if (onlineMode || lanMode) return;
     run++;
-    if (!tutorial) saved = { ai: aiTeams.slice(), difficulty: aiDifficulty, held: turnTimerHeld, roster: GAME.characters };
-    /* les leçons montrent des champions absents de certaines versions (V0.1 n'a pas ARK) */
-    GAME.characters = GAME.allCharacters;
+    if (!tutorial) saved = { ai: aiTeams.slice(), difficulty: aiDifficulty, held: turnTimerHeld };
     tutorial = true; leaving = false; helped = lost = false; foePlayed = false;
     if (dialog.open) dialog.close();
     document.getElementById("game-settings-screen").classList.remove("open");
@@ -305,7 +303,6 @@
       selectedTokenId = null; reachable = []; attackCells = []; undoStack = [];
       pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null;
       setAiTeams(saved.ai); aiDifficulty = saved.difficulty; turnTimerHeld = saved.held;
-      GAME.characters = saved.roster;
       setActiveMap(HOME_MAP);
       state = load();
       lesson = step = -1;
