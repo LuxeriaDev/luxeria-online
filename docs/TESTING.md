@@ -74,6 +74,16 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - ABYSS : boite sur sa jambe de bois, vague au contact. Solidification : la carapace de cristal reste visible tant que la protection est active (déplacement et tours suivants compris), éclate au prochain dégât reçu et disparaît sans éclat si on annule ; tester aussi un dégât réduit à 0 et une attaque reçue pendant la cinématique.
 - PRINCE : coup de guitare au contact, accord à distance. Purple Rain : la pluie violette tombe sur tout le plateau tant que les soins sont bloqués (sauvegarde rechargée et arène 15×15 comprises), s'arrête après la première élimination et disparaît si on annule ; vérifier qu'un soin est bien refusé pendant la pluie.
 - XIXZ : bouclier écrasé au contact, lancé à distance. Pacif : le champ violet 3×3 suit ses déplacements et s'arrête au bord du plateau ; un allié attaqué dedans reçoit 1 dégât de moins et un bouclier apparaît, même si le dégât tombe à 0. Rien ne doit apparaître hors de la zone, pour le poison, le feu, ni quand XIXZ est lui-même touché.
+- RAPIDO : à deux cases ou plus il chausse sa planche. Déferlement : deux passages distincts, un par attaque, chacun avec son impact et ses PV.
+- GUARD : coup de bouclier au contact. Dôme de Verre : bouclier planté, il reste campé derrière tant que le dôme est actif, puis le remet au dos.
+- RANIUM : double entaille, le rat reste sur son épaule. Empoisonnement : lame levée pendant le choix de la cible (rangée si on annule), nuage vert tant que la cible est empoisonnée.
+- FAKIE : tir du tube à 3 cases. Permutation : tube en joue pendant le choix, puis les deux champions échangent leurs cases, sans rester invisibles.
+- DICRUM : tir à 2 cases, fusil rendu au dos ensuite. Tir précis : genou à terre pendant le choix, une seule balle, exactement à 5 cases.
+- SE7EN : coup de pied, mains dans les poches. Le Dé : la tête défile, s'arrête sur le visage du résultat et en prend la couleur ; 1 et 2 le blessent, 7 donne le jackpot.
+- BETTA : bille lancée à 2 cases. Enchantement : bille offerte à l'allié choisi, soin visible au début de ses tours.
+- CALIX : étincelle à 2 cases. Création : index levé pendant le choix de la case, qui apparaît sous sa main.
+- ARK : fémur abattu au contact, onde à 2 cases. Mur : il pointe le côté survolé, puis le mur sort du sol du bon côté.
+- Couper `/models/<id>-rig.glb` (outils du navigateur) : le champion reste visible, en fiole, et se joue normalement.
 
 ## Plateau 3D
 
@@ -111,7 +121,8 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - « Plus d'infos » déplie la capacité et le passif sans sortir de l'écran (sur écran vertical, avec les couleurs et « Préférer ») ; « Son attaque » et un clic sur le héros le font attaquer ; glisser le tourne.
 - Les trois pastilles changent la couleur ; elle reste jusqu'au rechargement. Pour le préféré, elle vaut aussi à l'accueil et reste enregistrée.
 - Le bouton doré dit « Ajouter au deck », « Remplacer … » (même classe) ou « Retirer du deck » ; la colonne, la coche de la bande et le compte de l'onglet suivent aussitôt.
-- Aucun champion sans modèle 3D ne peut entrer dans un deck, même au hasard ; un ancien deck qui en contient les perd sans erreur.
+- Aucun champion sans modèle 3D (MOM'S) ne peut entrer dans un deck, même au hasard ; un ancien deck qui en contient les perd sans erreur.
+- V0.1, V1 et V1.X montrent dix, quinze et vingt champions, dans le carrousel, les decks, la draft et l'accueil.
 - Contrôler PC, téléphone horizontal, vertical et Gaucher : le héros reste au-dessus du bouton, sans être coupé.
 
 ## Draft
