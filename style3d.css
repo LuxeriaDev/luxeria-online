@@ -186,3 +186,4 @@ body.b3d-cine-on .ability-banner { display: none; }   /* le titre est déjà dan
 @media (max-height: 520px) { #hud .slot:not([data-act="ability"]) b, #hud #hud-turnbtns button { font-size: 9px; padding: 4px 2px; } }
 @media (max-width: 700px) and (max-height: 520px) { #hud .slot:not([data-act="ability"]) b { font-size: 7.8px; } }
 @media (max-width: 1100px) and (min-height: 521px) { #hud-turnbtns button { font-size: 10.5px; padding: 6px 3px; } }
+.float small { display: block; font-size: 14px; line-height: 1.1; text-align: center; }

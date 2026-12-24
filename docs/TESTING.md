@@ -143,3 +143,11 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Avant la première partie, « Dernière partie » invite à jouer ; ensuite, le vainqueur est en tête.
 - Sans moteur 3D (CDN bloqué) ou avec un modèle absent, l'accueil s'ouvre quand même.
 - Passer d'un onglet à l'autre : la pastille glisse, le menu quitté part d'un côté et le suivant arrive de l'autre, le champion glisse vers son nouveau podium. Vérifier aussi le mode gaucher et des appuis rapides.
+
+## Mes decks et origine des soins
+
+- Menu Champions → « Mes decks » : composer, remplacer un champion de même classe, vider, compléter au hasard ; recharger la page, les decks restent.
+- « Mon deck » en local, contre l'IA et à 4 : l'équipe est prête, les autres joueurs humains composent la leur. Deck incomplet : l'écran s'ouvre, puis « Jouer avec ce deck ».
+- Objectif : les 3 titulaires du deck sont déjà cochés et modifiables.
+- En ligne, composition libre : « Mon deck » dans le bandeau envoie l'équipe.
+- Un soin affiche son origine (JAY, BETTA, Case soin…). À 2 joueurs, l'arène n'est proposée nulle part.

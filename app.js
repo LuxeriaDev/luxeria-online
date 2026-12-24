@@ -786,7 +786,7 @@ function normalizeTeam(ids, size) {
       [rest[i], rest[j]] = [rest[j], rest[i]];
     }
     rest.forEach((id) => {
-      if (out.length >= size) return;
+      if (out.length >= size || roles.has(charRole(id))) return;
       out.push(id);
       roles.add(charRole(id));
     });
@@ -803,9 +803,119 @@ function assignTeam(player, ids, size) {
 /* Taille d'équipe : 3 champions en Rampage, 4 en 4 joueurs, 5 sinon.
    Une seule classe par équipe : les doublons de champions restent autorisés
    ENTRE équipes, jamais dans la même équipe. */
-function teamSizeTarget() {
-  if (isQuad()) return 4;
-  return isRampage() ? 3 : CLASS_ORDER.length;
+function teamSizeTarget() { return deckSize(currentMode()); }
+function deckSize(mode) { return mode === "quad" ? 4 : mode === "rampage" ? 3 : CLASS_ORDER.length; }
+
+/* ---------- Mes decks : une équipe préparée par mode ----------
+   Gardés sur l'appareil. decks.js affiche, ces fonctions décident. En Objectif,
+   « starters » retient les 3 titulaires proposés d'office. */
+const DECKS_KEY = "luxeriaDecks";
+const DECK_MODES = ["classic", "rampage", "quad"];
+
+function loadDecks() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(DECKS_KEY)); } catch (e) {}
+  const out = {};
+  DECK_MODES.forEach((mode) => {
+    const d = (raw && raw[mode]) || {};
+    const team = [];
+    (Array.isArray(d.team) ? d.team : []).forEach((id) => {
+      if (charById(id) && team.length < deckSize(mode) && !team.some((o) => charRole(o) === charRole(id))) team.push(id);
+    });
+    const starters = mode === "classic" && Array.isArray(d.starters) ? team.filter((id) => d.starters.includes(id)).slice(0, 3) : [];
+    out[mode] = { team, starters };
+  });
+  return out;
+}
+
+/* Équipe enregistrée pour ce mode, ou null tant qu'elle n'est pas complète. */
+function savedDeck(mode) {
+  const team = loadDecks()[mode].team;
+  return team.length === deckSize(mode) ? team : null;
+}
+
+function writeDeck(mode, deck) {
+  const all = loadDecks();
+  all[mode] = deck;
+  try { localStorage.setItem(DECKS_KEY, JSON.stringify(all)); } catch (e) {}
+}
+
+/* Ce que ferait le bouton pour ce champion : ajouter, remplacer (même classe) ou retirer. */
+function deckStatus(mode, charId) {
+  const team = loadDecks()[mode].team, name = charById(charId).name;
+  if (team.includes(charId)) return { ok: true, act: "remove", label: "Retirer " + name };
+  const same = team.find((id) => charRole(id) === charRole(charId));
+  if (same) return { ok: true, act: "swap", out: same, label: "Remplacer " + charById(same).name };
+  if (team.length >= deckSize(mode)) return { ok: false, label: "Deck complet" };
+  return { ok: true, act: "add", label: "Ajouter " + name };
+}
+
+function changeDeck(mode, charId) {
+  const st = deckStatus(mode, charId), d = loadDecks()[mode];
+  if (!st.ok) return;
+  if (st.act === "remove") {
+    d.team = d.team.filter((id) => id !== charId);
+    d.starters = d.starters.filter((id) => id !== charId);
+  } else if (st.act === "swap") {
+    d.team = d.team.map((id) => (id === st.out ? charId : id));
+    d.starters = d.starters.map((id) => (id === st.out ? charId : id));
+  } else {
+    d.team.push(charId);
+    if (mode === "classic" && d.starters.length < 3) d.starters.push(charId);
+  }
+  writeDeck(mode, d);
+}
+
+function toggleDeckStarter(mode, charId) {
+  const d = loadDecks()[mode];
+  if (mode !== "classic" || !d.team.includes(charId)) return;
+  if (d.starters.includes(charId)) d.starters = d.starters.filter((id) => id !== charId);
+  else if (d.starters.length < 3) d.starters.push(charId);
+  writeDeck(mode, d);
+}
+
+/* Garde les champions déjà choisis et tire les autres au sort. */
+function fillDeck(mode) {
+  const d = loadDecks()[mode];
+  d.team = normalizeTeam(d.team, deckSize(mode));
+  if (mode === "classic") d.team.forEach((id) => { if (d.starters.length < 3 && !d.starters.includes(id)) d.starters.push(id); });
+  writeDeck(mode, d);
+}
+
+function clearDeck(mode) { writeDeck(mode, { team: [], starters: [] }); }
+
+function deckOption(mode) {
+  return { label: savedDeck(mode) ? "⭐ Mon deck" : "⭐ Mon deck (à composer)", value: "deck" };
+}
+
+/* Un deck incomplet s'ouvre d'abord pour être terminé. */
+function withDeck(mode, play) {
+  if (savedDeck(mode)) play(); else LuxDecks.open(mode, play);
+}
+
+/* L'hôte joue son deck ; l'IA compose les siens, les autres joueurs choisissent. */
+function startWithDeck() {
+  const host = activeTeams().find((p) => !isAiTeam(p)) || "A";
+  state.decks = teamMap([]);
+  assignTeam(host, savedDeck(currentMode()) || []);
+  save();
+  renderDecks();
+  hideHome();
+  document.querySelector('[data-tab="library"]').click();
+  const next = activeTeams().find((p) => !teamComplete(p));
+  if (isAiTeam(next)) { aiBuildTeam(next); return; }
+  buildMode = { player: next };
+  renderLibrary();
+}
+
+/* Titulaires du deck déjà cochés, encore modifiables. */
+function presetStarters(player) {
+  const d = loadDecks().classic, team = state.decks[player] || [];
+  if (d.team.length !== team.length || !team.every((id) => d.team.includes(id))) return;
+  document.querySelectorAll(`.starter-chip[data-player="${player}"]`).forEach((chip) => {
+    if (d.starters.includes(chip.dataset.id)) chip.classList.add("picked");
+  });
+  updateStarterConfirm();
 }
 
 function allTeamsComplete() {
@@ -924,9 +1034,10 @@ function askSelectionMethod(mode) {
         ? "Rampage : 3 champions par équipe, doublons entre équipes autorisés."
         : "Objectif : 5 champions par équipe, doublons entre équipes autorisés.",
     hint: (mode === "quad" && aiTeams.length ? `IA : équipes ${aiTeams.join(", ")}. ` : "") +
-      "Aléatoire : équipes tirées au sort. Normal : composez librement. Draft : chacun choisit à son tour.",
+      "Mon deck : votre équipe préparée. Aléatoire : équipes tirées au sort. Normal : composez librement. Draft : chacun choisit à son tour.",
     cancel: "Annuler",
     options: [
+      deckOption(mode),
       { label: "🎲 Aléatoire", value: "random" },
       { label: "✍️ Normal", value: "free" },
       { label: "🔁 Draft", value: "draft" }
@@ -934,6 +1045,7 @@ function askSelectionMethod(mode) {
   }).then((method) => {
     if (!method) { showHome(); return; }
     if (method === "random") { startRandomGame(mode); return; }
+    if (method === "deck") { withDeck(mode, () => openTerrainPicker(mode, "deck")); return; }
     openTerrainPicker(mode, method);
   });
 }
@@ -1003,7 +1115,8 @@ function startConfiguredGame(mapId, mode, method) {
   save();
   renderDecks();
   refreshMapSelectOptions();
-  if (method === "draft") beginDraft();
+  if (method === "deck") startWithDeck();
+  else if (method === "draft") beginDraft();
   else if (method === "random") randomSelectTeams();
   else beginTeamBuild();
 }
@@ -1063,7 +1176,7 @@ function renderBuildBanner() {
       return c ? `<span>${esc(c.name)}</span>` : "<i></i>";
     }).join("")}</p>`).join("")}</div>`;
   const teamsHtml = onlineMode
-    ? ""
+    ? (!draft && savedDeck(currentMode()) ? `<span class="build-teams"><button class="build-deck">⭐ Mon deck</button></span>` : "")
     : draft
       ? `<span class="build-teams"><button class="build-cancel">Annuler</button></span>`
       : `<span class="build-teams">
@@ -1079,6 +1192,11 @@ function renderBuildBanner() {
     ${teamsHtml}
     ${picksHtml}
   `;
+  const deckBtn = banner.querySelector(".build-deck");
+  if (deckBtn) deckBtn.addEventListener("click", () => {
+    state.decks[cur] = savedDeck(currentMode()).slice();
+    onlineLocalBuildDone();
+  });
   if (!onlineMode && !draft) {
     banner.querySelectorAll(".build-team-btn").forEach((b) => {
       b.addEventListener("click", () => {
@@ -2007,6 +2125,7 @@ starterDialog.addEventListener("keydown", (e) => e.stopPropagation());
 function openStarterDialog(opts) {
   const askMap = !opts || opts.askMap !== false;
   showStarterTeams(activeTeams(), "Déployer les équipes");
+  presetStarters(activeTeams().find((p) => !isAiTeam(p)));
 
   const confirmBtn = document.getElementById("starter-confirm");
   confirmBtn.disabled = true;
@@ -2974,7 +3093,7 @@ function healToken(tok, amount, source, healer) {
     clearPoison(tok, source);
     if (typeof trackHeal === "function") trackHeal();
     if (healer) tally(tok.player, healer, "h", gained);
-    luxAnim("heal", { id: tok.id, charId: tok.charId, amount: gained });
+    luxAnim("heal", { id: tok.id, charId: tok.charId, amount: gained, by: healer ? charById(healer).name : source === "case soin" ? "Case soin" : "Équipe" });
   }
   return gained;
 }
@@ -3476,6 +3595,7 @@ function rampageHealAllies(team) {
     const before = t.hp;
     t.hp = Math.min(max, t.hp + 3);
     if (t.hp > before) {
+      luxAnim("heal", { id: t.id, charId: t.charId, amount: t.hp - before, by: "Équipe" });
       log(`${charById(t.charId).name} (${team}) se remobilise : ${before}→${t.hp} PV (+3 PV).`);
     }
   });
@@ -4738,6 +4858,7 @@ function endPlayerTurn() {
             t.hp = Math.min(10, t.hp + 1);
             if (t.hp > before) {
               tally(t.player, "moms", "h", t.hp - before);
+              luxAnim("heal", { id: t.id, charId: t.charId, amount: t.hp - before, by: "MOM'S" });
               log(`MOM'S se régénère : ${before}→${t.hp} PV (passif).`);
             }
           }
@@ -5939,6 +6060,7 @@ function onlineOnStarters(msg) {
   onlineRefreshBuild();
   const team = lanLocalTeam();
   showStarterTeams([team], "Valider mes titulaires");
+  presetStarters(team);
   document.getElementById("starter-confirm").onclick = () => {
     const picks = starterPicks(team);
     if (picks.length !== 3) return;
@@ -7874,9 +7996,10 @@ function askSelectionMethodAI(mode) {
     text: mode === "rampage"
       ? "Rampage : 3 champions par équipe, doublons entre équipes autorisés."
       : "Objectif : 5 champions par équipe, doublons entre équipes autorisés.",
-    hint: "Aléatoire : équipes tirées au sort. Normal : composez librement votre équipe.",
+    hint: "Mon deck : votre équipe préparée. Aléatoire : équipes tirées au sort. Normal : composez librement votre équipe.",
     cancel: "Annuler",
     options: [
+      deckOption(mode),
       { label: "🎲 Aléatoire", value: "random" },
       { label: "✍️ Normal", value: "free" }
     ]
@@ -7884,11 +8007,12 @@ function askSelectionMethodAI(mode) {
     if (!method) { showHome(); return; }
     if (method === "random") { setAiTeams(["B"]); aiStartRandomGame(mode); return; }
     setAiTeams(["B"]);
-    aiOpenTerrainPicker(mode);
+    if (method === "deck") { withDeck(mode, () => aiOpenTerrainPicker(mode, "deck")); return; }
+    aiOpenTerrainPicker(mode, "free");
   });
 }
 
-function aiOpenTerrainPicker(mode) {
+function aiOpenTerrainPicker(mode, method) {
   const ids = mapIdsForMode(mode);
   if (!ids.length) { alert("Aucun terrain disponible."); showHome(); return; }
   const options = ids.map((id) => ({ label: GAME.maps[id].name, value: id }));
@@ -7903,7 +8027,7 @@ function aiOpenTerrainPicker(mode) {
     if (!val) { showHome(); return; }
     let id = val;
     if (id === "__random__") id = ids[Math.floor(Math.random() * ids.length)];
-    aiSetupGame(id, mode, "free");
+    aiSetupGame(id, mode, method);
   });
 }
 
@@ -7950,7 +8074,7 @@ function aiSetupGame(mapId, mode, method) {
     }
     return;
   }
-  beginTeamBuild();
+  if (method === "deck") startWithDeck(); else beginTeamBuild();
 }
 
 /* L'équipe de l'IA tire des champions distincts, mais peut reprendre un

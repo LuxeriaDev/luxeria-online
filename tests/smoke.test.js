@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "versus.js", "victory.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "versus.js", "victory.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -235,6 +235,23 @@ test("la fenêtre des titulaires identifie les champions par leur id", () => {
   const html = read("index.html"), app = read("app.js");
   ["starter-quit", "starter-content", "starter-confirm", "starter-fx"].forEach((id) => assert.ok(html.includes(`id="${id}"`), `Élément absent : #${id}`));
   assert.ok(app.includes("chip.dataset.id = id") && !app.includes('textContent.split(" (")'));
+});
+
+test("mes decks : une équipe valable par mode, une seule classe, trois titulaires", () => {
+  const html = read("index.html"), decks = read("decks.js");
+  [...decks.matchAll(/\bel\("(decks-[a-z]+)"\)/g)].forEach((m) => assert.ok(html.includes(`id="${m[1]}"`), `Élément absent : #${m[1]}`));
+  assert.ok(!/localStorage|state\./.test(decks), "decks.js affiche ; app.js décide.");
+  const { createEngine } = require("../server/engine");
+  const game = createEngine({ mode: "rampage", version: "v1x", turnSeconds: 30, send() {} });
+  const run = (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })())`, game.context));
+  try {
+    const sizes = run(`const out = []; for (let i = 0; i < 60; i++) DECK_MODES.forEach((m) => { clearDeck(m); fillDeck(m); const t = savedDeck(m) || []; out.push(m + t.length + teamRolesUnique(t)); }); return [...new Set(out)].sort();`);
+    assert.deepEqual(sizes, ["classic5true", "quad4true", "rampage3true"]);
+    const d = run(`clearDeck("classic"); ["jay", "ark", "koga", "vini"].forEach((id) => changeDeck("classic", id)); changeDeck("classic", "ad"); toggleDeckStarter("classic", "vini"); return loadDecks().classic;`);
+    assert.deepEqual(d, { team: ["ad", "ark", "koga", "vini"], starters: ["ad", "ark", "koga"] }, "même classe : remplacée ; jamais plus de 3 titulaires");
+    assert.equal(run(`return savedDeck("classic")`), null, "un deck incomplet ne se joue pas");
+    assert.deepEqual(run(`localStorage.setItem("luxeriaDecks", '{"rampage":{"team":["jay","ad","inconnu",4]},"quad":7}'); return [loadDecks().rampage.team, loadDecks().quad.team];`), [["jay"], []], "sauvegarde abîmée tolérée");
+  } finally { game.dispose(); }
 });
 
 test("l'arène à 4 équipes n'est jamais proposée à deux joueurs", () => {

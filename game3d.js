@@ -745,7 +745,10 @@
   function showHp(m, id, hp) {
     var d = hp - m.hp, last = (state.log || [])[(state.log || []).length - 1];
     m.hp = hp;
-    if (d && window.LuxHud && !(last && String(last.msg).indexOf("↩") === 0)) LuxHud.float(id, d);
+    /* d'où vient le soin : BETTA, une case ou JAY rendent tous 1 PV */
+    var by = d > 0 && m.healBy ? m.healBy.join(" · ") : "";
+    m.healBy = null;
+    if (d && window.LuxHud && !(last && String(last.msg).indexOf("↩") === 0)) LuxHud.float(id, d, by);
   }
 
   function syncTokens() {
@@ -1654,6 +1657,7 @@
     }
     if (d.kind === "heal") {
       m.healedAt = performance.now();
+      if (d.by && !d.late) { m.healBy = m.healBy || []; if (m.healBy.indexOf(d.by) < 0) m.healBy.push(d.by); }
       /* soin lancé (A.D.) : l'effet attend que le sérum arrive */
       if (waiting(m) && !d.late) {
         m.wait.healed = d.amount || 1;

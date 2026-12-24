@@ -309,8 +309,8 @@
     }
     if (changed) { teams(); card(); foe(); }
   }
-  function floating(o, n) {
-    var e = document.createElement("div"); e.className = "float " + (n < 0 ? "bad" : "good"); e.innerHTML = "<b>" + (n > 0 ? "+" : "−") + Math.abs(n) + "</b>"; e.style.visibility = "hidden";
+  function floating(o, n, by) {
+    var e = document.createElement("div"); e.className = "float " + (n < 0 ? "bad" : "good"); e.innerHTML = "<b>" + (n > 0 ? "+" : "−") + Math.abs(n) + (by ? "<small>" + esc(by) + "</small>" : "") + "</b>"; e.style.visibility = "hidden";
     $("hud-tags").appendChild(e); o.e = e; o.t = performance.now(); floats.push(o);
   }
 
@@ -445,7 +445,7 @@
 
   window.LuxHud = {
     refresh: refresh, toast: toast, tags: tags, hover: hover, safe: safe, icon: icon, path: function (n) { return ICON[n] || ICON.passive; }, drawer: drawer,
-    float: function (id, n) { floating({ id: id }, n); },
+    float: function (id, n, by) { floating({ id: id }, n, by); },
     floatAt: function (x, y, z, n) { floating({ x: x, y: y, z: z }, n); }
   };
   init();

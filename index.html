@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="menu.css?v=9">
   <link rel="stylesheet" href="showcase.css?v=1">
   <link rel="stylesheet" href="draft.css?v=2">
+  <link rel="stylesheet" href="decks.css?v=1">
   <link rel="stylesheet" href="versus.css?v=2">
   <link rel="stylesheet" href="victory.css?v=1">
   <!-- Chargeur de modèles demandé tout de suite : le champion de l'accueil en dépend -->
@@ -155,6 +156,7 @@
       <!-- Vitrine des Champions : les figurines, puis le champion ouvert -->
       <section class="showcase" id="panel-champions" data-panel="2" aria-label="La Vitrine des Champions">
         <h2 class="showcase-title">La Vitrine des Champions</h2>
+        <button type="button" class="decks-open" id="decks-open">Mes decks</button>
         <div class="showcase-cases" id="home-champion-grid" role="group" aria-label="Choisir un champion"></div>
       </section>
       <button type="button" class="show-back" id="show-back">‹ Vitrine</button>
@@ -397,6 +399,25 @@
   </main>
 
   <!-- Écran de draft -->
+  <!-- Mes decks : une équipe préparée par mode de jeu -->
+  <div id="decks-screen" class="draft-screen decks-screen" role="dialog" aria-modal="true" aria-labelledby="decks-title">
+    <div class="decks-head">
+      <button type="button" class="draft-soft" id="decks-back">‹ Retour</button>
+      <div><h1 id="decks-title">Mes decks</h1><p id="decks-help" role="status"></p></div>
+      <button type="button" class="draft-soft" id="decks-clear">Vider</button>
+    </div>
+    <div class="decks-tabs" id="decks-tabs" role="group" aria-label="Mode de jeu"></div>
+    <div class="decks-team" id="decks-team"></div>
+    <div class="draft-roster" id="decks-roster"></div>
+    <article class="draft-sheet">
+      <div class="draft-info" id="decks-info"></div>
+      <div class="draft-actions">
+        <button type="button" class="draft-ok" id="decks-ok"></button>
+        <button type="button" class="draft-soft" id="decks-fill">Compléter au hasard</button>
+      </div>
+      <button type="button" class="draft-ok decks-play" id="decks-play" hidden>Jouer avec ce deck</button>
+    </article>
+  </div>
   <div id="draft-screen" class="draft-screen" role="region" aria-label="Draft">
     <div class="menu-fx" id="draft-fx" aria-hidden="true"><i class="fx-frame"></i><canvas></canvas></div>
     <div class="draft-head" id="draft-head">
@@ -578,6 +599,7 @@
   <script src="showcase.js?v=1"></script>
   <script src="menufx.js?v=4"></script>
   <script src="draft.js?v=2"></script>
+  <script src="decks.js?v=1"></script>
   <script src="versus.js?v=2"></script>
   <script src="victory.js?v=1"></script>
   <!-- Moteur 3D et chargeur de modèles, servis avec le jeu : un seul exemplaire, aucun site tiers. -->
