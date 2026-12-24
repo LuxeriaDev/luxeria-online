@@ -132,6 +132,32 @@ def _seen(M, q, r):
     return out
 
 
+@njit(cache=True)
+def _grow(K, r):
+    q = np.argwhere(K); X, Y, Z = K.shape; B = K.copy()
+    for i in range(len(q)): x, y, z = q[i]; B[max(x - r, 0):x + r + 1, max(y - r, 0):y + r + 1, max(z - r, 0):z + r + 1] = 1
+    return B
+
+
+@njit(cache=True)
+def _thin(M, K, r):
+    """Lamelle jamais vue (paroi cachee, reste de taille), trop mince pour porter une surface : elle deviendrait un fil."""
+    X, Y, Z = M.shape; A = M.copy()
+    for want in [1] * r + [0] * r:                                            # retrecit r fois, puis regonfle r fois
+        B = A.copy()
+        for x in range(1, X - 1):
+            for y in range(1, Y - 1):
+                for z in range(1, Z - 1):
+                    if A[x, y, z] == want and M[x, y, z] and (A[x - 1:x + 2, y - 1:y + 2, z - 1:z + 2] != want).any(): B[x, y, z] = 1 - want
+        A = B
+    n = 0
+    for x in range(X):
+        for y in range(Y):
+            for z in range(Z):
+                if M[x, y, z] and not A[x, y, z] and not K[x, y, z]: M[x, y, z] = 0; n += 1
+    return n
+
+
 place = lambda T, a: (turn(a) - T[:3]) * T[3]                    # TRELLIS -> jeu, et retour
 back = lambda T, P: (lambda b: np.stack([b[:, 0], -b[:, 2], b[:, 1]], 1))(P / T[3] + T[:3])
 
@@ -181,7 +207,9 @@ def solid(id, S, v, c, A, T, d, say, res=1024):
     # cavites : interieur sans la coque, par cases de trois ; une manche contre une veste y reste a part
     t = [n // 3 * 3 for n in dim]; g = lambda B, op: op(op(op(B[:t[0], :t[1], :t[2]].reshape(t[0] // 3, 3, t[1] // 3, 3, t[2] // 3, 3), 5), 3), 1); cav = g(M, np.min) & (1 - g(K, np.max)); box = np.r_[lo / res - .5, 3 / res]
     L, J = limbs(cav, T, box, S); G = np.zeros(dim, np.uint8); G[:t[0], :t[1], :t[2]] = L.repeat(3, 0).repeat(3, 1).repeat(3, 2)
-    for z, m in S.get('coques', []): G[tuple(q[z(pc)].T)] = m                # vetement mince, sans cavite : etiquette donnee a sa coque
+    from scipy.ndimage import label
+    for z, m in S.get('coques', []):                                         # vetement mince, sans cavite : etiquette donnee a sa coque, miettes exclues
+        w = q[z(pc)]; b = np.zeros([n // 3 + 1 for n in dim], bool); b[tuple((w // 3).T)] = True; k, _ = label(b, np.ones((3, 3, 3))); n = np.bincount(k.ravel()); G[tuple(w[n[k[tuple((w // 3).T)]] > S.get('miettes', 400)].T)] = m
     _spread(M, G); names = [(11 + n, o['garde']) for n, o in enumerate(S.get('objets', {}).values()) if 'garde' in o]
     for a in range(0, dim[0], 24):
         i = np.argwhere(M[a:a + 24]) + [a, 0, 0]
@@ -193,8 +221,8 @@ def solid(id, S, v, c, A, T, d, say, res=1024):
     W = np.zeros((32, 32), np.uint8); W[2:4, 1] = W[1, 2:4] = 1; W[2:4, 4:8] = W[4:8, 2:4] = 2; W[2, 3] = W[3, 2] = 2; W[4, 5] = W[5, 4] = 3; W[4:6, 1] = W[1, 4:6] = 4; W[6:, :] = W[:, 6:] = 2; W[6:10, 1] = W[1, 6:10] = 5
     i = _contact(G, W); x = at(i[:, :3].astype(np.int64)); w = i[:, 3]; cut = w == 2; opened = {}
     for k, m in (('L', 2), ('R', 3)): u = J['foreArm' + k] - J['upperArm' + k]; e = (w == 1) & ((i[:, 4] == m) | (i[:, 5] == m)); far = (x - J['upperArm' + k]) @ u / (u @ u) > S.get('aisselle', .3); cut |= e & far; o = x[e & ~far]; opened[m] = o if len(o) else J['upperArm' + k][None]
-    y = x[:, 1]; cut |= (w == 3) & (y < S['entre'] - .01); cut |= (w == 4) & (y < S.get('jupe', -1)); cut |= (w == 5) & (y < S.get('meches', -1)); k = tuple(i[cut, :3].astype(np.int64).T); M[k] = 0; G[k] = 0; _join(M, G)
-    say(f'plein : {M.sum() / 1e6:.1f} M cases, {cut.sum()} taillees aux contacts')
+    y = x[:, 1]; cut |= (w == 3) & (y < S['entre'] - .01); cut |= (w == 4) & (y < S.get('jupe', -1)); cut |= (w == 5) & (y < S.get('meches', -1)); k = tuple(i[cut, :3].astype(np.int64).T); M[k] = 0; G[k] = 0; _join(M, G); K[:] = 0; K[tuple(q[seen].T)] = 1; fin = _thin(M, _grow(K, 3), 2); G *= M
+    say(f'plein : {M.sum() / 1e6:.1f} M cases, {cut.sum()} taillees aux contacts, {fin} en lamelles')
     # ---- surface : un carre entre chaque case pleine et vide
     Q = []; key = lambda p: (p[:, 0] * (dim[1] + 1) + p[:, 1]) * (dim[2] + 1) + p[:, 2]
     for ax in range(3):
@@ -204,9 +232,11 @@ def solid(id, S, v, c, A, T, d, say, res=1024):
     # coin de grille -> moyenne des points d'origine des cases de coque qui le touchent
     num = np.full(dim, -1, np.int32); e = np.nonzero(seen & (M[tuple(q.T)] > 0))[0]; num[tuple(q[e].T)] = e; s = np.zeros((len(C), 3)); n = np.zeros(len(C)); lab = np.zeros(len(C), np.uint8)
     for o in np.ndindex(2, 2, 2): k = tuple((C - o).T); i = num[k]; m = i >= 0; s[m] += v[i[m]]; n[m] += 1; lab = np.maximum(lab, G[k])
+    g = G[tuple(q.T)]; vu = seen & (air > S.get('air', .32))
+    for z, h, *m in S.get('recolore', []): vu |= z(pc) & (g == (m or [1])[0])
     P = np.where(n[:, None] > 0, s / np.maximum(n, 1)[:, None], (C + lo) / res - .5); F = np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]])
     # plis, fissures et contacts : aucun point d'origine, la surface y est tendue entre ses bords
-    w = n == 0; w[F[w[F].any(1)].ravel()] = True; P = relax(P, F, 40, w); return place(T, P + vertex_normals(P, F) * .25 / res), F, lab, np.where(seen & (air > S.get('air', .32)), G[tuple(q.T)], 0), opened
+    w = n == 0; w[F[w[F].any(1)].ravel()] = True; P = relax(P, F, 40, w); return place(T, P + vertex_normals(P, F) * .25 / res), F, lab, np.where(vu, g, 0), opened
 
 
 tint = lambda X, C: (lambda q: (setattr(q, 'l', C[:, 0]), setattr(q, 'vif', np.hypot(C[:, 1], C[:, 2])), q)[2])(Pts(X))     # p.l clarte, p.vif vivacite
@@ -230,8 +260,11 @@ def pieces(id, S, d, say):
     """Corps, membres decolles et objets portes, chacun ferme (400 000 facettes au plus), et le nuage des couleurs.
     Rend aussi la piece et le membre de chaque point, et sa distance a l'attache de l'epaule."""
     q, x = np.load(d / f'{id}-1024.npz'), np.load(d / f'{id}-vox.npz'); v = q['v'].astype('f8'); T = frame(S, v); sC = oklab(x['a'][:, :3].astype('f4') / 255).astype('f4'); P, F, lab, sL, opened = solid(id, S, v, x['c'].astype(np.int64), sC, T, d, say); say(f'peau : {len(F)} facettes')
+    if (lab == 0).any() and (lab > 0).any(): m = lab > 0; lab[~m] = lab[m][cKDTree(P[m]).query(P[~m], workers=-1)[1]]      # ilot sans cavite : comme son voisin
     u, F, e = light(P, F, 420000); P, lab = P[u], lab[u]; k = small(P, F, S.get('eclat', 400)); say(f'allege a {len(F)}, ecart {e:.5f}, {(~k).sum()} facettes en eclats'); P, F, lab = compact(P, F[k], lab)
-    N = vertex_normals(P, F); k = sL > 0; sP, sC, sL = place(T, v[k]), sC[k], sL[k]; g, i = cKDTree(P).query(sP, workers=-1); k = g < .006; sP, sN, sC, sL = sP[k].astype('f4'), N[i[k]].astype('f4'), sC[k], sL[k]; names = ['']; part = np.maximum(lab.astype(int) - 10, 0)
+    N = vertex_normals(P, F); k = sL > 0; sP, sC, sL = place(T, v[k]), sC[k], sL[k]; g, i = cKDTree(P).query(sP, workers=-1); k = g < .006; sP, sN, sC, sL = sP[k].astype('f4'), N[i[k]].astype('f4'), sC[k], sL[k]; names = ['']
+    for z, h, *m in S.get('recolore', []): g = z(tint(sP, sC)) & (sL == (m or [1])[0]); sC[g] = oklab(np.array([[int(h[j:j + 2], 16) / 255 for j in (0, 2, 4)]], 'f4')).astype('f4')      # zone que la planche cache (dos sous un bouclier) : couleur donnee
+    part = np.maximum(lab.astype(int) - 10, 0)
     for k, o in S.get('objets', {}).items():
         names.append(k)
         if 'garde' in o: continue
@@ -247,16 +280,20 @@ def main(id, dir, size=2048, tris=25000):
     if not size: return finish(id, d, H, say, dict(np.load(keepf)))
     P, F, part, lab, names, sP, sN, sC, sL, gap = pieces(id, S, d, say)
 
+    if 'pans' in S:                                                           # etoffe mince : la doublure s'ecarte, elle ne percera pas l'endroit
+        K = S['pans']; N = vertex_normals(P, F); r = np.c_[P[:, 0], P[:, 2] - K.get('axe', 0.)]; r /= np.maximum(np.linalg.norm(r, axis=1), 1e-6)[:, None]; w = (part == 0) & (lab == 1) & (P[:, 1] < K['haut'][0]) & (N[:, 0] * r[:, 0] + N[:, 2] * r[:, 1] < -.25)
+        P = P + N * relax(w.astype(float), F, 4)[:, None] * K.get('doublure', .006)
+
     # ---- forme : facettes nettes, visage plus calme
     V = H['visage']; zone = V['zone'](Pts(P)) & (part == 0); Q, nf = clean_facets(P, F, clamp=.0016); N = vertex_normals(Q, F, nf)
     if zone.any():
         calm = relax(Q, F, V.get('calme', 26), relax(zone.astype(float), F, 3) > .3); a = relax(zone.astype(float), F, 10)[:, None] * V.get('doux', .85); N = N * (1 - a) + vertex_normals(calm, F) * a; N /= np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]
     ao = relax(occlusion(Q, N, F), F, 2); cav = np.zeros(len(P))
     for it, g in ((3, 1.), (10, .8), (30, .6)): cav += g * ((relax(Q, F, it) - Q) * N).sum(1) / (.0011 * np.sqrt(it))
-    J, W, bones = bind(id, Q, N, F, part, names, lab, gap, say)
+    J, W, bones, XT = bind(id, Q, N, F, part, names, lab, gap, say)
 
     # ---- allegement et depliage
-    used, f, err = simplify(Q, F, N, [S.get('facettes', .35)] * 3, tris); q3, n3 = Q[used], N[used]
+    used, f, err = simplify(Q, F, np.c_[N, XT], [S.get('facettes', .35)] * 3 + [S.get('tendu', 1.)] * 3, S.get('triangles', tris)); q3, n3 = Q[used], N[used]      # XT : la forme bras leves compte autant
     f, holes = close_holes(q3, f); f, turned, left = unfold(q3, f); say(f'{holes} trous fermes, {turned} eclats redresses, {left} restants')
     fn, _, fc = face_geo(q3, f); face = V['zone'](Pts(fc)) & (fn[:, 2] > V.get('front', .25)) & (n3[f][:, :, 2].min(1) > .05) & in_front(Q, F, fc) & (part[used][f].max(1) == 0)
     if face.any():

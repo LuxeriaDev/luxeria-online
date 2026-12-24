@@ -217,7 +217,7 @@
   var failedModels = {};    // introuvables : une seule tentative, puis bouteille
 
   /* Mapping champion -> fichier GLB */
-  var MODEL_VERSION = 14;   // a incrementer quand les GLB sont remplaces (cache navigateur)
+  var MODEL_VERSION = 15;   // a incrementer quand les GLB sont remplaces (cache navigateur)
   var MODEL_MAP = {
     braut: "braut-rig.glb",
     ad: "ad-rig.glb",
@@ -228,7 +228,16 @@
     koga: "koga-rig.glb",
     jay: "jay-rig.glb",
     abyss: "abyss-rig.glb",
-    prince: "prince-rig.glb"
+    prince: "prince-rig.glb",
+    ark: "ark-rig.glb",
+    betta: "betta-rig.glb",
+    calix: "calix-rig.glb",
+    dicrum: "dicrum-rig.glb",
+    fakie: "fakie-rig.glb",
+    guard: "guard-rig.glb",
+    ranium: "ranium-rig.glb",
+    rapido: "rapido-rig.glb",
+    se7en: "se7en-rig.glb"
   };
 
   function ensureGLTFLoader(cb) {

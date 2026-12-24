@@ -107,9 +107,16 @@ def bind(id, P, N, F, part, names, lab, gap, say):
     W[b] = np.clip(relax(W[b], f, 3), 0, 1); W[~body] = 0
     for i, nm in enumerate(names):
         if i: W[part == i, ix[S['objets'][nm].get('suit', nm)]] = 1                      # suit : fixe a un os du corps
-    J = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, J, 1); w[w < .012] = 0; w /= w.sum(1, keepdims=True); bones = []; rest = {}; from scipy.spatial.transform import Rotation as Ro
+    bones = []; rest = {}; go = []; from scipy.spatial.transform import Rotation as Ro
     pose = lambda R, x: np.block([[np.array(R, float), np.array(x, float)[:, None]], [np.zeros((1, 3)), np.ones((1, 1))]])
     for nm, pa, x, Rm, t in Bn:
         M = pose(Rm, x); free = nm in S.get('objets', {}); rest[nm] = rest[pa] @ np.linalg.inv(pose(*[(b[3], b[2]) for b in Bn if b[0] == pa][0])) @ M if free else pose(np.eye(3), t); L = np.linalg.inv(rest[pa]) @ rest[nm] if pa else rest[nm]
-        bones.append(dict(n=nm, p=pa, t=L[:3, 3].round(6).tolist(), r=Ro.from_matrix(L[:3, :3]).as_quat().round(6).tolist(), ibm=np.linalg.inv(M).T.ravel().round(7).tolist()))
-    return J, w, bones
+        bones.append(dict(n=nm, p=pa, t=L[:3, 3].round(6).tolist(), r=Ro.from_matrix(L[:3, :3]).as_quat().round(6).tolist(), ibm=np.linalg.inv(M).T.ravel().round(7).tolist())); go.append(rest[nm] @ np.linalg.inv(M))
+    # bras a l'horizontale : un point tire hors de la peau (fil sous l'aisselle) reprend les poids de ses voisins
+    go = np.array(go)[:, :3]; H = np.c_[P, np.ones(n)]; spread = lambda V: sum(V[:, i:i + 1] * (H @ go[i].T) for i in range(len(go))); thorn = np.zeros(n, bool)
+    for _ in range(12):
+        X = spread(W); d = np.linalg.norm(X - relax(X, F, 1), axis=1) - 2 * np.linalg.norm(P - relax(P, F, 1), axis=1); bad = body & (d > .0012)
+        if not bad.any(): break
+        thorn |= bad; bad = relax(bad.astype(float), F, 3) > .02; W = np.clip(relax(W, F, 8, bad & body), 0, 1); W /= np.maximum(W.sum(1), 1e-9)[:, None]
+    say(f'{thorn.sum()} points lisses sous les bras, {bad.sum()} restants'); J = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, J, 1); w[w < .012] = 0; w /= w.sum(1, keepdims=True); V = np.zeros_like(W); np.put_along_axis(V, J, w.astype('f4'), 1)
+    return J, w, bones, spread(V)

@@ -33,15 +33,19 @@ CHAMPIONS = {
         axe=(.45, .6), tronc=dict(hips=(.5, .0), spine=(.58, .0), chest=(.67, .0), neck=(.815, -.01), head=(.845, -.005)),
         bras=[(.07, .785, -.01), (.13, .765, -.012), (.19, .64, -.02), (.235, .525, .0), (.25, .44, .005)], rayons=(.07, .055, .05, .045),
         jambe=[(.06, .47, .0), (.08, .245, .005), (.088, .085, -.015), (.1, .03, .06)], rayonsJ=(.08, .065, .055, .055),
-        entre=.44, jupe=.5, tranches=[(0, .44), (.5, 1)], creux=[(((-.055, .828, .02), (.055, .9, .1)), 9)], fondu=dict(menton=(.035, .055, .012)),
+        entre=.44, jupe=.5, aisselle=.08, triangles=30000, tranches=[(0, .44), (.5, 1)], creux=[(((-.055, .828, .02), (.055, .9, .1)), 9)], fondu=dict(menton=(.035, .055, .012)),
         # le tabard pend devant et derriere, libre des jambes ; bourses a la ceinture
-        coques=[(lambda p: (p.y < .56) & (p.ax < .165) & ((p.y > .275) | (np.abs(p.z) > .085)) & ((p.l > .5) | (p.vif > .08)), 1), (lambda p: (p.y > .45) & (p.y < .62) & (p.ax > .1) & (p.ax < .165), 1)],
+        coques=[(lambda p: (p.y < .56) & (p.y > .2) & (p.ax < .165) & ((p.y > .275) | (np.abs(p.z) > .085)) & ((p.l > .5) | (p.vif > .045)), 1), (lambda p: (p.y > .45) & (p.y < .62) & (p.ax > .1) & (p.ax < np.where(p.y < .54, .15, .137)), 1),
+            (lambda p: (p.y > .6) & (p.ax < .128) & (p.vif > .03) & (p.l < .45), 1)],
+        # dos cache par le bouclier sur la planche : le tabard s'y prolonge
+        retire=lambda p: (p.z < -.0995) & (p.y > .525) & (p.y < .815) & (p.ax < .08),
+        recolore=[(lambda p: (p.z < -.02) & (p.ax < .105) & (p.y > .605) & (p.y < .79), 'c1b8b6'), (lambda p: (np.abs(p.z) < .065) & (p.ax > .08) & (p.ax < .15) & (p.y > .6) & (p.y < .735), 'c1b8b6'), (lambda p: (p.z < -.02) & (p.ax < .03) & (p.y > .605) & (p.y < .79), '6e1414'), (lambda p: (p.z < -.02) & (p.ax < .1) & (p.y > .55) & (p.y < .605), '54301e')],
         os=dict(skirtF=('hips', (0, .54, .06)), skirtB=('hips', (0, .54, -.06))),
         pans=dict(haut=(.53, .03), sauf=lambda p: (np.abs(p.z) < .055) & (p.ax < .06), angles=[('skirtB', -180), ('skirtB', -105), ('skirtF', -75), ('skirtF', 75), ('skirtB', 105), ('skirtB', 180)]),
         objets=dict(shield=dict(parent='chest', modele=objets.bouclier, place=(0, .62, -.135))),
         peinture=dict(
             mats=dict(
-                acier=dict(src=['8a8381', '706a69', '9a9291', '5b5555', 'aaa19f'], rough=.42, relief=1.1, ton=(.08, 1, 0)),
+                acier=dict(src=['8a8381', '706a69', '9a9291', '5b5555', 'aaa19f'], rough=.42, relief=1.1, ton=(.05, 1, 0)),
                 sombre=dict(src=['242122', '1c1715', '13100e', '3f3939'], rough=.8, relief=1.2, ton=(.07, 1, 0)),
                 blanc=dict(src=['c1b8b6', 'e4e1d4', 'd2c9c6'], ou=lambda p: (p.y > .22) & (p.y < .83), rough=.85, ton=(.08, 1.2, 0)),
                 rouge=dict(src=['641317', '3d080a', '2f0507', '8a1c22'], eq=(1, .3, .96), rough=.8, ton=(.1, 1.2, 0)),

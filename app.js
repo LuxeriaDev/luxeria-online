@@ -812,7 +812,8 @@ function deckSize(mode) { return mode === "quad" ? 4 : mode === "rampage" ? 3 : 
 const DECKS_KEY = "luxeriaDecks";
 const DECK_MODES = ["classic", "rampage", "quad"];
 /* Pour l'instant, seuls les champions qui ont un modèle 3D entrent dans un deck. */
-const DECK_CHAMPIONS = ["scrab", "koga", "abyss", "xixz", "cazou", "prince", "braut", "vini", "jay", "ad"];
+const DECK_CHAMPIONS = ["scrab", "koga", "abyss", "xixz", "cazou", "prince", "braut", "vini", "jay", "ad",
+  "ark", "betta", "calix", "dicrum", "fakie", "guard", "ranium", "rapido", "se7en"];
 
 function loadDecks() {
   let raw = null;

@@ -1542,7 +1542,7 @@
         if (n === "victory") return "arm";
         return null;
       },
-      arm: ["foreArmL", [0.09, 0.075, 0.0], [-90, 0, 90]], ground: ["root", [0, 0.30, 0.235], [-6, 180, 0]] } },
+      arm: ["foreArmL", [0.225, 0.02, 0.0], [0, -90, 0]], ground: ["root", [0, 0.30, 0.235], [-6, 180, 0]] } },
     rest: function (tok) { return tok && (state.guardZones || []).some(function (z) { return z.ownerId === tok.id && z.x === tok.x && z.y === tok.y; }) ? "ward" : null; }, builds: "dome",
     solids: [
       { b: "foot", p: [0, -0.07, -0.05] }, { b: "toe", p: [0, -0.03, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.05 },
