@@ -3171,6 +3171,7 @@ function swapStatus(tok) {
   if (inGuardDome(tok)) return no("Enfermé dans un Dôme de Verre.");
   if (championAlreadyActed(tok)) return no(activationLimitMessage());
   if (pendingAbility || pendingSpawn) return no("Terminez d'abord l'action en cours.");
+  if (!freeSpawnCells(tok.player, tok.id).length) return no("Aucune case libre dans votre zone de départ.");
   return { ready: true, reason: "" };
 }
 
@@ -3464,12 +3465,8 @@ function findFreeSpawnCell(player) {
 
 function spawnChoiceAt(x, y) {
   if (!pendingSpawn) return false;
-  /* Échange : la case du champion sortant est toujours autorisée, même hors de
-     la zone de départ, pour que l'entrant puisse « prendre sa place ». */
-  if (pendingSpawn.mode === "swap" && pendingSpawn.tokenId) {
-    const outTok = tokenById(pendingSpawn.tokenId);
-    if (outTok && outTok.x === x && outTok.y === y) return true;
-  }
+  /* Tout champion venu de la réserve entre par sa zone de départ, échange compris :
+     jamais sur la case du sortant si elle est ailleurs (demande de l'utilisateur). */
   const player = pendingSpawn.player;
   const excludeId = pendingSpawn.tokenId;
   if (!GAME.startZones[player].some(([sx, sy]) => sx === x && sy === y)) return false;
@@ -5028,8 +5025,12 @@ function swapChampion(player, tokenId, reserveIdx) {
   }
   const incoming = state.reserve[player][reserveIdx];
   if (!incoming) return;
+  if (!freeSpawnCells(player, token.id).length) {
+    alert("Aucune case libre dans la zone de départ du remplaçant.");
+    return;
+  }
   pendingSpawn = { mode: "swap", player, reserveIdx, tokenId: token.id };
-  log(`${charById(token.charId).name} va quitter sa case : il sort d'abord, puis vous poserez ${charById(incoming.charId).name} sur sa case ou une autre case libre de la zone de départ. (Échap pour annuler)`);
+  log(`${charById(token.charId).name} va quitter sa case : il sort d'abord, puis vous poserez ${charById(incoming.charId).name} sur une case libre de la zone de départ. (Échap pour annuler)`);
   renderBoard();
 }
 
@@ -5061,7 +5062,7 @@ function commitSpawnPlacement(x, y) {
     pushUndo();
     pendingSpawn = null;
     /* Le champion sortant quitte le plateau EN PREMIER : sa case se libère et
-       l'entrant peut alors être posé dessus (ou ailleurs dans la zone). */
+       l'entrant est posé dans la zone de départ. */
     state.tokens = state.tokens.filter((t) => t.id !== token.id);
     reserveEntries.splice(ps.reserveIdx, 1);
     reserveEntries.push({ charId: outgoingChar.id, hp: outgoingHp });
@@ -7798,15 +7799,17 @@ function aiChooseSwap(me) {
   const tk = hurt.sort((a, b) => a.hp - b.hp)[0];
   const s = aiLightClone(state);
   const stay = aiBestPlan(s, me).score;
+  const cell = aiPickSpawnCell(me, tk.id);
+  if (!cell) return null;
   let best = null;
   state.reserve[me].forEach((r, idx) => {
     if (r.hp <= tk.hp + 2) return;
     const s2 = aiLightClone(state);
     s2.reserve = Object.assign({}, state.reserve, { [me]: state.reserve[me].filter((_, i) => i !== idx).concat({ charId: tk.charId, hp: tk.hp }) });
     const t2 = aiTok(s2, tk.id);
-    Object.assign(t2, { charId: r.charId, hp: r.hp, cd: 0, poison: 0, jayAura: false, rainActive: false, buffs: {} });
+    Object.assign(t2, { charId: r.charId, x: cell[0], y: cell[1], hp: r.hp, cd: 0, poison: 0, jayAura: false, rainActive: false, buffs: {} });
     const score = aiBestPlan(s2, me).score;
-    if (score > stay + 1.5 && (!best || score > best.score)) best = { score, idx, tokenId: tk.id, cell: [tk.x, tk.y] };
+    if (score > stay + 1.5 && (!best || score > best.score)) best = { score, idx, tokenId: tk.id, cell };
   });
   return best;
 }
@@ -8181,9 +8184,9 @@ function aiPlacementStep() {
 
 /* ---------- Remplacement automatique (mort d'un champion IA) ---------- */
 
-function aiPickSpawnCell(player) {
+function aiPickSpawnCell(player, excludeTokenId) {
   const me = player || aiPlayer;
-  let cells = freeSpawnCells(me);
+  let cells = freeSpawnCells(me, excludeTokenId);
   if (!cells.length) return null;
   const cool = cells.filter(([x, y]) => !isFire(x, y));      // un remplaçant n'entre pas dans le feu
   if (cool.length) cells = cool;

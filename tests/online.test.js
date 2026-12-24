@@ -286,6 +286,32 @@ test("l'ordinateur renonce aussitôt à une capacité refusée par la règle", a
   assert.ok(Date.now() - t0 < 3000 && run("pendingAbility === null"), "aucune attente de sécurité");
 });
 
+test("changement : le remplaçant entre par la zone de départ, joueur comme ordinateur", (t) => {
+  const { createEngine } = require("../server/engine");
+  const game = createEngine({ mode: "classic", version: "v0.1", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  const run = (code) => vm.runInContext(code, game.context);
+  run('setActiveMap("map1"); 0;');
+  const scene = (hp) => run(`state = Object.assign(defaultState(), { mode: "classic", phase: "playing", turn: "A" }); pendingSpawn = null;
+    [["A", "koga", 7, 4, ${hp}], ["A", "braut", 6, 6, 11], ["B", "abyss", 8, 4, 13]].forEach(([player, charId, x, y, hp]) =>
+      state.tokens.push({ id: player + charId, player, charId, x, y, hp, buffs: {}, cd: 0, poison: 0, stunned: 0 }));
+    state.reserve.A = [{ charId: "xixz", hp: 12 }, { charId: "ad", hp: 9 }];`);
+  const entered = () => JSON.parse(run('JSON.stringify(state.tokens.filter((t) => t.player === "A" && !["koga", "braut"].includes(t.charId)).map((t) => [t.x, t.y, inSpawnZone("A", t.x, t.y)]))'));
+  scene(10);
+  assert.equal(run('inSpawnZone("A", 7, 4)'), false, "le sortant est au milieu du plateau");
+  run('swapChampion("A", "Akoga", 0); commitSpawnPlacement(7, 4);');
+  assert.deepEqual(entered(), [], "la case du sortant est refusée");
+  run('(([x, y]) => commitSpawnPlacement(x, y))(freeSpawnCells("A")[0]);');
+  assert.ok(entered().length === 1 && entered()[0][2], "posé dans la zone de départ");
+  scene(1);
+  const swap = JSON.parse(run('JSON.stringify([aiPickSpawnCell("A", "Akoga"), aiChooseSwap("A")])'));
+  assert.ok(run(`inSpawnZone("A", ${swap[0]})`), "case choisie par l'ordinateur");
+  if (swap[1]) assert.ok(run(`inSpawnZone("A", ${swap[1].cell})`), "changement de l'ordinateur");
+  scene(10);
+  run('GAME.startZones.A.forEach(([x, y], i) => state.tokens.push({ id: "Z" + i, player: "B", charId: "jay", x, y, hp: 9, buffs: {}, cd: 0, poison: 0, stunned: 0 }));');
+  assert.equal(run('swapStatus(tokenById("Akoga")).ready'), false, "zone pleine : changement impossible");
+});
+
 test("4 équipes avec des places tenues par l'ordinateur", async (t) => {
   const lobby = lobbyFor(t), a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
   await open(lobby, [a, b], "quad");
