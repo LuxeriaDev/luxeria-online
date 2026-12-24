@@ -18,7 +18,7 @@
   box-sizing: border-box;
   padding: calc(26 * var(--u)) calc(48 * var(--u)) calc(34 * var(--u));
   overflow: hidden;
-  background: #1a6a9e url("menu-bg.png") center bottom / calc(1920 * var(--s)) auto no-repeat;
+  background: #1a6a9e url("menu-bg.webp") center bottom / calc(1920 * var(--s)) auto no-repeat;
   color: var(--ice);
   font-family: var(--font);
 }
@@ -308,7 +308,7 @@
   overflow: hidden;
   border: 0;
   border-radius: 0;
-  background: linear-gradient(rgba(6, 24, 44, 0.72), rgba(6, 24, 44, 0.4) 30%, rgba(6, 24, 44, 0.66)), #1a6a9e url("menu-bg.png") center bottom / calc(1920 * var(--s)) auto no-repeat;
+  background: linear-gradient(rgba(6, 24, 44, 0.72), rgba(6, 24, 44, 0.4) 30%, rgba(6, 24, 44, 0.66)), #1a6a9e url("menu-bg.webp") center bottom / calc(1920 * var(--s)) auto no-repeat;
   color: var(--ice);
   font-family: var(--font);
 }
