@@ -411,5 +411,6 @@ test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statist
   ["cellClick", "attackAt", "handleTokenClick", "useAbility", "endPlayerTurn"].forEach((name) => assert.ok(tuto.includes(`guard("${name}"`), name));
   assert.match(read("play3d.js"), /LuxTuto\.wants\(body\.x, body\.y\)\) return body/, "Toucher le corps du champion demandé doit compter, même devant une case verte.");
   assert.match(tuto, /wants: wants/);
+  assert.ok(tuto.includes("GAME.characters = GAME.allCharacters") && tuto.includes("GAME.characters = saved.roster"), "Les leçons doivent marcher avec toutes les versions du jeu, puis rendre celle du joueur.");
   assert.match(app, /luxeriaTuto[^;]*done >= 6/, "La photo du guide se gagne avec la sixième leçon.");
 });

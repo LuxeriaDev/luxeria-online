@@ -236,7 +236,9 @@
   function start(n) {
     if (onlineMode || lanMode) return;
     run++;
-    if (!tutorial) saved = { ai: aiTeams.slice(), difficulty: aiDifficulty, held: turnTimerHeld };
+    if (!tutorial) saved = { ai: aiTeams.slice(), difficulty: aiDifficulty, held: turnTimerHeld, roster: GAME.characters };
+    /* les leçons montrent des champions absents de certaines versions (V0.1 n'a pas ARK) */
+    GAME.characters = GAME.allCharacters;
     tutorial = true; leaving = false; helped = false; foePlayed = false;
     if (dialog.open) dialog.close();
     shade.querySelector("small").textContent = "Leçon " + (n + 1);
@@ -245,7 +247,7 @@
     stopTurnTimer();
     lesson = n; step = 0;
     setAiTeams(["B"]);
-    LESSONS[n].set();
+    try { LESSONS[n].set(); } catch (e) { console.error(e); leave(list); return; }   // jamais bloqué sur l'écran de titre
     document.body.classList.add("tuto-on");
     renderBoard();
     document.querySelector('[data-tab="board"]').click();
@@ -279,6 +281,7 @@
       selectedTokenId = null; reachable = []; attackCells = []; undoStack = [];
       pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null;
       setAiTeams(saved.ai); aiDifficulty = saved.difficulty; turnTimerHeld = saved.held;
+      GAME.characters = saved.roster;
       setActiveMap(HOME_MAP);
       state = load();
       lesson = step = -1;
