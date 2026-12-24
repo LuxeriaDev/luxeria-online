@@ -110,6 +110,7 @@ let buildMode = null;
 
 /* ---- Mode IA : une ou plusieurs équipes peuvent être contrôlées par l'IA.
    En 4 joueurs, les équipes non prises par un humain sont attribuées à l'IA. ---- */
+let tutorial = false;            /* leçon en cours (tuto.js) : rien n'est sauvegardé ni compté */
 let aiMode = false;
 let aiPlayer = "B";
 let aiTeams = [];
@@ -571,7 +572,7 @@ function rampageFloor(hp) {
 }
 
 function save() {
-  if (lanMode && lanRole === "client") return;
+  if (tutorial || lanMode && lanRole === "client") return;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (e) {}
@@ -2380,7 +2381,7 @@ function matchSummary() {
    `state`. Le serveur d'une partie en ligne la remplace par une diffusion. */
 function renderBoard() {
   if (window.LuxVictory && !state.winner) LuxVictory.close();
-  if (state.winner) {
+  if (state.winner && !tutorial) {
     finalizeGameStats();
     if (window.LuxVictory) LuxVictory.show(matchSummary());
   }
@@ -8138,6 +8139,7 @@ function holdTurnTimer(on) {
 }
 
 function turnTimerShouldRun() {
+  if (tutorial) return false;
   if (turnTimerHeld) return false;
   if (!onBoardTab()) return false;
   if (state.winner || state.phase !== "playing") return false;
@@ -8303,6 +8305,7 @@ function loadGameStats() {
   return emptyGameStats();
 }
 function saveGameStats(s) {
+  if (tutorial) return;
   try { localStorage.setItem("luxeriaStats", JSON.stringify(s)); } catch (e) {}
 }
 /* Remet les compteurs à zéro au début de chaque partie, mais conserve le
@@ -8768,7 +8771,7 @@ var CHAMPION_ROLE_COLORS = {
 };
 /* Profil du joueur (pseudo + photo), propre à chaque appareil. */
 const PROFILE_KEY = "luxeriaProfile";
-const PROFILE_AVATARS = ["bleu", "techno", "magie"];
+const PROFILE_AVATARS = ["bleu", "techno", "magie", "guide"];
 const PROFILE_DEFAULT = { name: "Nox", avatar: "bleu" };
 function cleanProfile(p) {
   const name = String((p && p.name) || "").replace(/\s+/g, " ").trim().slice(0, 14).trim();
@@ -8788,6 +8791,15 @@ function renderProfile(p) {
     name.classList.toggle("long", p.name.length > 8);
   }
   if (avatar) avatar.setAttribute("href", "#avatar-" + p.avatar);
+}
+/* La photo du guide se gagne en terminant les six leçons (tuto.js). */
+function guidePhotoWon() {
+  try { return (JSON.parse(localStorage.getItem("luxeriaTuto")) || {}).done >= 6; } catch (e) { return false; }
+}
+function setProfileAvatar(avatar) {
+  const profile = cleanProfile(Object.assign(loadProfile(), { avatar }));
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) {}
+  renderProfile(profile);
 }
 function initProfile() {
   const button = document.getElementById("home-profile");
@@ -8815,6 +8827,9 @@ function initProfile() {
   });
   document.getElementById("career-close").addEventListener("click", () => dialog.close());
   button.addEventListener("click", () => {
+    profile = loadProfile();
+    const gift = form.querySelector('[name="avatar"][value="guide"]');
+    if (gift) gift.disabled = !guidePhotoWon();
     input.value = profile.name;
     form.elements.avatar.value = profile.avatar;
     showCareer(false);

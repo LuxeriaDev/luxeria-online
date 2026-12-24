@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="decks.css?v=1">
   <link rel="stylesheet" href="versus.css?v=2">
   <link rel="stylesheet" href="victory.css?v=1">
+  <link rel="stylesheet" href="tuto.css?v=1">
   <!-- Chargeur de modèles demandé tout de suite : le champion de l'accueil en dépend -->
   <link rel="modulepreload" href="vendor/three.js">
   <link rel="modulepreload" href="vendor/BufferGeometryUtils.js">
@@ -102,6 +103,7 @@
           <span class="home-profile-name" id="home-profile-name">Nox</span>
           <span class="home-profile-line" aria-hidden="true"></span>
         </button>
+        <button type="button" id="home-learn" class="home-learn"><svg viewBox="0 0 120 155" aria-hidden="true"><use href="#guide-bottle"/></svg><span>Apprendre à jouer</span></button>
         <div id="home-mode-select" class="home-mode-select" role="radiogroup" aria-label="Mode de jeu">
           <button type="button" role="radio" data-game-mode="local">
             <svg viewBox="18 10 70 78" aria-hidden="true">
@@ -200,6 +202,12 @@
       <path d="M23 18h22l5 5v22l-5 5H23l-5-5V23z" fill="#d3b5ff"/>
       <path d="M26 24h16l2 2v16l-2 2H26l-2-2V26z" fill="#4a2a8c"/>
       <path d="M36.5 26 27.5 36h5.5l-1.5 6 9-10h-5.5z" fill="#e9d9ff"/>
+    </symbol>
+    <!-- Le guide des leçons : une fiole, en attendant son vrai robot -->
+    <symbol id="guide-bottle" viewBox="0 0 120 155"><ellipse cx="60" cy="146" rx="34" ry="5" fill="#000" fill-opacity=".3"/><path d="M47 14h26v34c0 8 27 22 27 58 0 28-14 38-40 38S20 134 20 106c0-36 27-50 27-58z" fill="#bff3fb" fill-opacity=".33" stroke="#d9fbff" stroke-width="4"/><path d="M27 92c10-7 22 5 33 0s23-6 33 0c2 6 3 10 3 14 0 25-12 34-36 34s-36-9-36-34c0-5 1-9 3-14z" fill="#35c7dc"/><path d="M50 6h20v14H50z" fill="#b87a44" stroke="#8a5528" stroke-width="2"/><path d="M43 38h34v9H43z" fill="#f6c24b"/><rect x="33" y="74" width="54" height="36" rx="13" fill="#0b2239" stroke="#f6c24b" stroke-width="3"/><g class="guide-eyes"><circle cx="48" cy="89" r="6" fill="#8ff6ff"/><circle cx="72" cy="89" r="6" fill="#8ff6ff"/></g><path d="M52 100q8 6 16 0" stroke="#8ff6ff" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="40" cy="126" r="4" fill="#fff" fill-opacity=".5"/><circle cx="76" cy="122" r="3" fill="#fff" fill-opacity=".5"/><path d="M32 74c2-8 8-14 14-19" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/></symbol>
+    <symbol id="avatar-guide" viewBox="0 0 68 68">
+      <rect width="68" height="68" fill="#205d78"/>
+      <svg x="8" y="4" width="52" height="60" viewBox="0 0 120 155"><use href="#guide-bottle"/></svg>
     </symbol>
     <symbol id="avatar-magie" viewBox="0 0 68 68">
       <rect width="68" height="68" fill="#b87a14"/>
@@ -546,6 +554,7 @@
           <label class="profile-avatar"><input type="radio" name="avatar" value="bleu" checked><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-bleu"/></svg><span>Cristal</span></label>
           <label class="profile-avatar"><input type="radio" name="avatar" value="techno"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-techno"/></svg><span>Techno</span></label>
           <label class="profile-avatar"><input type="radio" name="avatar" value="magie"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-magie"/></svg><span>Magie</span></label>
+          <label class="profile-avatar" title="À gagner dans « Apprendre à jouer »"><input type="radio" name="avatar" value="guide"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-guide"/></svg><span class="profile-name">Guide</span><span class="profile-lock">À gagner</span></label>
         </div>
       </fieldset>
       <button type="button" id="profile-stats" class="profile-stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z"/></svg>Voir mes statistiques</button>
@@ -564,6 +573,18 @@
       </div>
     </section>
   </dialog>
+
+  <!-- Apprendre à jouer : fenêtres, guide et repère -->
+  <dialog id="tuto-dialog" class="tuto-dialog" aria-labelledby="tuto-title"><div id="tuto-body"></div></dialog>
+  <div id="tuto-mark" class="tuto-mark" aria-hidden="true" hidden></div>
+  <section id="tuto-guide" class="tuto-guide" aria-label="Guide" hidden>
+    <svg class="tuto-bottle" viewBox="0 0 120 155" aria-hidden="true"><use href="#guide-bottle"/></svg>
+    <div class="tuto-bubble">
+      <div role="status"><p class="tuto-say"></p><p class="tuto-note"></p></div>
+      <div class="tuto-buttons"><button type="button" id="tuto-next" class="tuto-gold" hidden></button><button type="button" id="tuto-quit">Quitter</button></div>
+    </div>
+  </section>
+  <div id="tuto-shade" class="tuto-shade" aria-hidden="true"><small></small><b></b></div>
 
   <dialog id="char-dialog">
     <div id="char-dialog-content"></div>
@@ -589,6 +610,7 @@
   <script src="decks.js?v=1"></script>
   <script src="versus.js?v=2"></script>
   <script src="victory.js?v=1"></script>
+  <script src="tuto.js?v=1"></script>
   <!-- Moteur 3D et chargeur de modèles, servis avec le jeu : un seul exemplaire, aucun site tiers. -->
   <script src="three.min.js?v=1" defer></script>
   <script type="module" src="vendor/boot.js?v=1"></script>
