@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import { writeFileSync } from 'node:fs';
 
 /** Tête sculptée : centre et rayon du disque (hauteur du héros = 1), bas de la tête, profondeur du visage, clarté peinte. */
-const TETE = { x: 0, y: .925, r: .072, cou: .853, z: .02, ref: .36 };
+const TETE = { x: 0, y: .927, r: .0735, cou: .854, z: .03, ref: .37 };
 const N = 256, NOIR = '#17121a', DENT = '#e9ecf2', dir = process.argv[2];
 const COULEURS = ['f0b04a', 'd9483f', 'c93a34', '6fb486', '7cc394', '5790dd', '4d86d8', 'f29a35'];
 

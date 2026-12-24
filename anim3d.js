@@ -163,7 +163,7 @@
     "if (vBind.y > uFaceCut.x) {\n" +
     "  float n = floor(uFace + 0.5); vec3 fc = uFaceCol[int(n)];\n" +
     "  float sh = clamp(dot(diffuseColor.rgb, vec3(0.3333)) / uFaceCut.y, 0.35, 1.45);\n" +
-    "  if (n > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, fc * sh, smoothstep(uFaceCut.x, uFaceCut.x + 0.006, vBind.y));\n" +
+    "  if (n > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, fc * sh, smoothstep(uFaceCut.x, uFaceCut.x + 0.006, vBind.y) * (1.0 - step(0.25, lxP)));\n" +
     "  vec2 q = (vBind.xy - uFaceBox.xy) * uFaceBox.zw;\n" +
     "  if (vBind.z > uFaceCut.z && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) {\n" +
     "    vec4 t = texture2D(uFaceMap, vec2((mod(n, 4.0) + clamp(q.x, 0.01, 0.99)) / 4.0, (floor(n / 4.0) + clamp(q.y, 0.01, 0.99)) / 2.0));\n" +

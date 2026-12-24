@@ -2350,7 +2350,7 @@
   var LUCK = { red: 0xff3b30, green: 0x35c759, blue: 0x2f8cff, gold: 0xff9d1e };
   function luck(r) { return r >= 7 ? LUCK.gold : r >= 5 ? LUCK.blue : r >= 3 ? LUCK.green : LUCK.red; }
   /* mains dans les poches */
-  var POCKET = { ua: [20, -8, -62], fa: [0, -58, 0], ha: [0, 0, 0] };
+  var POCKET = { ua: [16, -22, -71], fa: [8, -43, -12], ha: [-1, 3, 4] };
   function saunter(u, A, K, k0, lean, bob) {           /* épaules immobiles, tout vient des hanches */
     var p = gait(u, A, K, k0, lean, 0, bob), c = cos(u * PI2), s = sin(u * PI2);
     p.hips = [lean * 0.5, -9 * c, 5 * s]; p.spine = [lean * 0.3 - 2, 5 * c, -5 * s]; p.chest = [lean * 0.2 - 3, 4 * c, -2 * s]; p.head = [-lean * 0.7 + 2, -3 * c, 6 * s];

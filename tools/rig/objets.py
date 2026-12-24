@@ -122,6 +122,28 @@ def sac(d):
     return solide(P, .009)
 
 
+def tete(d):
+    """SE7EN : tete d'emoticone, boule a facettes dont la face est plate ; ses traits viennent de emoji.mjs."""
+    n = 20; g = np.arange(n) / n * 2 * np.pi; R = [np.c_[r * np.cos(g + (i % 2) * np.pi / n), r * np.sin(g + (i % 2) * np.pi / n), np.full(n, z)] for i, (r, z) in enumerate(((.02, .0555), (.054, .0555), (.0665, .044), (.0735, .018), (.0725, -.012), (.0605, -.04), (.0385, -.0605), (.012, -.0695)))]
+    return solide([(*loft(R[::-1]), lambda x, m: rgb('dca552') * (.95 + .07 * m[:, 1:2]))], .012)
+
+
+def jeton(d):
+    """SE7EN : jeton de casino au revers, pique d'or sur fond noir."""
+    r = .0225
+    def k(x, m):
+        u, v = x[:, 0] / r, x[:, 1] / r; q = np.hypot(u, v); a = np.floor((np.arctan2(v, u) / (2 * np.pi) + .53) * 12) % 2 == 0; w = v + .02
+        pique = (np.hypot(np.abs(u) - .165, w + .07) < .185) | ((np.abs(u) < (.46 - w) * .62) & (w > -.02) & (np.abs(u) < .33)) | ((np.abs(u) < .045 + np.clip(-w - .2, 0, 1) * .55) & (w < 0) & (w > -.42))
+        return np.where(((q > .76) & a | (np.abs(q - .7) < .045) | pique)[:, None], rgb('d9a441'), rgb('1a181b'))
+    return solide([(*barre([(0, 0, -.005), (0, 0, .0015), (0, 0, .0035)], None, (r, r, r * .93), 18), k)], .005)
+
+
+def losange(d):
+    """SE7EN : losange d'or au dos de la ceinture."""
+    P = lambda s, z: [(s * .72, 0, z), (0, s, z), (-s * .72, 0, z), (0, -s, z)]
+    return solide([(*loft([P(.021, -.003), P(.021, .002)]), 'd9a441'), (*loft([P(.0145, .0), P(.0145, .0035)]), '1a181b')], .006)
+
+
 def canon(d):
     """FAKIE : tube noir a coeur violet, bouche vers +y ; la fente lumineuse regarde vers -z."""
     n, g, v = '3a343f', '49424e', lambda x, m: np.where((np.abs(((x[:, 1] * 60) % 1) - .5) < .2)[:, None], rgb('b26bff'), rgb('8d3dff')); ring = lambda y0, y1, r, c: (*barre([(0, y0, 0), (0, y0 + .004, 0), (0, y1 - .004, 0), (0, y1, 0)], None, (r - .004, r, r, r - .004), 10), c)

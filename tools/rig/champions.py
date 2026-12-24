@@ -38,6 +38,8 @@ class Dessus:
 
 # DICRUM : pans de la cape, autour du pantalon
 MANTEAU = Dessus(.525, .405, .19, [(.2, .08, .005), (.32, .06, .005), (.4, .048, .01), (.53, 0, .012)], [(.38, .18), (.395, .121), (.44, .1125), (.5, .0955), (.53, .09)])
+# SE7EN : pans du manteau, autour du pantalon
+TRENCH = Dessus(.565, .47, .285, [(.29, .072, -.005), (.4, .055, .005), (.47, .048, .01), (.565, 0, .02)], [(.29, .16), (.4, .135), (.44, .125), (.5, .115), (.565, .094)])
 # FAKIE : manches, bras le long du corps
 BRAS = lambda p: (p.y > .47) & (p.y < .745) & (p.ax > np.interp(p.y, [.47, .5, .54, .57, .6, .64, .68, .745], [.112, .108, .098, .084, .077, .069, .0635, .066]))
 
@@ -148,6 +150,37 @@ CHAMPIONS = {
                 semelle=dict(src=['797976', '5b5a58', '9a9a96'], ou=lambda p: p.y < .05, rough=.9, ton=(.17, 1, 0), nuance=(.008, .022)),
                 verre=dict(petit=8, src=['2f4a12', '1c2c0c', '263218', '4a7a14'], ou=lambda p: (p.y > .81) & (p.y < .875) & (p.ax < .06) & (p.z > .05), rough=.3, relief=.4, ton=(.12, .8, 14))),
             pli=16, visage=dict(zone=lambda p: (p.y > .77) & (p.y < .9) & (p.ax < .075) & (p.z > .03), front=.1, dens=2.2, doux=0))),
+    'se7en': dict(
+        tronc=dict(hips=(.55, .01), spine=(.615, .01), chest=(.7, .0), neck=(.84, .0), head=(.865, .008)),
+        bras=[(.05, .79, -.01), (.097, .775, -.01), (.138, .66, -.01), (.148, .545, .0), (.158, .455, .0)], rayons=(.05, .05, .052, .03),
+        jambe=[(.045, .53, .01), (.07, .3, -.005), (.09, .085, -.015), (.1, .02, .055)], rayonsJ=(.07, .06, .06, .05),
+        entre=.47, jupe=.575, eclat=800, triangles=27000,
+        # demi-tete creuse refaite par objets.py ; plaques inventees entre les bras et le manteau
+        # et le manteau, ferme devant par le generateur, s'ouvre comme sur la planche
+        ote=lambda p: (p.y > .872) | ((p.y > .835) & (p.z > .028) & (p.ax < .045)) | ((p.y > .835) & (p.z > .042))
+            | ((p.y > .27) & (p.y < .562) & (p.z > np.interp(p.y, [.32, .38, .44, .5, .562], [.047, .058, .0665, .0825, .0885])) & (p.ax < np.interp(p.y, [.3, .36, .5, .562], [.108, .103, .088, .07]))) | ((p.y > .44) & (p.y < .66) & ((p.ax / np.interp(p.y, [.44, .5, .56, .62], [.12, .11, .093, .09])) ** 4 + ((p.z - np.interp(p.y, [.44, .5, .56, .62], [0, .005, .016, .025])) / np.interp(p.y, [.44, .5, .56, .62], [.102, .09, .078, .074])) ** 4 > 1.03)
+            & (((p.ax - np.interp(p.y, [.44, .5, .52, .535, .56, .62], [.16, .162, .16, .15, .147, .138])) / np.interp(p.y, [.512, .532], [.03, .045])) ** 2 + ((p.z - np.interp(p.y, [.53, .56, .62], [0, .01, -.004])) / np.interp(p.y, [.52, .55, .62], [.062, .05, .053])) ** 2 > 1.02)) | ((p.y > .8) & (p.y < .84) & (p.ax < .05) & (p.z > .05)),
+        retire=lambda p: (p.x > .035) & (p.x < .108) & (p.y > .698) & (p.y < .775) & (p.z > .055) & ((p.l < .5) | (p.vif > .04)),
+        faux=lambda p: (p.y > .76) & (p.y < .872) & (p.vif > .03) & ((p.ax > .024) | (p.y > .84)),
+        recolore=[(lambda p: (p.y > .07) & (p.y < .48) & (p.l > .28), '221e21', 4), (lambda p: (p.y > .07) & (p.y < .48) & (p.l > .28), '221e21', 5), (lambda p: (p.y > .46) & (p.y < .564) & (p.z > .03) & (p.ax < np.interp(p.y, [.46, .564], [.09, .068])) & (p.l > .3), '221e21'), (lambda p: (p.x > .03) & (p.x < .11) & (p.y > .69) & (p.y < .785) & (p.z > .05) & ((p.l < .5) | (p.vif > .04)), 'a49d9b')],
+        rang=TRENCH, coques=[(TRENCH, 1)], volumes=[(TRENCH, 1)],
+        os=dict(skirtL=('hips', (.095, .555, .0)), skirtR=('hips', (-.095, .555, .0)), skirtB=('hips', (0, .555, -.05))),
+        pans=dict(haut=(.55, .035), sauf=lambda p: (p.x / .092) ** 4 + ((p.z - .018) / .07) ** 4 < 1, angles=[('skirtB', -180), ('skirtR', -100), ('skirtL', 100), ('skirtB', 180)]),
+        graines=dict(chest=lambda p: p.y > .8),
+        objets=dict(
+            tete=dict(suit='head', modele=objets.tete, place=(0, .927, .014)),
+            jeton=dict(suit='chest', modele=objets.jeton, place=(.07, .735, .087), axes=objets.repere((.22, .1, .97), (0, 1, 0))),
+            losange=dict(suit='hips', modele=objets.losange, place=(0, .622, -.0465), axes=objets.repere((0, 0, -1), (0, 1, 0)))),
+        peinture=dict(
+            mats=dict(
+                manteau=dict(src=['a9a2a0', '888589', '9d9999', '939090', '7e7d7e', '676767'], ou=lambda p: (p.y > .28) & (p.y < .88) & ~((p.y > .77) & (p.ax < np.interp(p.y, [.77, .85], [.03, .046])) & (p.z > .0)), eq=(.92, .3, 1.), rough=.86, relief=1.2, ton=(.03, 1, 0), nuance=(.013, .013)),
+                sombre=dict(src=['1f1c1d', '161516', '363230', '0b0a0b'], ou=lambda p: p.y < .86, rough=.72, relief=1.1, ton=(.075, 1, 0), nuance=(.013, -.01)),
+                chemise=dict(petit=8, src=['d0cccc', 'bdb9b9', 'a9a2a0', '888589'], ou=lambda p: (p.y > .765) & (p.ax < .05) & (p.z > .0), rough=.8, ton=(.05, 1, 0), nuance=(.006, .004)),
+                cravate=dict(src=['902828', '7a2020', 'a83030', '5a1616'], ou=lambda p: (p.y > .66) & (p.ax < .035) & (p.z > .02), eq=(1, .12, .7), rough=.6, ton=(-.01, 1, 0)),
+                dore=dict(petit=8, src=['735c2b', 'a18a66', 'd9a441', 'b08a3a'], ou=lambda p: ((p.y > .52) & (p.y < .84)) | (p.y < .08), rough=.36, ton=(.04, 1.1, 0)),
+                main=dict(src=['c49c36', 'd6ab0a', 'e0b400', 'a88400'], ou=lambda p: (p.y > .42) & (p.y < .56) & (p.ax > .12), rough=.65, ton=(.03, .82, -6)),
+                tete=dict(src=['dca552', 'c3914a', 'e4b060'], ou=lambda p: p.y > .84, rough=.62, relief=.8)),
+            pli=16, visage=dict(zone=lambda p: p.y > 2, front=.1, dens=2., doux=0))),
     'guard': dict(
         axe=(.45, .6), tronc=dict(hips=(.5, .0), spine=(.58, .0), chest=(.67, .0), neck=(.815, -.01), head=(.845, -.005)),
         bras=[(.07, .785, -.01), (.13, .765, -.012), (.19, .64, -.02), (.235, .525, .0), (.25, .44, .005)], rayons=(.07, .055, .05, .045),
