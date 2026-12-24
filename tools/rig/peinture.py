@@ -204,6 +204,14 @@ def etiquette(c, C, E):
     C = C.copy(); C[k] = C[k] * (1 - z) + new * z; C[k] = C[k] * (1 - a) + oklab(hx(E['teinte'])) * a; return C
 
 
+def taches(X, C, pas, tons, graine=4):
+    """Camouflage : plaques anguleuses de `pas` ; tons = [(part des plaques, clarte, (a, b))]."""
+    from scipy.spatial import cKDTree
+    r = np.random.default_rng(graine); lo, hi = X.min(0) - pas, X.max(0) + pas; n = int(np.prod((hi - lo) / pas)); e = np.array([1, .62, 1]); G = r.uniform(lo, hi, (n, 3)); u = r.random(n)[cKDTree(G * e).query(X * e, workers=-1)[1]]; C = C.copy(); s = 0
+    for part, dl, ab in tons: k = (u >= s) & (u < s + part); C[k] += np.array([dl, *ab]); s += part
+    return C
+
+
 def paint(c):
     H, X, N, sk, st, say = c['H'], c['X'], c['N'], c['skin'], c['step'], c['say']; p = Pts(X); p.n = N; n = len(X)
     # 1. bavures du visage effacees, puis bords francs : chaque texel glisse vers la couleur voisine dominante
@@ -218,6 +226,11 @@ def paint(c):
     dark = a * .13 + np.clip(v - .25, 0, 1.2) * .075 * k * calm; lite = np.clip(-v - .25, 0, 1.4) * .05 * k * calm
     C[:, 0] = np.clip(C[:, 0] * (1 - dark) + lite * (.35 + .65 * C[:, 0]), 0, 1); C[:, 1:] *= (1 + dark * .35 - lite * .4)[:, None]
     t = get('ton', (0, 1, 0)).reshape(n, 3); w = np.deg2rad(t[:, 2]); C[:, 0] += t[:, 0]; C[:, 1:] = np.c_[C[:, 1] * np.cos(w) - C[:, 2] * np.sin(w), C[:, 1] * np.sin(w) + C[:, 2] * np.cos(w)] * t[:, 1:2]
+    for q, m in enumerate(mats):                                              # ecart : contraste autour du ton median ; nuance : teinte ajoutee (oklab)
+        if 'ecart' in m and (j := lb == q).any(): C[j, 0] = (C[j, 0] - np.median(C[j, 0])) * m['ecart'] + np.median(C[j, 0])
+    for q, m in enumerate(mats):
+        if 'taches' in m and (j := np.nonzero(lb == q)[0]).size: C[j] = taches(X[j], C[j], **m['taches'])
+    C[:, 1:] += get('nuance', (0, 0)).reshape(n, 2)
     rough = get('rough', .85); eq = get('eq', (0, 0, 1)).reshape(n, 3)
 
     # 3. ton d'equipe : la clarte peinte de chaque matiere, etalee entre ses deux tons

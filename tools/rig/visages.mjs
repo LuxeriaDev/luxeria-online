@@ -19,7 +19,7 @@ const hex = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).pa
 /** Couleur ; part et ton : reprise par la couleur d'équipe (0 : garde la sienne) ; lueur : lumière propre. */
 let glow = 0;
 export const c = (color, part = 0, tone = 0) => (team ? `#${hex(part)}${hex(glow)}${hex(tone)}` : color);
-const lit = (v, make) => { const old = glow; glow = v; const s = make(); glow = old; return s; };
+export const lit = (v, make) => { const old = glow; glow = v; const s = make(); glow = old; return s; };
 let ids = 0, defs = '';
 const def = (make) => { const id = 'd' + ids++; defs += make(id); return id; };
 const stops = (list) => list.map(([o, col, part, tone, a]) => `<stop offset="${o}" stop-color="${c(col, part, tone)}"${a == null ? '' : ` stop-opacity="${a}"`}/>`).join('');

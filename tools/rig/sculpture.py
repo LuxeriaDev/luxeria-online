@@ -199,6 +199,7 @@ def solid(id, S, v, c, A, T, d, say, res=1024):
         for _ in range(n): o = maximum_filter(o, 3) & (1 - K[g]) | o
         M[g] = 1 - o
     at = lambda i: place(T, (i + lo + .5) / res - .5); seen = _seen(M, q, 2); air = _air(M, q); pc = tint(at(q), A)
+    if S.get('rang'): S['rang'].apprend(pc)
     if S.get('faux'): air[S['faux'](pc)] = 0                                 # teintes que la planche n'a pas : jamais vues
     if S.get('retire'):                                                       # sangle, eclat : efface, la surface se referme dessous
         g = S['retire'](pc); seen &= ~g; r = S.get('fond', 3)

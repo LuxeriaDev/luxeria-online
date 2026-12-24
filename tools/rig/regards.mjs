@@ -3,7 +3,7 @@
    Unités : millièmes de hauteur, œil gauche (x > 0), l'autre en miroir autour de `axe`.
    a, b : coins interne et externe ; haut, bas : hauteurs qui tirent chaque paupière ; iris : [x, y, rx, ry] ;
    tons : iris du bord haut au reflet bas ; cil : épaisseur du trait, puis pointe ajoutée au coin externe. */
-import { c, lin, rad, soft, p, e, line, op, two, both, inside } from './visages.mjs';
+import { c, lin, rad, soft, p, e, line, op, two, both, inside, lit } from './visages.mjs';
 
 const glint = (dx, y, r, r2, a = .95) => (x) => e(x + dx, y, r, r2, c('#ffffff'), op(a) + soft(.12));
 
@@ -46,5 +46,10 @@ const NEUF = {
     plus: () => line('M-7.6 816.6 C-3 815.6 3 815.6 7.6 816.4', c('#9a5650'), 1, op(.9) + soft(.22)),
   }),
 };
-export const VISAGES_NEUF = Object.fromEntries(Object.entries(NEUF).map(([k, v]) => [k, v.face]));
+/** DICRUM n'a pas d'yeux : les verres de ses lunettes, verts, avec leur étoile de lumière. */
+const verre = (x, y, r) => lit(.35, () => e(x, y, r, r, rad(x - r * .15, y - r * .25, r * 1.15, [[0, '#cfeec0'], [.34, '#93cf9a'], [.7, '#4f8c66'], [1, '#22382f']]))) + e(x, y, r - .4, r - .4, 'none', `stroke="${c('#121015')}" stroke-width="1.2" ` + op(.8) + soft(.2))
+  + lit(.5, () => p(`M${x - 1} ${y + r * .78} Q${x - .4} ${y + .6} ${x + r * .66} ${y} Q${x - .4} ${y - .6} ${x - 1} ${y - r * .78} Q${x - 1.6} ${y - .6} ${x - r * .8} ${y} Q${x - 1.6} ${y + .6} ${x - 1} ${y + r * .78} Z`, c('#f6fff2'), op(.9) + soft(.25)) + e(x + r * .42, y + r * .46, r * .13, r * .13, c('#ffffff'), op(.8) + soft(.2)));
+const LUNETTES = { dicrum: { box: [-60, 818, 60, 868], vu: [[36, 843], [-35, 841]], efface: () => '', art: () => verre(36.2, 843, 15.6) + verre(-35, 841.4, 15.2) } };
+
+export const VISAGES_NEUF = { ...Object.fromEntries(Object.entries(NEUF).map(([k, v]) => [k, v.face])), ...LUNETTES };
 export const YEUX_NEUF = Object.fromEntries(Object.entries(NEUF).map(([k, v]) => [k, v.yeux]));

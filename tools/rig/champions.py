@@ -10,8 +10,37 @@ haut = lambda y: (lambda p: p.y > y)
 # RANIUM : tunique et cape, tout ce qui pend autour de la culotte
 CAPE = lambda p: (p.y > .2) & (p.y < .5) & np.where(p.y < .37, (p.ax > .155) | (p.z < -.068) | (p.z > .09), (p.x / .11) ** 2 + ((p.z - .022) / .07) ** 2 > 1) | (p.y >= .5) & (p.y < .66) & (p.z < -.045)
 
+class Dessus:
+    """Manteau colle au pantalon : reconnu par son rang (au-dela de la premiere coque depuis l'axe), pas par sa couleur.
+    `axes` : [(y, x, z)] de la jambe gauche ; au-dessus de `entre`, l'axe est celui du corps. `apprend` lit la coque,
+    puis l'objet sert de condition, pour la coque comme pour les cavites. `large` : |x| permis selon y (les mains n'en sont pas)."""
+    N, H = 180, .002
+
+    def __init__(s, haut, entre, bas, axes, large, marge=.005): s.A, s.large, s.marge = np.array(sorted(axes)), np.array(large), marge; s.zones = [(entre, haut, 0), (bas, entre, 1), (bas, entre, -1)]
+
+    def polaire(s, p):
+        for k, (lo, hi, m) in enumerate(s.zones):
+            i = np.nonzero((p.y >= lo) & (p.y < hi) & (p.ax < np.interp(p.y, *s.large.T)) & ((m == 0) | (p.x * m > 0)))[0]; dx, dz = p.x[i] - m * np.interp(p.y[i], s.A[:, 0], s.A[:, 1]), p.z[i] - np.interp(p.y[i], s.A[:, 0], s.A[:, 2])
+            yield k, i, (p.y[i] - lo) / s.H, (np.arctan2(dz, dx * (m or 1)) / (2 * np.pi) + .5) * s.N, np.hypot(dx, dz)
+
+    def apprend(s, p):
+        from scipy.ndimage import median_filter
+        s.R = {}
+        for k, i, h, a, r in s.polaire(p):
+            R = np.full((int((s.zones[k][1] - s.zones[k][0]) / s.H) + 2, s.N), 9.); np.minimum.at(R, (h.astype(int), a.astype(int) % s.N), r); s.R[k] = median_filter(np.concatenate([R[:, -8:], R, R[:, :8]], 1), (9, 7), mode='nearest')
+
+    def __call__(s, p):
+        from scipy.ndimage import map_coordinates
+        out = np.zeros(len(p.y), bool)
+        for k, i, h, a, r in s.polaire(p): out[i] = r > map_coordinates(s.R[k], [h - .5, a + 7.5], order=1, mode='nearest') + s.marge
+        return out
+
+
+# DICRUM : pans de la cape, autour du pantalon
+MANTEAU = Dessus(.525, .405, .19, [(.2, .08, .005), (.32, .06, .005), (.4, .048, .01), (.53, 0, .012)], [(.38, .18), (.395, .121), (.44, .1125), (.5, .0955), (.53, .09)])
 # FAKIE : manches, bras le long du corps
 BRAS = lambda p: (p.y > .47) & (p.y < .745) & (p.ax > np.interp(p.y, [.47, .5, .54, .57, .6, .64, .68, .745], [.112, .108, .098, .084, .077, .069, .0635, .066]))
+
 
 CHAMPIONS = {
     'rapido': dict(
@@ -94,6 +123,31 @@ CHAMPIONS = {
                 semelle=dict(src=['6c6b71', '8f8d95'], ou=lambda p: p.y < .1, rough=.85, ton=(.12, 1.6, -10)),
                 lueur=dict(petit=8, src=['b26bff', '8d3dff'], ou=lambda p: p.z < -.05, eq=(1, .45, 1.), rough=.2, relief=.3)),
             pli=16, visage=dict(zone=lambda p: (p.y > .798) & (p.y < .9) & (p.ax < .05) & (p.z > .05), front=.1, dens=2.6, doux=.5))),
+    'dicrum': dict(
+        tronc=dict(hips=(.5, .005), spine=(.57, .005), chest=(.655, .0), neck=(.765, .0), head=(.8, .005)),
+        bras=[(.05, .73, -.01), (.088, .715, -.01), (.118, .605, -.01), (.145, .505, -.003), (.152, .425, -.003)], rayons=(.05, .05, .055, .03),
+        jambe=[(.045, .47, .005), (.062, .29, .005), (.086, .105, -.005), (.092, .03, .06)], rayonsJ=(.075, .07, .06, .055),
+        entre=.405, jupe=.53, eclat=800, triangles=27200, fondu=dict(menton=(.03, .05, .01)),
+        # sac et fusil du generateur : refaits par objets.py
+        retire=lambda p: (p.a > .045) & (p.z > .06) & (p.y < .688) & (p.y > .55),
+        ote=lambda p: ((p.y > .525) & (p.y < .61) & (p.z < -.02) & (p.ax < .0785) & ((p.x / .0775) ** 2 + ((p.z - .012) / .0695) ** 2 > 1.03)) | ((p.y > .505) & (p.y < .745) & (p.z < np.interp(p.y, [.505, .56, .62, .66, .7, .745], [-.0665, -.0585, -.0685, -.078, -.0835, -.088]))) | ((p.y >= .745) & (p.y < .79) & (p.z < -.1) & (p.ax > .03)),
+        recolore=[(lambda p: (p.z < -.05) & (p.ax < .075) & (p.y > .51) & (p.y < .75), '3b4036'), (lambda p: (p.y > .86) & (p.y < .937) & (p.l < .3) & ~((p.ax < .075) & (p.y < .885) & (p.z > .02)), '34392e')],
+        rang=MANTEAU, coques=[(lambda p: MANTEAU(p) & ((p.y > .26) | (p.vif > .009)), 1)], volumes=[(lambda p: MANTEAU(p) & (p.y > .25), 1)],
+        os=dict(skirtFL=('hips', (.06, .51, .08)), skirtFR=('hips', (-.06, .51, .08)), skirtL=('hips', (.09, .51, .0)), skirtR=('hips', (-.09, .51, .0)), skirtB=('hips', (0, .51, -.06))),
+        pans=dict(haut=(.51, .035), sauf=lambda p: (p.x / .094) ** 2 + ((p.z - .012) / .067) ** 2 < 1, angles=[('skirtB', -180), ('skirtR', -100), ('skirtFR', -45), ('skirtFL', 45), ('skirtL', 100), ('skirtB', 180)]),
+        graines=dict(head=lambda p: (p.y > .825) | ((p.y > .79) & (p.z > -.025)), chest=lambda p: (p.y > .7) & (p.y < .8) & (p.z < -.045)),
+        objets=dict(
+            rifle=dict(parent='chest', modele=objets.fusil, place=(.054, .621, -.08), axes=objets.repere((.3, .94, -.19), (.2, -.26, -.95))),
+            sac=dict(suit='chest', modele=objets.sac, place=(0, .628, -.103))),
+        peinture=dict(
+            mats=dict(
+                camo=dict(src=['393d33', '2e312a', '45493f', '565850', '252622'], ou=lambda p: p.y > .1, eq=(1, .16, .92), rough=.88, relief=1.4, ecart=1.35, ton=(.14, 1.8, -8), taches=dict(pas=.05, tons=[(.2, -.1, (.004, -.004)), (.14, -.17, (.012, -.006)), (.17, .11, (.012, .012))])),
+                noir=dict(src=['181819', '1d1d1e', '141415', '0f0f0f', '090909', '232227'], rough=.72, relief=1.1, ton=(.075, 1, 0), nuance=(.007, -.016)),
+                rouge=dict(petit=8, src=['5e0f0c', '7a1814', '3d0806'], ou=lambda p: p.y > .5, rough=.6, ton=(.13, 1.35, 0)),
+                metal=dict(petit=8, src=['797976', '9a9a96', 'c0c0bc'], ou=lambda p: p.y > .05, rough=.45, ton=(.04, 1, 0)),
+                semelle=dict(src=['797976', '5b5a58', '9a9a96'], ou=lambda p: p.y < .05, rough=.9, ton=(.17, 1, 0), nuance=(.008, .022)),
+                verre=dict(petit=8, src=['2f4a12', '1c2c0c', '263218', '4a7a14'], ou=lambda p: (p.y > .81) & (p.y < .875) & (p.ax < .06) & (p.z > .05), rough=.3, relief=.4, ton=(.12, .8, 14))),
+            pli=16, visage=dict(zone=lambda p: (p.y > .77) & (p.y < .9) & (p.ax < .075) & (p.z > .03), front=.1, dens=2.2, doux=0))),
     'guard': dict(
         axe=(.45, .6), tronc=dict(hips=(.5, .0), spine=(.58, .0), chest=(.67, .0), neck=(.815, -.01), head=(.845, -.005)),
         bras=[(.07, .785, -.01), (.13, .765, -.012), (.19, .64, -.02), (.235, .525, .0), (.25, .44, .005)], rayons=(.07, .055, .05, .045),
