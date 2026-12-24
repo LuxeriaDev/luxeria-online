@@ -1693,9 +1693,9 @@
     ],
     cloth: [
       { b: "skirtF", tip: [0, -0.2, 0.02], legs: "LR", push: function (th) { return max(0, -th - 8) * 0.75; }, k: 130, c: 9, max: 30 },
-      { b: "skirtL", tip: [0.05, -0.24, -0.03], legs: "L", push: function (th) { return Math.abs(th) * 0.18; }, k: 90, c: 6, max: 40 },
-      { b: "skirtR", tip: [-0.05, -0.24, -0.03], legs: "R", push: function (th) { return Math.abs(th) * 0.18; }, k: 90, c: 6, max: 40 },
-      { b: "skirtB", tip: [0, -0.26, -0.05], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 8) * 0.55; }, k: 90, c: 6, max: 40 }
+      { b: "skirtL", tip: [0.05, -0.24, -0.03], legs: "L", push: function (th) { return Math.abs(th) * 0.18; }, k: 120, c: 8, max: 24 },
+      { b: "skirtR", tip: [-0.05, -0.24, -0.03], legs: "R", push: function (th) { return Math.abs(th) * 0.18; }, k: 120, c: 8, max: 24 },
+      { b: "skirtB", tip: [0, -0.26, -0.05], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 8) * 0.55; }, k: 120, c: 8, max: 24 }
     ],
     stance: {
       hips: [5, 0, 0], spine: [7, 0, 0], chest: [6, 0, 0], neck: [-6, 0, 0], head: [-8, 0, 0],
@@ -1790,7 +1790,7 @@
       var L = max(0, a.dist - 0.6);
       a.gentle = false;
       return { clip: "special", fade: 0.1, lunge: L, cine: { title: "Empoisonnement", color: "#4dff7c", at: 0.5, pan: 1.0 }, marks: {
-        coat: function () { a.lit = true; var h = k.at(m, "dagger", [0, 0, 0.09]); k.venom(h.x, h.y, h.z, 9, 0.14, 0.9); },
+        coat: function () { a.lit = true; var h = k.at(m, "dagger", [0, 0, 0.19]); k.venom(h.x, h.y, h.z, 9, 0.14, 0.9); },
         dash: function () { k.dust(a.px, a.pz, 6, 0.6); k.venom(a.px, 0.5, a.pz, 8, 0.35, 0.7); },
         contact: function () { k.land(a); k.show(m); k.ring(a.x, 0.8, a.z, VENOM, 1.0, 0.32, 0.04); k.venom(a.x, 0.8, a.z, 18, 0.4, 1.3); k.stop(0.1); k.shake(0.09); },
         twist: function () { k.venom(a.x, 0.7, a.z, 14, 0.5, 1.5); k.ring(a.x, 0.14, a.z, VENOM2, 1.2, 0.7, 0.05); },

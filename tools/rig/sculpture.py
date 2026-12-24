@@ -21,7 +21,7 @@ def frame(S, v):
     """Repere du jeu : pieds a y = 0, hauteur 1, axe du corps au centre du bassin."""
     P = turn(v); lo, hi = P.min(0), P.max(0); k = 1 / (hi[1] - lo[1]); y = (P[:, 1] - lo[1]) * k; m = (y > S.get('axe', (.3, .5))[0]) & (y < S.get('axe', (.3, .5))[1])
     if 'coupe' in S: q = (P - [0, lo[1], 0]) * k; m &= ~S['coupe'](Pts(q - [0, 0, 0]))
-    x = (P[m, 0].min() + P[m, 0].max()) / 2; z = (np.percentile(P[m, 2], 2) + np.percentile(P[m, 2], 98)) / 2; return np.array([x, lo[1], z, k])
+    x = (P[m, 0].min() + P[m, 0].max()) / 2; z = (np.percentile(P[m, 2], 2) + np.percentile(P[m, 2], 98)) / 2; dx, dz = S.get('decale', (0, 0)); return np.array([x + dx / k, lo[1], z + dz / k, k])
 
 
 @njit(cache=True)
@@ -239,7 +239,7 @@ def solid(id, S, v, c, A, T, d, say, res=1024):
     w = n == 0; w[F[w[F].any(1)].ravel()] = True; P = relax(P, F, 40, w); return place(T, P + vertex_normals(P, F) * .25 / res), F, lab, np.where(vu, g, 0), opened
 
 
-tint = lambda X, C: (lambda q: (setattr(q, 'l', C[:, 0]), setattr(q, 'vif', np.hypot(C[:, 1], C[:, 2])), q)[2])(Pts(X))     # p.l clarte, p.vif vivacite
+tint = lambda X, C: (lambda q: (setattr(q, 'l', C[:, 0]), setattr(q, 'a', C[:, 1]), setattr(q, 'b', C[:, 2]), setattr(q, 'vif', np.hypot(C[:, 1], C[:, 2])), q)[4])(Pts(X))     # p.l clarte, p.vif vivacite, p.a vert-rose, p.b bleu-jaune
 
 
 def light(P, F, n):

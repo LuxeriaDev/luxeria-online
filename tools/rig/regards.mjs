@@ -1,0 +1,43 @@
+/* Regards des champions sculptés (FAKIE, RANIUM, BETTA, CALIX) : une même construction, réglée pour chacun.
+   Le dessin fixe rejoint FACES (visages.mjs, posé sur la texture) et sa version mobile EYES (yeux.mjs).
+   Unités : millièmes de hauteur, œil gauche (x > 0), l'autre en miroir autour de `axe`.
+   a, b : coins interne et externe ; haut, bas : hauteurs qui tirent chaque paupière ; iris : [x, y, rx, ry] ;
+   tons : iris du bord haut au reflet bas ; cil : épaisseur du trait, puis pointe ajoutée au coin externe. */
+import { c, lin, rad, soft, p, e, line, op, two, both, inside } from './visages.mjs';
+
+const glint = (dx, y, r, r2, a = .95) => (x) => e(x + dx, y, r, r2, c('#ffffff'), op(a) + soft(.12));
+
+export function regard(o) {
+  const { axe = 0, a, b, haut, bas, iris: [ix, iy, rx, ry], tons, cil: [ep, px, py], peau, trait = '#170d10', creux = '#a8644e', blanc = ['#cfc6cf', '#f4eff2', '#fbf8f8'], pupille = '#07100a' } = o;
+  const w = b[0] - a[0], x1 = a[0] + w * .22, x2 = a[0] + w * .68, top = (d) => `C${x1} ${haut[0] + d} ${x2} ${haut[1] + d} `, eye = `M${a.join(' ')} ${top(0)}${b.join(' ')} C${a[0] + w * .84} ${bas[1]} ${a[0] + w * .34} ${bas[0]} ${a.join(' ')} Z`;
+  const lash = (k) => `M${a[0] - .8} ${a[1] - .4} C${x1 - 1} ${haut[0] + ep * k * 1.1} ${x2} ${haut[1] + ep * k * 1.5} ${b[0] + px} ${b[1] + py} C${b[0] + px * .4} ${b[1] + py * .3} ${b[0] + .6} ${b[1] - .6} ${b[0] - .6} ${b[1] - .4} C${x2 - .6} ${haut[1] - ep * .1} ${x1 + .4} ${haut[0] - ep * .1} ${a[0] - .8} ${a[1] - .4} Z`;
+  const ball = () => lin(0, iy + ry, 0, iy - ry, tons.map((t, i) => [[0, .38, .72, 1][i], c(t)])), shade = `M${a[0] - 3} ${a[1] - 1} ${top(-ry * .42)}${b[0] + 3} ${b[1] - 1} L${b[0] + 3} ${b[1] + 30} L${a[0] - 3} ${a[1] + 30} Z`, white = () => lin(0, iy + ry, 0, iy - ry, blanc.map((t, i) => [[0, .45, 1][i], c(t)]));
+  const disc = (x) => e(x, iy, rx, ry, ball()) + e(x, iy, rx - .5, ry - .5, 'none', `stroke="${c(tons[0])}" stroke-width="${rx * .13}" ` + op(.85) + soft(.18)) + e(x, iy - ry * .62, rx * .56, ry * .24, c(tons[3]), op(.7) + soft(.5)) + e(x, iy + ry * .04, rx * .36, ry * .46, c(pupille), soft(.25));
+  const lights = (x) => glint(-rx * .34, iy + ry * .34, rx * .25, ry * .24)(x) + glint(rx * .36, iy - ry * .4, rx * .13, ry * .12, .85)(x);
+  const face = {
+    box: o.box, vu: o.vu, efface: () => two(p(o.gomme || `M${a[0] - 5} ${a[1] - 6} L${b[0] + 6} ${b[1] - 9} L${b[0] + 7} ${b[1] + 14} L${a[0]} ${a[1] + 14} Z`, '#fff'), axe) + (o.gommeEnPlus ? o.gommeEnPlus() : ''),
+    art: () => two(`
+      ${p(lash(2.6), c(creux), op(.5) + soft(1.3))}
+      ${p(eye, white())}
+      ${inside(eye, disc(ix) + p(shade, c('#241823'), op(.42) + soft(.8)))}
+      ${line(`M${a[0] + w * .2} ${bas[0] + (a[1] - bas[0]) * .34} C${a[0] + w * .4} ${bas[0] + (a[1] - bas[0]) * .2 } ${a[0] + w * .75} ${bas[1] + (b[1] - bas[1]) * .22} ${b[0] - .4} ${b[1] - 1}`, c(o.dessous || creux), .8, op(.85) + soft(.2))}
+      ${p(lash(1), c(trait), soft(.16))}
+      ${o.sourcil ? p(o.sourcil, c(o.poil || trait), soft(.3)) : ''}`, axe) + both(ix, axe, lights) + (o.plus ? o.plus() : ''),
+  };
+  const yeux = {
+    box: o.cadre, px: o.px || 6, jeu: o.jeu || [rx * .42, ry * .2], peau: [peau, 0, 0], couvre: .85, bord: tons[0].slice(1), force: .42, ouvert: () => two(p(eye, '#fff'), axe), fond: () => p('M-90 600 H90 V950 H-90 Z', white()),
+    voile: ['#241823', .42], ombre: () => two(p(shade, '#fff', soft(.8)), axe), iris: () => two(disc(ix), axe), rond: () => two(e(ix, iy, rx, ry, '#fff', soft(.1)), axe), reflets: () => both(ix, axe, lights), cils: () => two(p(lash(1), '#000', soft(.16)), axe),
+  };
+  return { face, yeux };
+}
+
+const NEUF = {
+  ranium: regard({
+    axe: 1, box: [-68, 740, 70, 834], cadre: [-60, 774, 62, 814], vu: [[0, 770], [-20, 774], [25, 774], [38, 791], [-36, 791], [32, 812], [-48, 808], [0, 755], [45, 770], [-45, 770]],
+    a: [18.5, 787], b: [57, 797.5], haut: [801, 810], bas: [778, 780.5], iris: [40.5, 791.8, 10.2, 11], tons: ['#0a2a16', '#1f7038', '#4fbb5c', '#c3f5a0'], cil: [3.4, 3.4, 4.4], peau: 'e6ab86', trait: '#130d12',
+    sourcil: 'M20.4 806.6 C30 811.4 44 820 56.4 829 C57.6 826.4 58 824 57.4 821.6 C46 813 32 806.2 21.4 803 C20.4 803.8 20 805.2 20.4 806.6 Z', gomme: 'M12 778 L62 778 L66 806 L62 834 L24 816 L12 806 Z',
+    plus: () => line('M-13.6 748.8 C-7 747.6 7 747.4 14.4 748.6', c('#8a4a40'), 1.1, op(.9) + soft(.25)),
+  }),
+};
+export const VISAGES_NEUF = Object.fromEntries(Object.entries(NEUF).map(([k, v]) => [k, v.face]));
+export const YEUX_NEUF = Object.fromEntries(Object.entries(NEUF).map(([k, v]) => [k, v.yeux]));

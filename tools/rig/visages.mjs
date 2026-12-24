@@ -10,6 +10,7 @@
    -visage.json. */
 import sharp from 'sharp';
 import { rmSync, writeFileSync } from 'node:fs';
+import { VISAGES_NEUF } from './regards.mjs';
 
 const PX = 12; // pixels par millième
 export const setTeam = (v) => { team = v; };
@@ -237,6 +238,8 @@ export async function render(box, make, flat, scale = PX) {
   const art = lit(.3, make), svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${flat ? '<rect width="100%" height="100%" fill="#000"/>' : ''}<defs>${defs}</defs><g transform="scale(${scale} ${-scale}) translate(${-x0} ${-y1})">${art}</g></svg>`;
   return sharp(Buffer.from(svg), { unlimited: true });
 }
+
+Object.assign(FACES, VISAGES_NEUF); // champions sculptés : regards.mjs
 
 if (process.argv[1]?.endsWith('visages.mjs')) {
   const [, , dir, ...list] = process.argv;

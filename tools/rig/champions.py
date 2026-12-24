@@ -7,6 +7,9 @@ from objets import repere
 
 haut = lambda y: (lambda p: p.y > y)
 
+# RANIUM : tunique et cape, tout ce qui pend autour de la culotte
+CAPE = lambda p: (p.y > .2) & (p.y < .5) & np.where(p.y < .37, (p.ax > .155) | (p.z < -.068) | (p.z > .09), (p.x / .11) ** 2 + ((p.z - .022) / .07) ** 2 > 1) | (p.y >= .5) & (p.y < .66) & (p.z < -.045)
+
 CHAMPIONS = {
     'rapido': dict(
         debug=1, axe=(.3, .41),
@@ -29,6 +32,35 @@ CHAMPIONS = {
         faux=lambda p: (p.y > .14) & (p.l > .55) & (p.vif < .055),
         retire=lambda p: (p.z < -.05) & (p.z > -.1385) & (p.y > .5) & (p.y < .79) & (p.ax < .13) & (p.l < .6) & (p.vif < .06)),
 
+    'ranium': dict(
+        decale=(0, .05), tronc=dict(hips=(.45, .0), spine=(.52, .0), chest=(.6, .0), neck=(.7, .0), head=(.725, .0)),
+        bras=[(.055, .665, .0), (.105, .665, .0), (.175, .65, .005), (.25, .637, .005), (.335, .633, .005)], rayons=(.06, .07, .09, .03),
+        jambe=[(.06, .42, .01), (.08, .235, .0), (.09, .085, -.005), (.1, .03, .075)], rayonsJ=(.09, .06, .06, .06),
+        entre=.43, jupe=.47, eclat=1500, triangles=30000, fondu=dict(menton=(.04, .05, .012)),
+        # un objet invente derriere lui ; rat et queue refaits par objets.py ; bouts de lanieres caches sous la cape
+        ote=lambda p: (p.z < -.1685) | ((p.x - .105) ** 2 + (p.y - .724) ** 2 + (p.z - .025) ** 2 < .038 ** 2) | ((p.x > .125) & (p.y > .675) & (p.y < .76) & (p.z < -.036)) | ((p.x > .125) & (p.y > .692) & (p.y < .757)) | ((p.x > .162) & (p.y > .692) & (p.y < .79)),
+        retire=lambda p: ((p.z < -.035) & (p.y > .36) & (p.y < .6) & (p.ax < .125) & (p.b < .07)) | ((p.x > .125) & (p.y > .735) & (p.y < .8) & (p.a > .045) & (p.z < .05)),
+        # tunique et cape pendent autour de la culotte
+        coques=[(CAPE, 1)], volumes=[(CAPE, 1)],
+        os=dict(skirtF=('hips', (0, .5, .08)), skirtL=('hips', (.1, .5, -.03)), skirtR=('hips', (-.1, .5, -.03)), skirtB=('hips', (0, .5, -.08))),
+        pans=dict(haut=(.5, .035), angles=[('skirtB', -180), ('skirtR', -110), ('skirtR', -60), ('skirtF', -30), ('skirtF', 30), ('skirtL', 60), ('skirtL', 110), ('skirtB', 180)]),
+        objets=dict(
+            rat=dict(parent='chest', modele=objets.rat, place=(.105, .716, .012)),
+            dagger=dict(parent='hips', modele=objets.poignard, place=(.112, .572, .07), axes=objets.repere((.213, -.968, -.133), (.9, 0, .45))),
+            etui=dict(suit='hips', modele=objets.fourreau, place=(.112, .572, .07), axes=objets.repere((.213, -.968, -.133), (.9, 0, .45)))),
+        peinture=dict(
+            mats=dict(
+                robe=dict(src=['a18210', '846a0d', 'b8950b', '655108', '4e3d0a', '25210e'], eq=(1, .3, .96), rough=.86, relief=1.2, ton=(.04, 1.02, -20)),
+                broderie=dict(petit=8, src=['c4ab69', 'd9c27e', 'b09a5c'], ou=lambda p: p.y > .2, eq=(.55, .72, 1.), rough=.8, relief=.8, ton=(.08, 1.05, -10)),
+                cheveux=dict(src=['131516', '0b0d0e'], ou=lambda p: p.y > .68, rough=.7, relief=1.3, ton=(.05, 1, 0)),
+                meches=dict(petit=8, src=['12633e', '0d3f2a', '1e8a58'], ou=lambda p: p.y > .68, rough=.6, relief=1.2, ton=(.05, 1.1, 0)),
+                peau=dict(src=['f7bb98', 'c58d71', 'a87460'], rough=.75, relief=.6, ton=(-.01, 1, 6)),
+                cuir=dict(src=['2c2026', '493e39', '1d1418'], ou=lambda p: p.y < .66, rough=.6, relief=1.1, ton=(.07, 1.1, 0)),
+                boucle=dict(petit=8, src=['746a5e', '98826f'], ou=lambda p: (p.y > .04) & (p.y < .66), rough=.5, ton=(.05, 1, 0)),
+                semelle=dict(src=['98826f', 'b39c84', 'c4ab69'], ou=lambda p: p.y < .045, rough=.85, ton=(.1, 1, -14)),
+                rat=dict(petit=8, src=['86797c', '5e5358', '0d0b0e', 'e2a398'], ou=lambda p: (p.x > .06) & (p.y > .685) & (p.y < .79) & (p.z < .08), rough=.8),
+                lame=dict(petit=8, src=['8df5c0', '2fbf80', '1a8f60'], ou=lambda p: (p.x > .08) & (p.y < .66) & (p.z > -.02), rough=.28, relief=.4)),
+            pli=16, visage=dict(zone=lambda p: (p.y > .738) & (p.y < .885) & (p.ax < .078) & (p.z > .035), front=.1, dens=2.6, doux=.5))),
     'guard': dict(
         axe=(.45, .6), tronc=dict(hips=(.5, .0), spine=(.58, .0), chest=(.67, .0), neck=(.815, -.01), head=(.845, -.005)),
         bras=[(.07, .785, -.01), (.13, .765, -.012), (.19, .64, -.02), (.235, .525, .0), (.25, .44, .005)], rayons=(.07, .055, .05, .045),
