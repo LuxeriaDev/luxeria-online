@@ -122,7 +122,7 @@ class Visage:
         import json; from scipy.spatial import cKDTree
         f = c['dir'] / f"{c['id']}-visage.json"; s.i = np.zeros(0, int); X, N = c['X'], c['N']
         if not f.exists(): return
-        J = json.loads(f.read_text()); s.x0, y0, x1, s.y1 = np.array(J['box']) / 1000; e = s.CELL; s.dir, s.id, s.X = c['dir'], c['id'], X; s.W, s.H = int(round((x1 - s.x0) / e)), int(round((s.y1 - y0) / e))
+        J = json.loads(f.read_text()); s.clair = J.get('clair', 0); s.x0, y0, x1, s.y1 = np.array(J['box']) / 1000; e = s.CELL; s.dir, s.id, s.X = c['dir'], c['id'], X; s.W, s.H = int(round((x1 - s.x0) / e)), int(round((s.y1 - y0) / e))
         Z = c['depth'](s.x0 + e * (np.arange(s.W) + .5), s.y1 - e * (np.arange(s.H) + .5)); cell = lambda P: (np.clip((s.y1 - P[:, 1]) / e, 0, s.H - 1).astype(int), np.clip((P[:, 0] - s.x0) / e, 0, s.W - 1).astype(int)); seeds = np.array(J['vu']) / 1000
         box = (X[:, 0] > s.x0) & (X[:, 0] < x1) & (X[:, 1] > y0) & (X[:, 1] < s.y1); i = np.nonzero(box & (N[:, 2] > .04))[0]; v, u = cell(X[i]); q = X[i, 2] - Z[v, u]; near = np.abs(q) < .0004 + .0003 / np.maximum(N[i, 2], .1)
         def pick(R):
@@ -154,7 +154,9 @@ class Visage:
         E = s.image('efface', 'L', .4)[..., 0]
         if E.max() < .1: return C
         h, w = E.shape; v, u = np.clip(s.uv(s.i) * h / s.H, 0, [[h - 1], [w - 1]]).astype(int); k = v * w + u; n = np.bincount(k, minlength=E.size); I = np.stack([np.bincount(k, C[s.i, j], E.size) for j in range(3)], 1) / np.maximum(n, 1)[:, None]
-        I = regarnir(I.reshape(h, w, 3).astype('f4'), ((n.reshape(h, w) > 0) & (E < .02)).astype('f4')); a = s.at(E[..., None], s.i); C = C.copy(); C[s.i] = C[s.i] * (1 - a) + s.at(I, s.i) * a; return C
+        m = (n.reshape(h, w) > 0) & (E < .02)
+        if s.clair: m &= I[:, 0].reshape(h, w) > s.clair; E = E * s.image('champ', 'L', .4)[..., 0]              # monture de lunettes : ni effacee, ni prise pour de la peau
+        I = regarnir(I.reshape(h, w, 3).astype('f4'), m.astype('f4')); a = s.at(E[..., None], s.i); C = C.copy(); C[s.i] = C[s.i] * (1 - a) + s.at(I, s.i) * a; return C
 
     def pose(s, rgb, mask):
         """Dessin des yeux, de la bouche et des sourcils, avec sa part de couleur d'equipe."""

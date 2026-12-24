@@ -70,7 +70,7 @@ def frames(S):
 
 def bind(id, P, N, F, part, names, lab, gap, say):
     from champions import CHAMPIONS
-    S = CHAMPIONS[id]; p = Pts(P); p.n = N; body = part == 0; Bn = frames(S); ix = {b[0]: i for i, b in enumerate(Bn)}; at = {b[0]: b[2] for b in Bn}; n = len(P); W = np.zeros((n, len(Bn)), 'f4'); add = lambda b, v: W.__setitem__((slice(None), ix[b]), W[:, ix[b]] + v)
+    S = CHAMPIONS[id]; p = Pts(P); p.n = N; p.lab = lab; body = part == 0; Bn = frames(S); ix = {b[0]: i for i, b in enumerate(Bn)}; at = {b[0]: b[2] for b in Bn}; n = len(P); W = np.zeros((n, len(Bn)), 'f4'); add = lambda b, v: W.__setitem__((slice(None), ix[b]), W[:, ix[b]] + v)
     tb = {}; y0 = S['entre']
     for s in 'LR':
         a = np.array([at['upperArm' + s], at['foreArm' + s], at['hand' + s], (np.array(S['brasR'][4]) if s == 'R' and 'brasR' in S else np.array(S['bras'][4]) * [1 if s == 'L' else -1, 1, 1])]); tb['arm' + s] = tube(P, N, a, S['rayons'])

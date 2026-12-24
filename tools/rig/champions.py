@@ -10,6 +10,9 @@ haut = lambda y: (lambda p: p.y > y)
 # RANIUM : tunique et cape, tout ce qui pend autour de la culotte
 CAPE = lambda p: (p.y > .2) & (p.y < .5) & np.where(p.y < .37, (p.ax > .155) | (p.z < -.068) | (p.z > .09), (p.x / .11) ** 2 + ((p.z - .022) / .07) ** 2 > 1) | (p.y >= .5) & (p.y < .66) & (p.z < -.045)
 
+# FAKIE : manches, bras le long du corps
+BRAS = lambda p: (p.y > .47) & (p.y < .745) & (p.ax > np.interp(p.y, [.47, .5, .54, .57, .6, .64, .68, .745], [.112, .108, .098, .084, .077, .069, .0635, .066]))
+
 CHAMPIONS = {
     'rapido': dict(
         debug=1, axe=(.3, .41),
@@ -61,6 +64,36 @@ CHAMPIONS = {
                 rat=dict(petit=8, src=['86797c', '5e5358', '0d0b0e', 'e2a398'], ou=lambda p: (p.x > .06) & (p.y > .685) & (p.y < .79) & (p.z < .08), rough=.8),
                 lame=dict(petit=8, src=['8df5c0', '2fbf80', '1a8f60'], ou=lambda p: (p.x > .08) & (p.y < .66) & (p.z > -.02), rough=.28, relief=.4)),
             pli=16, visage=dict(zone=lambda p: (p.y > .738) & (p.y < .885) & (p.ax < .078) & (p.z > .035), front=.1, dens=2.6, doux=.5))),
+    'fakie': dict(
+        tronc=dict(hips=(.5, .01), spine=(.575, .01), chest=(.66, .0), neck=(.775, -.005), head=(.81, .0)),
+        bras=[(.045, .755, -.005), (.078, .735, -.005), (.12, .625, .01), (.158, .525, .02), (.18, .455, .02)], rayons=(.045, .045, .05, .025),
+        jambe=[(.045, .465, .012), (.063, .29, .012), (.076, .105, .0), (.088, .03, .065)], rayonsJ=(.07, .065, .06, .055),
+        entre=.455, jupe=.5, meches=.815, volume=3.5, triangles=30000, fondu=dict(menton=(.035, .055, .01)),
+        # sac et tube du generateur : refaits par objets.py
+        ote=lambda p: ((p.y > .527) & (p.y < .79) & (p.z < -.0515)) | ((p.y > .49) & (p.y <= .527) & (p.z < -.07)) | ((p.y >= .79) & (p.y < .87) & (p.z < -.088)),
+        retire=lambda p: (p.z < -.036) & (p.y > .5) & (p.y < .775) & (p.ax < .065) & (p.l < .55),
+        recolore=[(lambda p: (p.z < -.02) & (p.ax < .075) & (p.y > .5) & (p.y < .785), 'e5e2e7'), (lambda p: (p.y < .47) & (p.y > .2) & (p.l > .5), 'dedae4')],
+        faux=lambda p: (p.y > .74) & (p.y < .815) & (p.ax < .026) & (p.z > 0) & (p.vif < .03),
+        rentre=[(lambda p: np.clip((p.ax - .07) / .025, 0, 1) * np.clip((p.y - .25) / .03, 0, 1) * (p.z < .09), .022)],          # poches du pantalon, sous la blouse
+        coques=[(lambda p: (p.y > .47) & (p.y < .79), 1), (lambda p: BRAS(p) & (p.x > 0), 2), (lambda p: BRAS(p) & (p.x < 0), 3), (lambda p: (p.y < .52) & (p.y > .2) & (p.ax < np.where(p.y > .47, .1, .15)) & (p.l > .5), 1), (lambda p: (p.y > .775) & (p.y < .84) & (p.l < .45) & (p.vif > .012) & (p.b > .002) & ((p.ax > .045) | (p.z < -.03)), 6), (lambda p: (p.y > .77) & (p.y < .9) & (p.ax < .04) & (p.z > 0) & (p.l > .45), 1)],
+        volumes=[(lambda p: (p.y > .74) & (p.y < .86) & (p.ax < .036) & (p.z > -.02), 1)],
+        os=dict(skirtFL=('hips', (.06, .5, .08)), skirtFR=('hips', (-.06, .5, .08)), skirtL=('hips', (.1, .5, .0)), skirtR=('hips', (-.1, .5, .0)), skirtB=('hips', (0, .5, -.06))),
+        pans=dict(haut=(.5, .035), sauf=lambda p: (p.x / .092) ** 2 + ((p.z - .012) / .068) ** 2 < 1, angles=[('skirtB', -180), ('skirtR', -100), ('skirtFR', -45), ('skirtFL', 45), ('skirtL', 100), ('skirtB', 180)]),
+        graines=dict(head=lambda p: (p.lab == 6) | (p.y > .845)),
+        objets=dict(
+            tube=dict(parent='chest', modele=objets.canon, place=(.062, .65, -.13), axes=objets.droit((.2, .975, -.05), (0, 0, 1))),
+            harnais=dict(suit='chest', modele=objets.harnais, place=(0, .675, -.062))),
+        peinture=dict(
+            mats=dict(
+                blouse=dict(src=['e5e2e7', 'c9c6d5', 'a9a8c0', '8181a8'], ou=lambda p: (p.y > .26) & (p.y < .815), eq=(.32, .8, 1.), rough=.86, relief=1.1, ton=(.02, 1.2, 0)),
+                chemise=dict(src=['372152', '241238', '4a2c6b'], ou=lambda p: (p.y > .55) & (p.y < .79) & (p.z > .0), eq=(1, .3, .96), rough=.85, ton=(.07, 1, 0)),
+                sombre=dict(src=['302933', '1d181f', '3c3a39', '434240'], ou=lambda p: p.y < .8, rough=.7, relief=1.1, ton=(.08, 1.3, 0)),
+                cheveux=dict(src=['372729', '453230', '5a4240'], ou=lambda p: p.y > .77, rough=.7, relief=1.3, ton=(.07, 1.8, -8)),
+                peau=dict(src=['dab0a3', 'a68b84', 'c89a8c'], rough=.75, relief=.6, ton=(.05, 1.15, 0)),
+                lunettes=dict(petit=8, src=['0c0c0c', '161413'], ou=lambda p: (p.y > .825) & (p.y < .88) & (p.z > .02), rough=.32, relief=.5, ton=(.05, 1, 0)),
+                semelle=dict(src=['6c6b71', '8f8d95'], ou=lambda p: p.y < .1, rough=.85, ton=(.12, 1.6, -10)),
+                lueur=dict(petit=8, src=['b26bff', '8d3dff'], ou=lambda p: p.z < -.05, eq=(1, .45, 1.), rough=.2, relief=.3)),
+            pli=16, visage=dict(zone=lambda p: (p.y > .798) & (p.y < .9) & (p.ax < .05) & (p.z > .05), front=.1, dens=2.6, doux=.5))),
     'guard': dict(
         axe=(.45, .6), tronc=dict(hips=(.5, .0), spine=(.58, .0), chest=(.67, .0), neck=(.815, -.01), head=(.845, -.005)),
         bras=[(.07, .785, -.01), (.13, .765, -.012), (.19, .64, -.02), (.235, .525, .0), (.25, .44, .005)], rayons=(.07, .055, .05, .045),

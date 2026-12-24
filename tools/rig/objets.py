@@ -143,3 +143,8 @@ def harnais(d):
 def repere(z, y):
     """Axes d'un objet porte (lignes x, y, z) : son axe z donne, y au plus pres."""
     z = np.asarray(z, float); z = z / np.linalg.norm(z); y = np.asarray(y, float); y = y - (y @ z) * z; y /= np.linalg.norm(y); return np.stack([np.cross(y, z), y, z])
+
+
+def droit(y, z):
+    """Meme chose, l'axe y donne et z au plus pres."""
+    y = np.asarray(y, float); y = y / np.linalg.norm(y); z = np.asarray(z, float); z = z - (z @ y) * y; z /= np.linalg.norm(z); return np.stack([np.cross(y, z), y, z])

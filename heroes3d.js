@@ -2084,7 +2084,7 @@
     height: 1.48, aimed: true, swaps: true,
     speed: { walk: 1.75, run: 3.1 }, runFrom: 4,
     stride: { walk: 1.08, run: 1.46 },
-    look: { rim: [0.55, 0.42, 0.95], heat: [0.6, 0.25, 1.0], glow: PLASMA },
+    look: { rim: [0.38, 0.32, 0.56], heat: [0.6, 0.25, 1.0], glow: PLASMA },
     props: { tube: { dur: 0.18,
       at: function (n, t, d) {
         if (n === "attack") return t > 0.1 && t < d - 0.26 ? "aim" : null;
@@ -2100,8 +2100,8 @@
     cloth: [
       { b: "skirtL", tip: [0.05, -0.28, 0], legs: "L", push: function (th) { return Math.abs(th) * 0.22; }, k: 80, c: 6, max: 42 },
       { b: "skirtR", tip: [-0.05, -0.28, 0], legs: "R", push: function (th) { return Math.abs(th) * 0.22; }, k: 80, c: 6, max: 42 },
-      { b: "skirtFL", tip: [0.04, -0.28, 0.04], legs: "L", push: function (th) { return max(0, -th - 6) * 0.62; }, k: 90, c: 7, max: 38 },
-      { b: "skirtFR", tip: [-0.04, -0.28, 0.04], legs: "R", push: function (th) { return max(0, -th - 6) * 0.62; }, k: 90, c: 7, max: 38 },
+      { b: "skirtFL", tip: [0.04, -0.28, 0.04], legs: "L", push: function (th) { return max(0, -th - 5) * 0.74; }, k: 90, c: 7, max: 38 },
+      { b: "skirtFR", tip: [-0.04, -0.28, 0.04], legs: "R", push: function (th) { return max(0, -th - 5) * 0.74; }, k: 90, c: 7, max: 38 },
       { b: "skirtB", tip: [0, -0.28, -0.05], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.5; }, k: 75, c: 6, max: 42 }
     ],
     stance: {

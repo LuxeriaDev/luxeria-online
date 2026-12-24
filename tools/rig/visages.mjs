@@ -250,7 +250,7 @@ if (process.argv[1]?.endsWith('visages.mjs')) {
     await (await render(f.box, () => f.efface(), true)).toColourspace('b-w').png({ compressionLevel: 2 }).toFile(`${dir}/${id}-efface.png`);
     for (const k of ['plat', 'champ']) if (f[k]) await (await render(f.box, f[k], true)).toColourspace('b-w').png({ compressionLevel: 2 }).toFile(`${dir}/${id}-${k}.png`); else rmSync(`${dir}/${id}-${k}.png`, { force: true });
     team = true; await (await render(f.box, f.art)).png({ compressionLevel: 2 }).toFile(`${dir}/${id}-regard.png`); team = false;
-    writeFileSync(`${dir}/${id}-visage.json`, JSON.stringify({ box: f.box, px: PX, vu: f.vu }));
+    writeFileSync(`${dir}/${id}-visage.json`, JSON.stringify({ box: f.box, px: PX, vu: f.vu, ...(f.clair && { clair: f.clair }) }));
     console.log(id, f.box.join(' '));
   }
 }

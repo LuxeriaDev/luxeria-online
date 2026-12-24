@@ -15,7 +15,7 @@ export function regard(o) {
   const disc = (x) => e(x, iy, rx, ry, ball()) + e(x, iy, rx - .5, ry - .5, 'none', `stroke="${c(tons[0])}" stroke-width="${rx * .13}" ` + op(.85) + soft(.18)) + e(x, iy - ry * .62, rx * .56, ry * .24, c(tons[3]), op(.7) + soft(.5)) + e(x, iy + ry * .04, rx * .36, ry * .46, c(pupille), soft(.25));
   const lights = (x) => glint(-rx * .34, iy + ry * .34, rx * .25, ry * .24)(x) + glint(rx * .36, iy - ry * .4, rx * .13, ry * .12, .85)(x);
   const face = {
-    box: o.box, vu: o.vu, efface: () => two(p(o.gomme || `M${a[0] - 5} ${a[1] - 6} L${b[0] + 6} ${b[1] - 9} L${b[0] + 7} ${b[1] + 14} L${a[0]} ${a[1] + 14} Z`, '#fff'), axe) + (o.gommeEnPlus ? o.gommeEnPlus() : ''),
+    box: o.box, vu: o.vu, ...(o.champ && { champ: () => two(o.champ()), clair: .62 }), efface: () => two(p(o.gomme || `M${a[0] - 5} ${a[1] - 6} L${b[0] + 6} ${b[1] - 9} L${b[0] + 7} ${b[1] + 14} L${a[0]} ${a[1] + 14} Z`, '#fff'), axe) + (o.gommeEnPlus ? o.gommeEnPlus() : ''),
     art: () => two(`
       ${p(lash(2.6), c(creux), op(.5) + soft(1.3))}
       ${p(eye, white())}
@@ -37,6 +37,13 @@ const NEUF = {
     a: [18.5, 787], b: [57, 797.5], haut: [801, 810], bas: [778, 780.5], iris: [40.5, 791.8, 10.2, 11], tons: ['#0a2a16', '#1f7038', '#4fbb5c', '#c3f5a0'], cil: [3.4, 3.4, 4.4], peau: 'e6ab86', trait: '#130d12',
     sourcil: 'M20.4 806.6 C30 811.4 44 820 56.4 829 C57.6 826.4 58 824 57.4 821.6 C46 813 32 806.2 21.4 803 C20.4 803.8 20 805.2 20.4 806.6 Z', gomme: 'M12 778 L62 778 L66 806 L62 834 L24 816 L12 806 Z',
     plus: () => line('M-13.6 748.8 C-7 747.6 7 747.4 14.4 748.6', c('#8a4a40'), 1.1, op(.9) + soft(.25)),
+  }),
+  fakie: regard({
+    box: [-52, 806, 52, 892], cadre: [-50, 836, 50, 876], vu: [[0, 826], [0, 812], [28, 841], [-28, 841], [28, 858], [-28, 858], [28, 877], [-28, 877], [0, 874], [5, 880]],
+    champ: () => p('M10.8 857 C11 848 15 839 24 837.4 C32 836.2 40 838.4 43.4 846 C45.4 852 45.6 860 43.2 865.6 C40 868.4 34 868.8 27 868.6 C20 868.6 14 868 12 865.6 C11 863 10.8 860 10.8 857 Z', '#fff') + p('M-2 873.8 L40 873.8 L50 871 L52 893 L-2 893 Z M-14 808 H14 V824 H-14 Z', '#fff'),      // monture epargnee
+    a: [14, 852.5], b: [42.6, 856], haut: [867.4, 870], bas: [845, 846.4], iris: [28.4, 855.8, 8.2, 9.4], tons: ['#26124a', '#5a35a6', '#9b6ef2', '#e2ceff'], cil: [2.6, 1.6, 1.6], peau: 'e8b7a8', trait: '#1c1014', creux: '#b06a5e',
+    sourcil: 'M8.4 871.6 C15 877.6 25 881.8 37 881.2 C37.8 879.8 37.6 878.2 36.6 877 C26 877.4 17 874.4 9.8 869.2 C8.6 869.6 8 870.6 8.4 871.6 Z', poil: '#3a2220', gomme: 'M6 834 L48 834 L48 867 L41 871 L35 882 L10 886 L4 876 Z',
+    plus: () => line('M-7.6 816.6 C-3 815.6 3 815.6 7.6 816.4', c('#9a5650'), 1, op(.9) + soft(.22)),
   }),
 };
 export const VISAGES_NEUF = Object.fromEntries(Object.entries(NEUF).map(([k, v]) => [k, v.face]));

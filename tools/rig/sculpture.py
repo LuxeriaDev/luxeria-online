@@ -284,6 +284,10 @@ def main(id, dir, size=2048, tris=25000):
         K = S['pans']; N = vertex_normals(P, F); r = np.c_[P[:, 0], P[:, 2] - K.get('axe', 0.)]; r /= np.maximum(np.linalg.norm(r, axis=1), 1e-6)[:, None]; w = (part == 0) & (lab == 1) & (P[:, 1] < K['haut'][0]) & (N[:, 0] * r[:, 0] + N[:, 2] * r[:, 1] < -.25)
         P = P + N * relax(w.astype(float), F, 4)[:, None] * K.get('doublure', .006)
 
+    for z, h in S.get('rentre', []):                                          # jambe sous un manteau : amincie, elle ne le percera pas
+        q = Pts(P); w = z(q) * ((lab == 4) | (lab == 5)) * (part == 0); J = np.array(S['jambe']); a = np.stack([np.interp(-P[:, 1], -J[:, 1], J[:, k]) for k in (0, 2)], 1); r = np.c_[q.ax - a[:, 0], P[:, 2] - a[:, 1]]; r /= np.maximum(np.linalg.norm(r, axis=1), 1e-6)[:, None]
+        P = P - np.c_[r[:, 0] * np.sign(P[:, 0]), 0 * w, r[:, 1]] * relax(w.astype(float), F, 6)[:, None] * h
+
     # ---- forme : facettes nettes, visage plus calme
     V = H['visage']; zone = V['zone'](Pts(P)) & (part == 0); Q, nf = clean_facets(P, F, clamp=.0016); N = vertex_normals(Q, F, nf)
     if zone.any():
