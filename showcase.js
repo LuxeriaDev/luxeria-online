@@ -1,31 +1,28 @@
 /* =========================================================================
-   Luxeria — « La Vitrine des Champions », menu Champions
+   Luxeria — LuxShowcase : menu Champions, carrousel
    -------------------------------------------------------------------------
-   Purement visuel. Les champions en 3D sont des figurines (figurines/*.webp) ;
-   les autres laissent un socle vide. La première fois qu'on touche une
-   figurine sur cet appareil, la vitre se brise ; ensuite elle s'ouvre. Le champion
-   sort dans son monde (worlds.js), rendu en 3D par menu3d.js.
-   « .show-open » sur #home-layout dit qu'un champion est sorti.
+   Purement visuel. Le champion choisi est en 3D (menu3d.js) dans son monde
+   (worlds.js) ; ses voisins sont des figurines (figurines/*.webp) et la bande
+   de visages mène directement à chacun. Le deck, à côté, est à decks.js.
+   « .show-open » sur #home-layout dit que le menu est affiché.
    ========================================================================= */
 (function () {
   "use strict";
 
   var CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var TALL = window.matchMedia("(max-aspect-ratio: 5/4)");
-  var SLOTS = 19;                                        // cases autour de la case centrale
-  /* cases [colonne, ligne] : les champions au plus près du préféré, les socles vides ensuite */
-  var NEAR = [[3, 2], [5, 2], [3, 1], [5, 1], [3, 3], [5, 3], [2, 2], [6, 2], [4, 3]];
-  var FAR = [[2, 1], [6, 1], [2, 3], [6, 3], [1, 2], [7, 2], [1, 1], [7, 1], [1, 3], [7, 3]];
   var FACES = ["abyss", "ad", "braut", "cazou", "jay", "koga", "prince", "scrab", "vini", "xixz"]; // ordre de portraits*.png, comme draft.js
-  var CRACK = 300, FLY = 900;                            // ms : fissures, puis éclats
 
-  var OPENED = "luxeriaShowcaseOpened";                  // champions dont la vitre a déjà été brisée
-
-  var skins = {}, open = false, busy = false, waiting = false, lastT = 0, loop = 0;
+  var skins = {}, open = false, waiting = false, lastT = 0, loop = 0;
 
   function el(id) { return document.getElementById(id); }
   function layout() { return el("home-layout"); }
-  function heroes() { return GAME.characters.filter(function (c) { return window.LuxAnim.has(c.id); }); }
+  /* rangés par classe, comme dans la bande de visages */
+  function heroes() {
+    return CLASS_ORDER.reduce(function (l, role) {
+      return l.concat(GAME.characters.filter(function (c) { return c.role === role && window.LuxAnim.has(c.id); }));
+    }, []);
+  }
   function figure(id, skin) { return "figurines/" + id + (skin ? "-" + skin : "") + ".webp"; }
   /* visage dans portraits*.png (origine, or, magenta) */
   function face(node, id, skin) {
@@ -35,43 +32,14 @@
   }
   function skinOf(id) {
     var fav = LuxMenu.favourite;
-    return id === fav.id ? fav.skin : skins[id] || "";
+    return id in skins ? skins[id] : id === fav.id ? fav.skin : "";
+  }
+  function near(dir) {
+    var list = heroes(), i = list.findIndex(function (c) { return c.id === LuxMenu.viewed.id; });
+    return list[(i + dir + list.length) % list.length];
   }
 
-  /* ---------------- vitrine ---------------- */
-
-  function glassCase(c, spot, king) {
-    var b = document.createElement(c ? "button" : "div");
-    b.className = "case" + (king ? " case-king" : "") + (c ? "" : " case-empty");
-    if (spot) { b.style.setProperty("--col", spot[0]); b.style.setProperty("--row", spot[1]); }
-    b.innerHTML = '<i class="case-light"></i><i class="case-base"></i>';
-    if (!c) { b.setAttribute("aria-hidden", "true"); return b; }
-    b.type = "button";
-    b.dataset.champion = c.id;
-    b.style.setProperty("--tint", LuxWorlds.tint(c.id));
-    var img = document.createElement("img"), name = document.createElement("span");
-    img.alt = "";
-    img.draggable = false;
-    img.src = figure(c.id, skinOf(c.id));
-    name.className = "case-name";
-    name.textContent = c.name;
-    if (king) name.insertAdjacentHTML("afterbegin", "<small>★ Champion préféré</small>");
-    b.append(img, name);
-    b.addEventListener("pointerenter", function () { warm(c.id); });
-    b.addEventListener("click", function (e) { shatter(b, c.id, e); });
-    return b;
-  }
-
-  function render() {
-    var grid = el("home-champion-grid"), list = heroes(), fav = LuxMenu.favourite.id;
-    var spots = NEAR.concat(FAR), others = list.filter(function (c) { return c.id !== fav; });
-    var king = list.find(function (c) { return c.id === fav; });
-    grid.replaceChildren();
-    if (king) grid.append(glassCase(king, null, true));
-    for (var i = 0; i < Math.max(SLOTS, others.length); i++) grid.append(glassCase(others[i], spots[i]));
-  }
-
-  /* Le modèle est demandé dès que le doigt ou la souris arrive sur la case. */
+  /* Le modèle est demandé dès que le doigt ou la souris arrive sur le champion. */
   var warmed = {};
   function warm(id) {
     if (warmed[id] || !window.__lux3d || !window.fetch) return;
@@ -79,120 +47,42 @@
     fetch(window.__lux3d.modelUrl(id)).catch(function () { warmed[id] = false; });
   }
 
-  /* ---------------- vitre brisée ---------------- */
+  /* ---------------- carrousel ---------------- */
 
-  function opened() {
-    try { var list = JSON.parse(localStorage.getItem(OPENED)); return Array.isArray(list) ? list : []; } catch (e) { return []; }
-  }
-
-  function shatter(box, id, e) {
-    if (busy || open) return;
-    warm(id);
-    if (CALM || opened().indexOf(id) >= 0) { show(id); return; }
-    busy = true;
-    box.classList.add("cracked");
-    var r = box.getBoundingClientRect();
-    var x = e.clientX || r.left + r.width / 2, y = e.clientY || r.top + r.height / 2;
-    explode(r, x, y, function () {
-      busy = false;
-      try { localStorage.setItem(OPENED, JSON.stringify(opened().concat(id))); } catch (e) {}
-      if (el("panel-champions").classList.contains("active")) show(id);
+  function sides() {
+    [["show-prev", -1], ["show-next", 1]].forEach(function (s) {
+      var b = el(s[0]), c = near(s[1]);
+      b.dataset.champion = c.id;
+      b.querySelector("img").src = figure(c.id, skinOf(c.id));
+      b.querySelector("span").textContent = c.name;
+      b.setAttribute("aria-label", (s[1] < 0 ? "Champion précédent : " : "Champion suivant : ") + c.name);
     });
   }
 
-  /* Éclats en anneaux autour du doigt. Toucher pendant l'effet le passe. */
-  function explode(box, px, py, broken) {
-    var c = el("show-glass"), g = c.getContext("2d");
-    var W = window.innerWidth, H = window.innerHeight, D = Math.hypot(W, H), fine = 0.5;  // demi-finesse : quatre fois moins de points
-    c.width = Math.round(W * fine);
-    c.height = Math.round(H * fine);
-    g.setTransform(fine, 0, 0, fine, 0, 0);
-    var N = 11, RINGS = [0, 0.08, 0.2, 0.42, 0.8], pts, shards = [], i, k;
-    pts = RINGS.map(function (ring, n) {
-      return Array.from({ length: N }, function (_, m) {
-        var a = (m + (n ? (Math.random() - 0.5) * 0.6 : 0)) / N * Math.PI * 2, d = ring * D * (0.85 + Math.random() * 0.3);
-        return [px + Math.cos(a) * d, py + Math.sin(a) * d];
-      });
+  /* Bande de visages : couleur de la classe, coche pour ceux du deck affiché. */
+  function strip() {
+    var host = el("show-strip"), list = heroes(), team = LuxDecks.team;
+    if (host.children.length !== list.length) {
+      host.replaceChildren.apply(host, list.map(function (c) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.dataset.champion = c.id;
+        b.title = c.name + " · " + roleLabel(c.role);
+        b.style.setProperty("--role", CHAMPION_ROLE_COLORS[c.role]);
+        face(b, c.id, "");
+        return b;
+      }));
+    }
+    Array.from(host.children).forEach(function (b) {
+      var id = b.dataset.champion, mine = team.indexOf(id) >= 0;
+      b.setAttribute("aria-pressed", id === LuxMenu.viewed.id ? "true" : "false");
+      b.setAttribute("aria-label", b.title + (mine ? ", dans le deck" : ""));
+      b.classList.toggle("mine", mine);
     });
-    function shard(a, b, d) {
-      var cx = (a[0] + b[0] + d[0]) / 3, cy = (a[1] + b[1] + d[1]) / 3, far = Math.hypot(cx - px, cy - py) || 1, f = 500 + Math.random() * 900;
-      shards.push({
-        p: [a, b, d].map(function (q) { return [q[0] - cx, q[1] - cy]; }), x: cx, y: cy,
-        vx: (cx - px) / far * f, vy: (cy - py) / far * f - 250,
-        turn: (Math.random() - 0.5) * 9, tone: Math.random() * 0.7, near: Math.random() * 1.6
-      });
-    }
-    for (i = 1; i < RINGS.length; i++) for (k = 0; k < N; k++) {
-      var q = (k + 1) % N;
-      shard(pts[i - 1][k], pts[i][k], pts[i][q]);
-      if (i > 1) shard(pts[i - 1][k], pts[i][q], pts[i - 1][q]);
-    }
-    shards = shards.filter(function (o) { return o.x > -150 && o.x < W + 150 && o.y > -150 && o.y < H + 150; });
-    var start = performance.now(), done = false, skip = false;
-    function pass() { skip = true; }
-    setTimeout(function () { window.addEventListener("pointerdown", pass, { once: true }); }, 0);
-
-    function cracks(t) {
-      var grow = Math.min(1, t / 220), z = Math.min(1, Math.max(box.width, box.height) / D * 1.8);
-      function at(p) { return [px + (p[0] - px) * z, py + (p[1] - py) * z]; }
-      g.save();
-      g.beginPath();
-      g.rect(box.left, box.top, box.width, box.height);
-      g.clip();
-      g.fillStyle = "rgba(200, 245, 255, 0.14)";
-      g.fillRect(0, 0, W, H);
-      g.strokeStyle = "#fff";
-      g.lineWidth = 1.6;
-      g.beginPath();
-      for (k = 0; k < N; k++) for (i = 1; i < RINGS.length && i / RINGS.length <= grow; i++) {
-        g.moveTo.apply(g, at(pts[i - 1][k]));
-        g.lineTo.apply(g, at(pts[i][k]));
-        g.lineTo.apply(g, at(pts[i][(k + 1) % N]));
-      }
-      g.stroke();
-      g.restore();
-    }
-
-    function fly(s) {
-      var fade = Math.max(0, 1 - s / (FLY / 1000));
-      g.lineWidth = 1.2;
-      shards.forEach(function (o) {
-        var X = o.x + o.vx * s, Y = o.y + o.vy * s + 900 * s * s, z = 1 + o.near * s * 1.4, a = o.turn * s;
-        if (X < -300 || X > W + 300 || Y > H + 300) return;
-        var ca = Math.cos(a) * z, sa = Math.sin(a) * z, flat = Math.cos(a * 1.7);
-        g.beginPath();
-        o.p.forEach(function (v, n) {
-          var vx = v[0] * flat, x2 = X + vx * ca - v[1] * sa, y2 = Y + vx * sa + v[1] * ca;
-          if (n) g.lineTo(x2, y2); else g.moveTo(x2, y2);
-        });
-        g.closePath();
-        g.fillStyle = "rgba(" + Math.round(190 + o.tone * 65) + ", 240, 255, " + fade * (0.16 + o.tone * 0.5) + ")";
-        g.fill();
-        g.strokeStyle = "rgba(255, 255, 255, " + fade * 0.85 + ")";
-        g.stroke();
-      });
-    }
-
-    function step() {
-      var t = performance.now() - start;
-      g.clearRect(0, 0, W, H);
-      if (t < CRACK && !skip) { cracks(t); requestAnimationFrame(step); return; }
-      if (!done) { done = true; broken(); }
-      if (skip || t > CRACK + FLY) {
-        c.width = c.height = 1;                            // plus rien à superposer à l'écran
-        window.removeEventListener("pointerdown", pass);
-        return;
-      }
-      fly((t - CRACK) / 1000);
-      requestAnimationFrame(step);
-    }
-    step();
   }
-
-  /* ---------------- champion ouvert ---------------- */
 
   function show(id) {
-    var c = GAME.characters.find(function (o) { return o.id === id; }), lay = layout();
+    var c = heroes().find(function (o) { return o.id === id; }), lay = layout();
     if (!c) return;
     more(false);
     LuxMenu.view(id);
@@ -203,31 +93,29 @@
     colors();
     open = true;
     lay.classList.add("show-open");
-    el("panel-champions").inert = true;
+    sides();
+    LuxDecks.render();
     fit();
     LuxMenu.wake();
     waiting = true;                                      // l'attaque part quand le modèle est là
     el("stage-standin").hidden = false;
-    if (!CALM && lay.animate) el("world-flash").animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 420 });
-    el("show-back").focus({ preventScroll: true });
+    if (!CALM && lay.animate) el("world-flash").animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 320 });
     if (!loop) { lastT = 0; loop = requestAnimationFrame(frame); }
   }
 
+  function enter() { show(open ? LuxMenu.viewed.id : heroes().some(function (c) { return c.id === LuxMenu.favourite.id; }) ? LuxMenu.favourite.id : heroes()[0].id); }
+
   function close() {
     if (!open) return;
-    var id = LuxMenu.viewed.id;
     open = waiting = false;
     layout().classList.remove("show-open");
-    el("panel-champions").inert = false;
+    ["--pod", "--hs", "--spot"].forEach(function (p) { layout().style.removeProperty(p); });
     el("stage-standin").hidden = true;
-    render();
-    var back = document.querySelector('#home-champion-grid [data-champion="' + id + '"]');
-    if (back && el("panel-champions").classList.contains("active")) back.focus({ preventScroll: true });
+    LuxDecks.leave();
   }
 
   function step(dir) {
-    var list = heroes(), i = list.findIndex(function (c) { return c.id === LuxMenu.viewed.id; });
-    var next = list[(i + dir + list.length) % list.length].id;
+    var next = near(dir).id;
     warm(next);
     show(next);
   }
@@ -253,16 +141,23 @@
 
   function more(on) {
     el("champ-text").hidden = !on;
+    el("champ-sheet").classList.toggle("more", on);
     el("champ-more").setAttribute("aria-expanded", on ? "true" : "false");
     el("champ-more").textContent = on ? "Réduire" : "Plus d'infos";
   }
 
-  /* Écran vertical : le monde s'arrête derrière la fiche, le héros se pose dessus. */
+  /* Le héros se pose au-dessus du bouton, au milieu de la place laissée par la
+     fiche et le deck : tout est mesuré, quel que soit l'écran. */
   function fit() {
     if (!open) return;
-    var lay = layout(), W = lay.clientWidth, H = lay.clientHeight, sheet = TALL.matches ? el("champ-sheet").offsetHeight : 0;
-    lay.style.setProperty("--sheet", sheet + "px");
-    var high = H - Math.max(0, sheet - 30), at = TALL.matches ? 0.5 : parseFloat(getComputedStyle(lay).getPropertyValue("--spot")) / 100 || 0.42;
+    var lay = layout(), W = lay.clientWidth, H = lay.clientHeight, o = lay.getBoundingClientRect();
+    var mid = el("show-mid").getBoundingClientRect(), k = o.width / W || 1;
+    var foot = (el("decks-ok").getBoundingClientRect().top - o.top) / k, top = (mid.top - o.top) / k, wide = mid.width / k;
+    var at = ((mid.left + mid.width / 2 - o.left) / k) / W, pod = H - foot + H * 0.035;
+    lay.style.setProperty("--pod", pod + "px");
+    lay.style.setProperty("--hs", Math.max(0.1, Math.min((H - pod - top) / 730, wide / 900)) + "px");
+    lay.style.setProperty("--spot", at * 100);
+    var high = TALL.matches ? Math.min(H, foot + H * 0.06) : H;
     /* le décor est flou : peint à demi-taille, il se prépare quatre fois plus vite */
     [[el("world"), 0.5], [el("world-air"), 1]].forEach(function (c) {
       c[0].width = Math.round(W * c[1]);
@@ -270,6 +165,7 @@
       c[0].style.height = high + "px";
     });
     LuxWorlds.paint(el("world"), LuxMenu.viewed.id, at);
+    LuxMenu.resize();
   }
 
   function frame(now) {
@@ -283,37 +179,39 @@
       waiting = false;
       el("stage-standin").hidden = true;
       if (!CALM) LuxMenu.perform();
+      warm(near(1).id); warm(near(-1).id);               // les voisins seront prêts au prochain pas
     }
   }
 
   /* Appelé par le clavier du menu (app.js) ; vrai si la touche a servi ici. */
   function key(e) {
-    if (busy) return e.key === "ArrowLeft" || e.key === "ArrowRight";
     if (!open) return false;
-    if (e.key === "Escape") { close(); return true; }
+    if (e.key === "Escape") { setHomeMenu(1); return true; }
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return false;
-    step((e.key === "ArrowRight") !== layout().classList.contains("gaucher") ? 1 : -1);
+    step(e.key === "ArrowRight" ? 1 : -1);
     return true;
   }
 
-  function enter() { if (open) close(); else render(); }
-
   function wire() {
-    if (!el("home-champion-grid") || !window.LuxMenu || !window.LuxAnim || !window.LuxWorlds) return;
-    el("show-back").addEventListener("click", close);
+    if (!el("show-strip") || !window.LuxMenu || !window.LuxAnim || !window.LuxWorlds) return;
     el("show-prev").addEventListener("click", function () { step(-1); });
     el("show-next").addEventListener("click", function () { step(1); });
-    el("champ-act").addEventListener("click", function () { LuxMenu.perform(); });
-    el("champ-more").addEventListener("click", function () {
-      more(el("champ-text").hidden);
-      if (TALL.matches) { fit(); LuxMenu.resize(); }     // la fiche change de hauteur sous le héros
+    el("panel-champions").addEventListener("pointerover", function (e) {
+      var b = e.target.closest("[data-champion]");
+      if (b) warm(b.dataset.champion);
     });
+    el("show-strip").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-champion]");
+      if (b) show(b.dataset.champion);
+    });
+    el("champ-act").addEventListener("click", function () { LuxMenu.perform(); });
+    el("champ-more").addEventListener("click", function () { more(el("champ-text").hidden); fit(); });
     var later = 0;
     window.addEventListener("resize", function () {
       clearTimeout(later);
-      later = setTimeout(function () { fit(); if (open) LuxMenu.resize(); }, 120);
+      later = setTimeout(fit, 120);
     });
-    /* relief : le monde suit légèrement la souris (pas les 20 cases : trop lourd à redessiner) */
+    /* relief : le monde suit légèrement la souris */
     var at = null;
     if (!CALM) window.addEventListener("pointermove", function (e) {
       if (e.pointerType !== "mouse" || !open) return;
@@ -326,7 +224,7 @@
     });
   }
 
-  window.LuxShowcase = { enter: enter, close: close, key: key, get open() { return open; } };
+  window.LuxShowcase = { enter: enter, close: close, key: key, show: show, strip: strip, fit: fit, get open() { return open; } };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
   else wire();

@@ -3,7 +3,7 @@
    -------------------------------------------------------------------------
    Purement visuel. Un seul rendu 3D sert aux deux podiums : celui de l'accueil
    (menu-bg.png) montre le champion préféré, celui du menu Champions
-   (showcase.js) le champion sorti de la vitrine, dans son monde (worlds.js).
+   (showcase.js) le champion du carrousel, dans son monde (worlds.js).
    Glisser le fait tourner, cliquer l'anime. Sans 3D, les fiches restent utilisables.
    ========================================================================= */
 (function () {
@@ -70,12 +70,12 @@
     renderFav();
   }
 
-  /* bouton « préféré » : il place le champion au centre de la vitrine */
+  /* bouton « préféré » : le champion passe à l'accueil */
   function renderFav() {
     var is = view.id === fav.id, b = el("champ-fav");
     b.disabled = is;
     b.classList.toggle("on", is);
-    b.textContent = is ? "★ Préféré" : "☆ Au centre";
+    b.textContent = is ? "★ Préféré" : "☆ Préférer";
   }
 
   function saveFav() {
@@ -240,7 +240,7 @@
 
   /* ---------------- héros ---------------- */
 
-  /* un champion est sorti de la vitrine ; devant la vitrine fermée, rien à rendre en 3D */
+  /* menu Champions affiché : son champion prend la scène */
   function onChamps() { return el("home-layout").classList.contains("show-open"); }
 
   /* Appelé à chaque image : charge puis montre le champion du menu affiché. */
@@ -432,7 +432,7 @@
     requestAnimationFrame(frame);
   }
 
-  /* Utilisé par la vitrine (showcase.js). */
+  /* Utilisé par le carrousel (showcase.js). */
   window.LuxMenu = {
     view: look,
     setSkin: setSkin,

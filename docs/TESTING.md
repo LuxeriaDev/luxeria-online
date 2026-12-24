@@ -105,15 +105,14 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Contrôler PC, téléphone horizontal, téléphone vertical, puis le réglage Gaucher.
 - En partie 3D : champions de l'équipe A en or, de l'équipe B en violet (pas en rose), avec anneaux, barres de PV, zones et légende assortis, même si les deux équipes ont le même champion.
 
-## Menu Champions : la Vitrine des Champions
+## Menu Champions : le carrousel et les decks
 
-- Le préféré est au centre, en grand ; les neuf autres champions en 3D l'entourent et les socles vides, sans nom, ne se touchent pas. Sur écran vertical, la vitrine défile.
-- La première fois qu'on touche une figurine, la vitre se fissure puis éclate ; un second toucher passe l'effet. Les fois suivantes, même après rechargement, le champion apparaît directement (effacer `luxeriaShowcaseOpened` pour revoir l'effet). Le champion apparaît dans son monde et joue son attaque. Avec les animations réduites, il apparaît directement.
-- « Plus d'infos » déplie la capacité et le passif sans recouvrir le héros ni sortir de l'écran ; « Son attaque » et un clic sur le héros le font attaquer ; glisser le tourne.
-- Les trois pastilles changent la couleur ; elle reste sur sa figurine jusqu'au rechargement. Pour le préféré, elle vaut aussi à l'accueil et reste enregistrée.
-- « Au centre » change le préféré, couleur comprise : il est au centre au retour, à l'accueil et après rechargement.
-- « ‹ Vitrine » et Échap referment ; les flèches (écran et clavier, inversées en gaucher) passent d'un champion à l'autre. Changer d'onglet referme aussi.
-- « Changer de champion », à l'accueil, ouvre la vitrine. Contrôler PC, téléphone horizontal, vertical et Gaucher.
+- Le menu s'ouvre sur le préféré, en 3D dans son monde, entre deux figurines ; il joue son attaque. Les figurines, la bande de visages et les flèches du clavier changent de champion ; Échap revient à l'accueil.
+- « Plus d'infos » déplie la capacité et le passif sans sortir de l'écran (sur écran vertical, avec les couleurs et « Préférer ») ; « Son attaque » et un clic sur le héros le font attaquer ; glisser le tourne.
+- Les trois pastilles changent la couleur ; elle reste jusqu'au rechargement. Pour le préféré, elle vaut aussi à l'accueil et reste enregistrée.
+- Le bouton doré dit « Ajouter au deck », « Remplacer … » (même classe) ou « Retirer du deck » ; la colonne, la coche de la bande et le compte de l'onglet suivent aussitôt.
+- Aucun champion sans modèle 3D ne peut entrer dans un deck, même au hasard ; un ancien deck qui en contient les perd sans erreur.
+- Contrôler PC, téléphone horizontal, vertical et Gaucher : le héros reste au-dessus du bouton, sans être coupé.
 
 ## Draft
 
@@ -146,8 +145,8 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 ## Mes decks et origine des soins
 
-- Menu Champions → « Mes decks » : composer, remplacer un champion de même classe, vider, compléter au hasard ; recharger la page, les decks restent.
-- « Mon deck » en local, contre l'IA et à 4 : l'équipe est prête, les autres joueurs humains composent la leur. Deck incomplet : l'écran s'ouvre, puis « Jouer avec ce deck ».
+- Menu Champions, à côté du champion : choisir le mode, composer, remplacer un champion de même classe, vider, compléter au hasard ; recharger la page, les decks restent.
+- « Mon deck » en local, contre l'IA et à 4 : l'équipe est prête, les autres joueurs humains composent la leur. Deck incomplet : le menu Champions s'ouvre, puis « Jouer avec ce deck ».
 - Objectif : les 3 titulaires du deck sont déjà cochés et modifiables.
 - En ligne, composition libre : « Mon deck » dans le bandeau envoie l'équipe.
 - Un soin affiche son origine (JAY, BETTA, Case soin…). À 2 joueurs, l'arène n'est proposée nulle part.

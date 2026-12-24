@@ -1,126 +1,77 @@
 /* ==========================================================
-   Luxeria — La Vitrine des Champions (menu Champions)
+   Luxeria — menu Champions : carrousel (showcase.js)
    ----------------------------------------------------------
-   --u, --s, --hs et --pod viennent de menu.css. ".on-champs" : menu affiché,
-   ".show-open" : un champion est sorti (showcase.js). --tint : sa couleur,
-   --spot : sa place dans la largeur, --sheet : hauteur de la fiche (vertical).
+   --u vient de menu.css. ".show-open" : menu affiché. --tint : couleur du
+   champion. --pod, --hs, --spot (place du héros) sont mesurés par fit().
    ========================================================== */
-.home-layout { --spot: 42; }
-.home-layout.gaucher { --spot: 58; }
-.home-layout.on-champs { background: radial-gradient(ellipse 70% 80% at 50% 45%, #12507a, #08263f 60%, #041320); }
+.home-layout { --spot: 50; }
+.home-layout.on-champs { background: #071726; }
 .home-layout.on-champs::after, .home-layout.on-champs .menu-fx { display: none; }
 
 /* rien ne s'anime dans les menus cachés */
 .on-champs .home-stats-panel *, .on-champs .home-center * { animation-play-state: paused !important; }
 
-/* ---- Vitrine ---- */
+/* ---- Disposition : fiche, carrousel, deck ---- */
 .showcase {
   position: absolute;
   z-index: 6;
-  inset: calc(140 * var(--u)) calc(64 * var(--u)) calc(30 * var(--u));
-  opacity: 0;
-  visibility: hidden;
-  transform: translateX(calc(130 * var(--u) * var(--side, 1)));
-  transition: opacity 0.25s ease, transform 0.45s ease-in, visibility 0s 0.45s;
-}
-.showcase.active { opacity: 1; visibility: visible; transform: none; transition: opacity 0.35s ease 0.08s, transform 0.55s var(--soft) 0.08s; }
-.show-open .showcase { opacity: 0; visibility: hidden; transition: none; }
-.showcase-title {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 22 * var(--u));
-  width: calc(520 * var(--u));
-  margin: 0;
-  color: #fff;
-  font-size: max(16px, calc(44 * var(--u)));
-  font-weight: 700;
-  line-height: 1.05;
-  text-shadow: 0 0 22px #7fe6ff;
-}
-.home-layout.gaucher .showcase-title { left: auto; right: 0; text-align: right; }
-.showcase-cases {
+  inset: calc(140 * var(--u)) calc(56 * var(--u)) calc(34 * var(--u));
   display: grid;
-  grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)) minmax(0, 2fr) repeat(3, minmax(0, 1fr));
-  gap: max(9px, calc(15 * var(--u)));
-  height: 100%;
-  padding: 6px;
+  grid-template: "sheet mid deck" minmax(0, 1fr) / calc(450 * var(--u)) minmax(0, 1fr) calc(430 * var(--u));
+  gap: calc(20 * var(--u));
+  visibility: hidden;
+  pointer-events: none;                    /* le héros derrière se fait tourner */
 }
-.home-layout .case, .home-layout .case:hover {
-  position: relative;
-  contain: layout paint style;            /* une case ne redessine jamais les autres */
-  grid-area: var(--row) / var(--col);
-  display: block;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
+.show-open .showcase { visibility: visible; }
+.show-open .showcase > article, .show-open .showcase > aside, .show-open .showcase button { pointer-events: auto; }
+.home-layout.gaucher .showcase { grid-template: "deck mid sheet" minmax(0, 1fr) / calc(430 * var(--u)) minmax(0, 1fr) calc(450 * var(--u)); }
+.showcase button { font-family: var(--font); }
+.showcase button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+.show-mid { grid-area: mid; position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: calc(16 * var(--u)); min-width: 0; }
+.home-layout .show-side, .home-layout .show-side:hover {
+  position: absolute;
+  bottom: calc(190 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 27%;
+  height: calc(430 * var(--u));
   padding: 0;
   border: 0;
-  border-radius: 4px;
-  background:
-    radial-gradient(ellipse 75% 60% at 50% 62%, var(--tint, #2a6c92) -30%, transparent 78%),
-    linear-gradient(#0f3f62, #04121f);
-  box-shadow: 0 0 0 2px #0e3a5a, 0 0 0 4px #3f9dc4, 0 -1px 0 5px #bff4ff, 0 8px 18px rgba(0, 0, 0, 0.5);
+  background: none;
+  box-shadow: none;
   color: #fff;
+  cursor: pointer;
   transform: none;
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
-.home-layout button.case { cursor: pointer; }
-.home-layout button.case:hover { z-index: 3; transform: translateY(-4px) scale(1.03); box-shadow: 0 0 0 2px #0e3a5a, 0 0 0 4px #bff4ff, 0 0 34px #7fe6ff; }
-/* profondeur de la case, puis reflet du verre par-dessus la figurine */
-.case::before { content: ""; position: absolute; inset: 0; z-index: 1; box-shadow: inset 0 14px 26px rgba(0, 0, 0, 0.65), inset 12px 0 18px rgba(0, 0, 0, 0.35), inset -12px 0 18px rgba(0, 0, 0, 0.35); }
-.case::after {
-  content: "";
-  position: absolute;
-  z-index: 4;
-  inset: -20% -60%;
-  pointer-events: none;
-  background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.17) 45%, rgba(255, 255, 255, 0.05) 52%, transparent 53% 56%, rgba(255, 255, 255, 0.12) 57%, transparent 60%);
-}
-.case-light { position: absolute; left: 8%; right: 8%; top: -6%; height: 80%; background: linear-gradient(rgba(255, 255, 255, 0.38), transparent); clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); opacity: 0.5; }
-.case-base { position: absolute; left: 18%; right: 18%; bottom: 19%; height: 13%; border-radius: 50%; background: radial-gradient(ellipse at 50% 30%, #bff4ff, #3f9dc4 45%, #0e3a5a 75%); box-shadow: 0 6px 0 #0e3a5a, 0 12px 12px rgba(0, 0, 0, 0.6); }
-.case img {
-  position: absolute;
-  z-index: 2;
-  left: 50%;
-  bottom: 16%;
-  height: 86%;
-  max-width: none;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-.case-name {
-  position: absolute;
-  z-index: 3;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 3px 2px 4px;
-  border-top: 1px solid #3f9dc4;
-  background: linear-gradient(#0e3a5a, rgba(0, 0, 0, 0.6));
-  font-size: max(12px, calc(24 * var(--u)));
-  font-weight: 700;
-  line-height: 1.15;
-  text-align: center;
-}
-/* socle vide : assombri par un voile, moins coûteux qu'un filtre */
-.home-layout .case-empty, .home-layout .case-empty:hover { --tint: #1d4660; box-shadow: 0 0 0 2px #0b2436, 0 0 0 4px #2c6076, 0 0 0 5px #6d8e99, 0 8px 18px rgba(0, 0, 0, 0.5); }
-.case-empty::before { background: rgba(4, 14, 24, 0.42); }
-.case-empty .case-light { opacity: 0.14; }
-.case.cracked::after, .case.cracked .case-light { display: none; }
-/* case du préféré : au centre, plus grande, cadre doré */
-.home-layout .case-king, .home-layout .case-king:hover {
-  grid-area: 1 / 4 / 3 / 5;
-  box-shadow: 0 0 0 3px #7a4a14, 0 0 0 6px var(--gold), 0 0 0 8px var(--gold-hi), 0 0 46px rgba(240, 191, 98, 0.5);
-}
-.home-layout button.case-king:hover { transform: scale(1.012); }
-.case-king img { bottom: 14%; height: 90%; will-change: transform, scale; animation: case-breathe 3.2s ease-in-out infinite; transform-origin: 50% 92%; }
-.case-king .case-base { bottom: 17%; height: 9%; background: radial-gradient(ellipse at 50% 30%, #fff3cf, var(--gold) 45%, #8a5a1c 75%); box-shadow: 0 9px 0 #7a4a14, 0 18px 18px rgba(0, 0, 0, 0.6); }
-.case-king .case-name { border-color: var(--gold); color: var(--gold-hi); font-size: max(20px, calc(48 * var(--u))); }
-.case-king small { display: block; font-size: max(12px, calc(20 * var(--u))); font-weight: 400; }
-@keyframes case-breathe { 50% { scale: 1.012 1.02; } }
+.show-prev { left: 0; }
+.show-next { right: 0; }
+.show-side img { flex: 1 1 0; min-height: 0; max-width: none; opacity: 0.62; transition: opacity 0.18s ease, transform 0.18s ease; pointer-events: none; }
+.show-side:hover img { opacity: 1; transform: scale(1.05); }
+.show-side span { flex: none; padding: 2px calc(14 * var(--u)); background: rgba(5, 20, 34, 0.72); font-size: max(12px, calc(24 * var(--u))); font-weight: 700; white-space: nowrap; }
+.show-prev span::before { content: "‹ "; }
+.show-next span::after { content: " ›"; }
 
-/* ---- Verre brisé ---- */
-.show-glass { position: absolute; inset: 0; z-index: 30; width: 100%; height: 100%; pointer-events: none; }
+.show-strip { display: flex; justify-content: center; gap: calc(8 * var(--u)); width: 100%; }
+.home-layout .show-strip button, .home-layout .show-strip button:hover {
+  position: relative;
+  flex: 0 1 calc(78 * var(--u));
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-bottom: max(3px, calc(5 * var(--u))) solid var(--role);
+  border-radius: 0;
+  background-color: rgba(5, 20, 34, 0.82);
+  background-repeat: no-repeat;
+  box-shadow: none;
+  cursor: pointer;
+  transform: none;
+}
+.home-layout .show-strip button:hover { filter: brightness(1.25); }
+.home-layout .show-strip button[aria-pressed="true"] { box-shadow: 0 0 0 max(2px, calc(4 * var(--u))) #fff; z-index: 1; }
+.show-strip .mine::after { content: "✓"; position: absolute; top: 0; right: 0; width: 16px; background: var(--gold); color: #3a2606; font-size: 12px; font-weight: 700; line-height: 16px; }
 
 /* ---- Monde du champion ---- */
 .world { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: #071726; visibility: hidden; }
@@ -141,10 +92,6 @@
   opacity: 0.2;
 }
 .home-layout.on-champs .menu-stage { left: calc(var(--spot) * 1%); }
-.home-layout.on-champs.show-open {
-  --pod: calc(100 * var(--u));
-  --hs: min(0.114vh, 0.075vw);
-}
 .show-open .menu-stage { opacity: 1; visibility: visible; transition: none; }
 /* figurine montrée le temps que le modèle 3D arrive (560 px pour 2 unités de haut) */
 .stage-standin { position: absolute; left: 50%; bottom: 5.9%; height: 82.7%; transform: translateX(-50%); pointer-events: none; }
@@ -152,23 +99,18 @@
 
 /* ---- Fiche ---- */
 .champ-sheet {
-  position: absolute;
-  z-index: 6;
-  right: calc(110 * var(--u));
-  top: 54%;
+  grid-area: sheet;
+  align-self: center;
   box-sizing: border-box;
-  width: max(300px, calc(520 * var(--u)));
-  padding: max(12px, calc(26 * var(--u))) max(14px, calc(30 * var(--u)));
+  min-width: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: max(10px, calc(24 * var(--u))) max(12px, calc(26 * var(--u)));
   border-top: 3px solid var(--tint, var(--line));
   background: linear-gradient(110deg, rgba(255, 255, 255, 0.1), transparent 40%), rgba(5, 20, 34, 0.8);
-  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
   color: var(--ice);
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(-50%);
 }
-.show-open .champ-sheet { opacity: 1; visibility: visible; transition: opacity 0.3s ease 0.15s; }
-.home-layout.gaucher .champ-sheet { right: auto; left: calc(110 * var(--u)); }
 .champ-sheet h2 { margin: 0; color: #fff; font-size: max(28px, calc(76 * var(--u))); line-height: 1; }
 .champ-sheet .hero-role { display: inline-block; margin: 6px 0 calc(14 * var(--u)); font-size: max(12px, calc(21 * var(--u))); }
 .champ-sheet .hero-stats { margin: 0 0 calc(12 * var(--u)); }
@@ -212,61 +154,46 @@
 .home-layout .champ-act:hover { background: #328bb3; }
 .home-layout .champ-fav:hover:not(:disabled) { filter: brightness(1.07); }
 
-/* ---- Retour et champion suivant ---- */
-.home-layout .show-back, .home-layout .show-step { position: absolute; z-index: 8; border: 0; border-radius: 0; background: rgba(5, 20, 34, 0.72); color: #fff; font-weight: 700; visibility: hidden; cursor: pointer; }
-.home-layout.show-open .show-back, .home-layout.show-open .show-step { visibility: visible; }
-.home-layout .show-back { left: calc(64 * var(--u)); top: calc(44 * var(--u)); min-height: 46px; padding: 0 18px; border-bottom: 3px solid var(--tint); font-size: max(15px, calc(26 * var(--u))); }
-.home-layout .show-step { top: 50%; width: 46px; height: 84px; margin-top: -42px; padding: 0; font-size: 34px; }
-.home-layout .show-step:hover, .home-layout .show-back:hover { background: #246687; }
-.show-prev { left: 0; }
-.show-next { right: 0; }
-.home-layout.show-open .menu-arrow { display: none; }
-.home-layout.gaucher .show-back { left: auto; right: calc(64 * var(--u)); }
+.home-layout.on-champs .menu-arrow { display: none; }
 
 /* ---- Téléphone à l'horizontale ---- */
 @media (max-height: 520px) and (min-aspect-ratio: 5/4) {
-  .home-layout { --spot: 30; }
-  .home-layout.gaucher { --spot: 70; }
-  .showcase { inset: calc(122 * var(--u)) calc(56 * var(--u)) calc(10 * var(--u)); }
-  .showcase-title { bottom: calc(100% + 14 * var(--u)); width: calc(480 * var(--u)); font-size: max(14px, calc(42 * var(--u))); }
-  /* le nom occupe plus de place : la figurine remonte */
-  .case img { bottom: 25%; height: 77%; }
-  .case-base { bottom: 26%; }
-  .case-king img { bottom: 21%; height: 82%; }
-  .case-king .case-base { bottom: 23%; }
-  .champ-sheet { right: 52px; top: calc(112 * var(--u)); width: min(350px, 44vw); max-height: calc(100% - 120 * var(--u)); padding: 8px 14px 10px; overflow-y: auto; transform: none; }
-  .home-layout.gaucher .champ-sheet { left: 52px; }
-  .champ-sheet h2 { display: inline; margin-right: 8px; font-size: 26px; }
-  .champ-sheet .hero-role { margin: 0; vertical-align: 5px; }
+  .showcase { inset: calc(112 * var(--u)) 10px 8px; grid-template-columns: 224px minmax(0, 1fr) 196px; gap: 8px; }
+  .home-layout.gaucher .showcase { grid-template-columns: 196px minmax(0, 1fr) 224px; }
+  .champ-sheet { align-self: stretch; padding: 8px 12px; }
+  .champ-sheet h2 { display: inline; margin-right: 8px; font-size: 24px; }
+  .champ-sheet .hero-role { margin: 0; vertical-align: 4px; }
   .champ-sheet .hero-stats { margin: 4px 0 0; }
-  .champ-line { margin-top: 5px; }
-  .champ-text { max-height: none; }           /* la fiche entière défile */
-  .home-layout .show-back { left: 12px; top: 6px; }
-  .home-layout.gaucher .show-back { right: 12px; }
-  .world b { right: 40%; font-size: min(calc(var(--fit) * 0.7vw), 42vh); }
-  .home-layout.gaucher .world b { left: 40%; right: 0; }
+  .champ-sheet .hero-stats dt { font-size: 11px; letter-spacing: -0.03em; }
+  .champ-line { margin-top: 5px; gap: 6px; }
+  .home-layout .champ-dot { width: 40px; }
+  .home-layout .champ-fav, .home-layout .champ-act { font-size: 12px; }
+  .champ-power { flex-wrap: wrap; gap: 0 8px; }
+  .champ-text { max-height: none; }
+  .show-mid { gap: 6px; }
+  .show-strip { gap: 3px; }
+  .home-layout .show-strip button, .home-layout .show-strip button:hover { flex-basis: 40px; }
+  .home-layout .show-side, .home-layout .show-side:hover { bottom: 100px; height: 120px; }
 }
 
-/* ---- Écran vertical : le préféré en haut, la collection défile dessous ---- */
+/* ---- Écran vertical : héros, fiche courte, puis le deck en bande ---- */
 @media (max-aspect-ratio: 5/4) {
-  .home-layout, .home-layout.gaucher { --spot: 50; }
-  .showcase { inset: calc(250 * var(--u)) max(0px, 50% - 400 * var(--u)) 0; overflow-y: auto; overscroll-behavior: contain; }
-  .showcase-title, .home-layout.gaucher .showcase-title { position: static; width: auto; margin: 0; padding: 12px 0 8px; font-size: max(17px, calc(42 * var(--u))); text-align: center; }
-  .showcase-cases { grid-template: none / repeat(4, minmax(0, 1fr)); grid-auto-rows: calc(200 * var(--u)); gap: 13px 11px; height: auto; padding: 8px 14px 26px; }
-  .home-layout .case, .home-layout .case:hover { grid-area: auto; }
-  .home-layout .case-king, .home-layout .case-king:hover { grid-area: auto / 1 / span 3 / -1; }
-  .home-layout.on-champs.show-open {
-    --pod: calc(var(--sheet, 380px) + 34px);
-    --hs: min(calc((100vh - var(--pod) - 250 * var(--u)) / 690), 0.2vw);
+  .showcase, .home-layout.gaucher .showcase {
+    inset: calc(240 * var(--u)) max(8px, 50% - 390 * var(--u)) 8px;
+    grid-template: "mid" minmax(0, 1fr) "sheet" auto "deck" auto / minmax(0, 1fr);
+    gap: 8px;
   }
-  .champ-sheet, .home-layout.gaucher .champ-sheet { left: max(8px, 50% - 380 * var(--u)); right: max(8px, 50% - 380 * var(--u)); top: auto; bottom: 8px; width: auto; padding: 12px 16px 14px; transform: none; }
-  .champ-sheet h2 { display: inline-block; margin-right: 10px; font-size: max(30px, calc(62 * var(--u))); }
-  .champ-sheet .hero-role { margin: 0 0 6px; vertical-align: 6px; }
-  .champ-sheet .hero-stats { margin: 4px 0 0; }
-  .champ-text { max-height: 15vh; }
-  .world b { top: calc(250 * var(--u)); }
-  .home-layout .show-back { left: 12px; top: calc(25 * var(--u)); }
-  .home-layout.gaucher .show-back { right: 12px; }
-  /* à mi-hauteur entre les onglets et la fiche */
-  .home-layout .show-step { top: calc((100% - var(--sheet, 380px) + 240 * var(--u)) / 2); height: 72px; margin-top: -36px; }
+  .show-mid { gap: 8px; }
+  .show-strip { gap: 3px; }
+  .home-layout .show-strip button, .home-layout .show-strip button:hover { flex-basis: calc(90 * var(--u)); }
+  .home-layout .show-side, .home-layout .show-side:hover { bottom: calc(210 * var(--u)); height: min(calc(330 * var(--u)), 60%); }
+  .champ-sheet { padding: 8px 14px 6px; }
+  .champ-sheet h2 { display: inline-block; margin-right: 10px; font-size: max(24px, calc(56 * var(--u))); }
+  .champ-sheet .hero-role { margin: 0; vertical-align: 5px; }
+  .champ-sheet .hero-stats { margin: 2px 0 0; }
+  .champ-text { max-height: 12vh; }
+  /* couleurs et préféré : avec « Plus d'infos », pour laisser la place au héros */
+  .champ-sheet:not(.more) .champ-line { display: none; }
+  .champ-sheet.more ~ .deck-column { display: none; }
+  .world b { top: calc(240 * var(--u)); }
 }

@@ -769,7 +769,7 @@ function teamRolesUnique(ids) {
   });
 }
 
-function normalizeTeam(ids, size) {
+function normalizeTeam(ids, size, pool) {
   const out = [];
   const roles = new Set();
   (ids || []).forEach((id) => {
@@ -780,7 +780,7 @@ function normalizeTeam(ids, size) {
   });
   if (size && out.length < size) {
     const rest = GAME.characters.map((c) => c.id)
-      .filter((id) => out.indexOf(id) < 0 && !roles.has(charRole(id)));
+      .filter((id) => out.indexOf(id) < 0 && !roles.has(charRole(id)) && (!pool || pool.includes(id)));
     for (let i = rest.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [rest[i], rest[j]] = [rest[j], rest[i]];
@@ -811,6 +811,8 @@ function deckSize(mode) { return mode === "quad" ? 4 : mode === "rampage" ? 3 : 
    « starters » retient les 3 titulaires proposés d'office. */
 const DECKS_KEY = "luxeriaDecks";
 const DECK_MODES = ["classic", "rampage", "quad"];
+/* Pour l'instant, seuls les champions qui ont un modèle 3D entrent dans un deck. */
+const DECK_CHAMPIONS = ["scrab", "koga", "abyss", "xixz", "cazou", "prince", "braut", "vini", "jay", "ad"];
 
 function loadDecks() {
   let raw = null;
@@ -820,7 +822,7 @@ function loadDecks() {
     const d = (raw && raw[mode]) || {};
     const team = [];
     (Array.isArray(d.team) ? d.team : []).forEach((id) => {
-      if (charById(id) && team.length < deckSize(mode) && !team.some((o) => charRole(o) === charRole(id))) team.push(id);
+      if (DECK_CHAMPIONS.includes(id) && charById(id) && team.length < deckSize(mode) && !team.some((o) => charRole(o) === charRole(id))) team.push(id);
     });
     const starters = mode === "classic" && Array.isArray(d.starters) ? team.filter((id) => d.starters.includes(id)).slice(0, 3) : [];
     out[mode] = { team, starters };
@@ -852,7 +854,7 @@ function deckStatus(mode, charId) {
 
 function changeDeck(mode, charId) {
   const st = deckStatus(mode, charId), d = loadDecks()[mode];
-  if (!st.ok) return;
+  if (!st.ok || !DECK_CHAMPIONS.includes(charId)) return;
   if (st.act === "remove") {
     d.team = d.team.filter((id) => id !== charId);
     d.starters = d.starters.filter((id) => id !== charId);
@@ -877,7 +879,7 @@ function toggleDeckStarter(mode, charId) {
 /* Garde les champions déjà choisis et tire les autres au sort. */
 function fillDeck(mode) {
   const d = loadDecks()[mode];
-  d.team = normalizeTeam(d.team, deckSize(mode));
+  d.team = normalizeTeam(d.team, deckSize(mode), DECK_CHAMPIONS);
   if (mode === "classic") d.team.forEach((id) => { if (d.starters.length < 3 && !d.starters.includes(id)) d.starters.push(id); });
   writeDeck(mode, d);
 }
@@ -8950,7 +8952,7 @@ function initHomeMenu() {
     if (home.classList.contains("booting")) { e.stopPropagation(); return; }   // chargement en cours
     const above = document.querySelector("#game-settings-screen.open");
     const inMode = e.target && e.target.closest && e.target.closest("[data-game-mode]");
-    /* champion ouvert : flèches et Échap appartiennent à la vitrine */
+    /* menu Champions : flèches et Échap appartiennent au carrousel */
     if (!above && window.LuxShowcase && LuxShowcase.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === "Escape") {
       if (modeMenu) modeMenu.style.display = "none";

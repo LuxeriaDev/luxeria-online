@@ -247,8 +247,10 @@ test("mes decks : une équipe valable par mode, une seule classe, trois titulair
   try {
     const sizes = run(`const out = []; for (let i = 0; i < 60; i++) DECK_MODES.forEach((m) => { clearDeck(m); fillDeck(m); const t = savedDeck(m) || []; out.push(m + t.length + teamRolesUnique(t)); }); return [...new Set(out)].sort();`);
     assert.deepEqual(sizes, ["classic5true", "quad4true", "rampage3true"]);
-    const d = run(`clearDeck("classic"); ["jay", "ark", "koga", "vini"].forEach((id) => changeDeck("classic", id)); changeDeck("classic", "ad"); toggleDeckStarter("classic", "vini"); return loadDecks().classic;`);
-    assert.deepEqual(d, { team: ["ad", "ark", "koga", "vini"], starters: ["ad", "ark", "koga"] }, "même classe : remplacée ; jamais plus de 3 titulaires");
+    const d = run(`clearDeck("classic"); ["jay", "abyss", "ark", "koga", "vini"].forEach((id) => changeDeck("classic", id)); changeDeck("classic", "ad"); toggleDeckStarter("classic", "vini"); return loadDecks().classic;`);
+    assert.deepEqual(d, { team: ["ad", "abyss", "koga", "vini"], starters: ["ad", "abyss", "koga"] }, "même classe : remplacée ; jamais plus de 3 titulaires");
+    const heroes = [...read("heroes3d.js").matchAll(/LuxAnim\.define\("([a-z0-9]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(run("return DECK_CHAMPIONS").sort(), heroes.sort(), "seuls les champions en 3D entrent dans un deck");
     assert.equal(run(`return savedDeck("classic")`), null, "un deck incomplet ne se joue pas");
     assert.deepEqual(run(`localStorage.setItem("luxeriaDecks", '{"rampage":{"team":["jay","ad","inconnu",4]},"quad":7}'); return [loadDecks().rampage.team, loadDecks().quad.team];`), [["jay"], []], "sauvegarde abîmée tolérée");
   } finally { game.dispose(); }

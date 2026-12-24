@@ -37,12 +37,12 @@
 
   <div id="home-screen" class="booting" inert>
     <div class="home-layout" id="home-layout">
-      <!-- Monde du champion ouvert dans la vitrine : décor, particules, nom géant -->
+      <!-- Monde du champion montré dans Champions : décor, particules, nom géant -->
       <div class="world" aria-hidden="true"><canvas id="world"></canvas><canvas id="world-air"></canvas><i id="world-flash"></i><b id="world-name"></b></div>
       <!-- Formes et particules animées, devant le décor -->
       <div class="menu-fx" id="menu-fx" aria-hidden="true"><i class="fx-frame"></i><canvas></canvas></div>
 
-      <!-- Héros en 3D sur le podium : le préféré à l'accueil, le champion sorti de la vitrine dans Champions -->
+      <!-- Héros en 3D sur le podium : le préféré à l'accueil, le champion choisi dans Champions -->
       <div class="menu-stage" id="menu-stage">
         <button type="button" class="menu-stage-hit" id="menu-stage-hit" aria-label="Animer le champion"></button>
         <img class="stage-standin" id="stage-standin" alt="" hidden>
@@ -152,16 +152,8 @@
         <p class="home-panel-sub">Choisissez le terrain de la prochaine partie.</p>
         <div class="terrain-cards" id="home-terrain-cards"></div>
       </section>
-      <canvas class="show-glass" id="show-glass" aria-hidden="true"></canvas>
-      <!-- Vitrine des Champions : les figurines, puis le champion ouvert -->
-      <section class="showcase" id="panel-champions" data-panel="2" aria-label="La Vitrine des Champions">
-        <h2 class="showcase-title">La Vitrine des Champions</h2>
-        <button type="button" class="decks-open" id="decks-open">Mes decks</button>
-        <div class="showcase-cases" id="home-champion-grid" role="group" aria-label="Choisir un champion"></div>
-      </section>
-      <button type="button" class="show-back" id="show-back">‹ Vitrine</button>
-      <button type="button" class="show-step show-prev" id="show-prev" aria-label="Champion précédent">‹</button>
-      <button type="button" class="show-step show-next" id="show-next" aria-label="Champion suivant">›</button>
+      <!-- Champions : fiche, carrousel (le héros 3D est derrière, .menu-stage), deck -->
+      <section class="showcase" id="panel-champions" data-panel="2" aria-label="Champions">
       <article class="champ-sheet" id="champ-sheet" aria-live="polite">
         <h2 id="champ-name"></h2>
         <span class="hero-role" id="champ-role"></span>
@@ -179,6 +171,20 @@
         <div class="champ-line" id="champ-colors" role="group" aria-label="Couleur du champion"></div>
         <div class="champ-line"><button type="button" class="champ-fav" id="champ-fav"></button><button type="button" class="champ-act" id="champ-act">Son attaque</button></div>
       </article>
+      <div class="show-mid" id="show-mid">
+        <button type="button" class="show-side show-prev" id="show-prev"><img alt="" draggable="false"><span></span></button>
+        <button type="button" class="show-side show-next" id="show-next"><img alt="" draggable="false"><span></span></button>
+        <button type="button" class="deck-add" id="decks-ok"></button>
+        <div class="show-strip" id="show-strip" role="group" aria-label="Tous les champions"></div>
+      </div>
+      <aside class="deck-column" aria-label="Mes decks">
+        <div class="decks-tabs" id="decks-tabs" role="group" aria-label="Mode de jeu"></div>
+        <div class="decks-team" id="decks-team"></div>
+        <p id="decks-help" role="status"></p>
+        <div class="decks-foot"><button type="button" id="decks-fill">Au hasard</button><button type="button" id="decks-clear">Vider</button></div>
+        <button type="button" class="deck-add" id="decks-play" hidden>Jouer avec ce deck</button>
+      </aside>
+      </section>
     </div>
   </div>
 
@@ -399,25 +405,6 @@
   </main>
 
   <!-- Écran de draft -->
-  <!-- Mes decks : une équipe préparée par mode de jeu -->
-  <div id="decks-screen" class="draft-screen decks-screen" role="dialog" aria-modal="true" aria-labelledby="decks-title">
-    <div class="decks-head">
-      <button type="button" class="draft-soft" id="decks-back">‹ Retour</button>
-      <div><h1 id="decks-title">Mes decks</h1><p id="decks-help" role="status"></p></div>
-      <button type="button" class="draft-soft" id="decks-clear">Vider</button>
-    </div>
-    <div class="decks-tabs" id="decks-tabs" role="group" aria-label="Mode de jeu"></div>
-    <div class="decks-team" id="decks-team"></div>
-    <div class="draft-roster" id="decks-roster"></div>
-    <article class="draft-sheet">
-      <div class="draft-info" id="decks-info"></div>
-      <div class="draft-actions">
-        <button type="button" class="draft-ok" id="decks-ok"></button>
-        <button type="button" class="draft-soft" id="decks-fill">Compléter au hasard</button>
-      </div>
-      <button type="button" class="draft-ok decks-play" id="decks-play" hidden>Jouer avec ce deck</button>
-    </article>
-  </div>
   <div id="draft-screen" class="draft-screen" role="region" aria-label="Draft">
     <div class="menu-fx" id="draft-fx" aria-hidden="true"><i class="fx-frame"></i><canvas></canvas></div>
     <div class="draft-head" id="draft-head">
