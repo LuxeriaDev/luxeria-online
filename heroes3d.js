@@ -7,6 +7,11 @@
   if (!window.LuxAnim) return;
   var PI2 = Math.PI * 2, sin = Math.sin, cos = Math.cos, max = Math.max;
 
+  /* Taille d'un héros en mètres, choisie par l'utilisateur -> hauteur en cases. Les
+     écarts sont adoucis : un géant ne cache pas les cases voisines, un petit reste
+     lisible sur téléphone. `stride` (longueur de foulée) suit cette hauteur. */
+  function tall(m) { return Math.round(1.54 * Math.pow(m / 1.73, 0.8) * 100) / 100; }
+
   /* ------------------------------ BRAUT --------------------------------
      Bête cornue, lourde et fière. Se tient voûté, épaules hautes, poings
      prêts. Marche chaloupée ; course à grandes foulées ; frappe griffes. */
@@ -27,9 +32,9 @@
   }
 
   LuxAnim.define("braut", {
-    height: 1.55,
+    height: tall(2.05),
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,       // cases/s ; course dès 4 cases
-    stride: { walk: 1.34, run: 1.8 },                // cases parcourues par cycle
+    stride: { walk: 1.52, run: 2.04 },                // cases parcourues par cycle
     look: { rim: [0.55, 0.42, 0.75], heat: [1.0, 0.3, 0.04], glow: 0xff6a14 },
     solids: [
       { b: "foot", p: [0, -0.085, -0.08] }, { b: "toe", p: [0, -0.03, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.05 },
@@ -181,9 +186,9 @@
   }
 
   LuxAnim.define("scrab", {
-    height: 1.34, aimed: true,
+    height: tall(1.50), aimed: true,
     speed: { walk: 2.0, run: 3.8 }, runFrom: 4,
-    stride: { walk: 1.13, run: 1.38 },
+    stride: { walk: 1.16, run: 1.41 },
     look: { rim: [0.35, 0.65, 1.0], heat: [0.12, 0.6, 1.0], glow: 0x2fa8ff },
     solids: [
       { b: "foot", p: [0, -0.075, -0.045] }, { b: "toe", p: [0, -0.025, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.035 },
@@ -345,9 +350,9 @@
   function lift(k, from) { return function (th) { return max(0, -th - from) * k; }; }
 
   LuxAnim.define("vini", {
-    height: 1.46, reflect: true,
+    height: tall(1.60), reflect: true,
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,
-    stride: { walk: 1.1, run: 1.54 },
+    stride: { walk: 1.09, run: 1.53 },
     look: { rim: [1.0, 0.6, 0.85], heat: [1.0, 0.45, 0.85], glow: 0xff7ac8 },
     solids: [
       { b: "foot", p: [0, -0.09, -0.012] }, { b: "toe", p: [0, -0.03, 0.045] }, { b: "shin", p: [0, 0, 0], r: 0.035 },
@@ -497,9 +502,9 @@
   }
 
   LuxAnim.define("koga", {
-    height: 1.52, drain: true,
+    height: tall(1.91), drain: true,
     speed: { walk: 1.6, run: 3.1 }, runFrom: 4,
-    stride: { walk: 1.27, run: 1.77 },
+    stride: { walk: 1.40, run: 1.94 },
     look: { rim: [0.34, 0.38, 0.28], heat: [1.0, 0.72, 0.15], glow: 0xffc93a },
     solids: [
       { b: "foot", p: [0, -0.085, -0.055] }, { b: "toe", p: [0, -0.03, 0.055] }, { b: "shin", p: [0, 0, 0], r: 0.06 },
@@ -638,9 +643,9 @@
   }
 
   LuxAnim.define("jay", {
-    height: 1.42, eye: [0, 0.115, 0.14],
+    height: tall(1.40), eye: [0, 0.115, 0.14],
     speed: { walk: 1.6, run: 3.0 }, runFrom: 4,
-    stride: { walk: 1.06, run: 1.41 },
+    stride: { walk: 0.97, run: 1.29 },
     look: { rim: [0.2, 0.36, 0.14], heat: [0.45, 1.0, 0.2], glow: 0x9dff4a },
     solids: [
       { b: "foot", p: [0, -0.09, -0.09] }, { b: "toe", p: [0, -0.03, 0.08] }, { b: "shin", p: [0, 0, 0], r: 0.04 },
@@ -785,9 +790,9 @@
   }
 
   LuxAnim.define("ad", {
-    height: 1.5, aimed: true,
+    height: tall(1.78), aimed: true,
     speed: { walk: 1.7, run: 3.1 }, runFrom: 4,
-    stride: { walk: 1.26, run: 1.63 },
+    stride: { walk: 1.33, run: 1.72 },
     look: { rim: [0.26, 0.26, 0.24], heat: [0.15, 0.9, 0.35], glow: 0x4dff8c },
     solids: [
       { b: "foot", p: [0, -0.105, -0.055] }, { b: "toe", p: [0, -0.03, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.04 },
@@ -956,9 +961,9 @@
   }
 
   LuxAnim.define("cazou", {
-    height: 1.52, aimed: true, carries: true, glide: true,
+    height: tall(1.50), aimed: true, carries: true, glide: true,
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,
-    stride: { walk: 1.6, run: 2.2 },
+    stride: { walk: 1.44, run: 1.98 },
     look: { rim: [0.5, 0.36, 0.85], heat: [0.55, 0.15, 1.0], glow: 0xa855ff },
     solids: [
       { b: "foot", p: [0, -0.095, -0.05] }, { b: "toe", p: [0, -0.03, 0.065] }, { b: "shin", p: [0, 0, 0], r: 0.07 },
@@ -1098,9 +1103,9 @@
   }
 
   LuxAnim.define("abyss", {
-    height: 1.78, shell: true,
+    height: tall(2.00), shell: true,
     speed: { walk: 1.45, run: 2.3 }, runFrom: 4,
-    stride: { walk: 0.97, run: 1.3 },
+    stride: { walk: 0.94, run: 1.26 },
     look: { rim: [0.3, 0.6, 0.85], heat: [0.1, 0.75, 1.0], glow: 0x22d3ee },
     solids: [
       { b: "foot", p: [0, -0.075, -0.05] }, { b: "toe", p: [0, -0.03, 0.07] }, { b: "shin", p: [0, 0, 0], r: 0.06 }, { b: "shinL", p: [0.005, -0.212, 0.02] },
@@ -1264,9 +1269,9 @@
   LuxAnim.guitar = { mesh: guitarMesh, hold: holdGuitar };       // partie (game3d.js), menus (menu3d.js), figurines
 
   LuxAnim.define("prince", {
-    height: 1.56,
+    height: tall(1.57),
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,
-    stride: { walk: 1.34, run: 1.82 },
+    stride: { walk: 1.22, run: 1.66 },
     look: { rim: [0.62, 0.42, 0.95], heat: [0.65, 0.2, 1.0], glow: 0xb45cff },
     axe: function (name, t, dur) {
       if (name === "attack") return t > 0.03 && t < dur - 0.3 ? "swing" : null;
@@ -1410,9 +1415,9 @@
      coup porté à un allié. */
 
   LuxAnim.define("xixz", {
-    height: 1.72, field: true,
+    height: tall(2.00), field: true,
     speed: { walk: 1.5, run: 2.5 }, runFrom: 4,
-    stride: { walk: 1.4, run: 1.96 },
+    stride: { walk: 1.41, run: 1.97 },
     look: { rim: [0.6, 0.45, 1.0], heat: [0.6, 0.25, 1.0], glow: 0xa766ff },
     solids: [
       { b: "foot", p: [0, -0.105, -0.07] }, { b: "toe", p: [0, -0.03, 0.05] }, { b: "shin", p: [0, 0, 0], r: 0.09 },
