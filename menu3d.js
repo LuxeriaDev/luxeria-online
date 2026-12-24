@@ -319,7 +319,7 @@
     if (drafted()) return !document.hidden;
     var home = el("home-screen"), lay = el("home-layout");
     return !document.hidden && home.classList.contains("open") && (lay.classList.contains("on-main") || onChamps()) &&
-      !document.querySelector("#home3d-screen.open, #game-settings-screen.open");
+      !document.querySelector("#game-settings-screen.open");
   }
 
   /* Appareil lent : on affine moins l'image plutôt que de perdre des images par seconde.

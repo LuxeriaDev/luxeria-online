@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="menu.css?v=9">
   <link rel="stylesheet" href="showcase.css?v=1">
   <link rel="stylesheet" href="draft.css?v=2">
+  <link rel="stylesheet" href="versus.css?v=2">
   <!-- Chargeur de modèles demandé tout de suite : le champion de l'accueil en dépend -->
   <link rel="modulepreload" href="vendor/three.js">
   <link rel="modulepreload" href="vendor/BufferGeometryUtils.js">
@@ -67,7 +68,6 @@
         <div id="home-mode-menu" class="home-mode-menu" style="display:none;">
           <button id="game-settings-open" class="mode-btn">Réglages</button>
           <button id="home-fullscreen" class="mode-btn">Plein écran</button>
-          <button id="home-mode-3d" class="mode-btn">Mode 3D</button>
         </div>
       </div>
 
@@ -245,24 +245,6 @@
         <button id="version-confirm-ok" class="setting-option active">Confirmer</button>
       </div>
     </div>
-  </div>
-
-  <div id="home3d-screen">
-    <div id="home3d-canvas"></div>
-
-    <div class="h3d-panel">
-      <h1 class="h3d-title">Luxeria</h1>
-      <p class="h3d-sub">Choisissez votre mode</p>
-      <div class="h3d-actions">
-        <button class="h3d-btn h3d-primary" data-h3d="play">Lancer une partie</button>
-        <button class="h3d-btn" data-h3d="online">Partie en ligne</button>
-        <button class="h3d-btn" data-h3d="maps">Terrains</button>
-        <button class="h3d-btn" data-h3d="library">Voir les champions</button>
-      </div>
-      <p class="h3d-note">Bêta · le plateau 3D affiche le terrain actif</p>
-    </div>
-
-    <button id="home3d-back" title="Revenir à l'accueil classique">← Accueil</button>
   </div>
 
   <button id="nav-menu-btn" class="nav-menu-btn" title="Navigation" aria-expanded="false" aria-controls="nav-menu" aria-label="Ouvrir le menu de navigation">☰</button>
@@ -448,6 +430,12 @@
     <button type="button" id="starter-confirm" class="draft-ok"></button>
   </dialog>
 
+  <!-- Versus : les équipes face à face, juste avant la partie -->
+  <dialog id="versus-dialog" aria-label="Les équipes s'affrontent">
+    <div id="versus-stage"></div>
+    <div class="vs-top"><button type="button" id="versus-quit">← Quitter</button><span id="versus-time" role="timer"></span></div>
+  </dialog>
+
   <dialog id="online-dialog" aria-labelledby="online-title">
     <div class="online-box">
       <header>
@@ -576,12 +564,12 @@
   <script src="play3d.js?v=4"></script>
   <script src="game3d.js?v=123"></script>
   <script src="hud3d.js?v=5"></script>
-  <script src="home3d.js?v=14"></script>
   <script src="menu3d.js?v=6"></script>
   <script src="worlds.js?v=1"></script>
   <script src="showcase.js?v=1"></script>
   <script src="menufx.js?v=4"></script>
   <script src="draft.js?v=2"></script>
+  <script src="versus.js?v=2"></script>
   <!-- Moteur 3D et chargeur de modèles, servis avec le jeu : un seul exemplaire, aucun site tiers. -->
   <script src="three.min.js?v=1" defer></script>
   <script type="module" src="vendor/boot.js?v=1"></script>

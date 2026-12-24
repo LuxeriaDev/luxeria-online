@@ -18,7 +18,7 @@ Ouvrir `http://localhost:3000` dans un navigateur Chromium récent. Les tests au
 4. Rampage : vérifier l'absence de réserve/objectifs, l'élimination d'équipe et le premier palier de feu.
 5. 4 Joueurs : vérifier les équipes A/B/C/D, les deux activations, le saut d'une équipe éliminée, le soin de cohésion et le feu carré.
 6. Capacités : vérifier au moins une capacité à cible, une à effet différé, une à soin et une passive ; contrôler cooldown, journal, dégâts/soins, élimination et undo.
-7. Plateau : sélectionner, se déplacer, attaquer, utiliser une capacité ; passer par les vues tactique, proche, « Ses yeux » et dessus, puis revenir. L'accueil 3D et ses quatre boutons restent accessibles depuis le menu.
+7. Plateau : sélectionner, se déplacer, attaquer, utiliser une capacité ; passer par les vues tactique, proche, « Ses yeux » et dessus, puis revenir.
 8. En ligne : dans deux profils de navigateur distincts, créer/rejoindre un salon Objectif ; vérifier A/B, la composition, le draft ou l'aléatoire, le placement, une action distante et le départ d'un joueur. Chaque joueur voit le pseudo et la photo des autres dans le salon, puis les pseudos pendant la partie (tour, colonnes, victoire). Pour le mode Quad, répéter avec quatre profils ou compléter les places par IA.
 
 ## Quand une règle évolue
@@ -43,6 +43,13 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Couper le réseau, recharger la page, fermer l'onglet puis rouvrir le jeu : le joueur reprend sa place ; l'adversaire voit l'absence, puis l'IA prend le relais.
 - Modifier `state` depuis la console : rien ne change chez l'adversaire, et l'état du serveur revient.
 - Fin de partie hors ligne : « Rejouer » relance le placement avec les mêmes équipes.
+
+## Écran de versus
+
+- Il s'affiche avant chaque partie, revanche comprise : local, IA, en ligne, Objectif, Rampage et 4 équipes ; titulaires devant, réserve derrière, à la couleur de l'équipe.
+- Même écran : un « Prêt » par équipe. Contre l'IA : l'ordinateur est prêt seul, le pseudo et la photo du joueur s'affichent. En ligne : chacun n'a que le sien, départ automatique après 20 s.
+- « Quitter » et Échap demandent confirmation. Un rechargement en ligne pendant le versus y ramène.
+- Pseudo de 16 lettres, téléphone vertical et horizontal, animations réduites.
 
 ## Héros animés (vue 3D)
 

@@ -39,7 +39,7 @@ async function go() {
     const a = LuxAnim.create(T, (await L.loadAsync("/models/" + id + "-rig.glb")).scene, id, "");
     a.root.scale.setScalar(a.def.height);
     S.add(a.root);
-    for (const skin of ["", "or", "magenta"]) {
+    for (const skin of ["", "or", "magenta", "violet"]) {
       a.setSkin(skin);
       a.play("idle");
       for (let i = 0; i < 30; i++) a.update(1 / 30, 0);

@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "versus.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,27 +51,28 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "versus.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
   }
   [
     "home-play-main",
-    "home3d-screen",
     "tab-board",
     "board3d-canvas",
     "hud",
     "tab-library",
     "tab-maps",
     "online-dialog",
-    "starter-dialog"
+    "starter-dialog",
+    "versus-dialog"
   ].forEach((id) => assert.ok(html.includes(`id=\"${id}\"`), `Élément UI critique manquant : #${id}`));
 
-  const home3d = read("home3d.js");
-  assert.ok(home3d.includes('el("home-play-main")'), "L'accueil 3D doit déléguer au bouton Jouer actuel.");
-  assert.ok(home3d.includes("window.openOnlineLobby"), "L'accueil 3D doit ouvrir le salon en ligne actuel.");
-  assert.ok(home3d.includes("[data-tab=\""), "L'accueil 3D doit atteindre les onglets existants.");
+  /* le versus : une figurine à la couleur de l'équipe pour chaque héros peint, un départ par app.js */
+  const versus = read("versus.js"), figures = JSON.parse(versus.match(/var FIGURES = (\[.*?\]);/)[1]);
+  assert.deepEqual(figures, JSON.parse(read("draft.js").match(/var FACES = (\[.*?\]);/)[1]));
+  figures.forEach((id) => ["or", "violet"].forEach((skin) => assert.ok(fs.existsSync(file(`figurines/${id}-${skin}.webp`)), `Figurine absente : ${id} ${skin}`)));
+  assert.equal((read("app.js").match(/^ +startGame\(\);$/gm) || []).length, 0, "Une partie locale commence toujours par presentMatch().");
 });
 
 test("il ne reste qu'un plateau, et chaque bouton de l'interface est relié", () => {

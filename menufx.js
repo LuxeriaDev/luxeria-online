@@ -228,7 +228,7 @@
     var starters = document.getElementById("starter-dialog").open;
     var home = document.getElementById("home-screen"), lay = document.getElementById("home-layout");
     var settings = document.getElementById("game-settings-screen").classList.contains("open");
-    var seen = !document.hidden && (starters || draft || settings || home.classList.contains("open")) && !document.querySelector("#home3d-screen.open");
+    var seen = !document.hidden && (starters || draft || settings || home.classList.contains("open"));
     if (!seen) { lastT = 0; setTimeout(function () { requestAnimationFrame(frame); }, 200); return; }
     /* animations réduites : un décor fixe, simplement tenu à jour */
     if (CALM) setTimeout(function () { requestAnimationFrame(frame); }, 250);

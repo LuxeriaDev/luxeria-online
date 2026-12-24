@@ -41,12 +41,12 @@ window.alert = function (text) {
 
 var LuxHost = (function () {
   var S = HOST.settings;
-  var SETUP_S = { draft: 30, free: 120, starters: 45 };
+  var SETUP_S = { draft: 30, free: 120, starters: 45, versus: 20 };
   var PLACE_S = 75, CHOICE_S = 25, AWAY_BUDGET_MS = 45000;
 
   var humans = [], bots = [], away = {}, awayLeft = {}, ack = {}, queue = [];
   var method = "random", mapName = "map1", customMap = null;
-  var phase = "idle", deadline = 0, waitingFor = {}, starters = {}, asks = {}, askSeq = 0;
+  var phase = "idle", deadline = 0, waitingFor = {}, starters = {}, ready = {}, asks = {}, askSeq = 0;
   var clock = null, lastTick = HOST.now(), dirty = false, scheduled = false, over = false, placeAt0 = {};
 
   /* ---------- diffusion : un seul état par lot de changements ---------- */
@@ -171,7 +171,7 @@ var LuxHost = (function () {
     } else {
       activeTeams().forEach(function (p) { fillDeck(p, []); });
       activeTeams().forEach(function (p) { state.starters[p] = noReserveMode() ? state.decks[p].slice() : randomStarters(state.decks[p]); });
-      launch();
+      present();
     }
   }
 
@@ -214,7 +214,7 @@ var LuxHost = (function () {
   function askStarters() {
     if (noReserveMode()) {
       state.starters = teamMap(function (p) { return (state.decks[p] || []).slice(); });
-      return launch();
+      return present();
     }
     phase = "starters";
     deadline = HOST.now() + SETUP_S.starters * 1000;
@@ -228,12 +228,31 @@ var LuxHost = (function () {
     state.starters = teamMap(function (p) {
       return starters[p] || (state.decks[p] && state.decks[p].length ? randomStarters(state.decks[p]) : []);
     });
-    launch();
+    present();
   }
   function legalStarters(p, list) {
     if (!Array.isArray(list) || list.length !== 3) return null;
     var ok = list.filter(function (id, i) { return state.decks[p].indexOf(id) >= 0 && list.indexOf(id) === i; });
     return ok.length === 3 ? ok : null;
+  }
+
+  /* Écran de versus : départ quand tous les joueurs présents sont prêts, ou à la fin du délai. */
+  function versusMessage() {
+    return {
+      type: "versus", decks: snapshotDecks(), starters: teamMap(function (p) { return (state.starters[p] || []).slice(); }),
+      ready: activeTeams().filter(function (p) { return ready[p] || isAiTeam(p); }), left: secondsLeft()
+    };
+  }
+  function present() {
+    phase = "versus";
+    buildMode = null;
+    ready = {};
+    deadline = HOST.now() + SETUP_S.versus * 1000;
+    HOST.send(null, versusMessage());
+    versusCheck();
+  }
+  function versusCheck() {
+    if (activeTeams().every(function (p) { return ready[p] || isAiTeam(p); })) launch();
   }
 
   function launch() {
@@ -340,6 +359,7 @@ var LuxHost = (function () {
     if (phase === "draft") { randomPick(buildMode.player); draftNext(); }
     else if (phase === "free") { waitList().forEach(function (p) { fillDeck(p, state.decks[p]); waitingFor[p] = false; }); askStarters(); }
     else if (phase === "starters") { waitingFor = {}; startersCheck(); }
+    else if (phase === "versus") launch();
   }
 
   /* ---------- actions des joueurs ---------- */
@@ -428,6 +448,12 @@ var LuxHost = (function () {
       starters[team] = list; waitingFor[team] = false;
       progress();
       startersCheck();
+      return;
+    }
+    if (msg.type === "ready" && phase === "versus" && !ready[team]) {
+      ready[team] = true;
+      HOST.send(null, versusMessage());
+      versusCheck();
     }
   }
 
@@ -445,6 +471,7 @@ var LuxHost = (function () {
       if (phase === "draft" && buildMode && buildMode.player === team) { randomPick(team); draftNext(); }
       else if (phase === "free") { if (waitingFor[team]) { fillDeck(team, state.decks[team]); waitingFor[team] = false; } progress(); freeCheck(); }
       else if (phase === "starters") { progress(); startersCheck(); }
+      else if (phase === "versus") { HOST.send(null, versusMessage()); versusCheck(); }
       else if (phase === "game" && !state.winner) {
         if (pendingSpawn && pendingSpawn.player === team) { if (pendingSpawn.mode === "replace") resolveSpawn(); else pendingSpawn = null; }
         if (state.phase === "playing" && state.turn === team) { pendingAbility = null; aiScheduleTurn(); }
@@ -462,7 +489,8 @@ var LuxHost = (function () {
     else if (phase === "starters") {
       if (waitingFor[team]) HOST.send(team, { type: "starters-request", decks: snapshotDecks(), left: secondsLeft() });
       else HOST.send(team, { type: "setup-wait", phase: phase, teams: waitList(), left: secondsLeft() });
-    } else {
+    } else if (phase === "versus") HOST.send(team, versusMessage());
+    else {
       HOST.send(team, { type: "start", mapName: mapName, map: customMap, resumed: true });
       HOST.send(team, stateMessage());
       Object.keys(asks).forEach(function (id) { if (asks[id].team === team) HOST.send(team, { type: "ask", id: id, desc: asks[id].desc }); });

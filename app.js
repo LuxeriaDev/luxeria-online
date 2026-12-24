@@ -1012,7 +1012,7 @@ function randomSelectTeams() {
   renderBuildBanner();
   save();
   renderDecks();
-  startGame();
+  presentMatch();
 }
 
 function beginTeamBuild() {
@@ -1244,7 +1244,7 @@ function finishDraft() {
   if (noReserveMode()) {
     state.starters = teamMap((p) => (state.decks[p] || []).slice());
     save();
-    startGame();
+    presentMatch();
   } else {
     openStarterDialog({ askMap: false });
   }
@@ -1266,7 +1266,7 @@ function finishBuild() {
   if (noReserveMode()) {
     state.starters = teamMap((p) => (state.decks[p] || []).slice());
     save();
-    startGame();
+    presentMatch();
   } else {
     openStarterDialog({ askMap: false });
   }
@@ -1306,7 +1306,7 @@ function startRandomGame(mode) {
   pendingDeathTile = null;
   save();
   renderDecks();
-  startGame();
+  presentMatch();
 }
 
 function isTurnOf(player) {
@@ -2022,7 +2022,7 @@ function openStarterDialog(opts) {
     state.starters = starters;
     save();
     starterDialog.close();
-    startGame();
+    presentMatch();
   };
   /* Mode IA : l'ordinateur choisit lui-même ses 3 titulaires. */
   if (aiMode) aiPickStartersInDialog();
@@ -2051,6 +2051,55 @@ function updateStarterConfirm() {
 }
 
 /* ---------- Partie / Plateau ---------- */
+
+/* Avant chaque partie locale : l'écran de versus, jusqu'à ce que chaque équipe
+   soit prête (l'IA l'est toute seule). En ligne, server/host.js tient ce rôle. */
+function versusTeams() {
+  const humans = activeTeams().filter((p) => !isAiTeam(p));
+  return activeTeams().map((p) => {
+    const player = onlineMode ? onlinePlayer(p) : null;
+    const mine = onlineMode ? p === onlineTeam : humans.length === 1 && humans[0] === p;
+    const own = mine && !onlineMode ? loadProfile() : null;
+    const starters = (state.starters[p] || []).slice();
+    return {
+      team: p, starters, me: mine,
+      reserve: (state.decks[p] || []).filter((id) => !starters.includes(id)),
+      bot: !player && (onlineMode || isAiTeam(p)),
+      avatar: player ? (PROFILE_AVATARS.includes(player.avatar) ? player.avatar : PROFILE_AVATARS[0]) : own ? own.avatar : null,
+      name: player ? player.name || "Joueur" : own ? own.name || "Joueur" : onlineMode || isAiTeam(p) ? "Ordinateur" : "Équipe " + p,
+      can: onlineMode ? mine : !isAiTeam(p)
+    };
+  });
+}
+
+let versusRun = null;                    // le versus affiché ; un ancien n'agit plus
+function presentMatch() {
+  if (!window.LuxVersus) { startGame(); return; }
+  const ready = versusRun = [];
+  const check = (team) => {
+    if (!LuxVersus.open || versusRun !== ready || ready.includes(team)) return;
+    ready.push(team);
+    LuxVersus.update(ready);
+    if (!activeTeams().every((p) => ready.includes(p))) return;
+    LuxVersus.leave();
+    setTimeout(startGame, 60);            // laisse « Préparation du terrain… » s'afficher
+  };
+  LuxVersus.show({ teams: versusTeams(), ready, onReady: check, onQuit: quitVersus });
+  setTimeout(() => activeTeams().filter(isAiTeam).forEach(check), 1700);
+}
+
+function quitVersus() {
+  askConfirm({
+    icon: "🚪", title: "Quitter la partie",
+    text: onlineMode ? "L'ordinateur jouera à votre place." : "Les équipes choisies seront perdues.",
+    yes: "Quitter", no: "Continuer"
+  }).then((yes) => {
+    if (!yes || !LuxVersus.open) return;
+    LuxVersus.close();
+    if (onlineMode) onlineLeave();
+    else showHome();
+  });
+}
 
 function startGame() {
   resetGameStats();
@@ -5650,6 +5699,7 @@ function onlineSay(text) {
 
 /* Ferme tout ce qui appartient à la partie en ligne, côté navigateur. */
 function onlineReset() {
+  if (window.LuxVersus) LuxVersus.close();
   onlineMode = false;
   lanMode = false;
   lanRole = null;
@@ -5847,7 +5897,22 @@ function onlineStartersSent(txt) {
   ok.textContent = txt;
 }
 
+/* Le serveur montre le versus à tous, puis attend les joueurs présents. */
+function onlineOnVersus(msg) {
+  if (LuxVersus.open) { LuxVersus.update(msg.ready, msg.left); return; }
+  TEAMS.forEach((p) => {
+    state.decks[p] = ((msg.decks && msg.decks[p]) || []).slice();
+    state.starters[p] = ((msg.starters && msg.starters[p]) || []).slice();
+  });
+  buildMode = null;
+  if (starterDialog.open) starterDialog.close();
+  onlineHideWaiting();
+  onlineRefreshBuild();
+  LuxVersus.show({ teams: versusTeams(), ready: msg.ready, left: msg.left, onReady: () => onlineSend({ type: "ready" }), onQuit: quitVersus });
+}
+
 function onlineOnStart(msg) {
+  LuxVersus.leave();
   onlineCloseLobby();
   onlineSetupPhase = false;
   onlineStarted = true;
@@ -6004,7 +6069,7 @@ document.getElementById("win-rematch").addEventListener("click", () => {
   if (!state.winner) return;
   undoStack = [];
   busy = false;
-  startGame();
+  presentMatch();
 });
 document.getElementById("win-close").addEventListener("click", (e) => {
   if (!onlineMode) return;
@@ -6042,6 +6107,7 @@ function onlineOnMessage(msg) {
     case "draft-state": onlineOnDraft(msg); return;
     case "setup-wait": onlineOnSetupWait(msg); return;
     case "starters-request": onlineOnStarters(msg); return;
+    case "versus": onlineOnVersus(msg); return;
     case "start": onlineOnStart(msg); return;
     case "state": onlineOnState(msg); return;
     case "ask": onlineOnAsk(msg); return;
@@ -7817,7 +7883,7 @@ function aiSetupGame(mapId, mode, method) {
     if (isRampage()) {
       state.starters = { A: state.decks.A.slice(), B: state.decks.B.slice() };
       save();
-      startGame();
+      presentMatch();
     } else {
       openStarterDialog({ askMap: false });
     }
@@ -8606,11 +8672,6 @@ function initHomeMenu() {
   const gm = document.getElementById("mode-gaucher");
   if (dm) dm.addEventListener("click", () => setHomeMode(false));
   if (gm) gm.addEventListener("click", () => setHomeMode(true));
-  const mode3d = document.getElementById("home-mode-3d");
-  if (mode3d) mode3d.addEventListener("click", () => {
-    if (modeMenu) modeMenu.style.display = "none";
-    if (window.__luxhome && typeof window.__luxhome.open === "function") window.__luxhome.open();
-  });
 
   /* Menu Style de jeu */
   const settingsScreen = document.getElementById("game-settings-screen");
@@ -8700,7 +8761,7 @@ function initHomeMenu() {
     if (!home || !home.classList.contains("open") || e.ctrlKey || e.metaKey || e.altKey) return;
     if (document.querySelector("dialog[open]")) return;
     if (home.classList.contains("booting")) { e.stopPropagation(); return; }   // chargement en cours
-    const above = document.querySelector("#home3d-screen.open, #game-settings-screen.open");
+    const above = document.querySelector("#game-settings-screen.open");
     const inMode = e.target && e.target.closest && e.target.closest("[data-game-mode]");
     /* champion ouvert : flèches et Échap appartiennent à la vitrine */
     if (!above && window.LuxShowcase && LuxShowcase.key(e)) { e.preventDefault(); e.stopPropagation(); return; }

@@ -56,6 +56,8 @@ async function open(lobby, players, mode, more) {
   for (const p of players.slice(1)) p.send({ type: "join", code: players[0].code, profile: { name: p.name, avatar: "magie" } });
 }
 async function place(lobby, players) {
+  await until(() => players.every((p) => p.versus || p.state), "versus");
+  players.forEach((p) => p.send({ type: "ready" }));
   await until(() => players.every((p) => p.state), "premier état");
   for (let i = 0; i < 60 && players[0].state.phase === "placement"; i++) {
     for (const p of players) {
@@ -151,6 +153,34 @@ test("composition libre, draft et titulaires, avec un joueur qui laisse filer le
     await until(() => a.state && a.state.phase === "playing", "placement automatique");
     assert.deepStrictEqual(lobby.errors, []);
   }
+});
+
+test("versus : la partie attend que chacun soit prêt, sinon elle part seule", async (t) => {
+  const lobby = lobbyFor(t, { speed: 20 }), a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
+  await open(lobby, [a, b], "classic");
+  a.send({ type: "start", mapName: "map1", method: "random" });
+  await until(() => a.versus && b.versus, "versus");
+  assert.deepStrictEqual(a.versus.ready, []);
+  assert.strictEqual(a.versus.starters.A.length, 3);
+  assert.ok(a.versus.starters.B.every((id) => a.versus.decks.B.includes(id)));
+  a.send({ type: "ready" });
+  await until(() => b.versus.ready.join() === "A", "A prête");
+  assert.ok(!a.state, "B n'est pas prête : la partie n'a pas commencé");
+  b.cut(); b.back();
+  await until(() => b.versus.ready.join() === "A" && b.log[b.log.length - 1] === "versus", "reprise du versus");
+  const t0 = Date.now();
+  b.send({ type: "ready" });
+  await until(() => a.state && b.state, "départ");
+  assert.ok(Date.now() - t0 < 400, "le départ suit le dernier « Prêt »");
+  assert.strictEqual(a.state.phase, "placement");
+
+  /* personne n'appuie : départ automatique */
+  const c = new Player(lobby, "Cid"), d = new Player(lobby, "Dan");
+  await open(lobby, [c, d], "rampage");
+  c.send({ type: "start", mapName: "", method: "random" });
+  await until(() => c.versus && d.versus, "second versus");
+  await until(() => c.state && d.state, "départ automatique", 6000);
+  assert.deepStrictEqual(lobby.errors, []);
 });
 
 test("la triche est refusée", async (t) => {
