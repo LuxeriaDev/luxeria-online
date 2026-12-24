@@ -123,7 +123,7 @@ def projection(V, C, garde, libre=None, sauf=(), force=5., decale={}, priorite={
         U = c['uv'][F] * c['size']; au = np.abs((U[:, 1, 0] - U[:, 0, 0]) * (U[:, 2, 1] - U[:, 0, 1]) - (U[:, 2, 0] - U[:, 0, 0]) * (U[:, 1, 1] - U[:, 0, 1])); pas = np.sqrt(ar / np.maximum(au, 1e-9))[T]; niv = np.clip(np.round(np.log2(np.maximum(pas * V.v[0][3] * V.k, .5))), 0, 2).astype(int); lib = np.asarray(libre(c['X'], c['os'], m)).astype(int) if libre else np.zeros(len(X), int)
         N2 = N.copy(); j = c['os'] == 'head'      # la vue se choisit sur le volume adouci de la tete, pas sur chaque facette
         if hasattr(C, 'adoucit'): N2[j] = C.adoucit(c['X'][j], N[j], c['os'][j], m[j])
-        mur = np.zeros(len(X)); j = j & (m == 'cheveux'); mur[j] = (1 - lisse(.30, .62, (N[j] * N2[j]).sum(1))) * (1 - lisse(.945, .955, c['X'][j][:, 1]))      # tranches et dessous d'une chevelure taillee : dans l'ombre
+        mur = np.zeros(len(X)); j = j & (m == 'cheveux'); mur[j] = (1 - lisse(.30, .62, (N[j] * N2[j]).sum(1))) * (1 - lisse(.945, .955, c['X'][j][:, 1])) * mats.get('cheveux', {}).get('mur', 1.)      # tranches et dessous d'une chevelure taillee : dans l'ombre
         for i, v in enumerate(V.v):
             d = A(*V.DIR[v[0]]); f_ = N2 @ d; k = np.nonzero((f_ > .12) & (N @ d > .03) & vise & (filtre(i, c['X'], c['os'], m) > 0 if filtre else True))[0]; r = ray.run(np.float32(X[k] + N[k] * .0014 + d * .001), np.float32(np.broadcast_to(d, (len(k), 3))), dists=np.full(len(k), 3, 'f4'), query='DISTANCE'); k = k[r > 2.9]; Y = X[k].copy()
             for (vi, g), dx in decale.items():
@@ -139,7 +139,7 @@ def projection(V, C, garde, libre=None, sauf=(), force=5., decale={}, priorite={
             j = m == nm; q = j & (a > .9) & (lib == 0)
             if q.sum() > 800: out[j] = ecran(lineaire(out[j]) * np.clip(lineaire(G[q]).mean(0) / np.maximum(lineaire(rgb[q]).mean(0), 1e-4), .45, 2.2))
             if 'eclat' in mats[nm]: L = np.maximum(G[j] @ [.2126, .7152, .0722], 1e-3); s = np.median(L[a[j] > .5]) * 1.3 if (a[j] > .5).any() else 1.; G[j] *= (np.where(L > s, s + (L - s) * mats[nm]['eclat'], L) / L)[:, None]      # reflets des aretes adoucis
-            out[j] = out[j] * (1 - .62 * mur[j])[:, None]; out[j] = out[j] * (1 - a[j])[:, None] + G[j] * a[j][:, None]; out[j] = ecran(lineaire(out[j]) * A(*np.broadcast_to(mats[nm].get('gain', 1.), 3)))
+            out[j] = out[j] * (1 - .62 * mur[j])[:, None]; out[j] = out[j] * (1 - a[j])[:, None] + G[j] * a[j][:, None]; out[j] = ecran(np.maximum(lineaire(out[j]), 0) ** mats[nm].get('gamma', 1.) * A(*np.broadcast_to(mats[nm].get('gain', 1.), 3)))      # gamma > 1 : contraste rendu a la peinture, que la lumiere du jeu eclaircit
         print(f'  projection : {np.mean(a > .5) * 100:.0f} % de la surface vient de la planche', flush=True); return np.clip(out, 0, 1)
     return f
 

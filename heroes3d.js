@@ -1822,7 +1822,7 @@
     height: 1.56, aimed: true,
     speed: { walk: 1.75, run: 3.1 }, runFrom: 4,
     stride: { walk: 1.16, run: 1.55 },
-    look: { rim: [0.45, 0.52, 0.42], heat: [1.0, 0.35, 0.12], glow: 0xff6a3a },
+    look: { rim: [0.16, 0.18, 0.12], heat: [1.0, 0.35, 0.12], glow: 0xff6a3a },
     props: { rifle: { dur: 0.16,
       at: function (n, t, d) {
         if (n === "attack") return t > 0.05 && t < d - 0.24 ? "aim" : null;
@@ -1844,8 +1844,8 @@
       { b: "skirtB", tip: [0, -0.3, -0.06], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.5; }, k: 80, c: 6, max: 38 }
     ],
     stance: {
-      hips: [3, 0, 0], spine: [5, 0, 0], chest: [4, 0, 0], neck: [-5, 0, 0], head: [-6, 0, 0],
-      sh: [0, 0, 0], ua: [0, 0, -60], fa: [0, -24, 0], ha: [0, 0, 0], thL: [-14, 0, 5], skL: [20, 0, 0], thR: [-6, 0, 5], skR: [16, 0, 0], ft: 0
+      hips: [2, 0, 0], spine: [2, 0, 0], chest: [2, 0, 0], neck: [-3, 0, 0], head: [-3, 0, 0],
+      sh: [0, 0, 0], ua: [0, 0, -67], fa: [0, -18, 0], ha: [0, 0, 0], thL: [-11, 0, 3], skL: [16, 0, 0], thR: [-5, 0, 3], skR: [13, 0, 0], ft: 0
     },
     clips: {
       /* immobile ; seules ses lunettes balaient le terrain par à-coups, puis il ajuste la sangle */
