@@ -20,7 +20,13 @@
     try { var p = JSON.parse(localStorage.getItem(KEY)) || {}; return { seen: !!p.seen, done: Math.max(0, Math.min(COUNT, p.done | 0)) }; }
     catch (e) { return { seen: false, done: 0 }; }
   }
-  function keep(p) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(progress(), p))); } catch (e) {} }
+  function keep(p) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(progress(), p))); } catch (e) {} entries(); }
+  /* Le bouton est à l'accueil jusqu'à la sixième leçon, puis dans les Réglages. */
+  function entries() {
+    var won = progress().done >= COUNT;
+    document.getElementById("home-learn").hidden = won;
+    document.getElementById("settings-learn").hidden = !won;
+  }
 
   /* ---------- scènes ---------- */
 
@@ -104,14 +110,15 @@
     },
     {
       name: "Le grand test", what: "Une mini-partie",
-      /* Courte exprès : équipes proches et affaiblies, objectif à 8 PV (deux coups de BRAUT). */
+      /* Les six champions déjà vus dans les leçons. Objectifs à leur vraie place : il faut
+         traverser la carte. Celui de l'adversaire est affaibli (trois coups de BRAUT). */
       set: function () {
         aiDifficulty = "facile";
-        scene([tok("A", "braut", 4, 5), tok("A", "scrab", 3, 4), tok("A", "jay", 2, 5), tok("B", "abyss", 9, 4, 4), tok("B", "xixz", 10, 5, 4), tok("B", "ad", 10, 3, 4)],
-          { objectivePos: Object.assign(teamMap(null), { A: { x: 0, y: 5 }, B: { x: 8, y: 5 } }), objectives: Object.assign(teamMap(20), { B: 8 }) });
+        scene([tok("A", "braut", 3, 5), tok("A", "scrab", 3, 4), tok("A", "prince", 2, 5), tok("B", "ark", 10, 4, 8), tok("B", "vini", 11, 5, 7), tok("B", "koga", 12, 5, 7)],
+          { objectivePos: Object.assign(teamMap(null), { A: { x: 2, y: 4 }, B: { x: 12, y: 4 } }), objectives: Object.assign(teamMap(20), { B: 10 }) });
       },
       steps: [
-        { say: "Détruis leur objectif, il est déjà fissuré. Je ne dis plus rien. Bon, presque plus rien.", free: true, until: function () { return !!state.winner; } },
+        { say: "Traverse la carte et détruis leur objectif fissuré. Moi, je me tais\u00a0!", free: true, until: function () { return state.winner === "A"; } },
         { say: "Tu as gagné ta première partie !", note: OK, end: true, cheer: true }
       ]
     }
@@ -119,7 +126,7 @@
 
   /* ---------- déroulement ---------- */
 
-  var lesson = -1, step = -1, touched = null, run = 0, timer = 0, saved = null, own = false, leaving = false, rested = 0, helped = false, foePlayed = false;
+  var lesson = -1, step = -1, touched = null, run = 0, timer = 0, saved = null, own = false, leaving = false, rested = 0, helped = false, lost = false, foePlayed = false;
   function now() { return lesson >= 0 && step >= 0 ? LESSONS[lesson].steps[step] : null; }
 
   var OOPS = ["Oups, pas là ! Vise ce qui brille.", "Raté. Ce n'est pas grave, je rate tout le temps.", "Presque ! Enfin… non. Regarde le cercle doré."], oops = 0, quip = 0;
@@ -133,8 +140,11 @@
   function speak(text, note) {
     guide.querySelector(".tuto-say").textContent = text;
     guide.querySelector(".tuto-note").textContent = note || "";
-    guide.classList.remove("pop"); void guide.offsetWidth; guide.classList.add("pop");
+    guide.classList.remove("pop", "quiet"); void guide.offsetWidth; guide.classList.add("pop");
   }
+
+  /* Pendant la mini-partie, la bulle ne doit pas cacher le plateau (téléphone). */
+  function hush() { if (now() && now().free) { guide.querySelector(".tuto-say").textContent = ""; guide.classList.add("quiet"); } }
 
   function setStep(n) {
     clearTimeout(quip);
@@ -173,14 +183,26 @@
       return;
     }
     if (s.keep && !moving() && selectedTokenId !== s.keep && !tokenById(s.keep).dead) selectToken(s.keep);
+    if (s.free && state.winner) { retry(); return; }
     if (s.free && !moving()) assist();
+  }
+
+  /* Perdu (ou égalité) : la mini-partie recommence. */
+  function retry() {
+    if (moving() || lost) return;
+    lost = true;
+    clearTimeout(quip);
+    var mine = run;
+    speak("Aïe, perdu ! Ça m'arrive tous les jours. On recommence ?", "");
+    setTimeout(function () { if (mine === run && !leaving) start(lesson); }, 3200);
   }
 
   /* Dernière leçon : elle ne doit pas traîner. */
   function assist() {
-    if (!helped && state.turn === "A" && state.turnCount >= 4 && state.objectives.B > 3) {
+    if (!helped && state.turn === "A" && state.turnCount >= 8 && state.objectives.B > 3) {
       helped = true; state.objectives.B = 3; renderBoard();
       speak("Oups, je me suis cogné dans leur objectif. Il ne tient plus qu'à un fil !", "");
+      quip = setTimeout(hush, 7000);
     }
   }
 
@@ -239,8 +261,9 @@
     if (!tutorial) saved = { ai: aiTeams.slice(), difficulty: aiDifficulty, held: turnTimerHeld, roster: GAME.characters };
     /* les leçons montrent des champions absents de certaines versions (V0.1 n'a pas ARK) */
     GAME.characters = GAME.allCharacters;
-    tutorial = true; leaving = false; helped = false; foePlayed = false;
+    tutorial = true; leaving = false; helped = lost = false; foePlayed = false;
     if (dialog.open) dialog.close();
+    document.getElementById("game-settings-screen").classList.remove("open");
     shade.querySelector("small").textContent = "Leçon " + (n + 1);
     shade.querySelector("b").textContent = LESSONS[n].name;
     shade.classList.add("on");
@@ -261,6 +284,7 @@
       var l = LuxView.loading(), t = performance.now() - since;
       if (t < 1300 || l.done < l.total && t < 15000) { setTimeout(ready, 100); return; }
       shade.classList.remove("on");
+      if (now().free) quip = setTimeout(hush, 8000);
     })();
   }
 
@@ -368,6 +392,9 @@
   });
   document.getElementById("tuto-quit").addEventListener("click", function () { leave(list); });
   document.getElementById("home-learn").addEventListener("click", function (e) { e.stopPropagation(); if (!onlineMode && !lanMode) list(); });
+
+  document.getElementById("settings-learn-open").addEventListener("click", list);
+  entries();
 
   /* Première visite : proposé une seule fois, jamais par-dessus une invitation ou une partie. */
   (function offer() {

@@ -155,7 +155,8 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 ## Apprendre à jouer
 
 - Première visite (stockage vidé) : le guide propose les leçons une seule fois ; jamais avec un lien d’invitation.
-- Faire les six leçons : un geste faux est refusé sans rien perdre, la leçon suivante s’ouvre, la sixième tient en deux minutes environ.
+- Faire les six leçons : un geste faux est refusé sans rien perdre, la leçon suivante s’ouvre, la sixième se joue en cinq tours au moins ; perdue, elle recommence.
+- Avant la sixième leçon, « Apprendre à jouer » est à l’accueil ; après, seulement dans les Réglages.
 - Leçons 2 et 3 : toucher le corps d'ARK, et pas seulement ses pieds ; leçon 2 aussi après avoir choisi « Attaquer ».
 - Refaire les leçons avec la version V0.1 (Réglages) : elles s’ouvrent toutes, et la version choisie est rendue en sortant.
 - Quitter pendant une leçon, y compris pendant le tour adverse : la partie commencée avant est intacte, les statistiques n’ont pas bougé.

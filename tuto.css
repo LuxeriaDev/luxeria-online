@@ -67,6 +67,10 @@
 .victory-on .tuto-guide, .victory-on .tuto-mark, .victory-on #victory-screen .win-panel { visibility: hidden; }
 
 /* ---- Bouton du menu principal : sous le profil ; en vertical, sous « Dernière partie » ---- */
+.tuto-guide.quiet [role="status"] { display: none; }
+.tuto-guide.quiet .tuto-bubble { flex: none; background: none; border-color: transparent; }
+.tuto-guide.quiet #tuto-quit { background: #0b2239; }
+.home-learn[hidden], .settings-group[hidden] { display: none !important; }
 .home-learn, .home-learn:hover {
   --cut: calc(16 * var(--u));
   position: absolute; z-index: 5; isolation: isolate; box-sizing: border-box;

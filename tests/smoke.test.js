@@ -404,7 +404,7 @@ test("les dix modèles 3D ont la peinture et le masque d'équipe attendus par an
 
 test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statistiques", () => {
   const html = read("index.html"), app = read("app.js"), tuto = read("tuto.js");
-  ["home-learn", "tuto-dialog", "tuto-guide", "tuto-mark", "tuto-shade", "tuto-next", "tuto-quit"].forEach((id) => assert.ok(html.includes(`id="${id}"`), id));
+  ["home-learn", "tuto-dialog", "tuto-guide", "tuto-mark", "tuto-shade", "tuto-next", "tuto-quit", "settings-learn", "settings-learn-open"].forEach((id) => assert.ok(html.includes(`id="${id}"`), id));
   assert.equal((tuto.match(/^      name: "/gm) || []).length, 6, "Six leçons attendues.");
   const body = (name) => app.slice(app.indexOf("function " + name + "("), app.indexOf("\n}", app.indexOf("function " + name + "(")));
   ["save", "saveGameStats", "turnTimerShouldRun", "renderBoard"].forEach((name) => assert.match(body(name), /tutorial/, name));
