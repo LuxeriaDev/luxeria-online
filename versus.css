@@ -119,6 +119,8 @@
   .quad .vs-mark { top: 50%; font-size: calc(110 * var(--u)); }
 }
 
+#versus-dialog:not(.go) .vs-side.set { animation: none; }
+
 /* ---- Départ : les deux moitiés s'écartent sur le plateau ---- */
 #versus-dialog.go { background: transparent; pointer-events: none; }
 #versus-dialog.go::backdrop { background: transparent; }

@@ -63,6 +63,10 @@
     stage.style.setProperty("--n", o.teams[0].starters.length);
     stage.innerHTML = o.teams.map(side).join("") + (o.teams.length > 2 ? "" : bolt("tall", false) + bolt("flat", true)) + sparks() + '<strong class="vs-mark">VS</strong><div class="vs-flash" aria-hidden="true"></div>';
     if (!box.open) box.showModal();
+    /* entrée finie : tourner le téléphone ne la rejoue pas */
+    stage.querySelectorAll(".vs-side").forEach(function (s) {
+      s.addEventListener("animationend", function (e) { if (e.target === s && !leaving) s.classList.add("set"); });
+    });
     update(o.ready, o.left);
     var first = stage.querySelector(".vs-ready:not(:disabled)");
     if (first) first.focus({ preventScroll: true });
