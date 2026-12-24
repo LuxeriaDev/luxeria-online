@@ -3,7 +3,7 @@
    -------------------------------------------------------------------------
    Purement visuel. Un seul rendu 3D sert aux deux podiums : celui de l'accueil
    (menu-bg.png) montre le champion préféré, celui du menu Champions
-   (champ-bg-*.png) le champion consulté, dans un décor assorti à sa couleur.
+   (showcase.js) le champion sorti de la vitrine, dans son monde (worlds.js).
    Glisser le fait tourner, cliquer l'anime. Sans 3D, les fiches restent utilisables.
    ========================================================================= */
 (function () {
@@ -61,29 +61,21 @@
   }
 
   function renderSheet() {
-    var c = champ(view.id), p = c.passive && c.passive.name ? c.passive : null, has3d = window.LuxAnim.has(c.id);
+    var c = champ(view.id), p = c.passive && c.passive.name ? c.passive : null;
     fill("champ", el("champ-sheet"), c);
-    setText("champ-number", "Champion n° " + c.number);
     setText("champ-desc", c.ability ? c.ability.desc : "Aucune capacité spéciale.");
     el("champ-passive-box").hidden = !p;
     if (p) { setText("champ-passive", "Passif : " + p.name); setText("champ-passive-desc", p.desc); }
-    document.querySelector(".champ-text").scrollTop = 0;
-    el("champ-color").hidden = !has3d;
-    el("stage-note").hidden = has3d;
+    el("champ-text").scrollTop = 0;
     renderFav();
   }
 
-  /* bouton « préféré » et repères de la liste */
+  /* bouton « préféré » : il place le champion au centre de la vitrine */
   function renderFav() {
-    var is = view.id === fav.id, b = el("champ-fav"), has3d = window.LuxAnim.has(view.id);
-    b.disabled = !has3d || is;
+    var is = view.id === fav.id, b = el("champ-fav");
+    b.disabled = is;
     b.classList.toggle("on", is);
-    b.textContent = is ? "★ Champion préféré" : has3d ? "☆ Choisir comme préféré" : "Bientôt disponible en 3D";
-    document.querySelectorAll("[data-champion]").forEach(function (n) {
-      var id = n.getAttribute("data-champion");
-      n.classList.toggle("fav", id === fav.id);
-      if (id === view.id) n.setAttribute("aria-current", "true"); else n.removeAttribute("aria-current");
-    });
+    b.textContent = is ? "★ Préféré" : "☆ Au centre";
   }
 
   function saveFav() {
@@ -98,12 +90,10 @@
     renderSheet();
   }
 
-  /* Couleur consultée : origine (""), "or" ou "magenta". Le décor suit ; sur le
+  /* Couleur consultée : origine (""), "or" ou "magenta". Sur le
      champion préféré, le choix vaut aussi pour l'accueil. */
   function setSkin(value) {
     view.skin = window.LuxAnim.skins.indexOf(value) >= 0 ? value : "";
-    el("home-layout").setAttribute("data-champ-skin", view.skin);
-    el("champ-color").setAttribute("aria-label", "Changer la couleur du champion, actuellement : " + (COLOR_NAMES[view.skin] || COLOR_NAMES[""]));
     if (view.id === fav.id && fav.skin !== view.skin) { fav.skin = view.skin; saveFav(); }
   }
 
@@ -250,7 +240,8 @@
 
   /* ---------------- héros ---------------- */
 
-  function onChamps() { return el("home-layout").classList.contains("on-champs"); }
+  /* un champion est sorti de la vitrine ; devant la vitrine fermée, rien à rendre en 3D */
+  function onChamps() { return el("home-layout").classList.contains("show-open"); }
 
   /* Appelé à chaque image : charge puis montre le champion du menu affiché. */
   function follow(onStage) {
@@ -268,7 +259,7 @@
       actor.setSkin(w.skin);
       yawT = 0;
       resize();
-      if (onStage) glide(from, spot);
+      if (onStage) glide(from, spot); else if (champs) pop = 0;
     }
     else {
       clear();
@@ -406,12 +397,8 @@
     renderHome();
     renderSheet();
     setSkin(fav.skin);
-    el("champ-color").addEventListener("click", function () {
-      setSkin(COLORS[(COLORS.indexOf(view.skin) + 1) % COLORS.length]);
-    });
-
     el("champ-fav").addEventListener("click", function () { fav = { id: view.id, skin: view.skin }; saveFav(); burst = 1; });
-    el("hero-change").addEventListener("click", function () { look(fav.id); setSkin(fav.skin); setHomeMenu(2); });
+    el("hero-change").addEventListener("click", function () { setHomeMenu(2); });
 
     var hit = el("menu-stage-hit");
     hit.addEventListener("pointerdown", function (e) {
@@ -437,11 +424,14 @@
     requestAnimationFrame(frame);
   }
 
-  /* Utilisé par la liste des champions (app.js). */
+  /* Utilisé par la vitrine (showcase.js). */
   window.LuxMenu = {
     view: look,
     setSkin: setSkin,
     perform: perform,
+    resize: resize,
+    colors: COLORS,
+    colorNames: COLOR_NAMES,
     get favourite() { return fav; },
     get viewed() { return view; },
     get actor() { return actor; },

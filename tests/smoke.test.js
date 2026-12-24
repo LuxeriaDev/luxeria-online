@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js", "menufx.js", "draft.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js", "menufx.js", "draft.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "home3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -90,21 +90,34 @@ test("il ne reste qu'un plateau, et chaque bouton de l'interface est relié", ()
   context.__ids.forEach((id) => assert.match(hud, new RegExp(`^    ${id}: "M`, "m"), `Icône manquante : ${id}`));
 });
 
-test("le menu Champions a sa fiche, ses décors et son choix de préféré", () => {
-  const html = read("index.html"), css = read("menu.css"), menu = read("menu3d.js");
+test("la vitrine des champions a sa fiche, ses figurines et ses mondes", () => {
+  const html = read("index.html"), show = read("showcase.js"), worlds = read("worlds.js");
   ["name", "role", "hp", "atk", "mvt", "range", "ability"].forEach((k) => ["hero", "champ"].forEach((p) => {
     assert.ok(html.includes(`id="${p}-${k}"`), `Élément absent : #${p}-${k}`);
   }));
-  const images = [...css.matchAll(/url\("(champ-bg-[a-z]+\.png)"\)/g)].map((m) => m[1]);
-  assert.equal(images.length, 3);
-  images.forEach((file) => assert.ok(fs.existsSync(path.join(ROOT, file)), `Décor absent : ${file}`));
-  assert.ok(menu.includes("window.LuxMenu") && read("app.js").includes("LuxMenu.view(c.id)"));
+  [...show.matchAll(/\bel\("([a-z-]+)"\)/g)].forEach((m) => assert.ok(html.includes(`id="${m[1]}"`), `Élément absent : #${m[1]}`));
+  /* chaque héros animé a ses figurines, sa lumière, son monde et ses particules */
+  const ids = [...read("heroes3d.js").matchAll(/LuxAnim\.define\("([a-z0-9]+)"/g)].map((m) => m[1]);
+  assert.ok(ids.length >= 10);
+  const faces = (source) => read(source).match(/var FACES = (\[.*?\]);/)[1].replace(/ /g, "");
+  assert.equal(faces("showcase.js"), faces("draft.js"), "Les visages doivent suivre l'ordre de portraits*.png.");
+  const colors = JSON.parse(read("menu3d.js").match(/var COLORS = (\[[^\]]*\])/)[1]);
+  ids.forEach((id) => {
+    colors.forEach((skin) => {
+      const image = fs.readFileSync(file(`figurines/${id}${skin && "-" + skin}.webp`));
+      assert.equal(image.toString("latin1", 8, 12), "WEBP");
+      assert.ok(image.length < 60000, `Figurine trop lourde : ${id} ${skin}`);
+    });
+    assert.match(worlds, new RegExp(`\\n  ${id}\\(x, W, H, r\\)`), `Monde absent : ${id}`);
+    assert.equal((worlds.match(new RegExp(`\\b${id}: ?["\\[]`, "g")) || []).length, 2, `Lumière ou particules absentes : ${id}`);
+  });
+  assert.ok(show.includes("prefers-reduced-motion") && read("app.js").includes("LuxShowcase.enter()"));
 });
 
 test("les versions de couleur du menu existent dans la matière des héros", () => {
   const anim = read("anim3d.js");
   const offered = JSON.parse(read("menu3d.js").match(/var COLORS = (\[[^\]]*\])/)[1]);
-  assert.match(read("index.html"), /id="champ-color"/);
+  assert.match(read("index.html"), /id="champ-colors"/);
   assert.deepEqual(offered, ["", "or", "magenta"]);
   offered.filter(Boolean).forEach((skin) => assert.match(anim, new RegExp(`\\n    ${skin}: \\{`)));
 });
@@ -194,12 +207,11 @@ test("le personnage du chargement est léger et affiché dès l'ouverture", () =
   assert.ok(fs.statSync(file("loading-runner.png")).size < 1e5, "loading-runner.png doit rester sous 100 Ko.");
 });
 
-test("le décor animé du menu a ses deux emplacements et ses trois couleurs", () => {
+test("le décor animé du menu a ses deux emplacements", () => {
   const html = read("index.html"), fx = read("menufx.js");
   ["menu-fx", "settings-fx"].forEach((id) => {
     assert.ok(html.includes(`id="${id}"`) && fx.includes(`"${id}"`), `Emplacement absent : #${id}`);
   });
-  ["or", "magenta"].forEach((skin) => assert.match(fx, new RegExp(`^    ${skin}: +\\["#`, "m"), `Palette absente : ${skin}`));
   assert.ok(fx.includes("prefers-reduced-motion"));
 });
 

@@ -8369,6 +8369,7 @@ function setHomeMenu(idx) {
   if (layout) layout.classList.toggle("on-champs", next === 2);
   if (left) left.classList.toggle("active", next === 0);
   if (right) right.classList.toggle("active", next === 2);
+  if (window.LuxShowcase) { if (next === 2) LuxShowcase.enter(); else LuxShowcase.close(); }
   if (stats) stats.classList.toggle("hidden", next !== 1);
   const prevBtn = document.getElementById("menu-prev");
   const nextBtn = document.getElementById("menu-next");
@@ -8522,49 +8523,9 @@ function renderHomeCards() {
       tc.appendChild(b);
     });
   }
-  const cg = document.getElementById("home-champion-grid");
-  if (cg) {
-    cg.innerHTML = "";
-    /* Champions regroupés par classe : une classe = une ligne. */
-    const byRole = {};
-    (GAME.characters || []).forEach((c) => {
-      const role = c.role || "autre";
-      (byRole[role] = byRole[role] || []).push(c);
-    });
-    const roles = CLASS_ORDER.concat(
-      Object.keys(byRole).filter((r) => CLASS_ORDER.indexOf(r) === -1)
-    );
-    roles.forEach((role) => {
-      const list = byRole[role];
-      if (!list || !list.length) return;
-      const row = document.createElement("div");
-      row.className = "champion-class";
-      row.setAttribute("data-class", role);
-
-      const title = document.createElement("div");
-      title.className = "champion-class-title";
-      title.textContent = roleLabel(role);
-      row.appendChild(title);
-
-      const cards = document.createElement("div");
-      cards.className = "champion-class-cards";
-      list.forEach((c) => {
-        const b = document.createElement("button");
-        b.className = "champion-card";
-        b.innerHTML = "<strong>" + (c.name || c.id) + "</strong>" +
-          (c.number ? "<small>n°" + c.number + "</small>" : "");
-        b.type = "button";
-        b.dataset.champion = c.id;
-        b.addEventListener("click", () => { if (window.LuxMenu) LuxMenu.view(c.id); });
-        cards.appendChild(b);
-      });
-      row.appendChild(cards);
-      cg.appendChild(row);
-    });
-  }
 }
 
-/* La fiche elle-même est affichée par menu3d.js, avec le champion en 3D. */
+/* Le menu Champions est affiché par showcase.js, avec le champion en 3D (menu3d.js). */
 var CHAMPION_ROLE_COLORS = {
   colosse: "#3f6fcc",
   expert: "#8a55d6",
@@ -8771,6 +8732,8 @@ function initHomeMenu() {
     if (home.classList.contains("booting")) { e.stopPropagation(); return; }   // chargement en cours
     const above = document.querySelector("#home3d-screen.open, #game-settings-screen.open");
     const inMode = e.target && e.target.closest && e.target.closest("[data-game-mode]");
+    /* champion ouvert : flèches et Échap appartiennent à la vitrine */
+    if (!above && window.LuxShowcase && LuxShowcase.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === "Escape") {
       if (modeMenu) modeMenu.style.display = "none";
       if (settingsScreen) settingsScreen.classList.remove("open");

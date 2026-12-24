@@ -90,12 +90,15 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Contrôler PC, téléphone horizontal, téléphone vertical, puis le réglage Gaucher.
 - En partie 3D : champions de l'équipe A en or, de l'équipe B en violet (pas en rose), avec anneaux, barres de PV, zones et légende assortis, même si les deux équipes ont le même champion.
 
-## Menu Champions
+## Menu Champions : la Vitrine des Légendes
 
-- Cliquer un champion affiche sa fiche et le montre en 3D sur le socle ; sans modèle 3D, le socle annonce « Modèle 3D à venir » et le champion ne peut pas être préféré.
-- Le bouton rond en haut à gauche (en haut à droite en mode gaucher) change la couleur du champion et le décor à chaque appui : bleu (origine), or, magenta, puis bleu. Il n'apparaît que dans Champions, pour les champions en 3D.
-- « Choisir comme préféré » change le champion de l'accueil, couleur comprise, et le choix reste après rechargement. Consulter un autre champion ne change pas le préféré.
-- « Changer de champion », à l'accueil, ouvre la fiche du préféré.
+- Le préféré est au centre, en grand ; les neuf autres champions en 3D l'entourent et les socles vides, sans nom, ne se touchent pas. Sur écran vertical, la vitrine défile.
+- Toucher une figurine fissure la vitre puis la fait éclater ; un second toucher passe l'effet. Le champion apparaît dans son monde et joue son attaque. Avec les animations réduites, il apparaît directement.
+- « Plus d'infos » déplie la capacité et le passif sans recouvrir le héros ni sortir de l'écran ; « Son attaque » et un clic sur le héros le font attaquer ; glisser le tourne.
+- Les trois pastilles changent la couleur ; elle reste sur sa figurine jusqu'au rechargement. Pour le préféré, elle vaut aussi à l'accueil et reste enregistrée.
+- « Au centre » change le préféré, couleur comprise : il est au centre au retour, à l'accueil et après rechargement.
+- « ‹ Vitrine » et Échap referment ; les flèches (écran et clavier, inversées en gaucher) passent d'un champion à l'autre. Changer d'onglet referme aussi.
+- « Changer de champion », à l'accueil, ouvre la vitrine. Contrôler PC, téléphone horizontal, vertical et Gaucher.
 
 ## Draft
 

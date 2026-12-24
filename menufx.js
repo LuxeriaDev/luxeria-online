@@ -1,9 +1,9 @@
 /* =========================================================================
    Luxeria — décor animé du menu : formes géométriques et particules
    -------------------------------------------------------------------------
-   Purement visuel. menu-bg.png et champ-bg-*.png ne contiennent que le fond et
-   le podium ; les cubes, cristaux et anneaux sont dessinés ici, en 3D, dans un
-   simple canvas 2D (aucune dépendance). Les coordonnées sont celles des images
+   Purement visuel. menu-bg.png ne contient que le fond et le
+   podium ; les cubes, cristaux et anneaux sont dessinés ici, en 3D, dans un
+   simple canvas 2D (aucune dépendance). Les coordonnées sont celles de l'image
    (1920 × 1080) : .fx-frame, dans menu.css, suit exactement le fond affiché.
    ========================================================================= */
 (function () {
@@ -12,17 +12,9 @@
   var CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var TAU = Math.PI * 2;
 
-  /* Couleurs relevées sur les images : ombre, face, dessus, clair, éclat, cristal, arête. */
-  var PALETTES = {
-    home:    ["#0c3352", "#14618a", "#2389b6", "#269ac4", "#2fbdf0", "#1567a6", "#6fe0f5"],
-    "":      ["#0d2a42", "#15486a", "#236893", "#27759d", "#2e8fc2", "#185286", "#63b9da"],
-    or:      ["#533b09", "#80600f", "#b88e1c", "#c49f20", "#efc22a", "#a2740f", "#ffe06a"],
-    magenta: ["#340953", "#5f0f80", "#911cb8", "#ad20c4", "#d42cf0", "#690fa2", "#ff7df5"]
-  };
-  Object.keys(PALETTES).forEach(function (k) {
-    PALETTES[k] = PALETTES[k].map(function (h) {
-      return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); });
-    });
+  /* Couleurs relevées sur l'image : ombre, face, dessus, clair, éclat, cristal, arête. */
+  var colors = ["#0c3352", "#14618a", "#2389b6", "#269ac4", "#2fbdf0", "#1567a6", "#6fe0f5"].map(function (h) {
+    return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); });
   });
 
   /* Du plus loin au plus proche : [genre, x, y, taille, inclinaison, angle, profondeur 0..1].
@@ -57,8 +49,8 @@
     };
   }
 
-  /* Contour du podium dans champ-bg-*.png (400 px plus à droite dans menu-bg.png) :
-     les formes passent derrière. */
+  /* Contour du podium, à 400 px près (décalage passé à draw) : les formes passent
+     derrière. */
   var PODIUM = [271, 968, 299, 950, 325, 938, 388, 916, 497, 903, 625, 903, 734, 916, 796, 938, 823, 950, 852, 967,
     851, 1023, 773, 1051, 638, 1068, 482, 1068, 348, 1051, 271, 1023];
 
@@ -71,7 +63,7 @@
     f: [[0, 2, 3], [0, 3, 4], [0, 4, 5], [0, 5, 2], [1, 3, 2], [1, 4, 3], [1, 5, 4], [1, 2, 5]]
   };
 
-  var colors = null, lastT = 0, time = 0, mouse = { x: 0, y: 0 }, eye = { x: 0, y: 0 };
+  var lastT = 0, time = 0, mouse = { x: 0, y: 0 }, eye = { x: 0, y: 0 };
   var glow = null, glowKey = "";
 
   function mix(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
@@ -246,15 +238,12 @@
     lastT = now;
     time += dt;
     var champs = !settings && !draft && !starters && lay.classList.contains("on-champs");
-    var want = PALETTES[champs ? lay.getAttribute("data-champ-skin") || "" : "home"] || PALETTES.home;
-    /* la couleur glisse en même temps que le fond change */
-    var k = CALM || !colors ? 1 : 1 - Math.exp(-dt * 8);
-    colors = want.map(function (c, i) { return colors ? mix(colors[i], c, k) : c; });
-    var mirror = champs && lay.classList.contains("gaucher") ? -1 : 1, e = 1 - Math.exp(-dt * 3);
-    eye.x += (mouse.x * mirror - eye.x) * e;
+    if (champs) return;                      // Champions a ses propres mondes (worlds.js)
+    var e = 1 - Math.exp(-dt * 3);
+    eye.x += (mouse.x - eye.x) * e;
     eye.y += (mouse.y - eye.y) * e;
     /* Terrains garde son illustration : seulement les particules. */
-    draw(document.getElementById(starters ? "starter-fx" : draft ? "draft-fx" : settings ? "settings-fx" : "menu-fx"), dt, starters || draft || settings || champs || lay.classList.contains("on-main"), champs ? 0 : 400);
+    draw(document.getElementById(starters ? "starter-fx" : draft ? "draft-fx" : settings ? "settings-fx" : "menu-fx"), dt, starters || draft || settings || lay.classList.contains("on-main"), 400);
   }
 
   function wire() {

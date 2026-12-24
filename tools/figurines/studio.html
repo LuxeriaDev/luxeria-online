@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Studio des figurines</title>
+<body style="background:#345;color:#fff;font:20px sans-serif">
+<p id="log">Préparation…</p>
+<script src="/data.js"></script>
+<script src="/anim3d.js"></script>
+<script src="/heroes3d.js"></script>
+<script src="/three.min.js"></script>
+<script type="module" src="/vendor/boot.js"></script>
+<script>
+const say = (t) => { document.getElementById("log").textContent = t; };
+async function go() {
+  const T = window.__THREE_MOD, SIZE = 560;
+  const R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  R.outputEncoding = T.sRGBEncoding;
+  R.toneMapping = T.ACESFilmicToneMapping;
+  R.toneMappingExposure = 1.2;
+  R.setClearColor(0, 0);
+  R.setPixelRatio(1);
+  R.setSize(SIZE, SIZE, false);
+  document.body.append(R.domElement);
+  /* mêmes lumières que le menu (menu3d.js) */
+  const S = new T.Scene();
+  S.add(new T.HemisphereLight(0xbfe6ff, 0x1b3a5c, 0.85));
+  [[0xfff0d8, 1.75, -2, 5, 3.6], [0x4fdcff, 1.5, 3.4, 2.6, -3]].forEach(([c, i, x, y, z]) => {
+    const l = new T.DirectionalLight(c, i);
+    l.position.set(x, y, z);
+    S.add(l);
+  });
+  /* cadre de 2 unités de haut, centré à 0,9 */
+  const cam = new T.PerspectiveCamera(18, 1, 0.1, 40), d = 1 / Math.tan(9 * Math.PI / 180);
+  cam.position.set(0, 0.9 + d * Math.sin(0.12), d * Math.cos(0.12));
+  cam.lookAt(0, 0.9, 0);
+  const L = new window.__GLTFLoader();
+  L.setMeshoptDecoder(window.__MeshoptDecoder);
+  for (const id of GAME.characters.map((c) => c.id).filter((c) => LuxAnim.has(c))) {
+    say(id);
+    const a = LuxAnim.create(T, (await L.loadAsync("/models/" + id + "-rig.glb")).scene, id, "");
+    a.root.scale.setScalar(a.def.height);
+    S.add(a.root);
+    for (const skin of ["", "or", "magenta"]) {
+      a.setSkin(skin);
+      a.play("idle");
+      for (let i = 0; i < 30; i++) a.update(1 / 30, 0);
+      R.render(S, cam);
+      const blob = await new Promise((r) => R.domElement.toBlob(r, "image/webp", 0.84));
+      await fetch("/?n=" + id + (skin && "-" + skin), { method: "POST", body: blob });
+    }
+    S.remove(a.root);
+  }
+  say("FINI");
+}
+const wait = setInterval(() => {
+  if (!window.__THREE_MOD || !window.__GLTFLoader || !window.__MeshoptDecoder) return;
+  clearInterval(wait);
+  go().catch((e) => say("Erreur : " + e.message));
+}, 100);
+</script>

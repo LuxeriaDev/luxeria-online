@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="style.css?v=20261225b">
   <link rel="stylesheet" href="style3d.css?v=17">
   <link rel="stylesheet" href="menu.css?v=9">
+  <link rel="stylesheet" href="showcase.css?v=1">
   <link rel="stylesheet" href="draft.css?v=2">
   <!-- Chargeur de modèles demandé tout de suite : le champion de l'accueil en dépend -->
   <link rel="modulepreload" href="vendor/three.js">
@@ -33,15 +34,15 @@
 
   <div id="home-screen" class="booting" inert>
     <div class="home-layout" id="home-layout">
-      <!-- Décor du menu Champions : une image par couleur de champion -->
-      <div class="champ-bg" aria-hidden="true"><i data-bg=""></i><i data-bg="or"></i><i data-bg="magenta"></i></div>
+      <!-- Monde du champion ouvert dans la vitrine : décor, particules, nom géant -->
+      <div class="world" aria-hidden="true"><canvas id="world"></canvas><canvas id="world-air"></canvas><b id="world-name"></b></div>
       <!-- Formes et particules animées, devant le décor -->
       <div class="menu-fx" id="menu-fx" aria-hidden="true"><i class="fx-frame"></i><canvas></canvas></div>
 
-      <!-- Héros en 3D sur le podium : le préféré à l'accueil, le champion consulté dans Champions -->
+      <!-- Héros en 3D sur le podium : le préféré à l'accueil, le champion sorti de la vitrine dans Champions -->
       <div class="menu-stage" id="menu-stage">
         <button type="button" class="menu-stage-hit" id="menu-stage-hit" aria-label="Animer le champion"></button>
-        <p class="stage-note" id="stage-note" hidden>Modèle 3D à venir</p>
+        <img class="stage-standin" id="stage-standin" alt="" hidden>
       </div>
 
       <button class="menu-arrow menu-arrow-left" id="menu-prev" title="Terrains" aria-label="Menu précédent : Terrains">
@@ -70,8 +71,6 @@
         </div>
       </div>
 
-      <!-- Couleur du champion consulté (menu Champions) : chaque appui passe à la suivante -->
-      <button type="button" class="champ-color" id="champ-color" title="Changer la couleur"></button>
 
       <!-- Espace libre à gauche : aperçu du terrain -->
       <div class="home-detail-space" id="home-detail-space">
@@ -151,25 +150,33 @@
         <p class="home-panel-sub">Choisissez le terrain de la prochaine partie.</p>
         <div class="terrain-cards" id="home-terrain-cards"></div>
       </section>
-      <section class="champ-page" id="panel-champions" data-panel="2" aria-label="Champions">
-        <article class="champ-sheet" id="champ-sheet" aria-live="polite">
-          <p class="hero-kicker"><span id="champ-number"></span></p>
-          <h2 id="champ-name"></h2>
-          <span class="hero-role" id="champ-role"></span>
-          <dl class="hero-stats">
-            <div><dt>PV</dt><dd id="champ-hp"></dd></div>
-            <div><dt>Attaque</dt><dd id="champ-atk"></dd></div>
-            <div><dt>Mobilité</dt><dd id="champ-mvt"></dd></div>
-            <div><dt>Portée</dt><dd id="champ-range"></dd></div>
-          </dl>
-          <div class="champ-text" tabindex="0" aria-label="Capacité et passif">
-            <strong id="champ-ability"></strong><p id="champ-desc"></p>
-            <div id="champ-passive-box"><strong id="champ-passive"></strong><p id="champ-passive-desc"></p></div>
-          </div>
-          <button type="button" class="champ-fav" id="champ-fav"></button>
-        </article>
-        <div class="champ-roster" id="home-champion-grid" role="group" aria-label="Choisir un champion"></div>
+      <canvas class="show-glass" id="show-glass" aria-hidden="true"></canvas>
+      <!-- Vitrine des Légendes : les figurines, puis le champion ouvert -->
+      <section class="showcase" id="panel-champions" data-panel="2" aria-label="La Vitrine des Légendes">
+        <h2 class="showcase-title">La Vitrine des Légendes</h2>
+        <div class="showcase-cases" id="home-champion-grid" role="group" aria-label="Choisir un champion"></div>
       </section>
+      <button type="button" class="show-back" id="show-back">‹ Vitrine</button>
+      <button type="button" class="show-step show-prev" id="show-prev" aria-label="Champion précédent">‹</button>
+      <button type="button" class="show-step show-next" id="show-next" aria-label="Champion suivant">›</button>
+      <article class="champ-sheet" id="champ-sheet" aria-live="polite">
+        <h2 id="champ-name"></h2>
+        <span class="hero-role" id="champ-role"></span>
+        <dl class="hero-stats">
+          <div><dt>PV</dt><dd id="champ-hp"></dd></div>
+          <div><dt>Attaque</dt><dd id="champ-atk"></dd></div>
+          <div><dt>Mobilité</dt><dd id="champ-mvt"></dd></div>
+          <div><dt>Portée</dt><dd id="champ-range"></dd></div>
+        </dl>
+        <div class="champ-power"><strong id="champ-ability"></strong><button type="button" id="champ-more" aria-expanded="false" aria-controls="champ-text">Plus d'infos</button></div>
+        <div class="champ-text" id="champ-text" tabindex="0" hidden>
+          <p id="champ-desc"></p>
+          <div id="champ-passive-box"><strong id="champ-passive"></strong><p id="champ-passive-desc"></p></div>
+        </div>
+        <div class="champ-line" id="champ-colors" role="group" aria-label="Couleur du champion"></div>
+        <div class="champ-line"><button type="button" class="champ-fav" id="champ-fav"></button><button type="button" class="champ-act" id="champ-act">Son attaque</button></div>
+        <div class="champ-line champ-photo"><span class="champ-lock" aria-hidden="true"><i id="champ-photo"></i></span><p><b>Photo de profil</b>Bientôt : un défi à réussir</p></div>
+      </article>
     </div>
   </div>
 
@@ -573,6 +580,8 @@
   <script src="hud3d.js?v=5"></script>
   <script src="home3d.js?v=14"></script>
   <script src="menu3d.js?v=6"></script>
+  <script src="worlds.js?v=1"></script>
+  <script src="showcase.js?v=1"></script>
   <script src="menufx.js?v=4"></script>
   <script src="draft.js?v=2"></script>
   <!-- Moteur 3D et chargeur de modèles, servis avec le jeu : un seul exemplaire, aucun site tiers. -->
