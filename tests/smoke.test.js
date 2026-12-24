@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -375,4 +375,14 @@ test("les dix modèles 3D ont la peinture et le masque d'équipe attendus par an
     assert.ok(j.materials.length === 1 && pbr.baseColorTexture && pbr.metallicRoughnessTexture && !m.normalTexture && pbr.metallicFactor === 0, `Modèle à repasser par tools/rig : ${file}`);
     assert.ok(glb.length < 1.6e6, `Modèle trop lourd : ${file}`);
   });
+});
+
+test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statistiques", () => {
+  const html = read("index.html"), app = read("app.js"), tuto = read("tuto.js");
+  ["home-learn", "tuto-dialog", "tuto-guide", "tuto-mark", "tuto-shade", "tuto-next", "tuto-quit"].forEach((id) => assert.ok(html.includes(`id="${id}"`), id));
+  assert.equal((tuto.match(/^      name: "/gm) || []).length, 6, "Six leçons attendues.");
+  const body = (name) => app.slice(app.indexOf("function " + name + "("), app.indexOf("\n}", app.indexOf("function " + name + "(")));
+  ["save", "saveGameStats", "turnTimerShouldRun", "renderBoard"].forEach((name) => assert.match(body(name), /tutorial/, name));
+  ["cellClick", "attackAt", "handleTokenClick", "useAbility", "endPlayerTurn"].forEach((name) => assert.ok(tuto.includes(`guard("${name}"`), name));
+  assert.match(app, /luxeriaTuto[^;]*done >= 6/, "La photo du guide se gagne avec la sixième leçon.");
 });

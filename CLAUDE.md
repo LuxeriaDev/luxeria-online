@@ -56,6 +56,7 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 | `decks.js` · `decks.css` | `LuxDecks` : colonne du menu Champions, une équipe préparée par mode. Affichage seulement. |
 | `versus.js` · `versus.css` | `LuxVersus` : écran d'avant-match, équipe contre équipe, et ses boutons « Prêt ». Affichage seulement. |
 | `victory.js` · `victory.css` | `LuxVictory` : textes de la cinématique de victoire et bilan de la partie. Affichage seulement. |
+| `tuto.js` · `tuto.css` | `LuxTuto` : « Apprendre à jouer », six leçons guidées, repère doré, fenêtres et photo de profil à gagner. |
 | `fonts/` · `tools/font/` | Police Luxeria (400 et 700) et l'outil qui la fabrique depuis `alphabet.png`. Dans le CSS, toujours `var(--font)`. |
 | `server.js` | Démarrage : HTTP, WebSocket, limites de débit, arrêt propre. |
 | `server/rooms.js` | Salons : places, jetons de reprise, absences, bots, liste publique, partie rapide, revanche. |
@@ -67,7 +68,7 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 
 ### Ordre d'exécution obligatoire
 
-`index.html` charge, dans cet ordre : `data.js` → `maps.js` → `app.js` → `anim3d.js` → `heroes3d.js` → `board3d.js` → `camera3d.js` → `flask3d.js` → `play3d.js` → `game3d.js` → `hud3d.js` → `menu3d.js` → `worlds.js` → `showcase.js` → `menufx.js` → `draft.js` → `decks.js` → `versus.js` → `victory.js`.
+`index.html` charge, dans cet ordre : `data.js` → `maps.js` → `app.js` → `anim3d.js` → `heroes3d.js` → `board3d.js` → `camera3d.js` → `flask3d.js` → `play3d.js` → `game3d.js` → `hud3d.js` → `menu3d.js` → `worlds.js` → `showcase.js` → `menufx.js` → `draft.js` → `decks.js` → `versus.js` → `victory.js` → `tuto.js`.
 
 Ces fichiers partagent volontairement des globals (`GAME`, `state`, `cellClick`, `useAbility`, `activeTeams`, etc.). Ne les convertir ni en modules ni en fichiers réordonnés dans une petite modification : cela casserait les vues et la synchronisation. Si une modularisation est souhaitée, elle doit être une migration dédiée, testée intégralement.
 
@@ -184,6 +185,8 @@ Mes decks : `luxeriaDecks` garde par mode `team` et, en Objectif, `starters`. Le
 Soins : l'événement `heal` porte `by` (origine affichée sous le « +1 »), car JAY, BETTA et les cases soin rendent tous 1 PV. Le liseré de l'aura de JAY prend la couleur de son équipe.
 
 Versus : toute partie locale commence par `presentMatch()` (`app.js`), qui montre `LuxVersus` puis appelle `startGame()` ; ne pas appeler `startGame()` directement. En ligne, `server/host.js` a une phase `versus` (message `versus`, réponse `ready`, 20 s au plus, équipes de l'IA prêtes d'office). Les figurines `-or` et `-violet` y servent aux équipes A et B ; C et D gardent les couleurs d'origine.
+
+Apprendre à jouer : `LESSONS` (`tuto.js`) décrit chaque leçon (`set` pose la scène, `steps` donne le texte, le geste attendu et `until`). Les règles restent celles d’`app.js` : `guard()` refuse seulement les gestes non demandés. `tutorial` (`app.js`) coupe sauvegarde, statistiques, chronomètre et écran de victoire ; `leave()` rend la partie du joueur. Progression dans `luxeriaTuto` (`seen`, `done`) ; `done` à 6 débloque la photo « Guide » (`guidePhotoWon`). La leçon 6 doit rester courte (demande de l’utilisateur) : objectif à 8 PV, coup de pouce dès la manche 4. Le guide est une fiole (`#guide-bottle`, `index.html`) en attendant le robot à créer avec l’utilisateur. Pas de badge.
 
 Noms : `teamIdentity(équipe)` (`app.js`) est la seule source (pseudo en ligne ; sur le même écran l'hôte puis « Invité » ; « Bot 1 » à « Bot 10 »), `teamLabel` y ajoute la lettre. Les numéros viennent de `numberBots` en local et de `server/rooms.js` (`botNumbers`) en ligne.
 

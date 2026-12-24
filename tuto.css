@@ -1,0 +1,138 @@
+/* Apprendre à jouer : guide, repère, fenêtres (tuto.js). */
+.tuto-dialog, .tuto-guide, .tuto-shade { font-family: var(--font); color: #fff; }
+.tuto-dialog button, .tuto-guide button { font: 700 17px/1.15 var(--font); min-height: 44px; padding: 10px 18px; border: 0; background: #205d78; color: #fff; cursor: pointer; }
+.tuto-dialog button:hover, .tuto-guide button:hover { filter: brightness(1.12); }
+.tuto-dialog button:focus-visible, .tuto-guide button:focus-visible, .home-learn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.tuto-dialog .tuto-gold, .tuto-guide .tuto-gold { background: linear-gradient(#ffeab0, #eeb953); color: #10243a; }
+.tuto-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+.tuto-dialog { margin: auto; width: min(900px, calc(100vw - 24px)); max-height: calc(100dvh - 20px); overflow: auto; border: 0; padding: 26px; background: linear-gradient(160deg, #1b4a6c, #0b2239); border-top: 3px solid #6addeb; }
+.tuto-dialog::backdrop { background: rgba(4, 18, 31, .78); }
+.tuto-dialog h2 { font-size: 28px; text-align: center; }
+.tuto-dialog[data-page="hello"], .tuto-dialog[data-page="play"] { width: min(620px, calc(100vw - 24px)); }
+.tuto-dialog[data-page="hello"] #tuto-body, .tuto-dialog[data-page="play"] #tuto-body { display: flex; align-items: center; gap: 20px; }
+.tuto-talk { flex: 1; } .tuto-talk h2 { font-size: 16px; text-align: left; color: #f6c24b; } .tuto-talk p { font-size: 23px; line-height: 1.3; margin-top: 6px; }
+.tuto-bottle { width: 130px; flex: none; animation: tuto-bob 2.2s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes tuto-bob { 0%, 100% { transform: rotate(-3deg); } 50% { transform: translateY(-6px) rotate(4deg); } }
+
+.tuto-list { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 20px 0 4px; }
+.tuto-dialog .tuto-list button { width: 100%; height: 100%; min-height: 116px; padding: 16px; text-align: left; background: #0f2f48; border-top: 3px solid #3b6f8d; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
+.tuto-list small, .tuto-list span { display: block; font-size: 14px; color: #9fe9f3; } .tuto-list b { display: block; font-size: 20px; margin: 5px 0; }
+.tuto-dialog .tuto-list .next { background: linear-gradient(160deg, #2b7596, #113a59); border-color: #f6c24b; } .tuto-dialog .tuto-list .done { border-color: #5dff9e; }
+.tuto-dialog .tuto-list .locked { color: #a9bfcd; cursor: default; filter: none; }
+.tuto-dialog[data-page="gift"] { width: min(440px, calc(100vw - 24px)); text-align: center; border-color: #f6c24b; }
+.tuto-photo { width: min(180px, 34vh); border: 4px solid #f6c24b; margin: 14px 0 8px; } [data-page="gift"] .tuto-buttons { justify-content: center; } [data-page="gift"] p { font-size: 18px; }
+
+.tuto-guide { position: fixed; z-index: 1200; left: 14px; top: calc(var(--left-end, 98px) + 14px); width: 400px; display: flex; align-items: flex-start; pointer-events: none; }
+.tuto-guide[hidden], .tuto-mark[hidden] { display: none; }
+.tuto-guide .tuto-bottle { width: 104px; }
+.tuto-bubble { flex: 1; margin: 8px 0 0 6px; padding: 13px 16px; background: linear-gradient(160deg, #1b4a6c, #0b2239); border-top: 2px solid #6addeb; }
+.tuto-guide.pop .tuto-bubble { animation: tuto-pop .28s ease-out; } @keyframes tuto-pop { from { opacity: 0; transform: translateX(-10px); } }
+.tuto-say { font-size: 18px; line-height: 1.3; } .tuto-note { font-size: 15px; color: #9fe9f3; margin-top: 6px; } .tuto-note:empty { display: none; }
+.tuto-guide .tuto-buttons { margin-top: 10px; } .tuto-guide button { pointer-events: auto; font-size: 15px; padding: 8px 14px; }
+
+.tuto-mark { position: fixed; z-index: 1150; width: 78px; height: 78px; translate: -50% -50%; border: 6px solid #ffc933; border-radius: 50%; background: rgba(255, 210, 77, .25); box-shadow: 0 0 0 3px rgba(11, 34, 57, .65), 0 0 28px 5px #ffc933; pointer-events: none; animation: tuto-beat 1.1s ease-in-out infinite; }
+.tuto-mark.flat { border-radius: 12px; background: none; } @keyframes tuto-beat { 50% { scale: 1.12; } }
+.tuto-shade { position: fixed; inset: 0; z-index: 9995; display: grid; place-content: center; text-align: center; background: #071a2c; opacity: 0; visibility: hidden; transition: opacity .4s, visibility .4s; }
+.tuto-shade.on { opacity: 1; visibility: visible; transition: none; } .tuto-shade small { font-size: 22px; color: #f6c24b; } .tuto-shade b { font-size: clamp(30px, 6vw, 54px); }
+
+/* Téléphone : bulle réduite, hors du plateau, et « Quitter » discret. */
+@media (max-width: 700px) and (orientation: portrait), (max-height: 520px) and (orientation: landscape) {
+  .tuto-guide button { font-size: 14px; padding: 6px 12px; }
+  .tuto-guide #tuto-quit { background: none; color: #cdeaf5; text-decoration: underline; text-underline-offset: 3px; clip-path: none; }
+  .tuto-guide .tuto-buttons { margin: 0; gap: 0; }
+  .tuto-say { font-size: 15px; line-height: 1.25; } .tuto-note { font-size: 13px; margin-top: 3px; }
+  .tuto-mark { width: 54px; height: 54px; border-width: 5px; }
+}
+/* en vertical : une bande entre les équipes et le plateau */
+@media (max-width: 700px) and (orientation: portrait) {
+  .tuto-guide { left: 8px; right: 8px; width: auto; top: calc(var(--teams-end, 160px) + 8px); }
+  .tuto-guide .tuto-bottle { width: 54px; }
+  .tuto-bubble { display: flex; align-items: center; gap: 6px; margin: 0 0 0 6px; padding: 7px 6px 7px 12px; }
+  .tuto-bubble > div:first-child { flex: 1; }
+  .tuto-guide .tuto-buttons { flex: none; flex-direction: column; align-items: stretch; }
+}
+/* à l'horizontale : une colonne dans le ciel, à gauche du plateau */
+@media (max-height: 520px) and (orientation: landscape) {
+  .tuto-guide { left: 8px; width: 186px; top: calc(var(--left-end, 76px) + 6px); display: block; }
+  .tuto-guide .tuto-bottle { display: block; width: 38px; margin-left: 6px; }
+  .tuto-bubble { margin: 2px 0 0; padding: 8px 10px; }
+  .tuto-say { font-size: 14px; }
+  .tuto-guide #tuto-quit { position: absolute; left: 52px; top: 2px; background: rgba(12, 39, 64, .82); }
+  .tuto-guide #tuto-next { width: 100%; margin-top: 7px; }
+}
+
+/* pendant une leçon, l'interface ne garde que l'utile */
+.tuto-on #nav-menu-btn, .tuto-on #undo-btn, .tuto-on #hud [data-n="tools"], .tuto-on #hud [data-n="log"] { display: none !important; }
+.victory-on .tuto-guide, .victory-on .tuto-mark, .victory-on #victory-screen .win-panel { visibility: hidden; }
+
+/* ---- Bouton du menu principal : sous le profil ; en vertical, sous « Dernière partie » ---- */
+.home-learn, .home-learn:hover {
+  --cut: calc(16 * var(--u));
+  position: absolute; z-index: 5; isolation: isolate; box-sizing: border-box;
+  right: calc(158 * var(--u)); top: calc(146 * var(--u)); width: calc(372 * var(--u)); height: calc(80 * var(--u));
+  display: flex; align-items: center; gap: calc(12 * var(--u)); padding: 0 calc(16 * var(--u)) 0 calc(20 * var(--u));
+  border: 0; border-radius: 0; background: none; box-shadow: none; cursor: pointer;
+  color: var(--ice); font: 700 max(12px, calc(23 * var(--u)))/1.1 var(--font); white-space: nowrap;
+  filter: drop-shadow(0 calc(8 * var(--u)) calc(12 * var(--u)) rgba(4, 18, 34, 0.4));
+}
+.home-learn::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(var(--gold), var(--gold)) 0 0 / max(3px, calc(5 * var(--u))) 100% no-repeat, linear-gradient(#287797, #174d6e);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+}
+.home-learn:hover::before { filter: brightness(1.14); }
+.home-learn svg { flex: none; width: auto; height: 84%; aspect-ratio: 120 / 155; }
+.home-layout.gaucher .home-learn { right: auto; left: calc(158 * var(--u)); }
+#home-screen.open .home-layout.on-main .home-learn { animation: menu-drop 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) 0.16s backwards; }
+@media (max-height: 520px) and (min-aspect-ratio: 5/4) {
+  .home-learn, .home-learn:hover { right: calc(64 * var(--u)); top: calc(130 * var(--u)); width: calc(386 * var(--u)); height: max(44px, calc(92 * var(--u))); }
+  .home-layout.gaucher .home-learn { left: calc(64 * var(--u)); }
+}
+@media (max-aspect-ratio: 5/4) {
+  .home-learn, .home-learn:hover { right: auto; left: calc(50% - 376 * var(--u)); top: calc(494 * var(--u)); width: auto; height: max(44px, calc(92 * var(--u))); }
+  .home-stats-panel.no-game ~ .home-center .home-learn { top: calc(446 * var(--u)); }
+  .home-layout.gaucher .home-learn { left: auto; right: calc(50% - 376 * var(--u)); }
+}
+
+/* ---- Mon profil : quatre photos, celle du guide se gagne ---- */
+.profile-avatar-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.profile-avatar:has(input:disabled) { cursor: default; color: #f6c24b; }
+.profile-avatar input:disabled { cursor: default; }
+.profile-avatar input:disabled + svg { filter: grayscale(1) brightness(.5); }
+.profile-avatar:has(input:disabled):hover svg { outline-color: transparent; }
+.profile-lock { display: none; }
+.profile-avatar input:disabled ~ .profile-lock { display: block; font-size: 13px; line-height: 1.15; }
+.profile-avatar:has(input:disabled)::after { content: ""; position: absolute; top: 0; left: 50%; width: min(100%, 110px); aspect-ratio: 1; translate: -50% 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3' fill='none' stroke='%23f6c24b' stroke-width='2.4'/%3E%3Cpath d='M5 11h14v10H5z' fill='%23f6c24b'/%3E%3C/svg%3E") center / 42% no-repeat; pointer-events: none; }
+@media (max-height: 480px) {
+  .profile-avatar:has(input:disabled)::after { width: min(100%, 60px); }
+  .profile-avatar svg { max-width: 60px; }
+}
+
+/* ---- Fenêtres : coins coupés, et tout tient sur téléphone ---- */
+.tuto-dialog { --cut: 20px; max-width: none; border-left: 0; border-radius: 0; box-shadow: none; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+.tuto-dialog h2, .tuto-dialog p { text-wrap: balance; }
+.tuto-dialog .tuto-list button { display: flex; flex-direction: column; justify-content: flex-start; }
+.tuto-dialog .tuto-buttons button, .tuto-guide button { clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px)); }
+.tuto-dialog button:focus-visible, .tuto-guide button:focus-visible { outline-offset: -4px; outline-color: #fff; }
+.tuto-dialog .tuto-gold:focus-visible, .tuto-guide .tuto-gold:focus-visible { outline-color: #10243a; }
+@media (max-width: 620px) {
+  .tuto-dialog { padding: 18px 16px; }
+  .tuto-dialog h2 { font-size: 24px; } .tuto-dialog .tuto-talk h2 { font-size: 15px; }
+  .tuto-list { grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 14px 0 0; }
+  .tuto-dialog .tuto-list button { min-height: 104px; padding: 12px; } .tuto-list b { font-size: 17px; }
+  .tuto-dialog[data-page="hello"] #tuto-body, .tuto-dialog[data-page="play"] #tuto-body { gap: 12px; }
+  .tuto-dialog .tuto-bottle { width: 88px; } .tuto-talk p { font-size: 20px; }
+}
+@media (max-height: 520px) {
+  .tuto-dialog { padding: 14px 20px; }
+  .tuto-dialog h2 { font-size: 22px; } .tuto-dialog .tuto-talk h2 { font-size: 15px; }
+  .tuto-buttons { margin-top: 10px; }
+  .tuto-list { gap: 10px; margin: 12px 0 0; }
+  .tuto-dialog .tuto-list button { min-height: 88px; padding: 10px 14px; } .tuto-list b { font-size: 17px; margin: 3px 0; }
+  .tuto-dialog .tuto-bottle { width: 104px; }
+  .tuto-photo { width: 116px; margin: 8px 0 4px; }
+  .tuto-dialog[data-page="gift"] { width: min(480px, calc(100vw - 24px)); }
+}
+
+@media (prefers-reduced-motion: reduce) { .tuto-bottle, .tuto-mark, .tuto-guide.pop .tuto-bubble { animation: none; } }

@@ -150,3 +150,11 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Objectif : les 3 titulaires du deck sont déjà cochés et modifiables.
 - En ligne, composition libre : « Mon deck » dans le bandeau envoie l'équipe.
 - Un soin affiche son origine (JAY, BETTA, Case soin…). À 2 joueurs, l'arène n'est proposée nulle part.
+
+## Apprendre à jouer
+
+- Première visite (stockage vidé) : le guide propose les leçons une seule fois ; jamais avec un lien d’invitation.
+- Faire les six leçons : un geste faux est refusé sans rien perdre, la leçon suivante s’ouvre, la sixième tient en deux minutes environ.
+- Quitter pendant une leçon, y compris pendant le tour adverse : la partie commencée avant est intacte, les statistiques n’ont pas bougé.
+- À la fin : la photo « Guide » se choisit dans « Mon profil » ; avant, elle est verrouillée.
+- PC, téléphone horizontal et vertical, gaucher.
