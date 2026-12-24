@@ -17,11 +17,23 @@ from squelettes import bind, frames
 turn = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1)     # TRELLIS : z en haut -> y en haut, regard +z
 
 
+def miroir(S, q, x):
+    """Le cote droit du modele (x < 0) recopie sur le gauche dans une zone : devant de robe que le generateur a rendu bancal."""
+    v, c, a = q['v'], x['c'].astype(np.int64), x['a']
+    if 'miroir' not in S: return v, c, a
+    T = frame(S, v); p = Pts(place(T, (c + .5) / 1024 - .5)); z = S['miroir'](p); r, l = z & (p.x < 0), z & (p.x >= 0)
+    v2, c2 = v[r].copy(), c[r].copy(); v2[:, 0] = 2 * T[0] - v2[:, 0]; c2[:, 0] = np.round((2 * T[0] - ((c2[:, 0] + .5) / 1024 - .5) + .5) * 1024 - .5); return np.concatenate([v[~l], v2]), np.concatenate([c[~l], c2]), np.concatenate([a[~l], a[r]])
+
+
+class Repere(np.ndarray):
+    gauchi = None
+
+
 def frame(S, v):
     """Repere du jeu : pieds a y = 0, hauteur 1, axe du corps au centre du bassin."""
     P = turn(v); lo, hi = P.min(0), P.max(0); k = 1 / (hi[1] - lo[1]); y = (P[:, 1] - lo[1]) * k; m = (y > S.get('axe', (.3, .5))[0]) & (y < S.get('axe', (.3, .5))[1])
     if 'coupe' in S: q = (P - [0, lo[1], 0]) * k; m &= ~S['coupe'](Pts(q - [0, 0, 0]))
-    x = (P[m, 0].min() + P[m, 0].max()) / 2; z = (np.percentile(P[m, 2], 2) + np.percentile(P[m, 2], 98)) / 2; dx, dz = S.get('decale', (0, 0)); return np.array([x + dx / k, lo[1], z + dz / k, k])
+    x = (P[m, 0].min() + P[m, 0].max()) / 2; z = (np.percentile(P[m, 2], 2) + np.percentile(P[m, 2], 98)) / 2; dx, dz = S.get('decale', (0, 0)); T = np.array([x + dx / k, lo[1], z + dz / k, k]).view(Repere); T.gauchi = S.get('gauchi'); return T
 
 
 @njit(cache=True)
@@ -158,7 +170,11 @@ def _thin(M, K, r):
     return n
 
 
-place = lambda T, a: (turn(a) - T[:3]) * T[3]                    # TRELLIS -> jeu, et retour
+def place(T, a):
+    """TRELLIS -> jeu ; `gauchi` (facultatif) remet d'aplomb une piece que le generateur a posee de travers."""
+    P = (turn(a) - np.asarray(T[:3])) * float(T[3]); f = getattr(T, 'gauchi', None); return f(P) if f else P
+
+
 back = lambda T, P: (lambda b: np.stack([b[:, 0], -b[:, 2], b[:, 1]], 1))(P / T[3] + T[:3])
 
 
@@ -188,9 +204,11 @@ def solid(id, S, v, c, A, T, d, say, res=1024):
             if M.sum() > S.get('volume', 6) * len(q): break
         # corps ouvert en bas (tabard, manteau sans doublure) : chaque tranche horizontale est remplie dans son contour
         from scipy.ndimage import binary_closing, binary_fill_holes
-        for y0, y1 in S.get('tranches', []):
+        for y0, y1, *zone in S.get('tranches', []):                           # zone : partie du contour a remplir (jambe sous une robe...)
             for k in range(*np.clip((back(T, np.array([[0, y0, 0], [0, y1, 0]], float))[:, 2] + .5) * res - lo[2], 0, dim[2]).astype(int)):
-                a = K[:, :, k] > 0; b = binary_closing(a, np.ones((3, 3)), S.get('pontage', 6)); M[:, :, k] |= binary_fill_holes(b) & ~(b & ~a)
+                a = K[:, :, k] > 0
+                if zone: i = np.argwhere(a); w = i[~zone[0](Pts(place(T, (np.c_[i, np.full(len(i), k)] + lo + .5) / res - .5)))]; a[tuple(w.T)] = False
+                b = binary_closing(a, np.ones((3, 3)), S.get('pontage', 6)); M[:, :, k] |= binary_fill_holes(b) & ~(b & ~a)
         if 'tranches' in S: say(f'tranches remplies : {M.sum() / 1e6:.1f} M cases')
         np.savez(keep, M=np.packbits(M))
     for (a, b), n in S.get('creux', []):                                      # fentes a garder ouvertes : (deux coins), profondeur en cases
@@ -260,7 +278,7 @@ def compact(P, F, *more): u, f = np.unique(F, return_inverse=True); return (P[u]
 def pieces(id, S, d, say):
     """Corps, membres decolles et objets portes, chacun ferme (400 000 facettes au plus), et le nuage des couleurs.
     Rend aussi la piece et le membre de chaque point, et sa distance a l'attache de l'epaule."""
-    q, x = np.load(d / f'{id}-1024.npz'), np.load(d / f'{id}-vox.npz'); v = q['v'].astype('f8'); T = frame(S, v); sC = oklab(x['a'][:, :3].astype('f4') / 255).astype('f4'); P, F, lab, sL, opened = solid(id, S, v, x['c'].astype(np.int64), sC, T, d, say); say(f'peau : {len(F)} facettes')
+    q, x = np.load(d / f'{id}-1024.npz'), np.load(d / f'{id}-vox.npz'); vv, cc, aa = miroir(S, q, x); v = vv.astype('f8'); T = frame(S, v); sC = oklab(aa[:, :3].astype('f4') / 255).astype('f4'); P, F, lab, sL, opened = solid(id, S, v, cc, sC, T, d, say); say(f'peau : {len(F)} facettes')
     if (lab == 0).any() and (lab > 0).any(): m = lab > 0; lab[~m] = lab[m][cKDTree(P[m]).query(P[~m], workers=-1)[1]]      # ilot sans cavite : comme son voisin
     u, F, e = light(P, F, 420000); P, lab = P[u], lab[u]; k = small(P, F, S.get('eclat', 400)); say(f'allege a {len(F)}, ecart {e:.5f}, {(~k).sum()} facettes en eclats'); P, F, lab = compact(P, F[k], lab)
     N = vertex_normals(P, F); k = sL > 0; sP, sC, sL = place(T, v[k]), sC[k], sL[k]; g, i = cKDTree(P).query(sP, workers=-1); k = g < .006; sP, sN, sC, sL = sP[k].astype('f4'), N[i[k]].astype('f4'), sC[k], sL[k]; names = ['']
@@ -318,9 +336,11 @@ def main(id, dir, size=2048, tris=25000):
     fine = np.zeros(len(uv), bool); fine[np.unique(fl[:face.sum()])] = bool(face.any()); onface = lerp(fine.astype('f4'), fl, T, B) > .5; step = np.where(onface, .2, .62) * .001 * 2048 / size
     XA = apart(X, tl[src[fl[T, 0]]]); C, tot = gather(XA, Nx, np.maximum(step, .0007), G, sA, sN, sC, .0036); miss = np.nonzero(tot < 1e-6)[0]
     if len(miss): g, j = cKDTree(sA[::3]).query(XA[miss], k=12, workers=-1); g = 1 / (g + 1e-4) ** 2; C[miss] = (sC[::3][j] * g[:, :, None]).sum(1) / g.sum(1)[:, None]
+    tx = tl[src[fl[T, 0]]]                                                   # retouche : galon, motif, redessines au texel (l'etiquette est dans p.lab)
+    for z, h in S.get('retouche', []): p = tint(X, C); p.lab = tx; C[z(p)] = oklab(np.array([[int(h[j:j + 2], 16) / 255 for j in (0, 2, 4)]], 'f4')).astype('f4')
     if S.get('planches'): import planches; C = planches.pose(id, d, S, X, Nx, C, Q, F, say)
     say(f'{len(X) / 1e6:.1f} M texels, {len(miss)} sans voisin direct')
-    D = dict(X=X, N=Nx, C=np.c_[C, lerp(ao.astype('f4')[src], fl, T, B), lerp(cav.astype('f4')[src], fl, T, B)], step=step, onface=onface, M=M, Q=Q.astype('f4'), F=F.astype('i4'), part=lerp(part[src].astype('f4'), fl, T, B)); np.savez(keepf, **D)
+    D = dict(X=X, N=Nx, C=np.c_[C, lerp(ao.astype('f4')[src], fl, T, B), lerp(cav.astype('f4')[src], fl, T, B)], step=step, onface=onface, M=M, lab=tx.astype('u1'), Q=Q.astype('f4'), F=F.astype('i4'), part=lerp(part[src].astype('f4'), fl, T, B)); np.savez(keepf, **D)
     for k, v in (('npos', Q[src].astype('f4')), ('nnor', vn.astype('f4')), ('nuv', uv.astype('f4')), ('nidx', fl.astype('u4')), ('njoints', J[src].astype('u1')), ('nweights', W[src].astype('f4'))): v.tofile(d / f'{id}-{k}.bin')
     (d / f'{id}-os.json').write_text(json.dumps(bones)); finish(id, d, H, say, D)
 

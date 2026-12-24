@@ -213,7 +213,7 @@ def taches(X, C, pas, tons, graine=4):
 
 
 def paint(c):
-    H, X, N, sk, st, say = c['H'], c['X'], c['N'], c['skin'], c['step'], c['say']; p = Pts(X); p.n = N; n = len(X)
+    H, X, N, sk, st, say = c['H'], c['X'], c['N'], c['skin'], c['step'], c['say']; p = Pts(X); p.n = N; n = len(X); p.lab = c['lab'] if c.get('lab') is not None else np.zeros(n)
     # 1. bavures du visage effacees, puis bords francs : chaque texel glisse vers la couleur voisine dominante
     face = Visage(c); raw = gommer(c, face.efface(c['C']), H.get('gomme', [])); raw = etiquette(c, raw, H['mot']) if 'mot' in H else raw; say(f'visage : {len(face.i)} points')
     C = sk.shift(raw, np.minimum(st * 2.1, .0007), .045, 2); C = np.where(c['onface'][:, None], raw * .5 + C * .5, C); say('bords')

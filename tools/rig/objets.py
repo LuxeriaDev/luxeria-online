@@ -196,6 +196,17 @@ def coeur(d):
     return solide([(*loft([k(.0135, -.002), k(.0135, .001), k(.007, .005)]), OR)], .005)
 
 
+def nez(d):
+    """CALIX : le nez rouge."""
+    return solide([(*boule((0, 0, 0), .0088, 2, 0), lambda x, m: rgb('a81420') * (1 + .16 * m[:, 1:2]))], .004)
+
+
+def pendentif(d):
+    """CALIX : losange d'or au bout d'un pan ou du chapeau ; l'origine est l'attache."""
+    k = lambda r, y: [(r, y, 0), (0, y, -r), (-r, y, 0), (0, y, r)][::-1]
+    return solide([(*loft([k(.0008, -.0105), k(.0125, -.0265), k(.0008, -.0525)]), OR), (*loft([k(.0035, .004), k(.0045, -.004), k(.0028, -.013)]), lambda x, m: OR(x, m) * .8)], .006)
+
+
 def canon(d):
     """FAKIE : tube noir a coeur violet, bouche vers +y ; la fente lumineuse regarde vers -z."""
     n, g, v = '3a343f', '49424e', lambda x, m: np.where((np.abs(((x[:, 1] * 60) % 1) - .5) < .2)[:, None], rgb('b26bff'), rgb('8d3dff')); ring = lambda y0, y1, r, c: (*barre([(0, y0, 0), (0, y0 + .004, 0), (0, y1 - .004, 0), (0, y1, 0)], None, (r - .004, r, r, r - .004), 10), c)

@@ -157,7 +157,7 @@ def main(id, dir, size=2048, tris=25000):
 
 def finish(id, d, H, say, D):
     M, X = D['M'], D['X']; size = len(M); C = D['C']; P, F = np.fromfile(d / f'{id}-npos.bin', 'f4').reshape(-1, 3), np.fromfile(d / f'{id}-nidx.bin', 'u4').reshape(-1, 3).astype('i4')
-    rgb, mask, tag = peinture.paint(dict(id=id, H=H, X=X, N=D['N'], C=C[:, :3], ao=C[:, 3], cav=C[:, 4], step=D['step'], onface=D['onface'], dir=d, say=say, skin=Skin(X, D['N'], .0016), depth=lambda gx, gy: depth(P, F, gx, gy)))
+    rgb, mask, tag = peinture.paint(dict(id=id, H=H, X=X, N=D['N'], C=C[:, :3], ao=C[:, 3], cav=C[:, 4], step=D['step'], onface=D['onface'], lab=D.get('lab'), dir=d, say=say, skin=Skin(X, D['N'], .0016), depth=lambda gx, gy: depth(P, F, gx, gy)))
     def save(a, nm, r=None):
         I = np.zeros((size, size, a.shape[1]), 'f4'); I[M] = a; im = Image.fromarray((np.clip(spread(I, M), 0, 1) * 255 + .5).astype('u1')); (im if r is None else im.resize((r, r), Image.BOX)).save(d / f'{id}-{nm}.png', compress_level=1)
     part, rough, tone = mask.T; T = np.zeros(M.shape, 'f4'); T[M] = tone; W = M.copy(); W[M] = part > .05
