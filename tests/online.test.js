@@ -256,6 +256,36 @@ test("absence prolongée ou départ : l'ordinateur termine la partie, sans bloca
   }
 });
 
+test("un joueur parti avant le combat : l'ordinateur prend bien son premier tour", async (t) => {
+  await Promise.all(["A", "B"].map(async (gone) => {
+    const lobby = lobbyFor(t, { gameGrace: 1 }), a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
+    await open(lobby, [a, b], "rampage");
+    a.send({ type: "start", mapName: "", method: "random" });
+    await until(() => a.versus && b.versus, "versus");
+    const here = [a, b].find((p) => p.team !== gone), left = [a, b].find((p) => p.team === gone);
+    left.cut();
+    await until(() => engineOf(lobby, here).info().ai.includes(gone), "relais");
+    await place(lobby, [here]);
+    await play(lobby, [here], { moves: 0, attacks: 0, abilities: 0, asks: 0, spawns: 0 });
+    assert.deepStrictEqual(lobby.errors, []);
+  }));
+});
+
+test("l'ordinateur renonce aussitôt à une capacité refusée par la règle", async (t) => {
+  const lobby = lobbyFor(t), a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
+  await open(lobby, [a, b], "rampage");
+  a.send({ type: "start", mapName: "", method: "random" });
+  await place(lobby, [a, b]);
+  const run = (code) => vm.runInContext(code, engineOf(lobby, a).context);
+  run(`state.tokens = []; state.turn = "A"; [["A", "se7en", 4, 4], ["A", "dicrum", 0, 0], ["B", "guard", 6, 4]].forEach(([player, charId, x, y]) =>
+    state.tokens.push({ id: player + charId, player, charId, x, y, hp: 8, buffs: {}, cd: 0, poison: 0, stunned: 0 }));
+    state.guardZones = [{ player: "B", x: 6, y: 4, turnsLeft: 3, ownerId: "Bguard" }];`);
+  assert.equal(run('aiAbilityOptions(state, "A", tokenById("Ase7en")).length'), 0, "le dôme de GUARD protège du dé de SE7EN");
+  const t0 = Date.now();
+  await run('aiPerformAbility("Adicrum", { cell: [1, 1] })');
+  assert.ok(Date.now() - t0 < 3000 && run("pendingAbility === null"), "aucune attente de sécurité");
+});
+
 test("4 équipes avec des places tenues par l'ordinateur", async (t) => {
   const lobby = lobbyFor(t), a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
   await open(lobby, [a, b], "quad");

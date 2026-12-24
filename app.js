@@ -6890,7 +6890,7 @@ function aiAbilityOptions(s, me, tk) {
       (s.tokens || []).forEach((t) => {
         if (t.dead || t.player === me) return;
         if (!inStraightLine(tk.x, tk.y, t.x, t.y, 2)) return;
-        if (aiWithState(s, () => hasClearLoS(tk.x, tk.y, t.x, t.y))) add({ cell: [t.x, t.y] });
+        if (aiWithState(s, () => hasClearLoS(tk.x, tk.y, t.x, t.y) && !inGuardZone(t.x, t.y) && !lineCrossesGuardZone(tk.x, tk.y, t.x, t.y))) add({ cell: [t.x, t.y] });
       });
       break;
     }
@@ -7537,7 +7537,9 @@ async function aiPerformAbility(id, ability) {
     resolvePendingOnCell(ability.targetCell[0], ability.targetCell[1]);
     if (!pendingAbility || !pendingAbility.selected) { pendingAbility = null; return; }
   }
-  resolvePendingOnCell(ability.cell[0], ability.cell[1]);
+  await resolvePendingOnCell(ability.cell[0], ability.cell[1]);
+  /* Case refusée par la règle : on renonce, sinon chaque attente durerait 8 s. */
+  if (pendingAbility && !busy) { pendingAbility = null; renderBoard(); }
   await aiWaitIdle();
 }
 

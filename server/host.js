@@ -319,6 +319,8 @@ var LuxHost = (function () {
     if (state.phase === "placement") {
       activeTeams().some(function (p) { return isAiTeam(p) && now - (autoPlace.at || 0) > 260 && autoPlace(p) && (autoPlace.at = now); });
     }
+    /* L'ordinateur a la main mais personne ne l'a lancé (joueur parti avant le combat). */
+    if (state.phase === "playing" && isAiTeam(state.turn) && !aiRunning) aiScheduleTurn();
     var want = clockFor(), changed = false;
     if (!want) { if (clock) { if (clock.kind === "turn") turnMemo = clock; clock = null; changed = true; } }
     else if (!clock || clock.key !== want.key) {
