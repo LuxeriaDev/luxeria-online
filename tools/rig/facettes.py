@@ -38,7 +38,7 @@ def caillou(c, r, n=36, p=2.15, seed=0, rot=None, jit=.05, avec=()):
 
 def fut(path, rad, k=7, ref=(0, 0, 1), carre=None, jit=.06, seed=0, dome=.25):
     """Os long : anneaux le long d'un chemin. rad : demi-tailles (selon ref, en travers). carre : pans coupes."""
-    Q = np.asarray(path, float); m = len(Q); r = np.array([np.broadcast_to(x, 2) for x in rad], float); g = rng(seed + 5); t = np.gradient(Q, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]
+    Q = np.asarray(path, float); m = len(Q); r = np.array([np.broadcast_to(x, 2) for x in (rad if np.ndim(rad) else [rad] * m)] if not isinstance(rad, (list, tuple)) else [np.broadcast_to(x, 2) for x in rad], float); g = rng(seed + 5); t = np.gradient(Q, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]
     a, R = np.array(ref, float), []; k = 8 if carre else k; pan = np.arange(k) + g.uniform(-.24, .24, k)      # aretes filantes, d'ecart inegal
     for i in range(m):
         a = unit(a - (a @ t[i]) * t[i]); v = np.cross(t[i], a); hx, hy = r[i]
@@ -67,12 +67,13 @@ def phalange(a, b, h, w, up=(0, 1, 0), seed=0):
     a, b = np.asarray(a, float), np.asarray(b, float); s = A(0, .13, .5, .87, 1); k = A(.72, 1, .80, 1, .72); return fut(a + (b - a) * s[:, None], np.c_[h * k, w * k], ref=up, carre=.5, jit=.05, seed=seed, dome=.1)
 
 
-def nappe(S, uv, bord, e, seed=0):
+def nappe(S, uv, bord, e, seed=0, sens=None):
     """Etoffe a deux faces : S(u, v) -> points ; uv : points du patron, bord : contour ferme (indices)."""
     T = Delaunay(uv).simplices; c = uv[T].mean(1); a, b = uv[bord], uv[np.roll(bord, -1)]; n = np.zeros(len(c), int)
     for (ax, ay), (bx, by) in zip(a, b): w = (ay > c[:, 1]) != (by > c[:, 1]); n += w & (c[:, 0] < (bx - ax) * (c[:, 1] - ay) / ((by - ay) or 1e-12) + ax)
     T = T[n % 2 == 1]; ar = np.cross(*(np.c_[uv[T[:, i]] - uv[T[:, 0]], np.zeros(len(T))] for i in (1, 2)))[:, 2]; T = T[np.abs(ar) > 1e-9]; T[ar[np.abs(ar) > 1e-9] < 0] = T[ar[np.abs(ar) > 1e-9] < 0][:, ::-1]
     X = S(uv); N = np.zeros_like(X); f = np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]]); [np.add.at(N, T[:, i], f) for i in range(3)]; N /= np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
+    if sens is not None: N[:] = sens
     k = len(X); E = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); s = set(map(tuple, E)); L = np.array([x for x in map(tuple, E) if x[::-1] not in s]); R = np.concatenate([np.c_[L[:, 1], L[:, 0], L[:, 0] + k], np.c_[L[:, 1], L[:, 0] + k, L[:, 1] + k]])
     return maille(np.concatenate([X + N * e / 2, X - N * e / 2]), np.concatenate([T, T[:, ::-1] + k, R]))
 
@@ -119,7 +120,7 @@ def rampe(L, R): R = np.asarray(R, float); return np.stack([np.interp(L, R[:, 0]
 
 
 class Atelier:
-    def __init__(s, id, J, mats, garde): s.id, s.J, s.mats, s.garde, s.pieces, s.os = id, J, mats, garde, {}, list(J)
+    def __init__(s, id, J, mats, garde): s.id, s.J, s.mats, s.garde, s.pieces, s.os, s.tours = id, J, mats, garde, {}, list(J), {}      # tours : orientation de repos d'un accessoire
 
     def pose(s, os, mat, *ms, deux=False):
         for m in ms:
@@ -141,10 +142,12 @@ class Atelier:
         for v in np.unique(dn): u, f = np.unique(F[dn == v], return_inverse=True); at.add_mesh((P[u] * v).astype('f4'), f.reshape(-1, 3).astype('u4')); parts.append((u, np.nonzero(dn == v)[0]))
         co = xatlas.ChartOptions(); co.max_cost = 4.; co.max_iterations = 2; co.normal_deviation_weight = 1.6; po = xatlas.PackOptions(); po.padding = 4; po.resolution = size; po.bilinear = True; po.create_image = False; at.generate(co, po); uv, src, fl, tr = [], [], [], []; n = 0
         for i, (u, tt) in enumerate(parts): vm, ix, x = at[i]; uv.append(x); src.append(u[vm]); fl.append(ix.astype(int) + n); n += len(vm); tr.append(tt)
-        uv, src, fl, tr = map(np.concatenate, (uv, src, fl, tr)); key = np.c_[fl.ravel(), np.repeat(G[tr], 3), np.repeat(B[tr], 3)]; _, i, j = np.unique(key, axis=0, return_index=True, return_inverse=True); vi = fl.ravel()[i]; fo = j.reshape(-1, 3); uv, src, vn, vb = uv[vi], src[vi], gn[np.repeat(G[tr], 3)[i]], np.repeat(B[tr], 3)[i]
+        uv, src, fl, tr = map(np.concatenate, (uv, src, fl, tr)); key = np.c_[fl.ravel(), np.repeat(G[tr], 3), np.repeat(B[tr], 3)]; _, i, j = np.unique(key, axis=0, return_index=True, return_inverse=True); vi = fl.ravel()[i]; fo = j.reshape(-1, 3); uv, src, vn, vb, s.vm = uv[vi], src[vi], gn[np.repeat(G[tr], 3)[i]], np.repeat(B[tr], 3)[i], np.array(noms)[np.repeat(M[tr], 3)[i]]
         say(f'{len(uv)} sommets, {at.chart_count} pieces, rempli {at.utilization * 100:.0f} %')
+        nv = len(uv); Jt = np.zeros((nv, 4), 'u1'); Wt = np.zeros((nv, 4), 'f4'); Jt[:, 0] = vb; Wt[:, 0] = 1      # poids : chaque os est d'une piece ; poids(points, os, ...) rend l'etoffe
+        if poids: poids(P[src], np.array(s.os)[vb], Jt, Wt, s.os.index)
         # peinture
-        T, Bc = raster(uv.astype('f8'), fo, size); Z = T >= 0; T, Bc = T[Z], Bc[Z]; X = lerp(P[src], fo, T, Bc).astype('f8'); T = tr[T]; g = G[T]; N = gn[g]; m = M[T]; os_ = B[T]; out = np.zeros((len(X), 4)); _aretes(X, T, G, st, sa[o], sb[o], sf[o], out)
+        T, Bc = raster(uv.astype('f8'), fo, size); Z = T >= 0; T, Bc = T[Z], Bc[Z]; X = lerp(P[src], fo, T, Bc).astype('f8'); Tf = T; T = tr[T]; g = G[T]; N = gn[g]; m = M[T]; os_ = B[T]; out = np.zeros((len(X), 4)); _aretes(X, T, G, st, sa[o], sb[o], sf[o], out)
         W = pose(s.J, s.garde); Rg = np.array([W[b][0] for b in s.os]); Ns = np.einsum('nij,nj->ni', Rg[os_], N); lum = .5 + .5 * Ns @ unit(A(-.42, .78, .55)); r = rng(4); ton = np.clip(r.normal(size=ng), -2, 2)[g]; dirn = r.normal(size=(ng, 3))[g]; pente = np.clip(((X - gc[g]) * dirn).sum(1) / np.maximum(gr[g], .002), -1.6, 1.6)
         Po = P.copy(); Xo, No = X, N
         if ouvre: jb = s.os.index(ouvre[0]); Rj = Ro.from_euler('x', ouvre[1], degrees=True).as_matrix(); piv = A(*s.J[ouvre[0]][1]); vj = np.unique(F[B == jb]); Po[vj] = (P[vj] - piv) @ Rj.T + piv; h = os_ == jb; Xo, No = X.copy(), N.copy(); Xo[h] = (X[h] - piv) @ Rj.T + piv; No[h] = N[h] @ Rj.T
@@ -167,18 +170,23 @@ class Atelier:
             if not j.any(): continue
             sail, creu = np.exp(-(out[j, 0] / q.get('fil', .00130)) ** 2) * out[j, 1], np.exp(-out[j, 2] / .0024) * out[j, 3]; dx = np.exp(-out[j, 0] / .0050) * out[j, 1]
             l = q['base'] + q.get('facette', 7) * ton[j] + q.get('pente', 5) * pente[j] + q.get('lumiere', 44) * (lum[j] - .56) + q.get('arete', 26) * sail + q.get('halo', 9) * dx + q.get('grain', 1.) * (5 * n1[j] + 4 * n2[j] + 2 * n3[j]) - q.get('points', 34) * grain[j] - q.get('fissures', 0) * fis[j]
-            L[j] = l * (1 - q.get('creux', .30) * creu) * (1 - q.get('pres', .62) * np.clip(pr[j] * 1.5, 0, 1)) * (1 - q.get('loin', .55) * np.clip(lo[j] * 1.35, 0, 1)); part[j] = q.get('eq', 0); rough[j] = q.get('rough', .8)
+            L[j] = l * (1 - q.get('creux', .30) * creu) * (1 - q.get('pres', .62) * np.clip(pr[j] * 1.5, 0, 1)) * (1 - q.get('loin', .55) * np.clip(lo[j] * 1.35, 0, 1)); eq = q.get('eq', 0); part[j] = eq[0] if isinstance(eq, tuple) else eq; rough[j] = q.get('rough', .8)
         c = dict(X=X, N=N, Ns=Ns, os=np.array(s.os)[os_], mat=np.array(noms)[m], L=L, rough=rough, pr=pr, lo=lo, n1=n1, n2=n2)
         if retouche: retouche(c)
         L = np.clip(c['L'], 0, 255)
         for i, nm in enumerate(noms): j = m == i; rgb[j] = rampe(L[j], s.mats[nm]['rampe'])
-        tache = lisse(.35, 1.1, n1 * .7 + n2 * .5)[:, None] * (part < .05)[:, None] * .5; rgb = np.clip(rgb * (1 - tache * A(-.01, .035, .13)), 0, 1); tone = np.interp(L, s.ton[0], s.ton[1]) if hasattr(s, 'ton') else L / 255
+        if hasattr(s, 'projette'):      # la planche elle-meme, la ou une de ses vues voit la surface
+            rgb = s.projette(dict(c, P=P[src], F=fo, T=Tf, B=Bc, J=Jt, W=Wt, uv=uv, size=size, facette=g), rgb); L = rgb @ [.2126, .7152, .0722] * 255
+        tache = lisse(.35, 1.1, n1 * .7 + n2 * .5)[:, None] * (part < .05)[:, None] * (0 if hasattr(s, 'projette') else .5); rgb = np.clip(rgb * (1 - tache * A(-.01, .035, .13)), 0, 1); tone = np.interp(L, s.ton[0], s.ton[1]) if hasattr(s, 'ton') else L / 255
+        for i, nm in enumerate(noms):      # eq = (part, ton bas, ton haut) : etendue du ton d'equipe, propre a la matiere
+            q = s.mats[nm]; j = m == i
+            if isinstance(q.get('eq'), tuple): tone[j] = np.interp(L[j], (q['base'] - q.get('ecart', 45), q['base'] + q.get('ecart', 45)), q['eq'][1:])
+        if 'art' in c: j, V, Q = c['art']; a = V[:, 3:]; rgb[j] = rgb[j] * (1 - a) + V[:, :3]; a = a[:, 0]; part[j] = part[j] * (1 - a) + Q[:, 0]; c['rough'][j] = c['rough'][j] * (1 - a) + .3 * a - .3 * Q[:, 1]; tone[j] = tone[j] * (1 - a) + Q[:, 2]
         def save(a, nm, r=None): I = np.zeros((size, size, a.shape[1]), 'f4'); I[Z] = a; im = Image.fromarray((np.clip(spread(I, Z), 0, 1) * 255 + .5).astype('u1')); (im if r is None else im.resize((r, r), Image.BOX)).save(d / f'{s.id}-{nm}.png', compress_level=1)
         TT = np.zeros(Z.shape, 'f4'); TT[Z] = tone; WW = Z.copy(); WW[Z] = part > .05; tone = spread(TT, WW)[Z] if WW.any() else tone; y = .2 + .6 * tone; b_ = (rough - .5) * .36; save(np.c_[y, y - .1942 * b_, y + b_], 'masque', size // 2); save(np.c_[rgb, 1 - part * .5], 'net')
-        # poids : chaque os est d'une piece ; poids(points, os, matiere) rend l'etoffe
-        nv = len(uv); Jt = np.zeros((nv, 4), 'u1'); Wt = np.zeros((nv, 4), 'f4'); Jt[:, 0] = vb; Wt[:, 0] = 1
-        if poids: poids(P[src], np.array(s.os)[vb], Jt, Wt, s.os.index)
+        if hasattr(s, 'adoucit'):      # normales : l'eclairage du jeu suit le volume, plus la facette, sans jamais tourner le dos a sa face (assembler.mjs la retournerait)
+            v0 = vn; vn = s.adoucit(P[src], vn, np.array(s.os)[vb], s.vm); q = (vn * v0).sum(1); vn = vn + v0 * np.maximum(.22 - q, 0)[:, None] * 1.3; vn /= np.linalg.norm(vn, axis=1)[:, None]
         for k, v in (('npos', P[src].astype('f4')), ('nnor', vn.astype('f4')), ('nuv', uv.astype('f4')), ('nidx', fo.astype('u4')), ('njoints', Jt), ('nweights', Wt)): v.tofile(d / f'{s.id}-{k}.bin')
         bones = []
-        for b, (p, x) in s.J.items(): t = A(*x) - (A(*s.J[p][1]) if p else 0); im = np.eye(4); im[:3, 3] = -A(*x); bones.append(dict(n=b, p=p, t=t.round(6).tolist(), r=[0, 0, 0, 1], ibm=im.T.ravel().round(7).tolist()))
+        for b, (p, x) in s.J.items(): t = A(*x) - (A(*s.J[p][1]) if p else 0); R = np.asarray(s.tours.get(b, np.eye(3))); im = np.eye(4); im[:3, :3] = R.T; im[:3, 3] = -R.T @ A(*x); bones.append(dict(n=b, p=p, t=t.round(6).tolist(), r=Ro.from_matrix(R).as_quat().round(6).tolist(), ibm=im.T.ravel().round(7).tolist()))
         (d / f'{s.id}-os.json').write_text(json.dumps(bones)); say('fini')

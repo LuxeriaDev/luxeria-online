@@ -2085,7 +2085,7 @@
     height: 1.48, aimed: true, swaps: true,
     speed: { walk: 1.75, run: 3.1 }, runFrom: 4,
     stride: { walk: 1.08, run: 1.46 },
-    look: { rim: [0.38, 0.32, 0.56], heat: [0.6, 0.25, 1.0], glow: PLASMA },
+    look: { rim: [0.28, 0.21, 0.27], heat: [0.6, 0.25, 1.0], glow: PLASMA },
     props: { tube: { dur: 0.18,
       at: function (n, t, d) {
         if (n === "attack") return t > 0.1 && t < d - 0.26 ? "aim" : null;
@@ -2099,15 +2099,15 @@
       { b: "head", p: [0, 0.12, 0], r: 0.13 }, { b: "chest", p: [0, 0, 0], r: 0.09 }, { b: "hips", p: [0, 0, 0], r: 0.08 }
     ],
     cloth: [
-      { b: "skirtL", tip: [0.05, -0.28, 0], legs: "L", push: function (th) { return Math.abs(th) * 0.22; }, k: 80, c: 6, max: 42 },
+      { b: "skirtL", tip: [0.05, -0.28, 0], legs: "L", push: function (th) { return Math.abs(th) * 0.3; }, k: 80, c: 6, max: 42 },
       { b: "skirtR", tip: [-0.05, -0.28, 0], legs: "R", push: function (th) { return Math.abs(th) * 0.22; }, k: 80, c: 6, max: 42 },
-      { b: "skirtFL", tip: [0.04, -0.28, 0.04], legs: "L", push: function (th) { return max(0, -th - 5) * 0.74; }, k: 90, c: 7, max: 38 },
-      { b: "skirtFR", tip: [-0.04, -0.28, 0.04], legs: "R", push: function (th) { return max(0, -th - 5) * 0.74; }, k: 90, c: 7, max: 38 },
+      { b: "skirtFL", tip: [0.04, -0.28, 0.04], legs: "L", push: function (th) { return max(0, -th) * 0.95; }, k: 90, c: 7, max: 60 },
+      { b: "skirtFR", tip: [-0.04, -0.28, 0.04], legs: "R", push: function (th) { return max(0, -th) * 0.95; }, k: 90, c: 7, max: 60 },
       { b: "skirtB", tip: [0, -0.28, -0.05], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.5; }, k: 75, c: 6, max: 42 }
     ],
     stance: {
       hips: [2, 0, 0], spine: [4, 0, 0], chest: [2, 0, 0], neck: [-2, 0, 0], head: [-2, 0, 0],
-      sh: [0, 0, 1], ua: [0, 0, -58], fa: [0, -26, 0], ha: [0, 0, 0], thL: [-12, 0, 3], skL: [18, 0, 0], thR: [-6, 0, 3], skR: [14, 0, 0], ft: 0
+      sh: [0, 0, 1], ua: [0, 0, -65], fa: [0, -14, 0], ha: [0, 0, 0], thL: [-7, 0, 3], skL: [11, 0, 0], thR: [-3, 0, 3], skR: [8, 0, 0], ft: 0
     },
     clips: {
       /* réfléchit, main au menton ; sursaute quand l'idée vient ; remonte ses lunettes */
@@ -2115,8 +2115,8 @@
         var b = sin(u * PI2 * 3), th = Math.pow(max(0, sin(u * PI2)), 0.6) * (u < 0.5 ? 1 : 0), idea = Math.exp(-Math.pow((u - 0.47) * 26, 2)), gl = Math.exp(-Math.pow((u - 0.78) * 11, 2));
         return {
           hips: [2, 0, 2 * th], pos: [0.008 * th, 0, 0], spine: [4 - b - 6 * idea, 0, -2 * th], chest: [2 - 1.5 * b - 6 * idea, 5 * th, 0], neck: [-2 + 5 * th - 8 * idea, -4 * th, 0], head: [-2 + 8 * th - 20 * idea + 5 * gl + b, -10 * th + 8 * gl, 9 * th - 8 * idea], sh: [0, 0, 1 + 1.5 * b + 10 * idea],
-          uaR: [-34 * th - 30 * gl, -34 * th - 44 * gl, -58 + 6 * th + 24 * gl], faR: [0, -26 - 96 * th - 100 * gl, 0], haR: [0, 0, 10 * th + 12 * gl], uaL: [-20 * th, -36 * th, -58 + 40 * idea], faL: [0, -26 - 74 * th, 0], haL: [0, 0, 24 * idea],
-          thL: [-12 - b, 0, 3], skL: [18 + 2 * b, 0, 0], thR: [-6 - b, 0, 3], skR: [14 + 2 * b, 0, 0]
+          uaR: [-34 * th - 30 * gl, -34 * th - 44 * gl, -65 + 13 * th + 31 * gl], faR: [0, -14 - 108 * th - 112 * gl, 0], haR: [0, 0, 10 * th + 12 * gl], uaL: [-20 * th, -36 * th, -65 + 7 * th + 40 * idea], faL: [0, -14 - 86 * th, 0], haL: [0, 0, 24 * idea],
+          thL: [-7 - b, 0, 3], skL: [11 + 2 * b, 0, 0], thR: [-3 - b, 0, 3], skR: [8 + 2 * b, 0, 0]
         };
       } },
       walk: { dur: 0.94, loop: true, fn: function (u) { return scurry(u, 27, 46, 12, 9, 20, 0); } },

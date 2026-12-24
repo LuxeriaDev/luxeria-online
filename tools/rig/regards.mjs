@@ -9,10 +9,10 @@ const glint = (dx, y, r, r2, a = .95) => (x) => e(x + dx, y, r, r2, c('#ffffff')
 
 export function regard(o) {
   const { axe = 0, a, b, haut, bas, iris: [ix, iy, rx, ry], tons, cil: [ep, px, py], peau, trait = '#170d10', creux = '#a8644e', blanc = ['#cfc6cf', '#f4eff2', '#fbf8f8'], pupille = '#07100a' } = o;
-  const w = b[0] - a[0], x1 = a[0] + w * .22, x2 = a[0] + w * .68, top = (d) => `C${x1} ${haut[0] + d} ${x2} ${haut[1] + d} `, eye = `M${a.join(' ')} ${top(0)}${b.join(' ')} C${a[0] + w * .84} ${bas[1]} ${a[0] + w * .34} ${bas[0]} ${a.join(' ')} Z`;
-  const lash = (k) => `M${a[0] - .8} ${a[1] - .4} C${x1 - 1} ${haut[0] + ep * k * 1.1} ${x2} ${haut[1] + ep * k * 1.5} ${b[0] + px} ${b[1] + py} C${b[0] + px * .4} ${b[1] + py * .3} ${b[0] + .6} ${b[1] - .6} ${b[0] - .6} ${b[1] - .4} C${x2 - .6} ${haut[1] - ep * .1} ${x1 + .4} ${haut[0] - ep * .1} ${a[0] - .8} ${a[1] - .4} Z`;
+  const w = b[0] - a[0], x1 = a[0] + w * .22, x2 = a[0] + w * .68, top = (d) => `C${x1} ${haut[0] + d} ${x2} ${haut[1] + d} `, eye = o.oeil || `M${a.join(' ')} ${top(0)}${b.join(' ')} C${a[0] + w * .84} ${bas[1]} ${a[0] + w * .34} ${bas[0]} ${a.join(' ')} Z`;
+  const lash = (k) => o.cilsTrace || `M${a[0] - .8} ${a[1] - .4} C${x1 - 1} ${haut[0] + ep * k * 1.1} ${x2} ${haut[1] + ep * k * 1.5} ${b[0] + px} ${b[1] + py} C${b[0] + px * .4} ${b[1] + py * .3} ${b[0] + .6} ${b[1] - .6} ${b[0] - .6} ${b[1] - .4} C${x2 - .6} ${haut[1] - ep * .1} ${x1 + .4} ${haut[0] - ep * .1} ${a[0] - .8} ${a[1] - .4} Z`;
   const ball = () => lin(0, iy + ry, 0, iy - ry, tons.map((t, i) => [[0, .38, .72, 1][i], c(t)])), shade = `M${a[0] - 3} ${a[1] - 1} ${top(-ry * .42)}${b[0] + 3} ${b[1] - 1} L${b[0] + 3} ${b[1] + 30} L${a[0] - 3} ${a[1] + 30} Z`, white = () => lin(0, iy + ry, 0, iy - ry, blanc.map((t, i) => [[0, .45, 1][i], c(t)]));
-  const disc = (x) => e(x, iy, rx, ry, ball()) + e(x, iy, rx - .5, ry - .5, 'none', `stroke="${c(tons[0])}" stroke-width="${rx * .13}" ` + op(.85) + soft(.18)) + e(x, iy - ry * .62, rx * .56, ry * .24, c(tons[3]), op(.7) + soft(.5)) + e(x, iy + ry * .04, rx * .36, ry * .46, c(pupille), soft(.25));
+  const disc = (x) => e(x, iy, rx, ry, ball()) + e(x, iy, rx - .5, ry - .5, 'none', `stroke="${c(tons[0])}" stroke-width="${rx * .13}" ` + op(.85) + soft(.18)) + e(x, iy - ry * .62, rx * .56, ry * .24, c(tons[3]), op(.7) + soft(.5)) + (o.prunelle ? o.prunelle(x) : e(x, iy + ry * .04, rx * .36, ry * .46, c(pupille), soft(.25)));
   const lights = (x) => glint(-rx * .34, iy + ry * .34, rx * .25, ry * .24)(x) + glint(rx * .36, iy - ry * .4, rx * .13, ry * .12, .85)(x);
   const face = {
     box: o.box, vu: o.vu, ...(o.champ && { champ: () => two(o.champ()), clair: .62 }), efface: () => two(p(o.gomme || `M${a[0] - 5} ${a[1] - 6} L${b[0] + 6} ${b[1] - 9} L${b[0] + 7} ${b[1] + 14} L${a[0]} ${a[1] + 14} Z`, '#fff'), axe) + (o.gommeEnPlus ? o.gommeEnPlus() : ''),
@@ -22,11 +22,11 @@ export function regard(o) {
       ${inside(eye, disc(ix) + p(shade, c('#241823'), op(.42) + soft(.8)))}
       ${line(`M${a[0] + w * .2} ${bas[0] + (a[1] - bas[0]) * .34} C${a[0] + w * .4} ${bas[0] + (a[1] - bas[0]) * .2 } ${a[0] + w * .75} ${bas[1] + (b[1] - bas[1]) * .22} ${b[0] - .4} ${b[1] - 1}`, c(o.dessous || creux), .8, op(.85) + soft(.2))}
       ${p(lash(1), c(trait), soft(.16))}
-      ${o.sourcil ? p(o.sourcil, c(o.poil || trait), soft(.3)) : ''}`, axe) + both(ix, axe, lights) + (o.plus ? o.plus() : ''),
+      ${o.sourcil ? p(o.sourcil, c(o.poil || trait), soft(.3)) : ''}`, axe) + (o.reflets ? two(o.reflets(ix), axe) : both(ix, axe, lights)) + (o.plus ? o.plus() : ''),
   };
   const yeux = {
     box: o.cadre, px: o.px || 6, jeu: o.jeu || [rx * .42, ry * .2], peau: [peau, 0, 0], couvre: .85, bord: tons[0].slice(1), force: .42, ouvert: () => two(p(eye, '#fff'), axe), fond: () => p('M-90 600 H90 V950 H-90 Z', white()),
-    voile: ['#241823', .42], ombre: () => two(p(shade, '#fff', soft(.8)), axe), iris: () => two(disc(ix), axe), rond: () => two(e(ix, iy, rx, ry, '#fff', soft(.1)), axe), reflets: () => both(ix, axe, lights), cils: () => two(p(lash(1), '#000', soft(.16)), axe),
+    voile: ['#241823', .42], ombre: () => two(p(shade, '#fff', soft(.8)), axe), iris: () => two(disc(ix), axe), rond: () => two(e(ix, iy, rx, ry, '#fff', soft(.1)), axe), reflets: () => o.reflets ? two(o.reflets(ix), axe) : both(ix, axe, lights), cils: () => two(p(lash(1), '#000', soft(.16)), axe),
   };
   return { face, yeux };
 }
@@ -55,12 +55,12 @@ const NEUF = {
     sourcil: 'M9.8 876 C16 880.4 25 885.6 37.4 888.6 C38 887.4 37.8 886.2 37 885 C27 881.4 18.6 876.8 11 872.4 C9.8 873 9.2 874.6 9.8 876 Z', poil: '#3a231c', gomme: 'M7 850 L44 846 L49 858 L49 878 L38 892 L9 882 L6 872 Z', gommeEnPlus: () => p('M-15 836.6 H15 V824 H-15 Z', '#fff'),
     plus: () => line('M-10.4 834 C-5 830.6 4 830 11.4 835', c('#6a3020'), 1.15, op(.92) + soft(.22)) + line('M-4.6 826.4 C-1.6 825.4 1.6 825.4 4.6 826.2', c('#8a4a30'), .9, op(.5) + soft(.4)) + both(32, 0, (x) => e(x, 846, 8.5, 4.4, c('#d0704e'), op(.34) + soft(2.4))),
   }),
-  fakie: regard({
-    box: [-52, 806, 52, 892], cadre: [-50, 836, 50, 876], vu: [[0, 826], [0, 812], [28, 841], [-28, 841], [28, 858], [-28, 858], [28, 877], [-28, 877], [0, 874], [5, 880]],
-    champ: () => p('M10.8 857 C11 848 15 839 24 837.4 C32 836.2 40 838.4 43.4 846 C45.4 852 45.6 860 43.2 865.6 C40 868.4 34 868.8 27 868.6 C20 868.6 14 868 12 865.6 C11 863 10.8 860 10.8 857 Z', '#fff') + p('M-2 873.8 L40 873.8 L50 871 L52 893 L-2 893 Z M-14 808 H14 V824 H-14 Z', '#fff'),      // monture epargnee
-    a: [14, 852.5], b: [42.6, 856], haut: [867.4, 870], bas: [845, 846.4], iris: [28.4, 855.8, 8.2, 9.4], tons: ['#26124a', '#5a35a6', '#9b6ef2', '#e2ceff'], cil: [2.6, 1.6, 1.6], peau: 'e8b7a8', trait: '#1c1014', creux: '#b06a5e',
-    sourcil: 'M8.4 871.6 C15 877.6 25 881.8 37 881.2 C37.8 879.8 37.6 878.2 36.6 877 C26 877.4 17 874.4 9.8 869.2 C8.6 869.6 8 870.6 8.4 871.6 Z', poil: '#3a2220', gomme: 'M6 834 L48 834 L48 867 L41 871 L35 882 L10 886 L4 876 Z',
-    plus: () => line('M-7.6 816.6 C-3 815.6 3 815.6 7.6 816.4', c('#9a5650'), 1, op(.9) + soft(.22)),
+  fakie: regard({ // calque sur la planche agrandie : grands iris violets a demi couverts par un cil epais, regard calme
+    box: [-56, 812, 56, 900], cadre: [-54, 846, 54, 886], vu: [[0, 834], [0, 816], [26, 850], [-26, 850], [26, 864], [-26, 864], [0, 878], [0, 892]], a: [15.4, 862], b: [40.6, 868], haut: [869.6, 871], bas: [855.3, 855], cil: [3, 6, 2],
+    oeil: 'M15.4 862 C15.8 865.6 19 869.6 24.5 870.6 C31 871.2 37.4 870.6 40.7 868.4 C40.8 863.6 39.4 858.8 36.4 856.4 C33 854.8 27 854.7 22 855.3 C18.6 856 16 858.6 15.4 862 Z',
+    cilsTrace: 'M12.6 867 C15 870.6 20 873.4 27 874.7 C33.6 875.4 40 874.6 44 872.4 L47.4 870.6 L45 868.6 C43.8 866.2 42.4 863.6 40.4 860.8 C41 863.4 41 866.4 40.2 868.2 C37 870 32 870.7 27 870.2 C22.4 869.6 18.8 867 16.2 861.2 C15.4 861 15 861.6 15 863 C15 864.6 15.4 865.8 16 867 C15 867.2 13.8 867.2 12.6 867 Z',
+    iris: [26.3, 863.8, 7.9, 9.2], tons: ['#241238', '#8a58ba', '#5b3590', '#2c1746'], pupille: '#2a1034', blanc: ['#efe6f0', '#e6dbec', '#a996bb'], peau: 'efb9b2', trait: '#1b1119', creux: '#c98a86', dessous: '#6d3a44',
+    prunelle: (x) => e(x - 1.1, 865.3, 4.4, 5, c('#2a1034'), soft(.35)), reflets: (x) => e(x - 3.8, 866, 1.25, 1.05, '#fff', soft(.12)) + e(x + 3, 865.8, .75, 2.1, c('#b79be0'), op(.75) + soft(.25)),
   }),
 };
 /** DICRUM n'a pas d'yeux : les verres de ses lunettes, verts, avec leur étoile de lumière. */
