@@ -129,12 +129,37 @@
       rim: [0.45, 0.28, 0.95], glow: 0x9b55ff
     }
   };
+  /* ---- yeux vivants ----
+     Planche de tools/rig/yeux.mjs : six bandes (blanc ; iris ; masques iris, reflets,
+     ouverture ; bord et hauteur de l'ouverture, cils ; part et ton d'équipe, ombre ;
+     étendue de la paupière, peau du visage, profondeur), posées
+     de face sur le visage au repos. uEye : regard x, y (hauteur du héros = 1), paupière, actif. */
+  var EYE_GLSL =
+    "vec2 lxE = (vBind.xy - uEyeBox.xy) * uEyeBox.zw;\n" +
+    "if (uEye.w > 0.0 && lxE.x > 0.0 && lxE.x < 1.0 && lxE.y > 0.0 && lxE.y < 1.0) {\n" +
+    "  vec2 g = uEye.xy * uEyeBox.zw, q = clamp(lxE - g, 0.0, 1.0), r = clamp(lxE - g * 0.3, 0.0, 1.0);\n" +
+    "  vec3 ma = lxTile(2.0, lxE), mb = lxTile(3.0, lxE), mc = lxTile(4.0, lxE), ic = lxTile(4.0, q), md = lxTile(5.0, lxE);\n" +
+    "  float lxOn = smoothstep(0.35, 0.65, md.g) * (1.0 - smoothstep(0.004, 0.007, abs(vBind.z - md.b * 0.25)));\n" +
+    "  float ia = lxTile(2.0, q).r, gl = lxTile(2.0, r).g, o = ma.b * (1.0 - mb.b) * lxOn;\n" +
+    "  vec3 ec = mix(lxTile(0.0, lxE), lxTile(1.0, q) * (1.0 - 0.45 * mc.b), ia);\n" +
+    "  diffuseColor.rgb = mix(diffuseColor.rgb, mix(ec, vec3(1.0), gl), o);\n" +
+    "  lxP = mix(lxP, ia * ic.r * (1.0 - gl), o); lxTo = mix(lxTo, ic.g, o);\n" +
+    "  if (uEye.z > 0.0) {\n" +
+    "    float d = uEye.z * mb.g, k = lxE.y - (mb.r + d), aa = 0.02;\n" +
+    "    float cov = (1.0 - smoothstep(-aa, aa, k)) * md.r * lxOn, la = lxTile(3.0, clamp(lxE - vec2(0.0, d), 0.0, 1.0)).b * lxOn * (1.0 - smoothstep(0.03, 0.06, lxE.y - mb.r - mb.g));\n" +
+    "    diffuseColor.rgb = mix(diffuseColor.rgb, uLid * (0.8 + 0.2 * smoothstep(0.0, 0.3, -k)), cov);\n" +
+    "    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.009, 0.0035, 0.005), la);\n" +
+    "    lxP *= (1.0 - cov) * (1.0 - la); lxLid = cov * (1.0 - la);\n" +
+    "  }\n" +
+    "}\n";
   var SKIN_GLSL =
     "vec4 lxK = texture2D(roughnessMap, vUv); float lxY = dot(lxK.rgb, vec3(0.299, 0.587, 0.114));\n" +
+    "float lxP = clamp((1.0 - sampledDiffuseColor.a) * 2.0, 0.0, 1.0), lxTo = clamp((lxY - 0.2) / 0.6, 0.0, 1.0), lxLid = 0.0;\n" +
+    "#ifdef LX_EYES\n" + EYE_GLSL + "#endif\n" +
     "if (uSkin > 0.0) {\n" +
-    "  float lxT = clamp((lxY - 0.2) / 0.6, 0.0, 1.0) * 4.0;\n" +
+    "  float lxT = lxTo * 4.0;\n" +
     "  vec3 lxC = lxT < 2.0 ? mix(mix(uTone[0], uTone[1], min(lxT, 1.0)), uTone[2], max(lxT - 1.0, 0.0)) : mix(mix(uTone[2], uTone[3], min(lxT - 2.0, 1.0)), uTone[4], max(lxT - 3.0, 0.0));\n" +
-    "  diffuseColor.rgb = mix(diffuseColor.rgb, lxC, clamp((1.0 - sampledDiffuseColor.a) * 2.0, 0.0, 1.0));\n" +
+    "  diffuseColor.rgb = mix(diffuseColor.rgb, lxC, lxP);\n" +
     "}\n" +
     "diffuseColor.a = opacity;\n";
 
@@ -150,6 +175,9 @@
     "  vec3 y = lxOut * min(c * 0.86, vec3(1.0)), A = 1.0 - 0.983729 * y, B = 0.0245786 - 0.432951 * y;\n" +
     "  return max(vec3(0.0), lxIn * ((sqrt(B * B + 4.0 * A * (0.000090537 + 0.238081 * y)) - B) / (2.0 * A))) * 0.5357;\n" +
     "}\n";
+  var EYE_HEAD =
+    "#ifdef LX_EYES\nuniform sampler2D uEyeMap;uniform vec4 uEyeBox,uEye;uniform vec3 uLid;\n" +
+    "vec3 lxTile(float n, vec2 p) { return texture2D(uEyeMap, vec2(p.x, (n + clamp(p.y, 0.01, 0.99)) / 6.0)).rgb; }\n#endif\n";
   function heroMaterial(src, def, THREE) {
     var m = src.clone(), u = { uFlash: { value: 0 }, uHeat: { value: 0 }, uTime: { value: 0 } };
     var look = def.look || {};
@@ -158,11 +186,23 @@
     u.uHeatCol = { value: m.color.clone().setRGB.apply(m.color.clone(), look.heat || [1, 0.35, 0.05]) };
     u.uSkin = { value: 0 };
     u.uTone = { value: [0, 1, 2, 3, 4].map(function () { return new THREE.Vector3(); }) };
+    var eyes = m.emissiveMap && m.userData.yeux;
+    if (eyes) {
+      var b = eyes.box, h = eyes.peau.map(function (v) { return Math.pow(v / 255, 2.2); });
+      u.uEyeMap = { value: m.emissiveMap };
+      u.uEyeBox = { value: new THREE.Vector4(b[0] / 1000, b[3] / 1000, 1000 / (b[2] - b[0]), 1000 / (b[1] - b[3])) };
+      u.uEye = { value: new THREE.Vector4(0, 0, 0, 1) };
+      u.uLid = { value: new THREE.Vector3(h[0], h[1], h[2]) };
+      m.emissiveMap.generateMipmaps = false; m.emissiveMap.minFilter = THREE.LinearFilter;
+      m.defines = Object.assign({}, m.defines, { LX_EYES: 1 });
+    }
+    m.emissiveMap = null;
     m.onBeforeCompile = function (sh) {
+      sh.vertexShader = "varying vec3 vBind;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvBind = position;");
       for (var k in u) sh.uniforms[k] = u[k];
-      sh.fragmentShader = "uniform float uFlash,uHeat,uTime,uSkin;uniform vec3 uRim,uHeatCol,uTone[5];\n" + PAINT_GLSL + sh.fragmentShader
+      sh.fragmentShader = "uniform float uFlash,uHeat,uTime,uSkin;uniform vec3 uRim,uHeatCol,uTone[5];varying vec3 vBind;\n" + EYE_HEAD + PAINT_GLSL + sh.fragmentShader
         .replace("#include <map_fragment>", "#include <map_fragment>\n" + SKIN_GLSL)
-        .replace("#include <roughnessmap_fragment>", "float lxR = (lxK.b - lxY) * 2.778 + 0.5, lxG = clamp((0.3 - lxR) * 3.6, 0.0, 1.0), roughnessFactor = clamp(max(lxR, lxG), 0.3, 1.0);")
+        .replace("#include <roughnessmap_fragment>", "float lxR = (lxK.b - lxY) * 2.778 + 0.5, lxG = clamp((0.3 - lxR) * 3.6, 0.0, 1.0) * (1.0 - lxLid), roughnessFactor = clamp(max(lxR, lxG), 0.3, 1.0);")
         .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.diffuseColor = vec3(1.0);")
         .replace("#include <output_fragment>",
         "float lxF = 1.0 - saturate(dot(normalize(vViewPosition), normal));\n" +
@@ -171,8 +211,8 @@
         "outgoingLight += uHeatCol * uHeat * (pow(lxF, 1.6) * 1.5 + 0.12) * (0.8 + 0.2 * sin(uTime * 14.0));\n" +
         "outgoingLight = mix(outgoingLight, vec3(1.0, 0.93, 0.86), uFlash);\n#include <output_fragment>");
     };
-    m.customProgramCacheKey = function () { return "lux-hero"; };
-    m.userData = { u: u };
+    m.customProgramCacheKey = function () { return eyes ? "lux-hero-yeux" : "lux-hero"; };
+    m.userData = { u: u, eyes: eyes };
     return m;
   }
 
@@ -307,6 +347,39 @@
 
   /* dist : distance parcourue (cases). Pour la marche, c'est elle qui fait
      avancer le cycle, donc les pieds ne patinent pas. */
+  /* Regard et clignements. Au repos : petits coups d'œil et clignements irréguliers. En
+     action, les yeux restent sur la cible même quand la tête tourne. */
+  var LIDS = { idle: 0, walk: 0, run: 0.06, hit: 0.85, defeat: 1, block: 0.45, guard: 0.3, victory: 0.12 };
+  var HEAD_Q = null, ROOT_Q = null, FRONT = null;
+  function live(a, dt) {
+    var E = a.u.uEye.value, s = a.eyes || (a.eyes = { x: 0, y: 0, tx: 0, ty: 0, look: 1, blink: 1.2 + Math.random() * 3, lid: 0 }), n = a.name, calm = n === "idle" || n === "victory";
+    E.w = a.far ? 0 : 1;
+    if (a.far) return;
+    var play = a.mat.userData.eyes.jeu;
+    s.look -= dt; s.blink -= dt;
+    if (!calm) {
+      HEAD_Q = HEAD_Q || a.root.quaternion.clone(); ROOT_Q = ROOT_Q || HEAD_Q.clone(); FRONT = FRONT || a.rest.clone();
+      a.bones.head.getWorldQuaternion(HEAD_Q); a.root.getWorldQuaternion(ROOT_Q);
+      FRONT.set(0, 0, 1).applyQuaternion(ROOT_Q).applyQuaternion(HEAD_Q.invert());
+      s.tx = Math.max(-1, Math.min(1, FRONT.x * 1.8)); s.ty = Math.max(-1, Math.min(1, FRONT.y * 1.8)); s.look = 0.5;
+    } else if (s.look <= 0) {
+      var away = Math.random() < 0.55;
+      s.tx = away ? (Math.random() * 2 - 1) : 0; s.ty = away ? (Math.random() * 1.4 - 0.7) : 0;
+      s.look = away ? 0.5 + Math.random() * 1.1 : 1.2 + Math.random() * 2.4;
+      if (Math.abs(s.tx - s.x) > 0.9 && s.blink > 0.4) s.blink = 0;         // grand coup d'œil : on cligne
+    }
+    var k = 1 - Math.exp(-dt * 26);
+    s.x += (s.tx - s.x) * k; s.y += (s.ty - s.y) * k;
+    /* clignement : 70 ms pour fermer, 40 fermé, 130 pour rouvrir */
+    var b = -s.blink, shut = b < 0 ? 0 : b < 0.07 ? b / 0.07 : b < 0.11 ? 1 : Math.max(0, 1 - (b - 0.11) / 0.13);
+    if (b > 0.24) s.blink = Math.random() < 0.16 ? 0.08 : 2 + Math.random() * 4;
+    var rest = LIDS[n] === undefined ? 0.2 : LIDS[n];
+    if (n === "hit" && a.t > 0.28) rest = 0.15;
+    s.lid += (rest - s.lid) * (1 - Math.exp(-dt * 16));
+    var lid = Math.max(s.lid, shut);
+    E.set(s.x * play[0] / 1000, s.y * play[1] / 1000, lid < 0.01 ? 0 : lid, 1);
+  }
+
   Actor.prototype.update = function (dt, dist) {
     var c = this.clips[this.name], stride = this.def.stride && this.def.stride[this.name], t0 = this.t;
     this.t += stride ? (dist || 0) / stride * c.dur : dt * this.rate;
@@ -327,6 +400,7 @@
     this.rootF = c.root[f] * (1 - u) + c.root[f + 1] * u;
     if (this.cloth.length) swing(this, dt);
     this.u.uTime.value += dt;
+    if (this.u.uEye) live(this, dt);
   };
 
   Actor.prototype.dispose = function () { this.mat.dispose(); this.mesh.skeleton.dispose(); };

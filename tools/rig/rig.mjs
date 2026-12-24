@@ -98,6 +98,8 @@ const tex = (name, b) => b && doc.createTexture(name).setImage(new Uint8Array(b)
 mat.setBaseColorTexture(tex('base', m.tex.base));
 if (m.tex.normal) mat.setNormalTexture(tex('normal', m.tex.normal));
 if (m.tex.mr) mat.setMetallicRoughnessTexture(tex('mr', m.tex.mr));
+/* yeux mobiles : planche de yeux.mjs, rangée dans l'emplacement « émission » que le jeu n'utilise pas */
+if (m.tex.eyes) mat.setEmissiveTexture(tex('yeux', m.tex.eyes)).setExtras({ yeux: m.tex.eyesInfo });
 const prim = doc.createPrimitive().setMaterial(mat).setIndices(acc('SCALAR', m.idx))
   .setAttribute('POSITION', acc('VEC3', m.pos)).setAttribute('NORMAL', acc('VEC3', m.nor)).setAttribute('TEXCOORD_0', acc('VEC2', m.uv))
   .setAttribute('JOINTS_0', acc('VEC4', J)).setAttribute('WEIGHTS_0', acc('VEC4', W));

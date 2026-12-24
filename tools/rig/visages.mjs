@@ -16,25 +16,28 @@ let team = false; // vrai pendant le dessin du masque d'équipe
 const hex = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0');
 /** Couleur ; part et ton : reprise par la couleur d'équipe (0 : garde la sienne) ; lueur : lumière propre. */
 let glow = 0;
-const c = (color, part = 0, tone = 0) => (team ? `#${hex(part)}${hex(glow)}${hex(tone)}` : color);
+export const c = (color, part = 0, tone = 0) => (team ? `#${hex(part)}${hex(glow)}${hex(tone)}` : color);
 const lit = (v, make) => { const old = glow; glow = v; const s = make(); glow = old; return s; };
 let ids = 0, defs = '';
 const def = (make) => { const id = 'd' + ids++; defs += make(id); return id; };
 const stops = (list) => list.map(([o, col, part, tone, a]) => `<stop offset="${o}" stop-color="${c(col, part, tone)}"${a == null ? '' : ` stop-opacity="${a}"`}/>`).join('');
 /** Dégradés en coordonnées du dessin. */
-const lin = (x1, y1, x2, y2, list) => `url(#${def((id) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops(list)}</linearGradient>`)})`;
+export const lin = (x1, y1, x2, y2, list) => `url(#${def((id) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops(list)}</linearGradient>`)})`;
 const rad = (x, y, r, list, more = '') => `url(#${def((id) => `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${x}" cy="${y}" r="${r}" ${more}>${stops(list)}</radialGradient>`)})`;
 const blurs = {};
-const soft = (r) => `filter="url(#${blurs[r] ??= def((id) => `<filter id="${id}" x="-80%" y="-80%" width="260%" height="260%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${r}"/></filter>`)})" `;
+export const soft = (r) => `filter="url(#${blurs[r] ??= def((id) => `<filter id="${id}" x="-80%" y="-80%" width="260%" height="260%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${r}"/></filter>`)})" `;
 const inside = (d, s) => `<g clip-path="url(#${def((id) => `<clipPath id="${id}"><path d="${d}"/></clipPath>`)})">${s}</g>`;
-const p = (d, fill, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`;
-const line = (d, col, w, more = '') => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
-const e = (x, y, rx, ry, fill, more = '') => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" ${more}/>`;
-const op = (v) => `opacity="${v}" `;
+export const p = (d, fill, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`;
+export const line = (d, col, w, more = '') => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
+export const e = (x, y, rx, ry, fill, more = '') => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" ${more}/>`;
+export const op = (v) => `opacity="${v}" `;
 /** Un côté et son miroir autour de cx. Le côté dessiné est x > 0. */
-const two = (s, cx = 0) => `<g transform="translate(${cx} 0)">${s}<g transform="scale(-1 1)">${s}</g></g>`;
+export const two = (s, cx = 0) => `<g transform="translate(${cx} 0)">${s}<g transform="scale(-1 1)">${s}</g></g>`;
 /** Dessin répété tel quel (reflets : la lumière vient du même côté pour les deux yeux). */
-const both = (x, cx, f) => f(cx - x) + f(cx + x);
+export const both = (x, cx, f) => f(cx - x) + f(cx + x);
+
+/** VINI : frange de cils du haut, qui descend avec la paupière (yeux.mjs). */
+export const cils = () => p('M17 831 C18.4 842.4 27.4 854 42.6 854.6 C49 854.8 54.6 853.4 58.4 851 C60.6 852 63 853.8 65 856.6 C65.4 852.6 64 849 61.6 846.8 C63.4 846.6 65.2 847 67 848 C65.6 844.6 62.4 842.2 58.4 841.6 C57.4 838.2 55.2 835 52.4 832.8 C54.2 836.4 54.8 840.4 54.2 843.6 C49.4 847.4 42 848.8 34.4 847.2 C26.8 845.6 21.2 840 19.2 833 C18.8 831.8 18 831 17 831 Z', lin(17, 0, 66, 0, [[0, '#3a1420'], [.3, '#1b0c12'], [1, '#150a0f']]), soft(.12));
 
 export const FACES = {
   vini: { box: [-75, 768, 75, 908], vu: [[-38, 838], [38, 838], [0, 812], [0, 800], [-60, 838], [58, 838]],
@@ -56,7 +59,7 @@ export const FACES = {
           ${e(iris, 840.6, 4, 5.4, c('#1d0620', .5, 0), soft(.3))}
           ${p('M14 834 C20 844 28 850.5 38 850.8 C46 851 52 849 57 845 L58 856 L14 856 Z', c('#6d3a66'), op(.42) + soft(1.5))}`)}
         ${line('M21 830.2 C29 829 40 829 47.6 830.8 C50.4 832.2 53 834.6 54.6 838.4', lin(20, 0, 54, 0, [[0, '#c98a86'], [.5, '#8a4450'], [1, '#2b1018']]), 1, soft(.16))}
-        ${p('M17 831 C18.4 842.4 27.4 854 42.6 854.6 C49 854.8 54.6 853.4 58.4 851 C60.6 852 63 853.8 65 856.6 C65.4 852.6 64 849 61.6 846.8 C63.4 846.6 65.2 847 67 848 C65.6 844.6 62.4 842.2 58.4 841.6 C57.4 838.2 55.2 835 52.4 832.8 C54.2 836.4 54.8 840.4 54.2 843.6 C49.4 847.4 42 848.8 34.4 847.2 C26.8 845.6 21.2 840 19.2 833 C18.8 831.8 18 831 17 831 Z', lin(17, 0, 66, 0, [[0, '#3a1420'], [.3, '#1b0c12'], [1, '#150a0f']]), soft(.12))}`, -1)
+        ${cils()}`, -1)
         + both(iris, -1, (x) => e(x - 3.3, 843.4, 2.5, 2.9, c('#ffffff'), op(.96) + soft(.2)) + e(x + 3.5, 834.8, 1.25, 1.5, c('#ffffff'), op(.85) + soft(.15)))
         + p('M-14.4 799.6 C-9 799.6 -5.6 801.4 -2.6 801.6 C-1.4 801.6 -.6 801 .2 801 C1 801 2 801.7 3.4 801.6 C6.4 801.3 9 799.8 12.8 800.2 C9.4 798.2 5 797.6 -.6 797.6 C-6 797.6 -11 798 -14.4 799.6 Z', lin(0, 802, 0, 797, [[0, '#f0898a'], [1, '#d9596a']]), soft(.22))
         + p('M-11 798.4 C-6 794.8 6 794.8 10 798.6 C5 797.4 -6 797.2 -11 798.4 Z', lin(0, 798.5, 0, 794.5, [[0, '#ee7f83'], [1, '#f7a79a']]), op(.9) + soft(.3))
@@ -227,10 +230,10 @@ export const FACES = {
 };
 
 /** Une image du cadre, dessinée avec y vers le haut. */
-async function render(box, make, flat) {
-  const [x0, y0, x1, y1] = box, w = Math.round((x1 - x0) * PX), h = Math.round((y1 - y0) * PX);
+export async function render(box, make, flat, scale = PX) {
+  const [x0, y0, x1, y1] = box, w = Math.round((x1 - x0) * scale), h = Math.round((y1 - y0) * scale);
   ids = 0; defs = ''; for (const k in blurs) delete blurs[k];
-  const art = lit(.3, make), svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${flat ? '<rect width="100%" height="100%" fill="#000"/>' : ''}<defs>${defs}</defs><g transform="scale(${PX} ${-PX}) translate(${-x0} ${-y1})">${art}</g></svg>`;
+  const art = lit(.3, make), svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${flat ? '<rect width="100%" height="100%" fill="#000"/>' : ''}<defs>${defs}</defs><g transform="scale(${scale} ${-scale}) translate(${-x0} ${-y1})">${art}</g></svg>`;
   return sharp(Buffer.from(svg), { unlimited: true });
 }
 

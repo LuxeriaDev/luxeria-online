@@ -217,7 +217,7 @@
   var failedModels = {};    // introuvables : une seule tentative, puis bouteille
 
   /* Mapping champion -> fichier GLB */
-  var MODEL_VERSION = 13;   // a incrementer quand les GLB sont remplaces (cache navigateur)
+  var MODEL_VERSION = 14;   // a incrementer quand les GLB sont remplaces (cache navigateur)
   var MODEL_MAP = {
     braut: "braut-rig.glb",
     ad: "ad-rig.glb",
@@ -525,6 +525,7 @@
     /* part de la hauteur de l'écran occupée par le héros */
     m.size = m.actor.def.height / Math.max(0.1, camera.position.distanceTo(m.g.getWorldPosition(lodV))) / (2 * Math.tan(camera.fov * Math.PI / 360));
     var far = m.size < (o.geometry === full ? 0.2 : 0.23);
+    m.actor.far = far;                                 // yeux animés de près seulement
     if (far !== (o.geometry !== full)) o.geometry = far ? full.userData.lod : full;
   }
 

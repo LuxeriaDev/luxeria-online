@@ -71,6 +71,7 @@ export async function loadPainted(dir, id, targetTex = 2048) {
     base: await png('net', targetTex === 2048 ? 0 : targetTex).webp({ quality: 78, alphaQuality: 100, smartSubsample: true, effort: 6 }).toBuffer(),
     mr: await png('masque').webp({ quality: 74, smartSubsample: true, effort: 6 }).toBuffer(),
   };
+  if (existsSync(`${dir}/${id}-yeux.webp`)) { tex.eyes = readFileSync(`${dir}/${id}-yeux.webp`); tex.eyesInfo = JSON.parse(readFileSync(`${dir}/${id}-yeux.json`)); }
   const extra = (k) => existsSync(`${dir}/${id}-${k}.bin`) ? raw(k, Float32Array) : null;
   /* éclats tournés vers l'intérieur : remis dans le sens de leurs normales, sinon le jeu ne les dessine pas */
   const pos = raw('npos', Float32Array), nor = raw('nnor', Float32Array);
