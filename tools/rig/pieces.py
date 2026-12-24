@@ -114,7 +114,7 @@ def meches(V, i, force=.0026, fin=.0034, gros=.014):
 def projection(V, C, garde, libre=None, sauf=(), force=5., decale={}, priorite={}, filtre=None):
     """Fonction pour Atelier.projette : chaque texel prend la couleur de la planche dans la vue qui le voit le mieux, si elle y montre
     bien sa matiere ; ailleurs la peinture a facettes reste, ramenee au ton de la planche. libre(X, os, mat) : 1, toute couleur admise de
-    face (visage) ; 2, dans toutes les vues (chaussures). sauf : matieres laissees a la taille ; decale : {(vue, os): (dx, dy)} ;
+    face (visage) ; 2, dans toutes les vues (chaussures). sauf : matieres laissees a la taille ; decale : {(vue, os): (dx, dy)}, ou une fonction des points ;
     filtre(vue, X, os, mat) : part (0..1) laissee a cette vue."""
     def f(c, rgb):
         W = pose(C.J, garde); noms = C.os; P, J, w = c['P'], c['J'], c['W']; Q = np.zeros_like(P); R = np.array([W[b][0] for b in noms]); p = np.array([W[b][1] for b in noms]); o = A(*[C.J[b][1] for b in noms])
@@ -127,7 +127,7 @@ def projection(V, C, garde, libre=None, sauf=(), force=5., decale={}, priorite={
         for i, v in enumerate(V.v):
             d = A(*V.DIR[v[0]]); f_ = N2 @ d; k = np.nonzero((f_ > .12) & (N @ d > .03) & vise & (filtre(i, c['X'], c['os'], m) > 0 if filtre else True))[0]; r = ray.run(np.float32(X[k] + N[k] * .0014 + d * .001), np.float32(np.broadcast_to(d, (len(k), 3))), dists=np.full(len(k), 3, 'f4'), query='DISTANCE'); k = k[r > 2.9]; Y = X[k].copy()
             for (vi, g), dx in decale.items():
-                if vi == i: j = np.isin(c['os'][k], g); Y[j] += A(dx[0], dx[1], 0) if v[0][0] == 'z' else A(0, dx[1], dx[0])
+                if vi == i: j = np.isin(c['os'][k], g); q = dx(X[k][j]) if callable(dx) else dx; Y[j] += np.stack(np.broadcast_arrays(q[0], q[1], np.zeros(j.sum())), 1)[:, (0, 1, 2) if v[0][0] == 'z' else (2, 1, 0)]
             q = np.zeros((len(k), 3)); ga = np.zeros(len(k)); a = np.zeros(len(k)); x, y = V.pix(v, Y); xy = np.stack([y - .5, x - .5])
             for z in range(3):
                 j = niv[k] == z
@@ -265,6 +265,25 @@ def ruban(Q, w, e, S=None, N=None, leve=0., pas=.018, ferme=False, seed=0):
     if ferme: X, n = X[:-1], n[:-1]
     T = np.roll(X, -1, 0) - np.roll(X, 1, 0) if ferme else np.gradient(X, axis=0); b = np.cross(n, T); b /= np.linalg.norm(b, axis=1)[:, None]; n = np.cross(T, b); n /= np.linalg.norm(n, axis=1)[:, None]; b, n = b * w / 2, n * e / 2
     return tube(np.stack([X - b - n, X + b - n, X + b * .9 + n, X - b * .9 + n], 1), ferme=ferme, seed=seed)
+
+
+def toile(G, e, ferme=False, seed=0):
+    """Etoffe mince tendue sur une grille de points G (colonnes x rangs x 3) ; ferme : la derniere colonne rejoint la premiere."""
+    G = np.asarray(G, float); m, k = G.shape[:2]; g = rng(seed); du = np.roll(G, -1, 0) - np.roll(G, 1, 0) if ferme else np.gradient(G, axis=0); N = np.cross(du, np.gradient(G, axis=1)); N /= np.maximum(np.linalg.norm(N, axis=2), 1e-12)[..., None]; h = m * k; P = np.concatenate([(G + N * e / 2).reshape(-1, 3), (G - N * e / 2).reshape(-1, 3)]); ix = lambda i, j: (i % m) * k + j; F = []; mur = lambda a, b: [(b, a, a + h), (b, a + h, b + h)]
+    for i in range(m if ferme else m - 1):
+        for j in range(k - 1): a, b, c, d = ix(i, j), ix(i + 1, j), ix(i + 1, j + 1), ix(i, j + 1); q = [(a, b, c), (a, c, d)] if g.random() < .5 else [(a, b, d), (b, c, d)]; F += q + [(z + h, y + h, x + h) for x, y, z in q]
+        F += mur(ix(i, 0), ix(i + 1, 0)) + mur(ix(i + 1, k - 1), ix(i, k - 1))
+    if not ferme:
+        for j in range(k - 1): F += mur(ix(0, j + 1), ix(0, j)) + mur(ix(m - 1, j), ix(m - 1, j + 1))
+    return maille(P, F)
+
+
+def galon(X, N, w, e, leve=0.):
+    """Bordure plate le long d'un ourlet X (normales N) ; w : largeur vers la gauche du trajet, negative vers la droite ; une valeur ou une par point."""
+    w = np.broadcast_to(np.asarray(w, float), len(X))[:, None]; X, N = np.asarray(X, float), np.asarray(N, float); T = np.gradient(X, axis=0); b = np.cross(N, T); b /= np.maximum(np.linalg.norm(b, axis=1), 1e-12)[:, None]; n = N / np.linalg.norm(N, axis=1)[:, None]; X = X + n * leve; R = np.stack([X - n * e / 2, X + n * e / 2, X + b * w + n * e / 2, X + b * w - n * e / 2], 1); return tube(R if w[0, 0] < 0 else R[:, ::-1])
+
+
+def octa(c, a, b, e, R=np.eye(3)): return place(coque([(a, 0, 0), (-a, 0, 0), (0, b, 0), (0, -b, 0), (0, 0, e), (0, 0, -e)]), R, c)
 
 
 def meche(Q, w, e, centre=(0, .88, 0), prof=(.55, 1., .98, .70), m=5, seed=0, dos=.45):

@@ -2231,18 +2231,18 @@
     height: 1.66, aimed: true, builds: "cell",
     speed: { walk: 1.65, run: 3.0 }, runFrom: 4,
     stride: { walk: 1.2, run: 1.7 },
-    look: { rim: [0.5, 0.36, 0.66], heat: [0.75, 0.25, 1.0], glow: HEX },
+    look: { rim: [0.2, 0.11, 0.3], heat: [0.75, 0.25, 1.0], glow: HEX },
     solids: [
       { b: "foot", p: [0, -0.08, -0.03] }, { b: "toe", p: [0, -0.03, 0.05] }, { b: "shin", p: [0, 0, 0], r: 0.035 },
       { b: "hand", p: [0.04, 0, 0], r: 0.02 }, { b: "foreArm", p: [0, 0, 0], r: 0.03 },
       { b: "head", p: [0, 0.08, 0], r: 0.1 }, { b: "chest", p: [0, 0, 0], r: 0.07 }, { b: "hips", p: [0, 0, 0], r: 0.07 }
     ],
     cloth: [
-      { b: "hairL", tip: [0.07, -0.17, -0.02], k: 55, c: 5, max: 34 }, { b: "hairR", tip: [-0.07, -0.17, -0.02], k: 55, c: 5, max: 34 }, { b: "hairB", tip: [0, -0.22, -0.1], k: 50, c: 5, max: 34 },
-      { b: "hat", tip: [-0.1, -0.03, 0], k: 90, c: 6, max: 24 },
-      { b: "skirtL", tip: [0.1, -0.28, 0], legs: "L", push: function (th) { return Math.abs(th) * 0.22; }, k: 70, c: 6, max: 44 },
-      { b: "skirtR", tip: [-0.1, -0.28, 0], legs: "R", push: function (th) { return Math.abs(th) * 0.22; }, k: 70, c: 6, max: 44 },
-      { b: "skirtB", tip: [0, -0.2, -0.1], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.5; }, k: 70, c: 6, max: 44 }
+      { b: "hairL", tip: [0.04, -0.12, -0.02], k: 60, c: 5, max: 26 }, { b: "hairR", tip: [-0.06, -0.12, -0.05], k: 60, c: 5, max: 26 }, { b: "hairB", tip: [0, -0.22, -0.07], k: 50, c: 5, max: 30 },
+      { b: "hat", tip: [-0.054, -0.071, -0.09], k: 90, c: 6, max: 24 },
+      { b: "skirtL", tip: [0.105, -0.27, -0.15], legs: "L", push: function (th) { return Math.abs(th) * 0.22; }, k: 70, c: 6, max: 44 },
+      { b: "skirtR", tip: [-0.105, -0.27, -0.15], legs: "R", push: function (th) { return Math.abs(th) * 0.22; }, k: 70, c: 6, max: 44 },
+      { b: "skirtB", tip: [0, -0.23, -0.065], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.5; }, k: 70, c: 6, max: 44 }
     ],
     stance: {
       hips: [0, 0, 5], pos: [0.012, 0, 0], spine: [-2, 0, -6], chest: [-5, 0, 0], neck: [0, 0, 1], head: [-1, 0, 2],
