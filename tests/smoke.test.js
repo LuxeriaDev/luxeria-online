@@ -268,6 +268,31 @@ test("l'arène à 4 équipes n'est jamais proposée à deux joueurs", () => {
   assert.ok(start.includes("mapIdsForMode(currentMode())"), "dernier contrôle avant chaque partie locale");
 });
 
+test("un remplaçant se pose pendant le tour de l'ordinateur", () => {
+  const { createEngine } = require("../server/engine");
+  const game = createEngine({ mode: "classic", version: "v1x", turnSeconds: 30, send() {} });
+  const run = (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })())`, game.context));
+  try {
+    const out = run(`
+      setActiveMap("map1"); setAiTeams(["B"]);
+      state = Object.assign(defaultState(), { mode: "classic", phase: "playing", turn: "B" });
+      state.objectivePos = { A: { x: 0, y: 0 }, B: { x: 14, y: 9 } };
+      state.reserve.A = [{ charId: "braut", hp: 11 }];
+      [["A", "jay", 7, 5, true], ["A", "koga", 6, 5], ["B", "braut", 8, 5]].forEach(([player, charId, x, y, dead]) =>
+        state.tokens.push({ id: player + charId, player, charId, x, y, hp: dead ? 0 : 5, dead, buffs: {}, cd: 0, poison: 0, stunned: 0 }));
+      aiRunning = true;
+      const before = canPlaceSpawn();
+      pendingSpawn = { mode: "replace", player: "A", reserveIdx: 0, tokenId: "Ajay" };
+      const during = canPlaceSpawn(), cell = freeSpawnCells("A")[0];
+      cellClick(cell[0], cell[1]);
+      return [before, during, pendingSpawn, state.tokens.some((t) => !t.dead && t.player === "A" && t.charId === "braut")];`);
+    assert.deepEqual(out, [false, true, null, true]);
+  } finally { game.dispose(); }
+  /* l'ordinateur attend ce clic : la vue ne doit pas le refuser avec sa propre règle */
+  const play = read("play3d.js");
+  assert.ok(play.includes("if (canPlaceSpawn()) {") && !/pendingSpawn &&[^\n]*aiBlocksInput/.test(play));
+});
+
 test("l'aura de JAY ne soigne que son équipe", () => {
   const { createEngine } = require("../server/engine");
   for (const mode of ["classic", "rampage", "quad"]) for (const side of ["A", "B"]) {

@@ -6443,6 +6443,14 @@ function humanReplacing() {
   return !!pendingSpawn && pendingSpawn.mode === "replace" && !isAiTeam(pendingSpawn.player);
 }
 
+/* Le joueur de cet écran peut-il poser un champion maintenant ? Seule réponse valable
+   pour l'interface : pendant le tour d'un ordinateur, celui-ci attend ce clic. */
+function canPlaceSpawn() {
+  if (!pendingSpawn || busy || state.winner) return false;
+  if (lanMode && pendingSpawn.player !== lanLocalTeam()) return false;
+  return humanReplacing() || !aiBlocksInput();
+}
+
 /* Verrou : l'humain ne pilote rien pendant qu'un tour / placement IA. */
 function aiBlocksInput() {
   return aiMode && !state.winner &&

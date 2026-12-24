@@ -150,3 +150,4 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Objectif : les 3 titulaires du deck sont déjà cochés et modifiables.
 - En ligne, composition libre : « Mon deck » dans le bandeau envoie l'équipe.
 - Un soin affiche son origine (JAY, BETTA, Case soin…). À 2 joueurs, l'arène n'est proposée nulle part.
+- Objectif contre l'IA : quand un bot élimine un de vos champions, choisir le remplaçant et le poser pendant le tour du bot ; le bot finit ensuite son tour.

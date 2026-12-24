@@ -113,7 +113,7 @@
     /* Un clic ici aurait-il un effet ? */
     function actionable(x, y) {
       if (editMode) return true;
-      if (busy || state.winner || !mine() && !(pendingSpawn && (!lanMode || pendingSpawn.player === lanLocalTeam()))) return false;
+      if (busy || state.winner || !mine() && !canPlaceSpawn()) return false;
       if (pendingSpawn) return spawnChoiceAt(x, y);
       if (state.phase === "placement") return cellPlaceable(x, y) && (!lanMode || inSpawnZone(lanLocalTeam(), x, y));
       if (pendingAbility) return !!zones && (has(zones.target, x, y) || has(zones.ally, x, y) || has(zones.place, x, y));
@@ -249,7 +249,7 @@
       if (editMode) { paint(h); return; }
       var x = h.x, y = h.y, t = tokenOn(x, y), sel = selected();
       if (busy) return;
-      if (pendingSpawn && (!lanMode || pendingSpawn.player === lanLocalTeam()) && !aiBlocksInput()) {
+      if (canPlaceSpawn()) {
         if (spawnChoiceAt(x, y)) cellClick(x, y); else say("Choisissez une case éclairée pour poser ce champion.");
         return;
       }
