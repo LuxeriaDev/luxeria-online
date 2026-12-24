@@ -92,6 +92,7 @@ L'état central contient les decks, titulaires, réserve, pions, objectifs, murs
 - Une activation mélange déplacement, attaque ou capacité selon les validations de `moveToken`, `attackAt` et `useAbility`. Le mode 4 équipes autorise deux activations par tour.
 - `applyDamageToToken`, `healToken`, `checkTeamWipe` et `endPlayerTurn` sont les points critiques : ne dupliquer ni les dégâts, ni les soins, ni les éliminations ailleurs.
 - Le feu inflige 1 dégât par case traversée et au début du tour si le pion y reste ; une case soin rend 1 PV à l'arrêt ; la vitesse double le mouvement restant de ce tour ; le vide est impraticable. Tout soin réussi dissipe le poison de RANIUM, sauf les restrictions explicites.
+- Un champion venu de la réserve (changement ou remplacement après une élimination) se pose toujours dans la zone de départ de son équipe, jamais sur la case du sortant si elle est ailleurs (`spawnChoiceAt`, demande de l'utilisateur).
 - Purple Rain bloque les soins. Les dégâts de feu et poison ne sont pas des soins et restent actifs.
 
 ### Modes
