@@ -12,6 +12,7 @@ import sharp from 'sharp';
 import { rmSync, writeFileSync } from 'node:fs';
 
 const PX = 12; // pixels par millième
+export const setTeam = (v) => { team = v; };
 let team = false; // vrai pendant le dessin du masque d'équipe
 const hex = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0');
 /** Couleur ; part et ton : reprise par la couleur d'équipe (0 : garde la sienne) ; lueur : lumière propre. */
@@ -23,10 +24,10 @@ const def = (make) => { const id = 'd' + ids++; defs += make(id); return id; };
 const stops = (list) => list.map(([o, col, part, tone, a]) => `<stop offset="${o}" stop-color="${c(col, part, tone)}"${a == null ? '' : ` stop-opacity="${a}"`}/>`).join('');
 /** Dégradés en coordonnées du dessin. */
 export const lin = (x1, y1, x2, y2, list) => `url(#${def((id) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops(list)}</linearGradient>`)})`;
-const rad = (x, y, r, list, more = '') => `url(#${def((id) => `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${x}" cy="${y}" r="${r}" ${more}>${stops(list)}</radialGradient>`)})`;
+export const rad = (x, y, r, list, more = '') => `url(#${def((id) => `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${x}" cy="${y}" r="${r}" ${more}>${stops(list)}</radialGradient>`)})`;
 const blurs = {};
 export const soft = (r) => `filter="url(#${blurs[r] ??= def((id) => `<filter id="${id}" x="-80%" y="-80%" width="260%" height="260%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${r}"/></filter>`)})" `;
-const inside = (d, s) => `<g clip-path="url(#${def((id) => `<clipPath id="${id}"><path d="${d}"/></clipPath>`)})">${s}</g>`;
+export const inside = (d, s) => `<g clip-path="url(#${def((id) => `<clipPath id="${id}"><path d="${d}"/></clipPath>`)})">${s}</g>`;
 export const p = (d, fill, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`;
 export const line = (d, col, w, more = '') => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
 export const e = (x, y, rx, ry, fill, more = '') => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" ${more}/>`;
