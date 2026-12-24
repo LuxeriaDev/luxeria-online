@@ -38,6 +38,10 @@ class Dessus:
 
 # DICRUM : pans de la cape, autour du pantalon
 MANTEAU = Dessus(.525, .405, .19, [(.2, .08, .005), (.32, .06, .005), (.4, .048, .01), (.53, 0, .012)], [(.38, .18), (.395, .121), (.44, .1125), (.5, .0955), (.53, .09)])
+# BETTA : bras, pres de la taille
+AVANT = lambda p: (p.y > .585) & (p.y < .73) & (p.ax > np.interp(p.y, [.585, .6, .65, .72], [.081, .076, .0635, .0585]))
+# BETTA : laiton du generateur (la peau en est proche)
+DORE = lambda p: ((p.y > .895) & (p.z > .025)) | ((p.y > .54) & (p.y < .597) & (p.ax < .032) & (p.z > .055)) | ((p.y > .36) & (p.y < .425) & (p.ax < .128)) | ((p.y > .06) & (p.y < .125))
 # SE7EN : pans du manteau, autour du pantalon
 TRENCH = Dessus(.565, .47, .285, [(.29, .072, -.005), (.4, .055, .005), (.47, .048, .01), (.565, 0, .02)], [(.29, .16), (.4, .135), (.44, .125), (.5, .115), (.565, .094)])
 # FAKIE : manches, bras le long du corps
@@ -181,6 +185,35 @@ CHAMPIONS = {
                 main=dict(src=['c49c36', 'd6ab0a', 'e0b400', 'a88400'], ou=lambda p: (p.y > .42) & (p.y < .56) & (p.ax > .12), rough=.65, ton=(.03, .82, -6)),
                 tete=dict(src=['dca552', 'c3914a', 'e4b060'], ou=lambda p: p.y > .84, rough=.62, relief=.8)),
             pli=16, visage=dict(zone=lambda p: p.y > 2, front=.1, dens=2., doux=0))),
+    'betta': dict(
+        tronc=dict(hips=(.53, .008), spine=(.6, .01), chest=(.69, .008), neck=(.785, -.012), head=(.825, -.005)),
+        bras=[(.035, .765, -.008), (.064, .757, -.01), (.09, .645, -.017), (.116, .55, -.008), (.138, .455, .0)], rayons=(.04, .034, .03, .024),
+        jambe=[(.045, .5, .01), (.06, .32, .0), (.08, .115, -.008), (.088, .025, .05)], rayonsJ=(.07, .065, .06, .055),
+        entre=.455, triangles=29000, eclat=900, fondu=dict(menton=(.03, .05, .01)),
+        coques=[(lambda p: AVANT(p) & (p.x > 0), 2), (lambda p: AVANT(p) & (p.x < 0), 3)],
+        # macarons, bourses, billes et bouts de sangle du generateur : refaits par objets.py, a leur place de la planche
+        ote=lambda p: ((p.y > .597) & (p.y < .641) & (p.ax < .0715) & ((p.x / .055) ** 2 + ((p.z - .021) / .037) ** 2 > 1.12)) | ((p.x > .0775) & (p.x < .1) & (p.y > .535) & (p.y < .6) & (p.z > -.045) & (((p.ax - np.interp(p.y, [.52, .58, .625], [.125, .105, .094])) / .0265) ** 2 + ((p.z + np.interp(p.y, [.52, .58, .625], [.003, .015, .018])) / .028) ** 2 > 1.05)) | ((p.z < .028) & (p.y > .905) & ((p.x / .066) ** 2 + ((p.y - .9) / .0715) ** 2 > 1.03)) | ((p.z < -.082) & (p.y > .86) & (p.y < .94))
+            | ((p.y > .485) & (p.y < .625) & (p.z > -.02) & (p.ax > .028) & ((p.x / .084) ** 2 + ((p.z - .01) / .0585) ** 2 > 1.02) & (((p.ax - np.interp(p.y, [.52, .58, .625], [.125, .105, .094])) / .029) ** 2 + ((p.z + np.interp(p.y, [.52, .58, .625], [.003, .015, .018])) / .03) ** 2 > 1.05) & ~((p.y > .59) & (p.ax > .066) & (p.z < .012)))
+            | ((p.y > .605) & (p.y < .775) & (p.ax < .062) & (p.z > np.interp(p.y, [.6, .65, .72, .75, .775], [.062, .0635, .0675, .062, .05]))) | ((p.y > .605) & (p.y < .77) & (p.ax < .07) & (p.z < np.interp(p.y, [.6, .65, .72, .77], [-.034, -.0262, -.0458, -.046]))),
+        recolore=[(lambda p: (p.y > .652) & (p.y < .775) & (p.ax < .058) & ((p.z > .03) | (p.z < -.02)) & ((p.vif < .0245) | (p.l > .4)), '162c31'), (lambda p: (p.y > .68) & (p.y < .775) & (p.ax < .056) & (p.z < -.03) & (p.vif < .0245), '162c31', 2), (lambda p: (p.y > .68) & (p.y < .775) & (p.ax < .056) & (p.z < -.03) & (p.vif < .0245), '162c31', 3), (lambda p: (p.y > .6) & (p.y <= .652) & (p.ax < .06) & (p.vif < .05), '945d3b'), (lambda p: (p.y > .47) & (p.y < .572) & (p.ax > .028) & (p.ax < .09) & ((p.vif < .022) | (p.l > .4)) & (p.z > -.02), '162c31')],
+        faux=lambda p: (p.y > .815) & (p.y < .905) & (p.z > .02) & (p.ax < np.interp(p.y, [.815, .84, .86, .875, .89, .905], [.03, .0455, .0445, .037, .0165, .004])) & ((p.l < .38) | (p.vif < .055)) | ((p.y > .47) & (p.y < .57) & (p.ax > .028) & (p.ax < .092) & (p.z > -.03) & ((p.vif < .02) | (p.l > .4))),
+        graines=dict(head=lambda p: (p.y > .845) | ((p.y > .785) & (p.ax > .034))),
+        os=dict(bag=('hips', (.092, .572, -.05)), bunL=('head', (.058, .938, -.03)), bunR=('head', (-.058, .938, -.03))),
+        objets=dict(
+            macaronL=dict(suit='bunL', modele=objets.macaron, place=(.0755, .955, -.034)), macaronR=dict(suit='bunR', modele=objets.macaron, place=(-.0755, .955, -.034), axes=((-1, 0, 0), (0, 1, 0), (0, 0, -1))),
+            sacoche=dict(suit='bag', modele=objets.sacoche, place=(.097, .524, -.058), axes=objets.repere((.74, .0, -.67), (.06, 1, 0))),
+            bandouliere=dict(suit='chest', modele=objets.bandouliere, place=(0, 0, 0)), coeur=dict(suit='chest', modele=objets.coeur, place=(0, .757, .0625), axes=objets.repere((0, .25, 1), (0, 1, 0))),
+            bourse=dict(suit='hips', modele=objets.bourse, place=(-.066, .56, .0445), axes=objets.repere((-.62, 0, .78), (0, 1, 0)))),
+        peinture=dict(
+            mats=dict(
+                tenue=dict(src=['162c31', '142529', '111e21', '1d3a40'], ou=lambda p: (p.y > .13) & (p.y < .812), eq=(1, .2, .92), rough=.86, relief=1.25, ton=(.09, .9, 0)),
+                peau=dict(src=['945d3b', '754c31', 'a87048', '5f3c28'], ou=lambda p: ~(DORE(p) | (p.y > .91)), rough=.72, relief=.7, ton=(.07, 1.05, 0)),
+                cheveux=dict(src=['3f271e', '2e1c16', '4a3026'], ou=lambda p: p.y > .775, rough=.75, relief=1.3, ton=(.085, .95, 0)),
+                cuir=dict(src=['262322', '201d1f', '111312', '070709', '342e2c'], rough=.68, relief=1.1, ton=(.09, 1, 0), nuance=(.004, .002)),
+                laiton=dict(petit=8, src=['8d6d4c', 'a07c56', 'b39169', '533c30', 'cfae8c'], ou=lambda p: DORE(p), rough=.36, relief=.9, ton=(.05, 1.5, 4)),
+                dore=dict(petit=8, src=['b5984f', '9a8142', 'cfb060'], ou=lambda p: (p.y > .47) & (p.y < .78), rough=.34, relief=.9, ton=(.03, .95, -8)),
+                semelle=dict(src=['675b59', '7d716e', '534845'], ou=lambda p: p.y < .08, rough=.85, ton=(.13, 1.3, 0))),
+            pli=16, visage=dict(zone=lambda p: (p.y > .81) & (p.y < .905) & (p.ax < .05) & (p.z > .025), front=.1, dens=2.7, doux=.5))),
     'guard': dict(
         axe=(.45, .6), tronc=dict(hips=(.5, .0), spine=(.58, .0), chest=(.67, .0), neck=(.815, -.01), head=(.845, -.005)),
         bras=[(.07, .785, -.01), (.13, .765, -.012), (.19, .64, -.02), (.235, .525, .0), (.25, .44, .005)], rayons=(.07, .055, .05, .045),

@@ -2692,7 +2692,7 @@
     height: 1.5, aimed: true,
     speed: { walk: 1.9, run: 3.5 }, runFrom: 4,
     stride: { walk: 1.14, run: 1.6 },
-    look: { rim: [0.75, 0.6, 0.35], heat: [1.0, 0.72, 0.2], glow: AUR },
+    look: { rim: [0.46, 0.4, 0.34], heat: [1.0, 0.72, 0.2], glow: AUR },
     /* billes d'or en orbite autour d'une main : [os, rayon, nombre, vitesse] */
     orbs: function (n, t, d) { return n === "cast" ? ["handR", 0.17, 4, 3.2] : n === "idle" && t > 3.0 && t < 5.6 ? ["handR", 0.12, 3, 2.4] : n === "victory" ? ["handL", 0.2, 5, 4] : n === "attack" && t > 0.14 && t < 0.42 ? ["handR", 0.03, 1, 6] : n === "special" && t < 0.98 ? ["handR", 0.2, 5, 5] : null; },
     solids: [

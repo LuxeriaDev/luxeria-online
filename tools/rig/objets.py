@@ -144,6 +144,58 @@ def losange(d):
     return solide([(*loft([P(.021, -.003), P(.021, .002)]), 'd9a441'), (*loft([P(.0145, .0), P(.0145, .0035)]), '1a181b')], .006)
 
 
+def boule(c, r, n=1, bosse=.05, graine=0):
+    """Boule taillee a facettes (icosaedre coupe n fois), un peu irreguliere."""
+    g = (1 + 5 ** .5) / 2; P = np.array([(-1, g, 0), (1, g, 0), (-1, -g, 0), (1, -g, 0), (0, -1, g), (0, 1, g), (0, -1, -g), (0, 1, -g), (g, 0, -1), (g, 0, 1), (-g, 0, -1), (-g, 0, 1)], float)
+    F = np.array([(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]); P /= np.linalg.norm(P[0])
+    for _ in range(n):
+        T = P[F]; m = (T + np.roll(T, -1, 1)) / 2; a, b, k = T[:, 0], T[:, 1], T[:, 2]; ab, bk, ka = m[:, 0], m[:, 1], m[:, 2]
+        Q = np.concatenate([np.stack(t, 1) for t in ((a, ab, ka), (ab, b, bk), (ka, bk, k), (ab, bk, ka))]).reshape(-1, 3); _, i, j = np.unique(np.round(Q * 1e5).astype(np.int64), axis=0, return_index=True, return_inverse=True); P, F = Q[i] / np.linalg.norm(Q[i], axis=1)[:, None], j.reshape(-1, 3)
+    return P * (1 + np.random.default_rng(graine).uniform(-bosse, bosse, (len(P), 1))) * r + np.asarray(c, float), F
+
+
+def ruban(P, N, w, e):
+    """Sangle plate le long d'un chemin ferme ou non : points, normales, largeur, epaisseur."""
+    P, N = np.asarray(P, float), np.asarray(N, float); N /= np.linalg.norm(N, axis=1)[:, None]; t = np.gradient(P, axis=0); b = np.cross(t, N); b /= np.linalg.norm(b, axis=1)[:, None]
+    return loft([[p - b_ * w / 2 - n * e / 2, p + b_ * w / 2 - n * e / 2, p + b_ * w / 2 + n * e / 2, p - b_ * w / 2 + n * e / 2] for p, b_, n in zip(P, b, N)])
+
+
+OR = lambda x, m: rgb('b5984f') * (1 + .16 * m[:, 1:2] + .05 * m[:, :1])
+
+
+def macaron(d):
+    """BETTA : un macaron de cheveux, a larges facettes comme sur la planche."""
+    return solide([(*boule((0, 0, 0), .0465, 1, .075, 5), lambda x, m: rgb('3f271e') * (1 + .14 * m[:, 1:2] + .1 * m[:, :1] + .3 * ((np.round(m, 2) @ np.array([12.9, 78.2, 37.7])) % 1 - .5)[:, None]))], .01)
+
+
+def sacoche(d):
+    """BETTA : sacoche de hanche pleine de billes d'or, rabat vers +z."""
+    q = lambda w, k, y: [(-w, y, -k), (w, y, -k), (w, y, k), (-w, y, k)]; C, G = '262322', '1a1717'
+    P = [(*loft([q(.032, .017, -.04), q(.038, .0225, -.033), q(.0425, .025, .018), q(.0425, .025, .028)]), C), (*loft([q(.044, .0268, .0245), q(.0445, .0272, .032)]), '342e2c'), (*box((0, .004, .0262), (.066, .044, .007), .002), '342e2c'), (*box((0, -.0275, .024), (.05, .012, .006), .001), G)]
+    P += [(*loft([[(-.0115, .004, z), (.0115, .004, z), (0, -.0165, z)][::-1] for z in (.0285, .0335)]), OR), (*box((.026, -.012, .0305), (.007, .02, .004), .001), OR)]
+    for s in (1, -1): P += [(*box((s * .0445, .016, 0), (.007, .034, .017), .0015), G), (*box((s * .0465, .027, 0), (.006, .009, .02), .001), OR)]
+    for i, (x, y, z, r) in enumerate(((-.0255, .038, .006, .0165), (.0045, .0405, .0105, .0175), (.029, .0375, .003, .0155), (-.0105, .0425, -.0125, .0155), (.0185, .0455, -.01, .0155), (-.002, .058, .0, .0145))): P.append((*boule((x, y, z), r, 1, .03, i), OR))
+    return solide(P, .008)
+
+
+def bandouliere(d):
+    """BETTA : de l'epaule droite a la hanche gauche, devant et dans le dos."""
+    a = [(-.05, .7845, -.012), (-.0475, .768, .034), (-.034, .74, .0625), (-.012, .705, .0715), (.012, .668, .0685), (.036, .628, .0605), (.062, .592, .0455), (.0835, .567, .012), (.088, .561, -.02)]; b = [(-.05, .7845, -.012), (-.0485, .772, -.045), (-.036, .742, -.0565), (-.01, .704, -.0565), (.014, .666, -.0475), (.036, .632, -.0435), (.058, .602, -.0445), (.076, .578, -.046)]
+    n = lambda P: [(x * .9, .55 if i == 0 else .12, z * 1.1 + (0 if i else 1e-3)) for i, (x, y, z) in enumerate(P)]; C = '262322'
+    return solide([(*ruban(a, n(a), .0165, .0055), C), (*ruban(b, n(b), .0165, .0055), C), (*box((-.001, .6875, .0725), (.021, .0165, .005), .001, repere((0, .1, 1), (-.55, .84, 0)).T), OR), (*box((-.001, .6875, .0738), (.0125, .0095, .005), .001, repere((0, .1, 1), (-.55, .84, 0)).T), C)], .008)
+
+
+def bourse(d):
+    """BETTA : petite bourse de ceinture."""
+    return solide([(*box((0, 0, 0), (.044, .05, .027), .004), '262322'), (*box((0, .013, .003), (.047, .022, .028), .003), '342e2c'), (*box((0, .0, .0175), (.009, .012, .003), .001), OR)], .008)
+
+
+def coeur(d):
+    """BETTA : pendentif en coeur."""
+    t = np.linspace(0, 2 * np.pi, 15)[:-1]; H = np.c_[16 * np.sin(t) ** 3, 13 * np.cos(t) - 5 * np.cos(2 * t) - 2 * np.cos(3 * t) - np.cos(4 * t)] / 17; k = lambda s, z: np.c_[H * s, np.full(len(H), z)][::-1]
+    return solide([(*loft([k(.0135, -.002), k(.0135, .001), k(.007, .005)]), OR)], .005)
+
+
 def canon(d):
     """FAKIE : tube noir a coeur violet, bouche vers +y ; la fente lumineuse regarde vers -z."""
     n, g, v = '3a343f', '49424e', lambda x, m: np.where((np.abs(((x[:, 1] * 60) % 1) - .5) < .2)[:, None], rgb('b26bff'), rgb('8d3dff')); ring = lambda y0, y1, r, c: (*barre([(0, y0, 0), (0, y0 + .004, 0), (0, y1 - .004, 0), (0, y1, 0)], None, (r - .004, r, r, r - .004), 10), c)
