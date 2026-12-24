@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Suivi de Partie — Jeu de Plateau</title>
+  <title>Luxeria</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap" media="print" onload="this.media='all'">
   <link rel="preload" as="image" href="loading-runner.png">
   <link rel="stylesheet" href="style.css?v=20261225b">
@@ -24,7 +24,7 @@
   </div>
 
   <div id="loading-screen" class="loading-screen">
-    <div class="loading-text">Zorax company</div>
+    <div class="loading-text"><small>Zorax company</small><span>Luxeria</span></div>
     <div class="loading-runner-wrap">
       <div id="loading-runner" class="loading-runner"></div>
     </div>
@@ -81,12 +81,13 @@
       <!-- Statistiques de la dernière partie (menu 1 uniquement) -->
       <div class="home-stats-panel" id="home-stats">
         <h3 class="home-panel-title">Dernière partie</h3>
+        <p class="stats-empty">Joue ta première partie pour voir tes exploits ici.</p>
+        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M6 3h10v2h3c0 4-1.500 6-4 6.500-.6 1.500-1.600 2.300-3 2.600V17h3v2H7v-2h3v-2.900c-1.400-.3-2.400-1.100-3-2.600C4.500 11 3 9 3 5h3z"/></svg><span>Vainqueur</span><span id="stat-winner">-</span></div>
         <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M19 3h-4L7 11l-1.500-1.500L4 11l2.500 2.500L3 17l2 2 3.500-3.500L11 18l1.500-1.500L11 15l8-8z"/></svg><span>Attaques faites</span><span id="stat-attacks">0</span></div>
         <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M9 3h4v6h6v4h-6v6H9v-6H3V9h6z"/></svg><span>Soins prodigués</span><span id="stat-heals">0</span></div>
         <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M12 2 5 12h5l-1 8 8-11h-5z"/></svg><span>Capacités utilisées</span><span id="stat-abilities">0</span></div>
         <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M11 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM3 19c0-4 3.500-6 8-6s8 2 8 6z"/></svg><span>Le plus joué</span><span id="stat-most">-</span></div>
         <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M11 2a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm-1 4v6l4 3 1-1.600-3-2.200V6z"/></svg><span>Tours joués</span><span id="stat-turns">0</span></div>
-        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M6 3h10v2h3c0 4-1.500 6-4 6.500-.6 1.500-1.600 2.300-3 2.600V17h3v2H7v-2h3v-2.900c-1.400-.3-2.400-1.100-3-2.600C4.500 11 3 9 3 5h3z"/></svg><span>Vainqueur</span><span id="stat-winner">-</span></div>
       </div>
 
       <!-- Bouton JOUER (menu 1) -->

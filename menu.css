@@ -288,15 +288,13 @@
 .stat-row span:nth-of-type(1) { flex: 1 1 auto; white-space: nowrap; }
 .stat-row span:nth-of-type(2) { color: #fff; font-size: calc(24 * var(--u)); font-weight: 700; text-align: right; white-space: nowrap; }
 .stat-row #stat-most { font-size: calc(19 * var(--u)); }
+.stat-row em { font-style: normal; }
 #stat-winner { color: var(--gold) !important; }
-/* Pas encore de partie : un tiret à la place des zéros. */
-.home-stats-panel.no-game .stat-row span:nth-of-type(2) {
-  width: calc(22 * var(--u));
-  height: max(1px, calc(2.5 * var(--u)));
-  overflow: hidden;
-  background: #6fb7cb;
-  font-size: 0;
-}
+/* Pas encore de partie : une invitation à jouer, posée juste au-dessus des modes. */
+.stats-empty { display: none; margin: 0; color: var(--mist); font-size: max(12px, calc(24 * var(--u))); line-height: 1.35; }
+.home-stats-panel.no-game { top: calc(var(--mid) + 524 * var(--u)); height: calc(170 * var(--u)); }
+.home-stats-panel.no-game .stats-empty { display: block; }
+.home-stats-panel.no-game .stat-row { display: none; }
 
 /* ---- Mode de jeu ---- */
 .home-mode-select, .home-mode-select:hover {
@@ -339,7 +337,7 @@
 .home-mode-select button:hover { color: #fff; background: rgba(106, 221, 235, 0.14); }
 .home-mode-select button[aria-checked="true"] {
   color: #fff;
-  background: linear-gradient(#2f86a8, #1c5b7e);
+  background: linear-gradient(#287797, #1c5b7e);
   box-shadow: inset 0 max(2px, calc(4 * var(--u))) 0 var(--line);
 }
 
@@ -476,7 +474,7 @@
 .home-hero h2 { margin-top: calc(4 * var(--u)); color: #fff; font-size: calc(58 * var(--u)); font-weight: 700; line-height: 1.12; letter-spacing: 0; }
 .hero-role {
   padding: calc(5 * var(--u)) calc(14 * var(--u));
-  background: var(--role);
+  background: linear-gradient(rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.25)), var(--role);   /* texte blanc lisible */
   color: #fff;
   font-size: calc(20 * var(--u));
   font-weight: 700;
@@ -563,8 +561,8 @@
 /* ---- Entrée en scène, à chaque retour sur l'accueil ---- */
 /* derrière l'écran de chargement, elle attend que le menu se découvre */
 #home-screen.booting .home-layout * { animation: none !important; }
-/* l'illustration de Terrains (2,5 Mo) n'est demandée qu'une fois l'accueil ouvert */
-#home-screen.booting .home-layout { background-image: none; }
+/* l'illustration de Terrains n'est demandée qu'une fois l'accueil ouvert */
+#home-screen.booting .home-layout, .home-layout.on-champs { background-image: none; }
 #home-screen.open .home-layout.on-main .home-logo { animation: menu-drop 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
 #home-screen.open .home-layout.on-main .home-profile { animation: menu-drop 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) 0.08s backwards; }
 #home-screen.open .home-layout.on-main .home-stats-panel { animation: menu-slide 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) 0.1s backwards; }
@@ -777,7 +775,7 @@
 }
 .setting-option:hover { background: #246687; color: #fff; }
 .setting-option.active, .setting-option.active:hover {
-  background: linear-gradient(#2f86a8, #1c5b7e);
+  background: linear-gradient(#287797, #1c5b7e);
   box-shadow: inset 0 3px 0 var(--line);
   color: #fff;
   transform: none;
@@ -792,25 +790,31 @@
    ========================================================== */
 /* ---- Téléphone à l'horizontale : tout est agrandi ---- */
 @media (max-height: 520px) and (min-aspect-ratio: 5/4) {
-  .home-layout { --u: min(0.125vh, 0.0609vw); --mid: calc(50% - 555 * var(--u)); --tab: 168; }
+  .home-layout { --u: min(0.125vh, 0.0609vw); --mid: calc(50% - 555 * var(--u)); --tab: 196; }
   @supports (height: 1dvh) { .home-layout { --u: min(0.125dvh, 0.0609vw); } }
   .home-logo { top: calc(6 * var(--u)); left: calc(64 * var(--u)); width: calc(396 * var(--u)); }
   .home-logo h1 { font-size: calc(78 * var(--u)); }
-  .home-tabs { top: calc(18 * var(--u)); }
-  .home-tabs .menu-dot, .home-tabs .menu-dot:hover, .home-tabs .menu-dot.active { height: calc(72 * var(--u)); font-size: calc(26 * var(--u)); }
-  .home-profile, .home-profile:hover { top: calc(14 * var(--u)); right: calc(150 * var(--u)); width: calc(300 * var(--u)); height: calc(84 * var(--u)); }
+  .home-logo svg { display: none; }
+  .home-tabs { top: calc(12 * var(--u)); }
+  .home-tabs .menu-dot, .home-tabs .menu-dot:hover, .home-tabs .menu-dot.active { height: calc(92 * var(--u)); font-size: calc(27 * var(--u)); }
+  .home-profile, .home-profile:hover { top: calc(14 * var(--u)); right: calc(150 * var(--u)); width: calc(300 * var(--u)); height: calc(92 * var(--u)); }
   .home-layout.gaucher .home-profile { left: calc(150 * var(--u)); }
-  .home-profile-avatar { top: calc(12 * var(--u)); left: calc(18 * var(--u)); width: calc(60 * var(--u)); height: calc(60 * var(--u)); }
+  .home-profile-avatar { top: calc(16 * var(--u)); left: calc(18 * var(--u)); width: calc(60 * var(--u)); height: calc(60 * var(--u)); }
   .home-profile-name { left: calc(92 * var(--u)); right: calc(12 * var(--u)); }
   .home-layout .home-mode-wrap { top: calc(12 * var(--u)); right: calc(48 * var(--u)); }
   .home-layout.gaucher .home-mode-wrap { left: calc(48 * var(--u)); }
-  .home-layout .champ-color, .home-layout .champ-color:hover { left: calc(48 * var(--u)); top: calc(12 * var(--u)); width: calc(88 * var(--u)); height: calc(88 * var(--u)); }
+  .home-layout .champ-color, .home-layout .champ-color:hover { left: calc(48 * var(--u)); top: calc(12 * var(--u)); width: calc(92 * var(--u)); height: calc(92 * var(--u)); }
   .home-layout.gaucher .champ-color { left: auto; right: calc(48 * var(--u)); }
-  .home-layout .home-mode-btn, .home-layout .home-mode-btn:hover { width: calc(88 * var(--u)); height: calc(88 * var(--u)); }
+  .home-layout .home-mode-btn, .home-layout .home-mode-btn:hover { width: calc(92 * var(--u)); height: calc(92 * var(--u)); }
   .home-foot, .home-keys { display: none; }
-  .hero-ability p { -webkit-line-clamp: 3; font-size: calc(23 * var(--u)); }
-  .hero-kicker { font-size: calc(21 * var(--u)); }
-  .stat-row { font-size: calc(23 * var(--u)); }
+  .home-mode-select, .home-mode-select:hover { grid-template-columns: 1fr 0.8fr 1.25fr; top: calc(var(--mid) + 708 * var(--u)); height: calc(96 * var(--u)); }
+  /* fiche courte : la capacité se lit dans le menu Champions */
+  .home-hero { top: auto; bottom: calc(50% - 395 * var(--u)); height: auto; }
+  .home-hero .hero-ability { display: none; }
+  .home-hero .hero-stats { margin: calc(18 * var(--u)) 0; }
+  .home-hero { padding-left: calc(20 * var(--u)); padding-right: calc(16 * var(--u)); }
+  .home-stats-panel.no-game { top: auto; bottom: calc(50% - 139 * var(--u)); height: auto; }
+  .home-hero .hero-actions button { height: calc(92 * var(--u)); }
   .home-layout .side-panel, .home-layout .home-detail-space { top: 17%; height: 80%; padding: 10px 14px; }
   .settings-panel { max-height: 96vh; padding: 14px 22px; }
   .settings-back { left: 22px; top: 14px; }
@@ -849,16 +853,15 @@
   .home-layout.on-main::after { background: linear-gradient(rgba(6, 24, 44, 0.5), transparent 24%, transparent calc(960 * var(--s)), #0f3757 calc(1070 * var(--s))); }
   .home-logo { left: calc(50% - 376 * var(--u)); top: calc(20 * var(--u)); width: calc(346 * var(--u)); }
   .home-logo h1 { font-size: calc(68 * var(--u)); }
-  .home-profile, .home-profile:hover { right: calc(50% - 270 * var(--u)); top: calc(26 * var(--u)); width: calc(270 * var(--u)); height: calc(86 * var(--u)); }
-  .home-profile-avatar { top: calc(14 * var(--u)); left: calc(16 * var(--u)); width: calc(58 * var(--u)); height: calc(58 * var(--u)); }
+  .home-profile, .home-profile:hover { right: calc(50% - 270 * var(--u)); top: calc(26 * var(--u)); width: calc(270 * var(--u)); height: calc(92 * var(--u)); }
+  .home-profile-avatar { top: calc(17 * var(--u)); left: calc(16 * var(--u)); width: calc(58 * var(--u)); height: calc(58 * var(--u)); }
   .home-profile-name { left: calc(86 * var(--u)); right: calc(10 * var(--u)); font-size: calc(30 * var(--u)); }
-  .home-profile-name.long { font-size: calc(19 * var(--u)); }
   .home-layout .home-mode-wrap { right: calc(50% - 376 * var(--u)); top: calc(25 * var(--u)); }
-  .home-layout .champ-color, .home-layout .champ-color:hover { left: calc(50% - 376 * var(--u)); top: calc(25 * var(--u)); width: calc(88 * var(--u)); height: calc(88 * var(--u)); }
+  .home-layout .champ-color, .home-layout .champ-color:hover { left: calc(50% - 376 * var(--u)); top: calc(25 * var(--u)); width: calc(92 * var(--u)); height: calc(92 * var(--u)); }
   .home-layout.gaucher .champ-color { left: auto; right: calc(50% - 376 * var(--u)); }
-  .home-layout .home-mode-btn, .home-layout .home-mode-btn:hover { width: calc(88 * var(--u)); height: calc(88 * var(--u)); }
+  .home-layout .home-mode-btn, .home-layout .home-mode-btn:hover { width: calc(92 * var(--u)); height: calc(92 * var(--u)); }
   .home-tabs { top: calc(140 * var(--u)); }
-  .home-tabs .menu-dot, .home-tabs .menu-dot:hover, .home-tabs .menu-dot.active { height: calc(84 * var(--u)); font-size: calc(30 * var(--u)); }
+  .home-tabs .menu-dot, .home-tabs .menu-dot:hover, .home-tabs .menu-dot.active { height: calc(92 * var(--u)); font-size: calc(30 * var(--u)); }
   .home-layout .menu-arrow { display: none; }
 
   .home-stats-panel {
@@ -867,19 +870,20 @@
     width: calc(752 * var(--u));
     height: auto;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: calc(36 * var(--u));
     padding: calc(12 * var(--u)) calc(26 * var(--u)) calc(14 * var(--u));
   }
   .home-stats-panel .home-panel-title { grid-column: 1 / -1; margin: 0; }
-  .stat-row { height: calc(52 * var(--u)); font-size: calc(23 * var(--u)); }
+  .stat-row { height: calc(52 * var(--u)); }
+  .home-stats-panel.no-game { top: calc(252 * var(--u)); height: auto; }
 
   .home-hero {
     right: calc(50% - 376 * var(--u));
     top: auto;
     bottom: calc(306 * var(--u));
     width: calc(752 * var(--u));
-    height: calc(250 * var(--u));
+    height: calc(274 * var(--u));
     display: grid;
     grid-template-columns: 1fr calc(400 * var(--u));
     grid-template-rows: auto auto auto 1fr;
@@ -893,7 +897,7 @@
   .hero-role { font-size: calc(23 * var(--u)); }
   .hero-ability { display: none; }
   .hero-actions { grid-column: 1 / -1; align-self: end; }
-  .hero-actions button { height: calc(72 * var(--u)); font-size: calc(27 * var(--u)); }
+  .hero-actions button { height: calc(92 * var(--u)); font-size: calc(27 * var(--u)); }
 
   .home-mode-select, .home-mode-select:hover { left: calc(50% - 376 * var(--u)); top: auto; bottom: calc(190 * var(--u)); width: calc(752 * var(--u)); height: calc(100 * var(--u)); }
   .home-mode-select button { font-size: calc(24 * var(--u)); }
@@ -966,6 +970,28 @@
   .champion-card strong { font-size: calc(26 * var(--u)); }
   .champion-card small { font-size: calc(18 * var(--u)); }
 }
+
+/* Téléphones : aucun texte de l'accueil sous 12 px, flèches faciles à toucher. */
+@media (max-height: 520px) and (min-aspect-ratio: 5/4), (max-aspect-ratio: 5/4) {
+  .home-hero .hero-kicker, .home-hero .hero-role, .home-hero .hero-stats dt,
+  .home-mode-select button, .play-sub, .stat-row, .stat-row span:nth-of-type(2), .stat-row #stat-most { font-size: max(12px, calc(24 * var(--u))); }
+  .home-hero .hero-stats { grid-template-columns: 1fr 1fr; row-gap: calc(8 * var(--u)); }
+  .home-hero .hero-stats div { flex-direction: row-reverse; justify-content: flex-end; align-items: baseline; gap: calc(12 * var(--u)); }
+  .home-hero .hero-stats div + div { border: 0; }
+  .home-hero .hero-actions button { font-size: max(12px, calc(27 * var(--u))); white-space: nowrap; }
+  .home-tabs .menu-dot, .home-tabs .menu-dot:hover, .home-tabs .menu-dot.active { font-size: max(12px, calc(27 * var(--u))); }
+  .home-stats-panel .home-panel-title { font-size: max(12px, calc(29 * var(--u))); }
+  .stats-empty { grid-column: 1 / -1; }
+  .home-profile-name.long { font-size: max(12px, calc(24 * var(--u))); line-height: 1.1; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .stat-row em { display: none; }
+  .stat-row { gap: calc(8 * var(--u)); }
+  .home-layout .menu-arrow::after { content: ""; position: absolute; inset: -6px 0; }
+  .home-layout .menu-arrow-left::after { right: -22px; }
+  .home-layout .menu-arrow-right::after { left: -22px; }
+}
+
+/* Très petit téléphone : les icônes laissent la place aux chiffres. */
+@media (max-aspect-ratio: 5/4) and (max-height: 700px), (max-height: 520px) and (max-width: 740px) { .stat-row svg { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .home-layout *, .home-layout *::before, .home-layout *::after { animation: none !important; transition: none !important; }

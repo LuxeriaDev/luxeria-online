@@ -121,4 +121,6 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 ## Démarrage
 
 - Le chargement mène directement à l'accueil, champion déjà affiché et boutons utilisables ; aucun écran intermédiaire.
+- Le chargement montre le logo LUXERIA ; sur téléphone, aucun texte de l'accueil n'est sous 12 px et chaque bouton fait environ 44 px.
+- Avant la première partie, « Dernière partie » invite à jouer ; ensuite, le vainqueur est en tête.
 - Sans moteur 3D (CDN bloqué) ou avec un modèle absent, l'accueil s'ouvre quand même.

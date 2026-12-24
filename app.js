@@ -8242,7 +8242,7 @@ function renderHomeStats() {
   const g = s.lastGame || s;
   const el = (id) => document.getElementById(id);
   if (el("stat-attacks")) el("stat-attacks").textContent = g.attacks || 0;
-  /* Aucune partie jouée : le menu affiche des tirets à la place des zéros. */
+  /* Aucune partie jouée : le menu affiche une invitation à jouer. */
   const panel = el("home-stats");
   if (panel) panel.classList.toggle("no-game", !(g.turns || g.attacks || s.lastWinner || g.winner));
   if (el("stat-heals")) el("stat-heals").textContent = g.heals || 0;
@@ -8250,7 +8250,7 @@ function renderHomeStats() {
   if (el("stat-turns")) el("stat-turns").textContent = g.turns || 0;
   if (el("stat-winner")) {
     const w = s.lastWinner || g.winner;
-    el("stat-winner").textContent = TEAMS.includes(w) ? `Équipe ${w}` : w === "draw" ? "Match nul" : "-";
+    el("stat-winner").textContent = TEAMS.includes(w) ? `Équipe ${w}` : w === "draw" ? "Égalité" : "-";
   }
   if (el("stat-most")) {
     const counts = g.championCounts || {};
@@ -8258,7 +8258,7 @@ function renderHomeStats() {
     for (const id in counts) {
       if (counts[id] > bestN) { bestN = counts[id]; best = id; }
     }
-    let name = "-";
+    let name = "-", team = "";
     if (best) {
       try {
         const c = (typeof charById === "function") ? charById(best) : null;
@@ -8271,9 +8271,14 @@ function renderHomeStats() {
       TEAMS.forEach((p) => {
         if ((byTeam[p] || 0) > topN) { topN = byTeam[p]; topTeam = p; }
       });
-      if (topTeam) name += ` · Équipe ${topTeam}`;
+      if (topTeam) team = ` · Équipe ${topTeam}`;
     }
     el("stat-most").textContent = name;
+    if (team) {                              // masquée sur téléphone, faute de place
+      const tag = document.createElement("em");
+      tag.textContent = team;
+      el("stat-most").append(tag);
+    }
   }
 }
 
