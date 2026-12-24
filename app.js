@@ -8242,7 +8242,7 @@ function renderHomeStats() {
   const g = s.lastGame || s;
   const el = (id) => document.getElementById(id);
   if (el("stat-attacks")) el("stat-attacks").textContent = g.attacks || 0;
-  /* Aucune partie jouée : le menu affiche des tirets à la place des zéros. */
+  /* Aucune partie jouée : le menu affiche une invitation à jouer. */
   const panel = el("home-stats");
   if (panel) panel.classList.toggle("no-game", !(g.turns || g.attacks || s.lastWinner || g.winner));
   if (el("stat-heals")) el("stat-heals").textContent = g.heals || 0;
@@ -8250,7 +8250,7 @@ function renderHomeStats() {
   if (el("stat-turns")) el("stat-turns").textContent = g.turns || 0;
   if (el("stat-winner")) {
     const w = s.lastWinner || g.winner;
-    el("stat-winner").textContent = TEAMS.includes(w) ? `Équipe ${w}` : w === "draw" ? "Match nul" : "-";
+    el("stat-winner").textContent = TEAMS.includes(w) ? `Équipe ${w}` : w === "draw" ? "Égalité" : "-";
   }
   if (el("stat-most")) {
     const counts = g.championCounts || {};
@@ -8258,7 +8258,7 @@ function renderHomeStats() {
     for (const id in counts) {
       if (counts[id] > bestN) { bestN = counts[id]; best = id; }
     }
-    let name = "-";
+    let name = "-", team = "";
     if (best) {
       try {
         const c = (typeof charById === "function") ? charById(best) : null;
@@ -8271,9 +8271,14 @@ function renderHomeStats() {
       TEAMS.forEach((p) => {
         if ((byTeam[p] || 0) > topN) { topN = byTeam[p]; topTeam = p; }
       });
-      if (topTeam) name += ` · Équipe ${topTeam}`;
+      if (topTeam) team = ` · Équipe ${topTeam}`;
     }
     el("stat-most").textContent = name;
+    if (team) {                              // masquée sur téléphone, faute de place
+      const tag = document.createElement("em");
+      tag.textContent = team;
+      el("stat-most").append(tag);
+    }
   }
 }
 
@@ -8346,6 +8351,7 @@ function setGameMode(id) {
 var currentMenu = 1;
 function setHomeMenu(idx) {
   const next = Math.max(0, Math.min(2, idx));
+  const from = currentMenu;
   currentMenu = next;
   const center = document.getElementById("home-center");
   const left = document.getElementById("panel-terrains");
@@ -8354,6 +8360,11 @@ function setHomeMenu(idx) {
   const detailSpace = document.getElementById("home-detail-space");
   if (center) center.classList.toggle("hidden", next !== 1);
   const layout = document.getElementById("home-layout");
+  /* Pour l'animation (menu.css) : onglet choisi et sens du mouvement à l'écran. */
+  if (layout) {
+    layout.setAttribute("data-menu-at", next);
+    if (next !== from) layout.setAttribute("data-go", (next > from) !== layout.classList.contains("gaucher") ? "1" : "-1");
+  }
   if (layout) layout.classList.toggle("on-main", next === 1);
   if (layout) layout.classList.toggle("on-champs", next === 2);
   if (left) left.classList.toggle("active", next === 0);
@@ -8759,7 +8770,7 @@ function initHomeMenu() {
     if (document.querySelector("dialog[open]")) return;
     if (home.classList.contains("booting")) { e.stopPropagation(); return; }   // chargement en cours
     const above = document.querySelector("#home3d-screen.open, #game-settings-screen.open");
-    const inMode = e.target && e.target.closest && e.target.closest("[data-game-mode], [data-skin]");
+    const inMode = e.target && e.target.closest && e.target.closest("[data-game-mode]");
     if (e.key === "Escape") {
       if (modeMenu) modeMenu.style.display = "none";
       if (settingsScreen) settingsScreen.classList.remove("open");

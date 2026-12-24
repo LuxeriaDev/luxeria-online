@@ -93,7 +93,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 ## Menu Champions
 
 - Cliquer un champion affiche sa fiche et le montre en 3D sur le socle ; sans modèle 3D, le socle annonce « Modèle 3D à venir » et le champion ne peut pas être préféré.
-- Les pastilles changent la couleur du champion et le décor : bleu (origine), or, magenta.
+- Le bouton rond en haut à gauche (en haut à droite en mode gaucher) change la couleur du champion et le décor à chaque appui : bleu (origine), or, magenta, puis bleu. Il n'apparaît que dans Champions, pour les champions en 3D.
 - « Choisir comme préféré » change le champion de l'accueil, couleur comprise, et le choix reste après rechargement. Consulter un autre champion ne change pas le préféré.
 - « Changer de champion », à l'accueil, ouvre la fiche du préféré.
 
@@ -121,4 +121,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 ## Démarrage
 
 - Le chargement mène directement à l'accueil, champion déjà affiché et boutons utilisables ; aucun écran intermédiaire.
+- Le chargement montre le logo LUXERIA ; sur téléphone, aucun texte de l'accueil n'est sous 12 px et chaque bouton fait environ 44 px.
+- Avant la première partie, « Dernière partie » invite à jouer ; ensuite, le vainqueur est en tête.
 - Sans moteur 3D (CDN bloqué) ou avec un modèle absent, l'accueil s'ouvre quand même.
+- Passer d'un onglet à l'autre : la pastille glisse, le menu quitté part d'un côté et le suivant arrive de l'autre, le champion glisse vers son nouveau podium. Vérifier aussi le mode gaucher et des appuis rapides.
