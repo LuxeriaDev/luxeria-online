@@ -155,6 +155,21 @@
     "    lxP = mix(lxP, uLidEq.x, cov) * (1.0 - la); lxTo = mix(lxTo, uLidEq.y, cov); lxLid = cov * (1.0 - la);\n" +
     "  }\n" +
     "}\n";
+  /* ---- visages (SE7EN) ----
+     Planche de huit visages en transparence, un par résultat du dé ; la tête prend la
+     couleur du visage montré. uFaceBox : fenêtre posée de face sur la tête au repos ;
+     uFaceCut : bas de la tête, teinte d'origine à remplacer. */
+  var FACE_GLSL =
+    "if (vBind.y > uFaceCut.x) {\n" +
+    "  float n = floor(uFace + 0.5); vec3 fc = uFaceCol[int(n)];\n" +
+    "  float sh = clamp(dot(diffuseColor.rgb, vec3(0.3333)) / uFaceCut.y, 0.35, 1.45);\n" +
+    "  if (n > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, fc * sh, smoothstep(uFaceCut.x, uFaceCut.x + 0.006, vBind.y));\n" +
+    "  vec2 q = (vBind.xy - uFaceBox.xy) * uFaceBox.zw;\n" +
+    "  if (vBind.z > uFaceCut.z && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) {\n" +
+    "    vec4 t = texture2D(uFaceMap, vec2((mod(n, 4.0) + clamp(q.x, 0.01, 0.99)) / 4.0, (floor(n / 4.0) + clamp(q.y, 0.01, 0.99)) / 2.0));\n" +
+    "    diffuseColor.rgb = mix(diffuseColor.rgb, t.rgb / max(t.a, 0.01), t.a);\n" +
+    "  }\n" +
+    "}\n";
   var SKIN_GLSL =
     "vec4 lxK = texture2D(roughnessMap, vUv); float lxY = dot(lxK.rgb, vec3(0.299, 0.587, 0.114));\n" +
     "float lxP = clamp((1.0 - sampledDiffuseColor.a) * 2.0, 0.0, 1.0), lxTo = clamp((lxY - 0.2) / 0.6, 0.0, 1.0), lxLid = 0.0;\n" +
@@ -177,21 +192,6 @@
     "vec3 lxPaint(vec3 c) {\n" +
     "  vec3 y = lxOut * min(c * 0.86, vec3(1.0)), A = 1.0 - 0.983729 * y, B = 0.0245786 - 0.432951 * y;\n" +
     "  return max(vec3(0.0), lxIn * ((sqrt(B * B + 4.0 * A * (0.000090537 + 0.238081 * y)) - B) / (2.0 * A))) * 0.5357;\n" +
-    "}\n";
-  /* ---- visages (SE7EN) ----
-     Planche de huit visages en transparence, un par résultat du dé ; la tête prend la
-     couleur du visage montré. uFaceBox : fenêtre posée de face sur la tête au repos ;
-     uFaceCut : bas de la tête, teinte d'origine à remplacer. */
-  var FACE_GLSL =
-    "if (vBind.y > uFaceCut.x) {\n" +
-    "  float n = floor(uFace + 0.5); vec3 fc = uFaceCol[int(n)];\n" +
-    "  float sh = clamp(dot(diffuseColor.rgb, vec3(0.3333)) / uFaceCut.y, 0.35, 1.45);\n" +
-    "  if (n > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, fc * sh, smoothstep(uFaceCut.x, uFaceCut.x + 0.006, vBind.y));\n" +
-    "  vec2 q = (vBind.xy - uFaceBox.xy) * uFaceBox.zw;\n" +
-    "  if (vBind.z > uFaceCut.z && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) {\n" +
-    "    vec4 t = texture2D(uFaceMap, vec2((mod(n, 4.0) + clamp(q.x, 0.01, 0.99)) / 4.0, (floor(n / 4.0) + clamp(q.y, 0.01, 0.99)) / 2.0));\n" +
-    "    diffuseColor.rgb = mix(diffuseColor.rgb, t.rgb / max(t.a, 0.01), t.a);\n" +
-    "  }\n" +
     "}\n";
   var EYE_HEAD =
     "#ifdef LX_FACE\nuniform sampler2D uFaceMap;uniform vec4 uFaceBox;uniform vec3 uFaceCut,uFaceCol[8];uniform float uFace;\n#endif\n" +
@@ -227,6 +227,10 @@
       m.emissiveMap.generateMipmaps = false; m.emissiveMap.minFilter = THREE.LinearFilter;
       m.defines = Object.assign({}, m.defines, { LX_FACE: 1 });
     }
+    /* sculptés (sculpture.py) : sous un bras levé, la peau étirée garde les normales du bras baissé ;
+       très loin de la facette, elles la blanchissaient : la facette reprend alors la main */
+    var carved = !!m.userData.sculpte;
+    if (carved) m.defines = Object.assign({}, m.defines, { LX_CARVED: 1 });
     m.emissiveMap = null;
     m.onBeforeCompile = function (sh) {
       sh.vertexShader = "varying vec3 vBind;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvBind = position;");
@@ -234,7 +238,7 @@
       sh.fragmentShader = "uniform float uFlash,uHeat,uTime,uSkin,uGlow;uniform vec3 uRim,uHeatCol,uTone[5];varying vec3 vBind;\n" + EYE_HEAD + PAINT_GLSL + sh.fragmentShader
         .replace("#include <map_fragment>", "#include <map_fragment>\n" + SKIN_GLSL)
         .replace("#include <roughnessmap_fragment>", "float lxR = (lxK.b - lxY) * 2.778 + 0.5, lxG = clamp((0.3 - lxR) * 3.6, 0.0, 1.0) * (1.0 - lxLid), roughnessFactor = clamp(max(lxR, lxG), 0.3, 1.0);")
-        .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.diffuseColor = vec3(1.0);")
+        .replace("#include <lights_physical_fragment>", "#ifdef LX_CARVED\nvec3 lxFn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));\nnormal = normalize(mix(lxFn, normal, smoothstep(0.1, 0.6, dot(normal, lxFn))));\n#endif\n#include <lights_physical_fragment>\nmaterial.diffuseColor = vec3(1.0);")
         .replace("#include <output_fragment>",
         "float lxF = 1.0 - saturate(dot(normalize(vViewPosition), normal));\n" +
         "outgoingLight = lxPaint(diffuseColor.rgb) * mix(1.9 * totalDiffuse / (totalDiffuse + 0.95), vec3(1.0 + 0.35 * lxG) * mix(1.0, uGlow, smoothstep(0.5, 0.9, lxG)), lxG) + totalSpecular * (0.6 - 0.6 * lxG);\n" +
@@ -242,7 +246,7 @@
         "outgoingLight += uHeatCol * uHeat * (pow(lxF, 1.6) * 1.5 + 0.12) * (0.8 + 0.2 * sin(uTime * 14.0));\n" +
         "outgoingLight = mix(outgoingLight, vec3(1.0, 0.93, 0.86), uFlash);\n#include <output_fragment>");
     };
-    m.customProgramCacheKey = function () { return eyes ? "lux-hero-yeux" : faces ? "lux-hero-visages" : "lux-hero"; };
+    m.customProgramCacheKey = function () { return (eyes ? "lux-hero-yeux" : faces ? "lux-hero-visages" : "lux-hero") + (carved ? "-sculpte" : ""); };
     m.userData = { u: u, eyes: eyes };
     return m;
   }

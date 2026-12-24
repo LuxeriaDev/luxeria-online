@@ -1,12 +1,8 @@
 /* node rig.mjs <hero> [dossier] [sortie.glb] : models/<hero>-tripo.glb -> models/<hero>-rig.glb
    Allege le maillage, cree le squelette et les poids, compresse le tout.
    Avec un dossier : prend le modele repeint par repeindre.py. */
-import { Document } from '@gltf-transform/core';
-import { EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization } from '@gltf-transform/extensions';
-import { reorder, quantize } from '@gltf-transform/functions';
-import { MeshoptEncoder } from 'meshoptimizer';
 import { statSync } from 'node:fs';
-import { loadLight, loadPainted, makeIO } from './lib-model.mjs';
+import { loadLight, loadPainted, writeHero } from './lib-model.mjs';
 import { HEROES } from './heroes.mjs';
 
 const id = process.argv[2], H = HEROES[id];
@@ -90,30 +86,6 @@ for (let i = 0; i < n; i++) {
 }
 
 /* ---- document glTF ---- */
-await MeshoptEncoder.ready;
-const doc = new Document(), buf = doc.createBuffer();
-const acc = (type, a) => doc.createAccessor().setType(type).setArray(a).setBuffer(buf);
-const mat = doc.createMaterial(id).setMetallicFactor(m.mat.metal).setRoughnessFactor(m.mat.rough);
-const tex = (name, b) => b && doc.createTexture(name).setImage(new Uint8Array(b)).setMimeType('image/webp');
-mat.setBaseColorTexture(tex('base', m.tex.base));
-if (m.tex.normal) mat.setNormalTexture(tex('normal', m.tex.normal));
-if (m.tex.mr) mat.setMetallicRoughnessTexture(tex('mr', m.tex.mr));
-/* yeux mobiles : planche de yeux.mjs, rangée dans l'emplacement « émission » que le jeu n'utilise pas */
-if (m.tex.eyes) mat.setEmissiveTexture(tex('yeux', m.tex.eyes)).setExtras({ yeux: m.tex.eyesInfo });
-const prim = doc.createPrimitive().setMaterial(mat).setIndices(acc('SCALAR', m.idx))
-  .setAttribute('POSITION', acc('VEC3', m.pos)).setAttribute('NORMAL', acc('VEC3', m.nor)).setAttribute('TEXCOORD_0', acc('VEC2', m.uv))
-  .setAttribute('JOINTS_0', acc('VEC4', J)).setAttribute('WEIGHTS_0', acc('VEC4', W));
-const nodes = bones.map((b) => { const p = b.p ? bones[ix[b.p]].at : [0, 0, 0]; return doc.createNode(b.n).setTranslation(b.at.map((v, k) => v - p[k])).setScale([b.s, b.s, b.s]); });
-bones.forEach((b, i) => b.p && nodes[ix[b.p]].addChild(nodes[i]));
-const ibm = new Float32Array(bones.length * 16);
-bones.forEach((b, i) => ibm.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -b.at[0], -b.at[1], -b.at[2], 1], i * 16));
-const skin = doc.createSkin(id).setSkeleton(nodes[0]).setInverseBindMatrices(acc('MAT4', ibm));
-nodes.forEach((x) => skin.addJoint(x));
-const body = doc.createNode(id + '-body').setMesh(doc.createMesh(id).addPrimitive(prim)).setSkin(skin);
-doc.createScene(id).addChild(nodes[0]).addChild(body);
-await doc.transform(reorder({ encoder: MeshoptEncoder }), quantize({ pattern: /^(NORMAL|TEXCOORD|WEIGHTS)/, quantizeTexcoord: 14 }));
-doc.createExtension(KHRMeshQuantization).setRequired(true); doc.createExtension(EXTTextureWebP).setRequired(true);
-doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
-const io = (await makeIO()).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
-const out = target || `${dir}${id}-rig.glb`; await io.write(out, doc);
+const out = target || `${dir}${id}-rig.glb`, flat = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+await writeHero({ id, m, J, W, out, bones: bones.map((b) => ({ n: b.n, p: b.p, s: b.s, t: b.at.map((v, k) => v - (b.p ? bones[ix[b.p]].at[k] : 0)), ibm: [...flat, -b.at[0], -b.at[1], -b.at[2], 1] })) });
 console.log(`${id}: ${m.srcTris} -> ${m.idx.length / 3} triangles, ${n} sommets, ${bones.length} os, ${(statSync(`${dir}${id}-tripo.glb`).size / 1e6).toFixed(1)} -> ${(statSync(out).size / 1e6).toFixed(2)} Mo`);
