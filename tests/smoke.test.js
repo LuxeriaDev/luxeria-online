@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "versus.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "versus.js", "victory.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "versus.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "versus.js", "victory.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -65,7 +65,10 @@ test("le point d'entrée conserve l'ordre de chargement et les interfaces critiq
     "tab-maps",
     "online-dialog",
     "starter-dialog",
-    "versus-dialog"
+    "versus-dialog",
+    "win-overlay",
+    "win-rematch",
+    "win-close"
   ].forEach((id) => assert.ok(html.includes(`id=\"${id}\"`), `Élément UI critique manquant : #${id}`));
 
   /* le versus : une figurine à la couleur de l'équipe pour chaque héros peint, un départ par app.js */
@@ -232,6 +235,40 @@ test("la fenêtre des titulaires identifie les champions par leur id", () => {
   const html = read("index.html"), app = read("app.js");
   ["starter-quit", "starter-content", "starter-confirm", "starter-fx"].forEach((id) => assert.ok(html.includes(`id="${id}"`), `Élément absent : #${id}`));
   assert.ok(app.includes("chip.dataset.id = id") && !app.includes('textContent.split(" (")'));
+});
+
+test("noms des équipes : hôte, invités et bots numérotés de 1 à 10", () => {
+  const app = read("app.js");
+  const cut = (from, to) => app.slice(app.indexOf(from), app.indexOf(to));
+  const context = vm.createContext({
+    onlineMode: false, onlineRoom: null, PROFILE_AVATARS: ["bleu", "techno", "magie"], teams: ["A", "B", "C", "D"], ai: [],
+    activeTeams: () => context.teams, isAiTeam: (p) => context.ai.includes(p), loadProfile: () => ({ name: "Nox", avatar: "techno" }),
+    onlinePlayer: (p) => p === "A" ? { name: "Ana", avatar: "magie" } : null
+  });
+  vm.runInContext(cut("const botNumbers = {};", "function isAiTeam(") + cut("function teamIdentity(", "/* ---------- Connexion : signal"), context);
+  const names = () => context.teams.map((p) => context.teamIdentity(p).name);
+  assert.deepEqual(names(), ["Nox", "Invité 1", "Invité 2", "Invité 3"]);
+  context.teams = ["A", "B"];
+  assert.deepEqual([names(), context.teamLabel("B"), context.teamIdentity("A").avatar], [["Nox", "Invité"], "Invité (B)", "techno"]);
+  context.teams = ["A", "B", "C", "D"]; context.ai = ["B", "C", "D"];
+  for (let i = 0; i < 40; i += 1) {
+    const n = vm.runInContext('numberBots([], botNumbers); numberBots(["B", "C", "D"], botNumbers); numberBots(["B", "C", "D"], botNumbers); Object.values(botNumbers)', context);
+    assert.ok(new Set(n).size === 3 && [...n].every((v) => v >= 1 && v <= 10));
+    assert.deepEqual(names(), ["Nox"].concat([...n].map((v) => "Bot " + v)));
+  }
+  context.onlineMode = true; context.onlineRoom = { bots: ["B"], botNumbers: { B: 7 } }; context.teams = ["A", "B"];
+  assert.deepEqual(names(), ["Ana", "Bot 7"]);
+});
+
+test("la fin de partie a son bilan, sa cinématique et aucun écran de défaite", () => {
+  const html = read("index.html"), victory = read("victory.js"), view = read("game3d.js"), app = read("app.js");
+  ["win-title", "win-star", "win-score", "win-hero", "win-cry", "win-skip", "win-flash", "win-players"].forEach((id) => assert.ok(html.includes(`id="${id}"`), `Élément absent : #${id}`));
+  ["finale: startFinale", "finaleSkip: finaleSkip", "finaleEnd: endFinale"].forEach((s) => assert.ok(view.includes(s)));
+  assert.ok(app.includes("LuxVictory.show(matchSummary())") && app.includes("LuxVictory.close()"));
+  assert.ok(!/state\.\w+\s*=[^=]/.test(victory), "victory.js ne doit jamais modifier la partie.");
+  assert.ok(!/>[^<]*Défaite/.test(html));
+  /* chaque attaque sur un objectif passe par le même compteur */
+  assert.equal(app.match(/state\.objectives\[[^\]]+\] -= /g).length, 1);
 });
 
 test("les statistiques du joueur comptent chaque partie une seule fois", () => {

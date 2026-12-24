@@ -130,6 +130,13 @@ for (const [mode, count, runs] of [["classic", 2, 4], ["rampage", 2, 3], ["quad"
       await place(lobby, P);
       await play(lobby, P, stats);
       assert.ok(stats.moves && stats.attacks, "des coups ont été joués");
+      /* le bilan de fin de partie arrive à tous, sans dépasser ce que chacun a pu faire */
+      const score = Object.entries(P[0].state.score);
+      assert.ok(score.some(([, s]) => s.d > 0), "des dégâts sont comptés");
+      assert.deepStrictEqual(P[1].state.score, P[0].state.score);
+      score.forEach(([id, s]) => assert.ok(P[0].state.decks[id[0]].includes(id.slice(2)) && s.d >= 0 && s.h >= 0 && s.k >= 0, id));
+      const fallen = P[0].state.decks, total = Object.values(fallen).reduce((n, d) => n + d.length, 0);
+      assert.ok(score.reduce((n, [, s]) => n + s.k, 0) <= total, "pas plus d'éliminations que de champions");
       assert.deepStrictEqual(lobby.errors, []);
       t.diagnostic(`gagnant ${P[0].state.winner}, manche ${P[0].state.turnCount}, ` + JSON.stringify(stats));
       /* revanche */
@@ -256,9 +263,14 @@ test("4 équipes avec des places tenues par l'ordinateur", async (t) => {
   assert.match(a.error, /place libre/);
   a.send({ type: "bots", on: true });
   assert.deepStrictEqual(a.room.bots, ["C", "D"]);
+  /* « Bot 1 » à « Bot 10 » : numéros différents, les mêmes pour tous et jusqu'à la fin */
+  const numbers = a.room.botNumbers, list = Object.values(numbers);
+  assert.deepStrictEqual(Object.keys(numbers), ["C", "D"]);
+  assert.ok(list[0] !== list[1] && list.every((n) => Number.isInteger(n) && n >= 1 && n <= 10));
   a.send({ type: "start", mapName: "", method: "random" });
   await place(lobby, [a, b]);
   await play(lobby, [a, b], { moves: 0, attacks: 0, abilities: 0, asks: 0, spawns: 0 }, 90000);
+  assert.deepStrictEqual([a.room.botNumbers, b.room.botNumbers], [numbers, numbers]);
   assert.deepStrictEqual(lobby.errors, []);
 });
 

@@ -44,6 +44,14 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Modifier `state` depuis la console : rien ne change chez l'adversaire, et l'état du serveur revient.
 - Fin de partie hors ligne : « Rejouer » relance le placement avec les mêmes équipes.
 
+## Écran de victoire
+
+- Contre l'IA, à deux sur le même écran, en Rampage et à 4 : ralenti sur le dernier coup, gros plan du champion du match, équipe réunie, puis bilan (pseudo, photo, dégâts, soins, éliminations, manches).
+- « Passer », un toucher ou Échap mène au bilan ; « Rejouer » et « Menu principal » rendent un plateau normal.
+- En ligne : le perdant voit le même écran ; « Revanche » prévient les autres.
+- Match nul : pas d'équipe réunie, bilan sur le plateau. Mouvement réduit ou cinématiques coupées : bilan direct.
+- Les bots portent un numéro de 1 à 10, le même pour tous les joueurs ; sur le même écran, l'hôte a son pseudo et l'autre s'appelle « Invité ».
+
 ## Écran de versus
 
 - Il s'affiche avant chaque partie, revanche comprise : local, IA, en ligne, Objectif, Rampage et 4 équipes ; titulaires devant, réserve derrière, à la couleur de l'équipe.

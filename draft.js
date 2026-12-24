@@ -35,8 +35,8 @@
     var n = taken(), order = activeTeams(), pips = "";
     for (var i = 0; i < total(); i++) pips += '<i class="' + (i < n ? "done" : i === n ? "now" : "") + '" style="--team:var(--team-' + order[i % order.length].toLowerCase() + ')"></i>';
     put(el("draft-count"), "Draft · choix " + Math.min(n + 1, total()) + " sur " + total());
-    put(el("draft-turn"), isAiTeam(team) ? "L'IA choisit pour l'équipe " + team + "…"
-      : onlineMode ? (mine() ? "À vous de choisir" : "Au tour de " + esc(teamLabel(team))) : "Équipe " + team + ", choisissez");
+    put(el("draft-turn"), isAiTeam(team) ? esc(teamLabel(team)) + " choisit…"
+      : onlineMode ? (mine() ? "À vous de choisir" : "Au tour de " + esc(teamLabel(team))) : esc(teamLabel(team)) + ", choisissez");
     put(el("draft-pips"), pips);
     var undo = el("draft-undo");
     undo.hidden = !!onlineMode;                        // en ligne, un choix est définitif
@@ -56,7 +56,7 @@
           "<span>" + (next ? "<b>" + (ghost ? esc(charById(view).name) + " ?" : "En cours…") + "</b>" : "<small>À choisir</small>") + "</span></div>";
       }
     }
-    var name = onlineMode ? esc(teamLabel(p)) + (p === lanLocalTeam() ? " · vous" : "") : "Équipe " + p + (isAiTeam(p) ? " · IA" : "");
+    var name = esc(teamLabel(p)) + (onlineMode && p === lanLocalTeam() ? " · vous" : "");
     return '<section class="dr-team' + (on ? " on" : "") + '" style="--team:var(--team-' + p.toLowerCase() + ')" aria-label="' + name + '"><h3><span>' + name + "</span><em>" + deck.length + "/" + size + '</em></h3><div class="dr-slots">' + html + "</div></section>";
   }
 

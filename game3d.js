@@ -599,7 +599,7 @@
       crates: (state.walls || []).filter(Boolean),
       domes: (state.guardZones || []).filter(Boolean).map(function (z) { return { x: z.x, y: z.y, color: teamColor3d(z.player) }; }),
       /* objectifs : aucun en mode sans réserve ; ailleurs, seulement une fois posés */
-      objectives: typeof noReserveMode === "function" && noReserveMode() ? [] : activeTeams3d().filter(function (p) { return state.objectivePos && state.objectivePos[p]; }).map(function (p) {
+      objectives: typeof noReserveMode === "function" && noReserveMode() ? [] : activeTeams3d().filter(function (p) { return state.objectivePos && state.objectivePos[p] && !(finale && finale.boom === p); }).map(function (p) {
         return { team: p, x: state.objectivePos[p].x, y: state.objectivePos[p].y, color: teamColor3d(p), css: p === "A" ? "#ffe39a" : "#d9b8ff", hp: state.objectives && typeof state.objectives[p] === "number" ? state.objectives[p] : 20 };
       })
     };
@@ -992,12 +992,13 @@
     var far = Math.max(0, rig.tac.r - 24) * (rig.mode === "tactical" ? 1 : 0);
     scene.fog.near = 34 + far; scene.fog.far = 62 + far * 1.4;
     applyCine();
+    if (finale) finaleCam(dt);
     camera.updateMatrixWorld();
     /* un modèle collé à l'objectif s'efface : jamais de caméra dans un corps */
     var C = camera.position, first = rig.mode === "first" && !cine;
     Object.keys(tokenMeshes).forEach(function (id) {
       var m = tokenMeshes[id], P = m.g.position, off = m.body ? m.body.position : P0, d = Math.hypot(C.x - P.x - off.x, C.z - P.z - off.z);
-      m.g.visible = !(C.y < heightOf(m) + 0.35 && d < (first && id === follow ? 0.95 : 0.46));
+      m.g.visible = !(finale && finale.set) && !(C.y < heightOf(m) + 0.35 && d < (first && id === follow ? 0.95 : 0.46));
     });
   }
   var P0 = { x: 0, z: 0 };
@@ -1010,7 +1011,7 @@
     var W = hostEl.clientWidth, H = hostEl.clientHeight;
     LuxHud.tags(function (id) {
       var m = tokenMeshes[id];
-      if (!m || m.dying || cine || !m.g.visible || m.g.userData.spawn < 0.6) return null;
+      if (!m || m.dying || cine || finale || !m.g.visible || m.g.userData.spawn < 0.6) return null;
       return project(m.g.position.x, heightOf(m) + 0.3, m.g.position.z, W, H);
     }, function (x, y, z) { return project(x, y, z, W, H); }, function (id) { return tokenMeshes[id] ? tokenMeshes[id].hp : null; });
   }
@@ -3328,6 +3329,260 @@
   }
 
 
+  /* ==================================================================
+     Victoire : dernier coup au ralenti, vol vers le champion du match, puis
+     toute l'équipe gagnante réunie sur le terrain. Les règles sont finies :
+     l'équipe réunie est une mise en scène, elle ne touche pas à l'état.
+     victory.js affiche les textes et reçoit chaque étape par o.on(étape).
+     ================================================================== */
+  var finale = null;
+
+  /* o : { team, ids (le meilleur en premier), quick, on(étape), free() → zone libre en pixels } */
+  function startFinale(o) {
+    if (!visible() || !THREE) return false;
+    endFinale();
+    finale = {
+      o: o, step: "blow", t: 0, at: performance.now(), crew: [], todo: o.ids.slice(), set: false, blur: 0, range: 3, shift: null,
+      from: null, pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 45, spot: null, home: findStage()
+    };
+    rig.setMode("tactical");
+    play.refresh(true);
+    if (o.quick || calmMotion || !opts.cine) finaleRest(true);
+    return true;
+  }
+
+  function finaleGo(step) {
+    var F = finale;
+    F.step = step; F.t = 0;
+    F.from = { s: F.shift || { x: 0, y: 0 }, p: camera.position.clone(), l: F.aimed ? F.look.clone() : rig.look.clone(), f: camera.fov };
+    if (F.o.on) F.o.on(step);
+  }
+
+  /* L'équipe se réunit sur une scène plus haute que les murs, au centre ou au plus
+     près : seuls les objectifs et les rochers, qui dépasseraient, sont évités. */
+  var STAGE = 1.08;
+  function findStage() {
+    var map = GAME.maps[state.mapName] || GAME.map, tall = [], best = null;
+    if (!noReserveMode()) activeTeams3d().forEach(function (p) { var q = (state.objectivePos || {})[p]; if (q) tall.push(cellPos(q.x, q.y)); });
+    (map.tiles || []).forEach(function (row, y) { row.forEach(function (v, x) { if (v === 1) tall.push(cellPos(x, y)); }); });
+    for (var y = 1; y < cur.rows - 1; y++) for (var x = 1; x < cur.cols - 1; x++) for (var k = 0; k < 2; k++) {
+      var yaw = k * Math.PI / 2, P = cellPos(x, y), cost = Math.hypot(P.x, P.z) * 0.3 + k * 0.4;
+      tall.forEach(function (q) {
+        var a = Math.abs(k ? q.z - P.z : q.x - P.x), b = k ? q.x - P.x : q.z - P.z;
+        if (a < 3.2 && b > -2.1 && b < 5) cost += Math.abs(b) < 2.1 ? 8 : 3;
+      });
+      if (!best || cost < best.cost) best = { cost: cost, x: P.x, z: P.z, yaw: yaw };
+    }
+    return best || { x: 0, z: 0, yaw: 0 };
+  }
+
+  /* Côté d'où l'on voit la case sans mur ni champion devant, au plus près de la vue actuelle. */
+  function clearSide(x, z) {
+    var now = Math.atan2(camera.position.x - x, camera.position.z - z), rc = new THREE.Raycaster(), from = new THREE.Vector3(x, 0.8, z), best = now, low = 1e9;
+    rc.camera = camera; rc.far = 3.4;
+    [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.2, -2.2, 3.1].forEach(function (o, i) {
+      var an = now + o, dx = Math.sin(an), dz = Math.cos(an), cost = i * 0.2;
+      rc.set(from, new THREE.Vector3(dx * 0.93, 0.36, dz * 0.93));
+      if (board && rc.intersectObject(board.blockers, false).length) cost += 2;
+      Object.keys(tokenMeshes).forEach(function (id) {
+        var g = tokenMeshes[id].g.position, tx = g.x - x, tz = g.z - z, al = tx * dx + tz * dz;
+        if (al > 0.2 && al < 3.6 && Math.abs(tx * dz - tz * dx) < 0.75) cost += 4;
+      });
+      if (cost < low) { low = cost; best = an; }
+    });
+    return best;
+  }
+
+  /* Un membre de l'équipe : le meilleur devant, les autres en aile derrière lui. */
+  function finaleMember(id) {
+    var F = finale, S = F.home, i = F.crew.length, side = i % 2 ? 1 : -1, rank = Math.ceil(i / 2), g = makeBottle(id, F.o.team);
+    var dx = side * rank * 0.98 - (F.o.ids.length % 2 ? 0 : 0.49), dz = i ? -0.25 - rank * 0.35 : 0.45, c = Math.cos(S.yaw), s = Math.sin(S.yaw);
+    g.position.set(S.x + dx * c + dz * s, STAGE, S.z - dx * s + dz * c);
+    var m = { g: g, body: g.userData.body || null, actor: g.userData.actor || null, charId: id, player: F.o.team, base: g.scale.x, pop: 0, phase: i * 1.3 };
+    if (m.actor) { m.body.rotation.y = S.yaw; m.body.position.y = 0.1; m.actor.play("victory", { fade: 0 }); }
+    else g.rotation.y = S.yaw;
+    g.visible = false;
+    world.add(g);
+    F.crew.push(m);
+  }
+
+  /* La scène, sa lumière d'équipe ; deux lampes de la carte sont empruntées, le décor
+     les reprend à la fin (leur nombre doit rester fixe). */
+  function finaleStage() {
+    var F = finale, S = F.home, tint = teamColor3d(F.o.team);
+    while (F.todo.length) finaleMember(F.todo.shift());
+    F.set = true;
+    var n = Math.max(3, F.crew.length), wide = n * 0.52 + 0.75;
+    F.stand = new THREE.Group();
+    [[1, STAGE - 0.1, 0x16263d, 0], [1.05, 0.12, tint, STAGE - 0.24], [0.98, 0.1, 0x24395a, STAGE - 0.02], [1.13, 0.3, 0x0e1a2c, 0]].forEach(function (q) {
+      var geo = new THREE.CylinderGeometry(q[0], q[0] * 1.02, q[1], 8, 1); geo.rotateY(Math.PI / 8);
+      var d = new THREE.Mesh(geo, std(q[2], q[2] === tint ? { emissive: tint, emissiveIntensity: 0.55, roughness: 0.4, metalness: 0 } : { roughness: 0.7, metalness: 0.05 }));
+      d.position.y = q[3] + q[1] / 2; d.castShadow = d.receiveShadow = true; F.stand.add(d);
+    });
+    F.stand.scale.set(wide, 1, 1.55); F.stand.position.set(S.x, 0, S.z); F.stand.rotation.y = S.yaw;
+    world.add(F.stand);
+    F.halo = new THREE.Mesh(new THREE.PlaneGeometry(wide * 1.9, 2.8), new THREE.MeshBasicMaterial({ map: softTex(), color: lin(tint), transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    F.halo.rotation.set(-Math.PI / 2, 0, S.yaw);
+    F.halo.position.set(S.x, STAGE + 0.09, S.z);
+    world.add(F.halo);
+    [[1.1, 2.1, 2.2, 0xffedcf, 2.4], [-1.6, 1.9, -1.8, tint, 3.2]].forEach(function (L, i) {
+      var l = lamps[i], c = Math.cos(S.yaw), s = Math.sin(S.yaw);
+      l.color.copy(lin(L[3])); l.intensity = L[4]; l.distance = 8;
+      l.position.set(S.x + L[0] * c + L[2] * s, STAGE + L[1], S.z - L[0] * s + L[2] * c);
+    });
+  }
+
+  function finaleConfetti() {
+    if (calmMotion || finale.rain) return;
+    var n = 150, S = finale.home, mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), M = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.075, 0.12), mat, n), l = [];
+    var col = [lin(teamColor3d(finale.o.team)), lin(0xffffff), lin(0xffd968)];
+    for (var i = 0; i < n; i++) {
+      l.push({ x: S.x + (Math.random() - 0.5) * 8, y: 2.6 + Math.random() * 4.5, z: S.z + (Math.random() - 0.5) * 6, v: 0.55 + Math.random() * 0.6, r: Math.random() * 6, w: 2 + Math.random() * 4 });
+      M.setColorAt(i, col[i % 3]);
+    }
+    M.frustumCulled = false;
+    world.add(M);
+    finale.rain = { m: M, l: l, o: new THREE.Object3D() };
+  }
+
+  function finaleRest(cut) {
+    var F = finale;
+    if (F.o.ids.length && !F.set) finaleStage();
+    F.crew.forEach(function (m) { m.on = true; if (cut) m.pop = 1; });
+    if (F.set) finaleConfetti();
+    finaleGo("rest");
+    if (cut) F.from = null;
+  }
+
+  function finaleSkip() { if (finale && finale.step !== "rest") finaleRest(true); }
+
+  function finaleStep(dt) {
+    var F = finale, S = F.home;
+    F.t += dt;
+    if (F.step === "blow") {
+      /* on laisse le dernier coup porter à l'écran */
+      var ids = Object.keys(tokenMeshes), acting = !!cine, down = null;
+      ids.forEach(function (id) {
+        var m = tokenMeshes[id];
+        if (m.dying) { if (m.player !== F.o.team && (!down || m.deathAt > down.deathAt)) down = m; }
+        else if (waiting(m) || m.actor && attacking(m) || !tokenById(id)) acting = true;
+      });
+      if (F.todo.length && !acting) finaleMember(F.todo.shift());
+      if (down) F.spot = { x: down.g.position.x, z: down.g.position.z };
+      else if (!acting && F.t > 0.35 && !noReserveMode()) activeTeams3d().forEach(function (p) {
+        var q = state.objectivePos && state.objectivePos[p];
+        if (p !== F.o.team && q && state.objectives[p] <= 0) { F.spot = cellPos(q.x, q.y); F.boom = p; }
+      });
+      if (F.spot) {
+        cineSkip();
+        F.spot.an = clearSide(F.spot.x, F.spot.z);
+        if (F.boom) { staticSig = ""; dirty = true; shakeAmp = 0.12; fxParticles(F.spot.x, 0.8, F.spot.z, 0xffc46a, 26, 1.6, 2.6, 0.9, 0.07); fxRingPulse(F.spot.x, 0.16, F.spot.z, 0xffe2a8, 2.6, 0.7, 0.06); fxStars(F.spot.x, 1, F.spot.z, 18, 1.8, 0.9); }
+        finaleGo("fall");
+      } else if (!acting && F.t > 1 || F.t > 7) { if (F.o.ids.length) finaleGo("fly"); else finaleRest(false); }
+    } else if (F.step === "fall") {
+      if (F.todo.length && F.t > 0.8) finaleMember(F.todo.shift());
+      if (F.t > 2.1) { if (F.o.ids.length) finaleGo("fly"); else finaleRest(false); }
+    } else if (F.step === "fly") {
+      if (F.todo.length) finaleMember(F.todo.shift());
+      if (!F.set && F.t > 0.75) { finaleStage(); F.crew[0].on = true; if (F.o.on) F.o.on("cut"); }
+      if (F.t > 1.6) {
+        finaleGo("hero");
+        var B = F.crew[0].g.position;
+        fxRingPulse(B.x, STAGE + 0.14, B.z, teamColor3d(F.o.team), 1.5, 0.7, 0.05); fxStars(B.x, STAGE + 0.9, B.z, 16, 1.5, 0.9);
+      }
+    } else if (F.step === "hero") {
+      if (F.t > 3.4) { finaleGo(F.crew.length > 1 ? "team" : "rest"); finaleConfetti(); }
+    } else if (F.step === "team") {
+      F.crew.forEach(function (m, i) {
+        if (!i || m.on || F.t < 0.35 + i * 0.22) return;
+        m.on = true;
+        fxRingPulse(m.g.position.x, STAGE + 0.14, m.g.position.z, teamColor3d(F.o.team), 0.9, 0.5, 0.04); fxStars(m.g.position.x, STAGE + 0.6, m.g.position.z, 7, 1, 0.7);
+      });
+      if (F.t > 3.2) finaleRest(false);
+    }
+    F.crew.forEach(function (m) {
+      m.g.visible = F.set && !!m.on;
+      if (!m.g.visible) return;
+      m.pop = Math.min(1, m.pop + dt * 3.2);
+      m.g.scale.setScalar(Math.max(0.01, m.base * easeOutBack(m.pop)));
+      if (m.actor) { syncLod(m); m.actor.update(dt, 0); m.actor.glows.forEach(function (s) { s.visible = false; }); syncAxe(m, dt); }
+      else if (m.body && !calmMotion) { var u = performance.now() / 420 + m.phase; m.body.position.y = 0.16 * Math.abs(Math.sin(u)); m.body.rotation.z = 0.07 * Math.sin(u); }
+    });
+    if (F.rain) {
+      F.rain.l.forEach(function (p, i) {
+        p.y -= p.v * dt; p.r += p.w * dt; if (p.y < 0.12) p.y = 6 + Math.random();
+        var o = F.rain.o; o.position.set(p.x + Math.sin(p.r * 0.5) * 0.15, p.y, p.z); o.rotation.set(p.r, p.r * 0.7, 0); o.updateMatrix();
+        F.rain.m.setMatrixAt(i, o.matrix);
+      });
+      F.rain.m.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /* Cadre large : l'équipe entière tient dans la zone laissée libre par le bilan. */
+  function finaleWide(F, free) {
+    var W = hostEl.clientWidth, H = hostEl.clientHeight, S = F.home, n = F.crew.length, tan = Math.tan(20 * Math.PI / 180);
+    var A = free && F.o.free && F.o.free() || { x: W * 0.04, y: H * 0.32, w: W * 0.92, h: H * 0.55 };      // le titre est au-dessus
+    var wide = n ? Math.max(2.4, n * 0.98 + 0.5) : cur.cols * 0.8, tall = n ? 2.5 : cur.rows * 0.7;
+    var R = Math.max(wide * H / (2 * tan * A.w), tall * H / (2 * tan * A.h), 3), an = (n ? S.yaw : rig.tac.theta || 0) + 0.16 * Math.sin((performance.now() - F.at) / 5200);
+    var up = n ? 0.16 : 0.85;
+    F.pos.set((n ? S.x : 0) + Math.sin(an) * R * Math.cos(up), (n ? STAGE + 0.75 : 0) + R * Math.sin(up), (n ? S.z : 0) + Math.cos(an) * R * Math.cos(up));
+    F.look.set(n ? S.x : 0, n ? STAGE + 0.75 : 0, n ? S.z : 0);
+    F.fov = 40;
+    return { x: W / 2 - (A.x + A.w / 2), y: H / 2 - (A.y + A.h / 2) };
+  }
+
+  function finaleCam(dt) {
+    var F = finale, S = F.home, t = F.t, k = 1, shift = null, blur = 0, H, an, R;
+    if (F.step === "blow") return;
+    F.aimed = true;
+    if (F.step === "fall") {
+      an = F.spot.an + 0.12 * t; R = (F.boom ? 4.4 : 3.6) - 0.35 * t;
+      F.pos.set(F.spot.x + Math.sin(an) * R, 2.15 - 0.3 * t, F.spot.z + Math.cos(an) * R);
+      F.look.set(F.spot.x, 0.55, F.spot.z); F.fov = 42; k = easeInOutSine(clamp01(t / 0.45)); blur = 0.7 * k; F.range = R;
+    } else if (F.step === "fly" || F.step === "hero") {
+      H = Math.max(1.35, heightOf(F.crew[0] || { g: { userData: {} } }));
+      var B = F.crew.length ? F.crew[0].g.position : S, h = F.step === "hero" ? t : 0;
+      an = S.yaw + 0.55 - 0.24 * h; R = Math.max(1.75 * H, 1.9 / Math.min(1, camera.aspect * 0.95)) - 0.1 * h;
+      F.pos.set(B.x + Math.sin(an) * R, STAGE + 0.42 + 0.1 * h, B.z + Math.cos(an) * R);
+      F.look.set(B.x, STAGE + 0.62 * H, B.z); F.fov = 42;
+      if (F.step === "fly") k = easeInOutSine(clamp01(t / 1.6));
+      blur = F.set ? 0.9 * k : 0; F.range = R;
+      /* le héros laisse la place à son nom : à droite, ou plus haut sur un écran vertical */
+      shift = camera.aspect > 1 ? { x: -0.17 * hostEl.clientWidth, y: 0 } : { x: 0, y: 0.1 * hostEl.clientHeight };
+    } else {
+      shift = finaleWide(F, F.step === "rest");
+      if (F.step === "team") { F.at = performance.now(); k = easeInOutSine(clamp01(t / 1.5)); blur = 0.9 * (1 - k); }
+      else k = easeInOutSine(clamp01(t / 1.1));
+    }
+    F.blur = blur;
+    if (F.from && k < 1) {
+      camera.position.lerpVectors(F.from.p, F.pos, k);
+      if (F.step === "fly") camera.position.y += Math.sin(Math.PI * k) * Math.min(4, 1 + F.from.p.distanceTo(F.pos) * 0.3);
+      var L = F.from.l.clone().lerp(F.look, k);
+      rig.setFov(F.from.f + (F.fov - F.from.f) * k);
+      camera.lookAt(L);
+    } else { camera.position.copy(F.pos); rig.setFov(F.fov); camera.lookAt(F.look); }
+    if (F.step === "fall" && shakeAmp > 0 && !calmMotion) camera.position.y += (Math.random() - 0.5) * shakeAmp;
+    /* l'image se décale pour laisser la place au bilan */
+    if (shift) {
+      var W = hostEl.clientWidth, V = hostEl.clientHeight, s0 = F.from ? F.from.s : shift, q = F.from ? k : 1;
+      F.shift = { x: s0.x + (shift.x - s0.x) * q, y: s0.y + (shift.y - s0.y) * q };
+      camera.setViewOffset(W, V, F.shift.x, F.shift.y, W, V);
+    }
+  }
+
+  function endFinale() {
+    if (!finale) return;
+    var F = finale;
+    finale = null;
+    F.crew.forEach(function (m) { world.remove(m.g); disposeToken(m.g); });
+    if (F.stand) { world.remove(F.stand); disposeToken(F.stand); }
+    [F.halo, F.rain && F.rain.m].forEach(function (o) { if (o) { world.remove(o); o.geometry.dispose(); o.material.dispose(); if (o.dispose) o.dispose(); } });
+    if (F.shift) camera.clearViewOffset();
+    if (focusPass) focusPass.release();
+    staticSig = ""; framed = false; dirty = true;      // le décor reprend ses lampes, la vue son cadrage
+  }
+
   document.addEventListener("luxeria:anim", function (ev) {
     if (!visible()) return;
     var d = ev && ev.detail;
@@ -3509,13 +3764,15 @@
 
     animateDecor(t);
     if (hitStop > 0) hitStop -= dt;
+    if (finale) finaleStep(dt);
+    var slow = finale && finale.step === "fall" ? 0.3 : 1;
     /* sur un appareil lent, plusieurs petits pas par image : l'action garde sa
        vraie vitesse au lieu de passer au ralenti */
     for (var k = Math.ceil(dt / 0.05), h = dt / k; k > 0; k--) {
-      animateTokens(hitStop > 0 ? h * 0.08 : h, t);
+      animateTokens(hitStop > 0 ? h * 0.08 : h * slow, t);
       cineStep(h);
       applyCamera(h);
-      updateEffects(h);
+      updateEffects(h * slow);
     }
     play.tick(Math.min(dt, 0.1), t);
     placeTags();
@@ -3523,7 +3780,8 @@
     if (cine && focusPass && cine.w > 0.02 && STEPS[perf.step].blur) {
       var f = cine.m.g.position;
       focusPass.render(scene, camera, Math.max(1.2, Math.hypot(camera.position.x - f.x, camera.position.y - 0.9, camera.position.z - f.z)), cine.follow ? cine.w * 0.5 : cine.w);
-    } else renderer.render(scene, camera);
+    } else if (finale && finale.blur > 0.02 && focusPass && STEPS[perf.step].blur) focusPass.render(scene, camera, finale.range, finale.blur);
+    else renderer.render(scene, camera);
     if (portraits.length) drawPortrait();
     stepLod();
     prepare();
@@ -3592,6 +3850,7 @@
   /* Ce que l'interface (hud3d.js) demande à la vue. */
   window.LuxView = {
     set: setView, portrait: portrait, options: opts,
+    finale: startFinale, finaleSkip: finaleSkip, finaleEnd: endFinale,
     get mode() { return rig ? rig.mode : "tactical"; },
     get top() { return !!rig && rig.mode === "tactical" && rig.tac.topView; },
     get subject() { return follow; },

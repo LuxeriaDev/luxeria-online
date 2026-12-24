@@ -118,6 +118,18 @@ function setAiTeams(list) {
   aiTeams = (list || []).slice();
   aiPlayer = aiTeams[0] || "B";
   aiMode = aiTeams.length > 0;
+  numberBots(aiTeams, botNumbers);
+}
+/* Chaque IA s'appelle « Bot 1 » à « Bot 10 » : numéro tiré au sort, gardé tant
+   qu'elle joue. En ligne, il vient du serveur (server/rooms.js). */
+const botNumbers = {};
+function numberBots(teams, numbers) {
+  Object.keys(numbers).forEach((p) => { if (!teams.includes(p)) delete numbers[p]; });
+  teams.forEach((p) => {
+    if (numbers[p]) return;
+    const free = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((n) => !Object.values(numbers).includes(n));
+    numbers[p] = free[Math.floor(Math.random() * free.length)];
+  });
 }
 function isAiTeam(player) {
   return aiMode && aiTeams.indexOf(player) >= 0;
@@ -464,6 +476,7 @@ function defaultState() {
     bettaCharges: 2,
     scrabTriggered: {},
     specialCells: [],
+    score: {},
     swapCd: teamMap(0),
     activatedTokenId: null,
     activatedTokenIds: [],
@@ -664,6 +677,7 @@ function load() {
           : Math.max(0, 2 - (parsed.bettaTagUses || 0));
         parsed.scrabTriggered = parsed.scrabTriggered || {};
         parsed.specialCells = parsed.specialCells || [];
+        parsed.score = parsed.score || {};
         parsed.swapCd = Object.assign(teamMap(0), parsed.swapCd || {});
         parsed.mode = (parsed.mode === "rampage" || parsed.mode === "quad") ? parsed.mode : "classic";
         parsed.activatedTokenIds = parsed.activatedTokenIds ||
@@ -1189,7 +1203,7 @@ function draftStatus(charId) {
   if (!c || !buildMode || !buildMode.draft) return { ok: false, label: "" };
   const cur = buildMode.player;
   const deck = state.decks[cur] || [];
-  if (isAiTeam(cur)) return { ok: false, label: "L'IA réfléchit…" };
+  if (isAiTeam(cur)) return { ok: false, label: teamIdentity(cur).name + " réfléchit…" };
   if (onlineMode && cur !== lanLocalTeam()) return { ok: false, label: "Tour de l'adversaire" };
   if (deck.indexOf(charId) >= 0) return { ok: false, label: "Déjà choisi" };
   if (deck.length >= teamSizeTarget()) return { ok: false, label: "Équipe complète" };
@@ -1924,7 +1938,7 @@ function starterTeam(player) {
   const col = document.createElement("section");
   col.className = "starter-col" + (locked ? " locked" : "");
   col.style.setProperty("--team", `var(--team-${player.toLowerCase()})`);
-  col.innerHTML = `<h3><span>${esc(teamLabel(player))}${locked ? " · IA" : ""}</span><em></em></h3><div class="starter-cards"></div>`;
+  col.innerHTML = `<h3><span>${esc(teamLabel(player))}</span><em></em></h3><div class="starter-cards"></div>`;
   deck.forEach((id) => {
     const c = charById(id);
     const chip = document.createElement("button");
@@ -2057,16 +2071,13 @@ function updateStarterConfirm() {
 function versusTeams() {
   const humans = activeTeams().filter((p) => !isAiTeam(p));
   return activeTeams().map((p) => {
-    const player = onlineMode ? onlinePlayer(p) : null;
+    const who = teamIdentity(p);
     const mine = onlineMode ? p === onlineTeam : humans.length === 1 && humans[0] === p;
-    const own = mine && !onlineMode ? loadProfile() : null;
     const starters = (state.starters[p] || []).slice();
     return {
       team: p, starters, me: mine,
       reserve: (state.decks[p] || []).filter((id) => !starters.includes(id)),
-      bot: !player && (onlineMode || isAiTeam(p)),
-      avatar: player ? (PROFILE_AVATARS.includes(player.avatar) ? player.avatar : PROFILE_AVATARS[0]) : own ? own.avatar : null,
-      name: player ? player.name || "Joueur" : own ? own.name || "Joueur" : onlineMode || isAiTeam(p) ? "Ordinateur" : "Équipe " + p,
+      bot: who.bot, number: who.number, avatar: who.avatar, name: who.name,
       can: onlineMode ? mine : !isAiTeam(p)
     };
   });
@@ -2124,6 +2135,7 @@ function startGame() {
   state.bettaCharges = 2;
   state.scrabTriggered = {};
   state.specialCells = [];
+  state.score = {};
   state.swapCd = teamMap(0);
   state.activatedTokenId = null;
   state.activatedTokenIds = [];
@@ -2209,30 +2221,40 @@ function updateHeartbeat() {
   el.style.setProperty("--hb-line", line);
 }
 
+/* Bilan de la partie terminée, pour l'écran de victoire (victory.js). */
+function matchSummary() {
+  const draw = state.winner === "draw", score = state.score || {};
+  const fighters = [];
+  const teams = activeTeams().map((p) => {
+    const roster = (state.decks[p] || []).slice();
+    state.tokens.forEach((t) => { if (t.player === p && !roster.includes(t.charId)) roster.push(t.charId); });
+    const sum = Object.assign({ team: p, roster, d: 0, h: 0, k: 0 }, teamIdentity(p));
+    roster.forEach((id) => {
+      const s = score[p + ":" + id] || { d: 0, h: 0, k: 0 };
+      const alive = state.tokens.some((t) => t.player === p && t.charId === id && !t.dead);
+      fighters.push({ team: p, id, d: s.d, h: s.h, k: s.k, alive, points: s.d + s.h + 3 * s.k + (alive ? 0.5 : 0) });
+      sum.d += s.d; sum.h += s.h; sum.k += s.k;
+    });
+    return sum;
+  });
+  /* Champion du match : le plus utile de l'équipe gagnante (de tous, si match nul). */
+  const best = fighters.filter((f) => draw || f.team === state.winner).sort((a, b) => b.points - a.points)[0] || null;
+  const quick = noReserveMode();
+  const how = draw
+    ? (quick ? "Plus aucune équipe n'a de champion en jeu." : "Les deux objectifs ont été détruits par le feu au même moment.")
+    : quick ? (isQuad() ? "Dernière équipe en vie." : "Tous les champions adverses sont éliminés.")
+      : state.objectives[turnOfOther(state.winner)] <= 0 ? "L'objectif adverse est détruit." : "Tous les champions adverses sont éliminés.";
+  return { winner: state.winner, draw, rounds: state.turnCount || 1, teams, best, how };
+}
+
 /* Point unique de rafraîchissement, appelé après chaque changement d'état.
    Aucun dessin ici : la vue 3D (game3d.js) et son interface (hud3d.js) lisent
    `state`. Le serveur d'une partie en ligne la remplace par une diffusion. */
 function renderBoard() {
-  const win = document.getElementById("win-overlay");
-  win.classList.toggle("show", !!state.winner);
-  TEAMS.forEach((p) => win.classList.toggle("team-" + p.toLowerCase(), state.winner === p));
+  if (window.LuxVictory && !state.winner) LuxVictory.close();
   if (state.winner) {
     finalizeGameStats();
-    const winTitle = win.querySelector("h2");
-    const winText = win.querySelector(".win-text");
-    if (state.winner === "draw") {
-      winTitle.textContent = "Match nul !";
-      winText.textContent = noReserveMode()
-        ? "Plus aucune équipe n'a de champion en jeu."
-        : "Les deux objectifs ont été détruits par le feu au même moment.";
-    } else {
-      winTitle.textContent = `Victoire : ${teamLabel(state.winner)} !`;
-      winText.textContent = noReserveMode()
-        ? `${teamLabel(state.winner)} élimine toutes les autres équipes et remporte la partie !`
-        : state.objectives[turnOfOther(state.winner)] <= 0
-          ? `${teamLabel(state.winner)} détruit l'objectif adverse et remporte la partie !`
-          : `${teamLabel(state.winner)} élimine tous les champions adverses et remporte la partie !`;
-    }
+    if (window.LuxVictory) LuxVictory.show(matchSummary());
   }
 
   onlineRenderWin();
@@ -2929,7 +2951,7 @@ function calixCanPlace(x, y, player, fromTok) {
 /* ---------- Poison de RANIUM ---------- */
 
 /* Un soin (case, JAY, A.D., BETTA, MOM'S, KOGA) dissipe toutes les couches. */
-function healToken(tok, amount, source) {
+function healToken(tok, amount, source, healer) {
   if (!tok || tok.dead || amount <= 0) return 0;
   const max = charById(tok.charId).hp;
   if (tok.hp >= max) return 0;
@@ -2944,6 +2966,7 @@ function healToken(tok, amount, source) {
   if (gained > 0) {
     clearPoison(tok, source);
     if (typeof trackHeal === "function") trackHeal();
+    if (healer) tally(tok.player, healer, "h", gained);
     luxAnim("heal", { id: tok.id, charId: tok.charId, amount: gained });
   }
   return gained;
@@ -3035,7 +3058,7 @@ function kogaAttackHeal(k) {
   if (!k || k.dead) return;
   const c = charById(k.charId);
   if (!c || c.id !== "koga" || k.hp >= c.hp) return;
-  if (healToken(k, 1) > 0) {
+  if (healToken(k, 1, undefined, "koga") > 0) {
     log(`KOGA récupère 1 PV après son attaque (${k.hp}/${c.hp} PV).`);
   }
 }
@@ -3175,6 +3198,21 @@ function xixzPacifActive(target) {
   });
 }
 
+/* Bilan d'un champion pendant la partie : dégâts infligés (d), soins rendus (h),
+   éliminations (k). Affichage de fin de partie seulement, aucune règle n'en dépend. */
+function tally(player, charId, key, n) {
+  if (!(n > 0)) return;
+  const all = state.score = state.score || {};
+  const id = player + ":" + charId;
+  const mine = all[id] = all[id] || { d: 0, h: 0, k: 0 };
+  mine[key] += n;
+}
+function strikeObjective(tok, dmg) {
+  const foe = turnOfOther(tok.player);
+  tally(tok.player, tok.charId, "d", Math.min(dmg, Math.max(0, state.objectives[foe])));
+  state.objectives[foe] -= dmg;
+}
+
 function applyDamageToToken(target, amount, sourceToken, opts = {}) {
   if (target.dead || amount <= 0) return;
   let dmg = amount;
@@ -3195,6 +3233,9 @@ function applyDamageToToken(target, amount, sourceToken, opts = {}) {
 
   const oldHp = target.hp;
   target.hp = Math.max(0, target.hp - dmg);
+  /* Le poison compte pour l'équipe du RANIUM qui l'a posé. */
+  const author = sourceToken ? [sourceToken.player, sourceToken.charId] : opts.poison && target.poisonBy ? [target.poisonBy, "ranium"] : null;
+  if (author && author[0] !== target.player) tally(author[0], author[1], "d", oldHp - target.hp);
   log(`${charById(target.charId).name} (${target.player}) subit ${dmg} dégâts (${oldHp}→${target.hp} PV).`);
   if (dmg > 0) luxAnim("hit", { id: target.id, charId: target.charId, dmg: dmg });
 
@@ -3209,6 +3250,7 @@ function applyDamageToToken(target, amount, sourceToken, opts = {}) {
 
 if (target.hp <= 0 && !target.dead) {
     target.dead = true;
+    if (author && author[0] !== target.player) tally(author[0], author[1], "k", 1);
     if (selectedTokenId === target.id) {
       selectedTokenId = null;
       reachable = [];
@@ -3553,7 +3595,7 @@ function attackAt(x, y) {
     save();
     afterStrike(() => {
       busy = false;
-      state.objectives[turnOfOther(tok.player)] -= dmg;
+      strikeObjective(tok, dmg);
       log(`${charById(tok.charId).name} attaque l'objectif adverse : ${dmg} dégâts (il reste ${Math.max(0, state.objectives[turnOfOther(tok.player)])} PV).`);
       kogaAttackHeal(tok);
       const continuing = rapidoFlurryStep(tok, null);
@@ -4149,7 +4191,7 @@ async function resolvePendingOnCell(x, y) {
       return;
     }
     tok.hp -= amount;
-    healToken(target, amount, "transfusion de MOM'S");
+    healToken(target, amount, "transfusion de MOM'S", "moms");
     tok.cd = 4;
     pendingAbility = null;
     busy = true;
@@ -4222,6 +4264,7 @@ async function resolvePendingOnCell(x, y) {
       return;
     }
     target.poison = (target.poison || 0) + 1;
+    target.poisonBy = tok.player;
     tok.cd = 4;
     pendingAbility = null;
     busy = true;
@@ -4254,7 +4297,7 @@ async function resolvePendingOnCell(x, y) {
     afterStrike(() => {
       busy = false;
       luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: x, ty: y });
-      const healed = healToken(target, 4, "soin de A.D.");
+      const healed = healToken(target, 4, "soin de A.D.", "ad");
       log(`A.D. soigne ${charById(target.charId).name} de ${healed} PV.`);
       renderBoard();
     });
@@ -4350,7 +4393,7 @@ async function resolvePendingOnCell(x, y) {
     afterStrike(() => {
         busy = false;
         if (onObj) {
-          state.objectives[turnOfOther(tok.player)] -= dmg;
+          strikeObjective(tok, dmg);
           log(`SE7EN attaque l'objectif adverse : ${dmg} dégâts (il reste ${Math.max(0, state.objectives[turnOfOther(tok.player)])} PV).`);
           kogaAttackHeal(tok);
           checkWinnerFromObjective(tok.player);
@@ -4397,7 +4440,7 @@ async function resolvePendingOnCell(x, y) {
     afterStrike(() => {
       busy = false;
       if (onObj) {
-        state.objectives[turnOfOther(tok.player)] -= 8;
+        strikeObjective(tok, 8);
         log(`DICRUM inflige 8 dégâts à l'objectif adverse.`);
         checkWinnerFromObjective(tok.player);
         save();
@@ -4628,7 +4671,7 @@ function endPlayerTurn() {
         const allies = state.tokens.filter((a) => !a.dead && a.player === side && distanceCheb(t.x, t.y, a.x, a.y) <= 2);
         allies.forEach((a) => {
           if (a.hp < charById(a.charId).hp) {
-            if (healToken(a, 1, "aura de JAY") > 0) {
+            if (healToken(a, 1, "aura de JAY", "jay") > 0) {
               log(`JAY soigne ${charById(a.charId).name} de 1 PV.`);
             }
           }
@@ -4651,7 +4694,7 @@ function endPlayerTurn() {
           log(`L'Enchantement de BETTA sur ${charById(t.charId).name} s'arrête : BETTA n'est plus en jeu.`);
         } else {
           if (t.hp < charById(t.charId).hp) {
-            if (healToken(t, 1, "Enchantement de BETTA") > 0) {
+            if (healToken(t, 1, "Enchantement de BETTA", "betta") > 0) {
               log(`${charById(t.charId).name} régénère 1 PV (Enchantement de BETTA).`);
             }
           }
@@ -4687,6 +4730,7 @@ function endPlayerTurn() {
             const before = t.hp;
             t.hp = Math.min(10, t.hp + 1);
             if (t.hp > before) {
+              tally(t.player, "moms", "h", t.hp - before);
               log(`MOM'S se régénère : ${before}→${t.hp} PV (passif).`);
             }
           }
@@ -4740,6 +4784,7 @@ document.getElementById("reset-board").addEventListener("click", () => {
     state.bettaCharges = 2;
     state.scrabTriggered = {};
     state.specialCells = [];
+    state.score = {};
     state.winner = null;
     pendingAbility = null;
     pendingSpawn = null;
@@ -4778,7 +4823,7 @@ document.getElementById("reserve-block").addEventListener("click", () => {
 
 
 document.getElementById("win-close").addEventListener("click", () => {
-  document.getElementById("win-overlay").classList.remove("show");
+  if (window.LuxVictory) LuxVictory.close();
   if (typeof showHome === "function") showHome();
 });
 
@@ -5364,13 +5409,23 @@ function onlinePlayer(team) {
   return (onlineRoom && onlineRoom.players.find((p) => p.team === team)) || null;
 }
 
-/* Nom affiché d'une équipe : le pseudo en ligne, sinon « Équipe A ». Un pseudo
-   vient d'un autre joueur : passer par esc() avant tout innerHTML. */
+/* Qui joue cette équipe : le pseudo en ligne ; sur le même écran, l'hôte (le
+   profil de l'appareil) puis « Invité » ; « Bot 7 » pour une IA. Un pseudo vient
+   d'un autre joueur : passer par esc() avant tout innerHTML. */
+function teamIdentity(team) {
+  const photo = (a) => PROFILE_AVATARS.includes(a) ? a : PROFILE_AVATARS[0];
+  const bot = (n) => ({ name: n ? "Bot " + n : "Bot", avatar: null, bot: true, number: n || null });
+  if (onlineMode) {
+    const p = onlinePlayer(team);
+    return p ? { name: p.name || "Joueur", avatar: photo(p.avatar), bot: false } : bot(onlineRoom && (onlineRoom.botNumbers || {})[team]);
+  }
+  if (isAiTeam(team)) return bot(botNumbers[team]);
+  const humans = activeTeams().filter((p) => !isAiTeam(p)), rank = humans.indexOf(team);
+  if (rank === 0) { const own = loadProfile(); return { name: own.name || "Joueur", avatar: photo(own.avatar), bot: false }; }
+  return { name: humans.length > 2 ? "Invité " + rank : "Invité", avatar: null, bot: false };
+}
 function teamLabel(team) {
-  const p = onlineMode && onlinePlayer(team);
-  if (p && p.name) return p.name + " (" + team + ")";
-  if (onlineMode && onlineRoom && onlineRoom.bots.indexOf(team) >= 0) return "IA (" + team + ")";
-  return "Équipe " + team;
+  return teamIdentity(team).name + " (" + team + ")";
 }
 
 /* ---------- Connexion : signal de vie et reprise automatique ---------- */
@@ -5540,10 +5595,10 @@ function onlineSeat(team) {
   li.dataset.state = p ? p.status : bot ? "bot" : "free";
   const pic = document.createElement("span");
   pic.className = "seat-pic";
-  if (p) pic.appendChild(onlineAvatar(p.avatar)); else pic.textContent = bot ? "IA" : "?";
+  if (p) pic.appendChild(onlineAvatar(p.avatar)); else pic.textContent = bot ? teamIdentity(team).number || "?" : "?";
   const text = document.createElement("span");
   const name = document.createElement("b");
-  name.textContent = p ? p.name || "Joueur" : bot ? "Ordinateur" : "Place libre";
+  name.textContent = p ? p.name || "Joueur" : bot ? teamIdentity(team).name : "Place libre";
   const sub = document.createElement("small");
   const bits = ["Équipe " + team];
   if (team === onlineTeam) bits.push("vous");
@@ -5738,7 +5793,7 @@ function onlineLeave() {
     state = load();
     if (state.mapName && GAME.maps[state.mapName]) setActiveMap(state.mapName);
     undoStack = [];
-    document.getElementById("win-overlay").classList.remove("show");
+    if (window.LuxVictory) LuxVictory.close();
     renderDecks();
     renderBoard();
     showHome();
@@ -5834,7 +5889,7 @@ function onlineOnSetup(msg) {
   undoStack = [];
   selectedTokenId = null;
   pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null;
-  document.getElementById("win-overlay").classList.remove("show");
+  if (window.LuxVictory) LuxVictory.close();
   if (msg.method === "random") { onlineShowWaiting("Tirage des équipes…"); return; }
   buildMode = { player: msg.method === "draft" ? "A" : lanLocalTeam(), draft: msg.method === "draft" };
   onlineOpenTab("library");
@@ -6059,7 +6114,7 @@ function onlineRenderWin() {
   btn.textContent = asked ? "Revanche demandée" : "Revanche";
   const others = here.filter((p) => p.team !== onlineTeam);
   const want = others.filter((p) => votes.indexOf(p.team) >= 0).map((p) => p.name || "Équipe " + p.team);
-  info.textContent = !others.length ? "Votre adversaire est parti : la revanche se jouera contre l'ordinateur."
+  info.textContent = !others.length ? "Votre adversaire est parti : la revanche se jouera contre un bot."
     : want.length ? want.join(", ") + (want.length > 1 ? " veulent" : " veut") + " une revanche !"
     : asked ? "En attente de " + others.map((p) => p.name || "Équipe " + p.team).join(", ") + "…" : "";
 }
@@ -7392,7 +7447,7 @@ async function aiRapidoFollowUp(id) {
 async function aiExecutePlan(plan) {
   const tok = tokenById(plan.tokenId);
   if (!tok || tok.dead) return;
-  aiStatus("🤖 L'IA joue : " + charById(tok.charId).name);
+  aiStatus("🤖 " + teamLabel(tok.player) + " joue : " + charById(tok.charId).name);
   selectedTokenId = tok.id;
   reachable = [];
   attackCells = [];
@@ -7607,7 +7662,7 @@ function aiPlacementStep() {
       aiStatus(null);
       return;
     }
-    aiStatus("🤖 L'IA déploie…");
+    aiStatus("🤖 Le bot place un champion…");
     const cell = aiChoosePlacementCell();
     if (!cell) { aiRunning = false; aiStatus(null); return; }
     placeAt(cell[0], cell[1]);

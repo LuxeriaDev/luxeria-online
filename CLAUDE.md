@@ -54,6 +54,7 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 | `menufx.js` | Décor animé du menu et des Réglages : cubes, cristaux, anneaux et particules (canvas 2D). Visuel seulement. |
 | `draft.js` · `draft.css` | `LuxDraft` : écran de draft (équipes, champion consulté, liste par classe). Affichage seulement. |
 | `versus.js` · `versus.css` | `LuxVersus` : écran d'avant-match, équipe contre équipe, et ses boutons « Prêt ». Affichage seulement. |
+| `victory.js` · `victory.css` | `LuxVictory` : textes de la cinématique de victoire et bilan de la partie. Affichage seulement. |
 | `fonts/` · `tools/font/` | Police Luxeria (400 et 700) et l'outil qui la fabrique depuis `alphabet.png`. Dans le CSS, toujours `var(--font)`. |
 | `server.js` | Démarrage : HTTP, WebSocket, limites de débit, arrêt propre. |
 | `server/rooms.js` | Salons : places, jetons de reprise, absences, bots, liste publique, partie rapide, revanche. |
@@ -65,7 +66,7 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 
 ### Ordre d'exécution obligatoire
 
-`index.html` charge, dans cet ordre : `data.js` → `maps.js` → `app.js` → `anim3d.js` → `heroes3d.js` → `board3d.js` → `camera3d.js` → `flask3d.js` → `play3d.js` → `game3d.js` → `hud3d.js` → `menu3d.js` → `worlds.js` → `showcase.js` → `menufx.js` → `draft.js` → `versus.js`.
+`index.html` charge, dans cet ordre : `data.js` → `maps.js` → `app.js` → `anim3d.js` → `heroes3d.js` → `board3d.js` → `camera3d.js` → `flask3d.js` → `play3d.js` → `game3d.js` → `hud3d.js` → `menu3d.js` → `worlds.js` → `showcase.js` → `menufx.js` → `draft.js` → `versus.js` → `victory.js`.
 
 Ces fichiers partagent volontairement des globals (`GAME`, `state`, `cellClick`, `useAbility`, `activeTeams`, etc.). Ne les convertir ni en modules ni en fichiers réordonnés dans une petite modification : cela casserait les vues et la synchronisation. Si une modularisation est souhaitée, elle doit être une migration dédiée, testée intégralement.
 
@@ -176,6 +177,10 @@ Menu principal : `setHomeMenu(0|1|2)` affiche Terrains, Accueil ou Champions et 
 Draft : `renderBuildBanner()` appelle `LuxDraft.render()`, seul rafraîchissement de l'écran, ouvert tant que `buildMode.draft` existe. Toute disponibilité vient de `draftStatus()` (`app.js`) et un choix passe par `pickForBuild()`. Le rendu 3D du menu (`menu3d.js`) se déplace dans `#draft-stage` et montre `LuxDraft.shown`. Les visages sont dans `portraits.png`, `portraits-or.png` et `portraits-violet.png` (192 px chacun, ordre de `FACES`) : à refaire quand un héros reçoit un modèle 3D. Titulaires (`#starter-dialog`, styles dans `draft.css`) : `showStarterTeams()` crée les cartes en local comme en ligne ; `.picked` et `data-id` portent le choix, lu par `starterPicks()`.
 
 Versus : toute partie locale commence par `presentMatch()` (`app.js`), qui montre `LuxVersus` puis appelle `startGame()` ; ne pas appeler `startGame()` directement. En ligne, `server/host.js` a une phase `versus` (message `versus`, réponse `ready`, 20 s au plus, équipes de l'IA prêtes d'office). Les figurines `-or` et `-violet` y servent aux équipes A et B ; C et D gardent les couleurs d'origine.
+
+Noms : `teamIdentity(équipe)` (`app.js`) est la seule source (pseudo en ligne ; sur le même écran l'hôte puis « Invité » ; « Bot 1 » à « Bot 10 »), `teamLabel` y ajoute la lettre. Les numéros viennent de `numberBots` en local et de `server/rooms.js` (`botNumbers`) en ligne.
+
+Victoire : `renderBoard()` appelle `LuxVictory.show(matchSummary())` quand `state.winner` existe, `LuxVictory.close()` sinon. `game3d.js` joue la cinématique (`startFinale` : `blow`, `fall`, `fly`, `hero`, `team`, `rest`) sur une scène posée au-dessus des murs, avec toute l'équipe gagnante, et rend le décor à la fin (`endFinale`). Une partie déjà finie au chargement, le mouvement réduit ou les cinématiques coupées montrent directement le bilan. Même écran pour tous, sans « Défaite ». `state.score` (`tally`, clé `équipe:champion`, `d` dégâts, `h` soins, `k` éliminations) ne sert qu'à ce bilan : nouvelle capacité qui soigne → passer le soigneur à `healToken` ; coup sur un objectif → `strikeObjective`.
 
 L'ancien accueil 3D (`home3d.js`, bouton « Mode 3D ») a été retiré à la demande de l'utilisateur ; dernière version avec lui : commit `c1d2a0f`. Ne pas réintroduire les anciens identifiants `home-play`, `home-online`, `home-create` ou `home-maps`.
 

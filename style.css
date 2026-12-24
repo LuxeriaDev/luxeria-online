@@ -1038,59 +1038,6 @@ dialog::backdrop {
   cursor: pointer;
 }
 
-.win-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.75);
-  z-index: 50;
-  align-items: center;
-  justify-content: center;
-}
-
-.win-overlay.show {
-  display: flex;
-}
-
-.win-box {
-  background: linear-gradient(180deg, #202834 0%, var(--panel) 100%);
-  border: 2px solid var(--accent);
-  border-radius: 16px;
-  padding: 30px 38px;
-  text-align: center;
-  max-width: 420px;
-  box-shadow: 0 0 60px rgba(246, 194, 75, 0.25), 0 24px 70px rgba(0, 0, 0, 0.6);
-  animation: win-pop 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
-}
-
-@keyframes win-pop {
-  0% { transform: scale(0.8); opacity: 0; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-.win-box h2 {
-  color: var(--accent);
-  margin-bottom: 8px;
-}
-
-.win-box .win-text { color: #eaf6fb; line-height: 1.45; }
-
-.win-overlay.team-a .win-box { border-color: var(--team-a); }
-.win-overlay.team-b .win-box { border-color: var(--team-b); }
-.win-overlay.team-a .win-box h2 { color: var(--team-a); }
-.win-overlay.team-b .win-box h2 { color: var(--team-b); }
-
-.win-box button {
-  margin-top: 16px;
-  padding: 9px 22px;
-  background: var(--accent);
-  color: #1a1203;
-  border: none;
-  border-radius: 8px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 /* --- Éclair RAPIDO (spawn réserve) --- */
 
 /* Coeur rouge de MOM'S (transfusion). */
@@ -1913,8 +1860,6 @@ button:hover, .btn-random-inline:hover {
 .online-status[data-kind="bad"] { color: #ffb0a2; }
 .online-status[data-kind="good"] { color: #8ff0b5; }
 .online-box footer button { flex: none; }
-.win-players { margin: 12px 0 0; min-height: 1.3em; color: #b5dcea; }
-.win-box button:disabled { opacity: 0.55; cursor: default; }
 @media (max-width: 560px) {
   .online-box { padding: 16px; gap: 14px; }
   .online-modes, .online-cols, .online-rooms, .online-options, .online-seats { grid-template-columns: 1fr; }
@@ -2628,10 +2573,6 @@ button:hover, .btn-random-inline:hover {
 .build-banner .build-title.player-c { color: var(--team-c); }
 .build-banner .build-title.player-d { color: var(--team-d); }
 
-.win-overlay.team-c .win-box { border-color: var(--team-c); }
-.win-overlay.team-d .win-box { border-color: var(--team-d); }
-.win-overlay.team-c .win-box h2 { color: var(--team-c); }
-.win-overlay.team-d .win-box h2 { color: var(--team-d); }
 
 
 /* Aperçus de terrain dans la galerie */

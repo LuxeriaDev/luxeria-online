@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="showcase.css?v=1">
   <link rel="stylesheet" href="draft.css?v=2">
   <link rel="stylesheet" href="versus.css?v=2">
+  <link rel="stylesheet" href="victory.css?v=1">
   <!-- Chargeur de modèles demandé tout de suite : le champion de l'accueil en dépend -->
   <link rel="modulepreload" href="vendor/three.js">
   <link rel="modulepreload" href="vendor/BufferGeometryUtils.js">
@@ -353,13 +354,21 @@
         <div id="b3d-message"></div>
       </div>
       <div id="win-overlay" class="win-overlay">
-        <div class="win-box">
-          <h2 id="win-title">Victoire !</h2>
+        <div id="win-hero" class="win-hero" aria-hidden="true"></div>
+        <div id="win-cry" class="win-cry" aria-hidden="true"></div>
+        <button type="button" id="win-skip">Passer</button>
+        <div class="win-box" role="dialog" aria-labelledby="win-title">
+          <header id="win-head"><h2 id="win-title">Victoire !</h2></header>
           <p class="win-text"></p>
-          <p id="win-players" class="win-players" hidden></p>
-          <button id="win-rematch" hidden>Revanche</button>
-          <button id="win-close">Fermer</button>
+          <div id="win-star"></div>
+          <div id="win-score"></div>
+          <p id="win-players" class="win-players" role="status" hidden></p>
+          <div class="win-btns">
+            <button type="button" id="win-rematch" hidden>Revanche</button>
+            <button type="button" id="win-close">Menu principal</button>
+          </div>
         </div>
+        <div id="win-flash" aria-hidden="true"></div>
       </div>
     </section>
 
@@ -570,6 +579,7 @@
   <script src="menufx.js?v=4"></script>
   <script src="draft.js?v=2"></script>
   <script src="versus.js?v=2"></script>
+  <script src="victory.js?v=1"></script>
   <!-- Moteur 3D et chargeur de modèles, servis avec le jeu : un seul exemplaire, aucun site tiers. -->
   <script src="three.min.js?v=1" defer></script>
   <script type="module" src="vendor/boot.js?v=1"></script>

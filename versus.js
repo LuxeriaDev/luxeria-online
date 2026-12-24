@@ -22,7 +22,7 @@
   }
 
   function avatar(t) {
-    if (!t.avatar) return '<span class="vs-pic">' + (t.bot ? "IA" : t.team) + "</span>";
+    if (!t.avatar) return '<span class="vs-pic">' + (t.bot ? t.number || "?" : esc(t.name.charAt(0))) + "</span>";
     return '<span class="vs-pic"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-' + esc(t.avatar) + '"/></svg></span>';
   }
 

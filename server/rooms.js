@@ -45,10 +45,21 @@ function createLobby(options) {
     });
   }
 
+  /* « Bot 1 » à « Bot 10 » : le même numéro pour tous, gardé d'une revanche à l'autre. */
+  function botNumbers(room) {
+    const now = {};
+    room.bots.forEach((t) => {
+      const taken = Object.values(room.numbers).concat(Object.values(now));
+      const free = Array.from({ length: 10 }, (_, i) => i + 1).filter((n) => !taken.includes(n));
+      now[t] = room.numbers[t] || free[crypto.randomInt(free.length)];
+    });
+    return (room.numbers = now);
+  }
+
   function info(room) {
     return {
       type: "room", code: room.code, mode: room.mode, size: room.size, open: room.open, leader: room.leader,
-      playing: !!room.engine, bots: room.bots.slice(), rematch: list(room).filter((t) => room.seats[t].again),
+      playing: !!room.engine, bots: room.bots.slice(), botNumbers: botNumbers(room), rematch: list(room).filter((t) => room.seats[t].again),
       players: list(room).map((t) => {
         const s = room.seats[t];
         return { team: t, name: s.profile ? s.profile.name : null, avatar: s.profile ? s.profile.avatar : null, status: s.status };
@@ -66,7 +77,7 @@ function createLobby(options) {
   function createRoom(o) {
     const mode = cleanMode(o.mode);
     const room = {
-      code: newCode(), mode, size: seatsFor(mode), open: !!o.open, quick: !!o.quick, leader: "A", seats: {}, bots: [],
+      code: newCode(), mode, size: seatsFor(mode), open: !!o.open, quick: !!o.quick, leader: "A", seats: {}, bots: [], numbers: {},
       version: o.version, turnSeconds: o.difficulty === "debutant" ? 30 : 15, engine: null, config: null, timer: null, born: Date.now()
     };
     rooms.set(room.code, room);
