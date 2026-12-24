@@ -262,14 +262,19 @@
 
   <!-- Confirmation avant rechargement lors d'un changement de version -->
   <div id="version-confirm" class="version-confirm" style="display:none;">
-    <div class="version-confirm-box">
+    <form id="version-form" class="version-confirm-box" autocomplete="off" novalidate>
       <h3>CHANGER DE VERSION ?</h3>
       <p>Le jeu va se recharger pour appliquer la nouvelle version. Es-tu sûr de ton choix ?</p>
-      <div class="version-confirm-actions">
-        <button id="version-confirm-cancel" class="setting-option">Annuler</button>
-        <button id="version-confirm-ok" class="setting-option active">Confirmer</button>
+      <div id="version-lock" class="version-lock" hidden>
+        <label for="version-code">Version verrouillée : entre le code</label>
+        <input id="version-code" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="version-code-error">
+        <span id="version-code-error" role="alert"></span>
       </div>
-    </div>
+      <div class="version-confirm-actions">
+        <button type="button" id="version-confirm-cancel" class="setting-option">Annuler</button>
+        <button type="submit" id="version-confirm-ok" class="setting-option active">Confirmer</button>
+      </div>
+    </form>
   </div>
 
   <button id="nav-menu-btn" class="nav-menu-btn" title="Navigation" aria-expanded="false" aria-controls="nav-menu" aria-label="Ouvrir le menu de navigation">☰</button>

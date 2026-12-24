@@ -2416,6 +2416,16 @@ button:hover, .btn-random-inline:hover {
   font-size: clamp(0.85rem, 1.2vw, 1rem);
   line-height: 1.45;
 }
+.version-lock { display: grid; justify-items: center; gap: 8px; margin: 0 0 18px; color: #e4ebf6; font-family: var(--font); }
+.version-lock[hidden] { display: none; }
+.version-lock input {
+  width: 160px; box-sizing: border-box; padding: 8px 0 8px 0.4em;
+  text-align: center; letter-spacing: 0.4em; font: 700 24px var(--font);
+  color: #fff; background: rgba(255, 255, 255, 0.1); border: 2px solid rgba(255, 255, 255, 0.6); border-radius: 0;
+}
+.version-lock input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.version-lock span { min-height: 1.3em; color: #ff9c8f; }
+.setting-option.locked::before { content: "🔒 "; }
 .version-confirm-actions { display: flex; gap: 12px; justify-content: center; }
 .version-confirm-actions .setting-option { min-width: 140px; flex: 0 1 160px; }
 

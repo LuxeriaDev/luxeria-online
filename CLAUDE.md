@@ -140,6 +140,8 @@ Les valeurs ci-dessous sont une carte de lecture ; `data.js` et les branches de 
 | SE7EN | Ravageur · 11/4/3/1 | Le Dé, Cd 4 : 1–2 se blesse, 3–4 attaque à 4, 5 à 6, 6 à 7 ; 1 % de chance de 30 dégâts. |
 | XIXZ | Colosse · 12/3/2/2 | Pacif passif : alliés (pas XIXZ) dans son carré 3×3 reçoivent 1 dégât d'attaque de moins. |
 
+**La V0.1 est le jeu : V1 et V1.X sont mises de côté (demande de l’utilisateur).** Elles sont verrouillées par un code (`VERSION_CODE` dans `app.js`, `server/rooms.js` et `server/engine.js`), contrôlé aussi par le serveur ; `getGameVersion()` rend `v0.1` sans lui. IA, équilibrage et nouveautés ne visent que les 10 champions de la V0.1.
+
 Versions de roster : V0.1 contient les 10 champions initiaux ; V1 ajoute SE7EN, MOM'S, ARK, CALIX et DICRUM ; V1.X ajoute RAPIDO, BETTA, FAKIE, GUARD et RANIUM. Le choix de version filtre `GAME.characters` au chargement ; une modification du roster doit mettre à jour les listes `VERSION_*_CHAMPIONS` et les tests si le nombre attendu change.
 
 ## Interfaces et animations

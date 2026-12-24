@@ -28,13 +28,22 @@ const VERSION_CHAMPIONS = {
   "v1": VERSION_V1_CHAMPIONS,
   "v1x": VERSION_V1X_CHAMPIONS
 };
+/* V1 et V1.X sont mises de côté : la V0.1 est le jeu, les autres demandent ce code
+   (le même dans server/rooms.js). Revenir à la V0.1 les verrouille de nouveau. */
+const VERSION_CODE = "4322";
+function versionUnlocked() {
+  try { return localStorage.getItem("luxeriaVersionCode") === VERSION_CODE; } catch (e) { return false; }
+}
 function getGameVersion() {
-  try { return localStorage.getItem("luxeriaVersion") || "v1x"; } catch (e) { return "v1x"; }
+  try {
+    const v = localStorage.getItem("luxeriaVersion");
+    return VERSION_CHAMPIONS[v] && versionUnlocked() ? v : "v0.1";
+  } catch (e) { return "v0.1"; }
 }
 function applyVersionRoster() {
   const all = GAME.allCharacters || GAME.characters.slice();
   GAME.allCharacters = all;
-  const ids = VERSION_CHAMPIONS[getGameVersion()] || VERSION_V1X_CHAMPIONS;
+  const ids = VERSION_CHAMPIONS[getGameVersion()];
   const byId = new Map(all.map((c) => [c.id, c]));
   GAME.characters = ids.map((id) => byId.get(id)).filter(Boolean);
   return GAME.characters;
@@ -5570,7 +5579,9 @@ function onlineSend(obj) {
 function onlineHello() {
   let difficulty = "expert";
   try { difficulty = localStorage.getItem("luxeriaDifficulty") || "expert"; } catch (e) {}
-  return { profile: loadProfile(), version: getGameVersion(), difficulty };
+  const hello = { profile: loadProfile(), version: getGameVersion(), difficulty };
+  if (versionUnlocked()) hello.versionCode = VERSION_CODE;
+  return hello;
 }
 
 /* Envoie maintenant, ou dès que la connexion est établie. */
@@ -5997,7 +6008,7 @@ function onlineOpenTab(name, force) {
 /* La version du créateur du salon fixe les champions disponibles pour tous. */
 function onlineUseRoster(version) {
   if (!onlineSavedRoster) onlineSavedRoster = GAME.characters;
-  const ids = VERSION_CHAMPIONS[version] || VERSION_V1X_CHAMPIONS;
+  const ids = VERSION_CHAMPIONS[version] || VERSION_V01_CHAMPIONS;
   const byId = new Map(GAME.allCharacters.map((c) => [c.id, c]));
   GAME.characters = ids.map((id) => byId.get(id)).filter(Boolean);
 }
@@ -8538,14 +8549,15 @@ function getTurnDuration() {
 
 /* Synchronise l'état des boutons du menu Style de jeu */
 function refreshGameSettings() {
-  let version = "v1x", difficulty = "expert", mode = "droitier";
+  const version = getGameVersion();
+  let difficulty = "expert", mode = "droitier";
   try {
-    version = localStorage.getItem("luxeriaVersion") || "v1x";
     difficulty = localStorage.getItem("luxeriaDifficulty") || "expert";
     mode = localStorage.getItem("luxeriaMode") || "droitier";
   } catch (e) {}
   document.querySelectorAll("[data-version]").forEach((b) => {
     b.classList.toggle("active", b.getAttribute("data-version") === version);
+    b.classList.toggle("locked", b.getAttribute("data-version") !== "v0.1" && !versionUnlocked());
   });
   document.querySelectorAll("[data-difficulty]").forEach((b) => {
     b.classList.toggle("active", b.getAttribute("data-difficulty") === difficulty);
@@ -8898,24 +8910,42 @@ function initHomeMenu() {
     if (settingsScreen) settingsScreen.classList.remove("open");
   });
 
-  /* Changer de version demande confirmation puis recharge le jeu. */
+  /* Changer de version demande confirmation (et le code hors V0.1) puis recharge le jeu. */
   const versionConfirm = document.getElementById("version-confirm");
   const versionCancel = document.getElementById("version-confirm-cancel");
-  const versionOk = document.getElementById("version-confirm-ok");
+  const versionLock = document.getElementById("version-lock");
+  const versionInput = document.getElementById("version-code");
+  const versionError = document.getElementById("version-code-error");
   let pendingVersion = null;
   document.querySelectorAll("[data-version]").forEach((btn) => {
     btn.addEventListener("click", () => {
       pendingVersion = btn.getAttribute("data-version");
+      const locked = pendingVersion !== "v0.1" && !versionUnlocked();
+      versionLock.hidden = !locked;
+      versionInput.value = "";
+      versionError.textContent = "";
       if (versionConfirm) versionConfirm.style.display = "flex";
+      if (locked) versionInput.focus();
     });
   });
   if (versionCancel) versionCancel.addEventListener("click", () => {
     pendingVersion = null;
     if (versionConfirm) versionConfirm.style.display = "none";
   });
-  if (versionOk) versionOk.addEventListener("click", () => {
+  /* Un formulaire : Entrée valide aussi, malgré la capture du clavier du menu. */
+  const versionForm = document.getElementById("version-form");
+  if (versionForm) versionForm.addEventListener("submit", (e) => {
+    e.preventDefault();
     if (!pendingVersion) return;
+    if (!versionLock.hidden && versionInput.value.trim() !== VERSION_CODE) {
+      versionInput.value = "";
+      versionError.textContent = "Code incorrect.";
+      versionInput.focus();
+      return;
+    }
     try {
+      if (pendingVersion === "v0.1") localStorage.removeItem("luxeriaVersionCode");
+      else localStorage.setItem("luxeriaVersionCode", VERSION_CODE);
       localStorage.setItem("luxeriaVersion", pendingVersion);
       localStorage.removeItem(STORAGE_KEY);
     } catch (e) {}
@@ -8951,7 +8981,7 @@ function initHomeMenu() {
   const versionLabel = document.getElementById("home-version");
   if (versionLabel) {
     const active = document.querySelector("[data-version].active");
-    versionLabel.textContent = "Version " + (active ? active.textContent.trim().replace(/^V/, "") : "1.X");
+    versionLabel.textContent = "Version " + (active ? active.textContent.trim().replace(/^V/, "") : "0.1");
   }
 
   /* Plein écran : absent sur les appareils qui ne le permettent pas (iPhone). */

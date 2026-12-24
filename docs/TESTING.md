@@ -12,7 +12,7 @@ Ouvrir `http://localhost:3000` dans un navigateur Chromium récent. Les tests au
 
 ## Parcours manuel minimal
 
-1. Accueil : changer Local/IA/En ligne, version V0.1/V1/V1.X, difficulté et côté droitier/gaucher ; recharger la page et vérifier la persistance attendue.
+1. Accueil : changer Local/IA/En ligne, version V0.1 (V1 et V1.X refusées sans le code, demandées à nouveau après un retour en V0.1), difficulté et côté droitier/gaucher ; recharger la page et vérifier la persistance attendue.
 2. Terrains : ouvrir Vallée, Royaume, Forêt et Arène ; vérifier l'aperçu, les zones de départ et les cases spéciales. Créer puis exporter/importer une carte utilisateur sans altérer une carte officielle.
 3. Objectif : créer deux équipes de 5 classes distinctes, choisir trois titulaires, placer objectifs et champions, se déplacer, attaquer, annuler, remplacer un champion tombé et terminer un tour.
 4. Rampage : vérifier l'absence de réserve/objectifs, l'élimination d'équipe et le premier palier de feu.

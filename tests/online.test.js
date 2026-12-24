@@ -52,7 +52,7 @@ const engineOf = (lobby, p) => lobby.rooms.get(p.code).engine;
 const look = (lobby, p, code) => JSON.parse(vm.runInContext("JSON.stringify(" + code + ")", engineOf(lobby, p).context));
 
 async function open(lobby, players, mode, more) {
-  players[0].send(Object.assign({ type: "create", mode, profile: { name: players[0].name, avatar: "bleu" }, version: "v1x" }, more));
+  players[0].send(Object.assign({ type: "create", mode, profile: { name: players[0].name, avatar: "bleu" }, version: "v1x", versionCode: "4322" }, more));
   for (const p of players.slice(1)) p.send({ type: "join", code: players[0].code, profile: { name: p.name, avatar: "magie" } });
 }
 async function place(lobby, players) {
@@ -320,6 +320,25 @@ test("salons : recherche, liste publique, codes et meneur", (t) => {
   assert.strictEqual(P[3].room.leader, "B");
   P[4].send({ type: "join", code: "ZZZZZ" });
   assert.match(P[4].error, /aucun salon/);
+});
+
+test("V1 et V1.X sont verrouillées par le code", (t) => {
+  const lobby = lobbyFor(t), enter = (name, more) => { const p = new Player(lobby, name); p.ws.version = "v0.1"; p.send(Object.assign({ profile: { name, avatar: "bleu" }, version: "v1x" }, more)); return p; };
+  const version = (p) => lobby.rooms.get(p.code).version;
+  assert.strictEqual(version(enter("Sans", { type: "create", mode: "classic" })), "v0.1");
+  assert.strictEqual(version(enter("Faux", { type: "create", mode: "classic", versionCode: "0000" })), "v0.1");
+  const ok = enter("Avec", { type: "create", mode: "classic", versionCode: "4322" });
+  assert.strictEqual(version(ok), "v1x");
+  assert.match(enter("Ami", { type: "join", code: ok.code }).error, /verrouillée/);
+  const vm = require("node:vm"), { createEngine } = require("../server/engine");
+  const game = createEngine({ mode: "classic", version: "v0.1", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  const run = (code) => vm.runInContext(code, game.context);
+  assert.strictEqual(run("GAME.characters.length"), 10);
+  run('localStorage.setItem("luxeriaVersion", "v1x"); localStorage.removeItem("luxeriaVersionCode")');
+  assert.strictEqual(run("getGameVersion()"), "v0.1");
+  run('localStorage.setItem("luxeriaVersionCode", VERSION_CODE)');
+  assert.strictEqual(run("getGameVersion()"), "v1x");
 });
 
 test("une carte envoyée par un navigateur est nettoyée", () => {

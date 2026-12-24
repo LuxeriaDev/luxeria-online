@@ -18,6 +18,8 @@ function cleanProfile(p) {
   return { name, avatar: PROFILE_AVATARS.includes(p.avatar) ? p.avatar : PROFILE_AVATARS[0] };
 }
 const cleanMode = (m) => (m === "quad" || m === "rampage" ? m : "classic");
+/* V1 et V1.X : réservées à ceux qui ont le code (le même que VERSION_CODE dans app.js). */
+const VERSION_CODE = "4322";
 const seatsFor = (mode) => (mode === "quad" ? 4 : 2);
 
 function createLobby(options) {
@@ -275,7 +277,7 @@ function createLobby(options) {
     if (["create", "join", "quick", "hello", "resume"].includes(t)) {
       const p = cleanProfile(msg.profile);
       if (p) ws.profile = p;
-      if (["v0.1", "v1", "v1x"].includes(msg.version)) ws.version = msg.version;
+      if (["v0.1", "v1", "v1x"].includes(msg.version)) ws.version = msg.versionCode === VERSION_CODE ? msg.version : "v0.1";
       ws.difficulty = msg.difficulty === "debutant" ? "debutant" : "expert";
     }
     switch (t) {
@@ -293,6 +295,7 @@ function createLobby(options) {
         const room = rooms.get(String(msg.code || "").trim().toUpperCase());
         if (!room) return send(ws, { type: "room-error", message: "Ce code ne correspond à aucun salon. Vérifiez-le avec votre ami." });
         if (ws.room === room) return;
+        if (room.version !== "v0.1" && ws.version === "v0.1") return send(ws, { type: "room-error", message: "Ce salon utilise une version verrouillée du jeu." });
         if (room.engine) return send(ws, { type: "room-error", message: "La partie de ce salon a déjà commencé." });
         if (list(room).length >= room.size) return send(ws, { type: "room-error", message: "Ce salon est complet." });
         unqueue(ws);

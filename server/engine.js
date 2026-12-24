@@ -41,14 +41,15 @@ function cleanMap(m, id) {
 
 function createEngine(options) {
   const { mode, send } = options;
-  const version = VERSIONS.includes(options.version) ? options.version : "v1x";
+  const version = VERSIONS.includes(options.version) ? options.version : "v0.1";
   const t0 = Date.now();
   const now = options.speed ? () => t0 + (Date.now() - t0) * options.speed : Date.now;   /* temps accéléré pour les tests */
   const timers = new Set();
   let dead = false;
   const fail = (e) => { (options.onError || console.error)("[partie]", e && e.stack ? e.stack : e); };
   const guard = (fn, args) => { if (dead) return; try { fn(...args); } catch (e) { fail(e); } };
-  const page = createPage({ luxeriaVersion: version, luxeriaDifficulty: options.turnSeconds >= 30 ? "debutant" : "expert" });
+  /* le code a déjà été contrôlé à la création du salon */
+  const page = createPage({ luxeriaVersion: version, luxeriaVersionCode: "4322", luxeriaDifficulty: options.turnSeconds >= 30 ? "debutant" : "expert" });
   const sandbox = Object.assign({
     console: { log() {}, warn() {}, info() {}, error: fail },
     setTimeout(fn, ms, ...args) {
