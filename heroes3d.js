@@ -1235,6 +1235,34 @@
     return p;
   }
 
+  /* Guitare électrique : corps à deux cornes, manche vers +X. Unités du modèle. */
+  function guitarMesh(THREE) {
+    function lin(hex) { return new THREE.Color(hex).convertSRGBToLinear(); }
+    function std(hex, o) { o.color = lin(hex); return new THREE.MeshStandardMaterial(o); }
+    var g = new THREE.Group(), s = new THREE.Shape();
+    s.moveTo(-0.13, 0.0); s.bezierCurveTo(-0.135, 0.09, -0.06, 0.10, -0.03, 0.062); s.bezierCurveTo(-0.005, 0.045, 0.02, 0.06, 0.075, 0.105);
+    s.bezierCurveTo(0.075, 0.06, 0.055, 0.04, 0.05, 0.02); s.lineTo(0.05, -0.02); s.bezierCurveTo(0.055, -0.035, 0.06, -0.05, 0.05, -0.08);
+    s.bezierCurveTo(0.015, -0.055, -0.005, -0.045, -0.03, -0.06); s.bezierCurveTo(-0.06, -0.10, -0.135, -0.09, -0.13, 0.0);
+    var body = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1, curveSegments: 6 }),
+      new THREE.MeshStandardMaterial({ color: lin(0x9a3dff), emissive: lin(0x6a14e0), emissiveIntensity: 0.5, roughness: 0.25, metalness: 0.1 }));
+    body.position.z = -0.011;
+    var gold = std(0xf5c542, { roughness: 0.35, metalness: 0.3 }), dark = std(0x2a1a3c, { roughness: 0.6, metalness: 0.25 }), white = std(0xf6ecff, { roughness: 0.5, metalness: 0.25 });
+    function box(w, h, d, x, y, z, m) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; }
+    g.add(body);
+    box(0.30, 0.024, 0.014, 0.18, 0, 0.012, dark); box(0.06, 0.044, 0.014, 0.355, 0.006, 0.010, body.material);
+    box(0.012, 0.05, 0.012, 0.01, 0, 0.022, white); box(0.012, 0.05, 0.012, -0.025, 0, 0.022, white); box(0.014, 0.044, 0.014, -0.075, 0, 0.022, gold);
+    for (var i = 0; i < 3; i++) { box(0.42, 0.002, 0.002, 0.135, (i - 1) * 0.008, 0.03, gold); box(0.009, 0.014, 0.009, 0.34 + i * 0.016, 0.034, 0.010, gold); }
+    g.traverse(function (o) { o.castShadow = true; o.raycast = function () {}; });
+    return g;
+  }
+  /* Pose la guitare dans les mains (« play ») ou au bout du bras (« swing ») ; rend sa taille. */
+  function holdGuitar(actor, g, mode) {
+    if (mode === "swing") { actor.bones.handR.add(g); g.position.set(-0.30, 0.012, 0.012); g.rotation.set(0.5, 0, 0); return 0.8; }
+    actor.bones.chest.add(g); g.position.set(-0.035, -0.105, 0.125); g.rotation.set(-0.12, 0.10, 0.5);
+    return 1;
+  }
+  LuxAnim.guitar = { mesh: guitarMesh, hold: holdGuitar };       // partie (game3d.js), menus (menu3d.js), figurines
+
   LuxAnim.define("prince", {
     height: 1.56,
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,
@@ -1268,6 +1296,15 @@
         return {
           hips: [0, -14 + 2 * s, 3 + 2.5 * s], pos: [0.01 * s, 0, 0], spine: [0, 0, -3 - 2 * s], chest: [-4, 4 + 3 * s, -2 - 2 * b], neck: [2 * e, 4, 0], head: [2 + 7 * e, 6 + 10 * n, 2 + 3 * s], sh: [0, 0, 2.5 * e],
           uaL: [4, 0, -62 + 2 * b], faL: [0, -28 - 4 * e, 0], uaR: [-4 - 24 * n, -18 * n, -60 + 8 * n], faR: [0, -42 - 50 * n, 0], haR: [0, 0, 8 + 22 * n * e],
+          thL: [-14 - 5 * e, 0, 7], skL: [18 + 5 * e, 0, 0], ftL: 14 * e
+        };
+      } },
+      /* repos des menus : joue doucement, guitare en main */
+      solo: { dur: 4.8, loop: true, fn: function (u) {
+        var b = sin(u * PI2 * 6), s = sin(u * PI2), e = Math.pow(max(0, b), 2);
+        return {
+          hips: [0, -10 + 3 * s, 3 + 3 * s], pos: [0.012 * s, 0, 0], spine: [-2, 0, -3 - 2 * s], chest: [-4, 2 * s, -2 * s], neck: [2 * e, 2, 0], head: [2 + 6 * e, 4 + 8 * s, 3 + 4 * s],
+          uaL: NECK.ua, faL: [25, -130 + 6 * sin(u * PI2 * 2), 23], haL: NECK.ha, uaR: [18 + 5 * b, -44, -20], faR: [0, -83 - 4 * b, 0], haR: PICK.ha,
           thL: [-14 - 5 * e, 0, 7], skL: [18 + 5 * e, 0, 0], ftL: 14 * e
         };
       } },

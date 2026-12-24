@@ -88,8 +88,6 @@
     LuxMenu.view(id);
     LuxMenu.setSkin(skinOf(id));
     lay.style.setProperty("--tint", LuxWorlds.tint(id));
-    el("world-name").textContent = c.name;
-    el("world-name").style.setProperty("--fit", Math.min(25, 105 / c.name.length));
     colors();
     open = true;
     lay.classList.add("show-open");

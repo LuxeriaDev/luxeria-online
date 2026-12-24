@@ -355,7 +355,7 @@
   var LIDS = { idle: 0, walk: 0, run: 0.06, hit: 0.85, defeat: 1, block: 0.45, guard: 0.3, victory: 0.12 };
   var HEAD_Q = null, ROOT_Q = null, FRONT = null;
   function live(a, dt) {
-    var E = a.u.uEye.value, s = a.eyes || (a.eyes = { x: 0, y: 0, tx: 0, ty: 0, look: 1, blink: 1.2 + Math.random() * 3, lid: 0 }), n = a.name, calm = n === "idle" || n === "victory";
+    var E = a.u.uEye.value, s = a.eyes || (a.eyes = { x: 0, y: 0, tx: 0, ty: 0, look: 1, blink: 1.2 + Math.random() * 3, lid: 0 }), n = a.name, calm = n === "idle" || n === "solo" || n === "victory";
     E.w = a.far ? 0 : 1;
     if (a.far) return;
     var info = a.mat.userData.eyes, play = info.jeu;

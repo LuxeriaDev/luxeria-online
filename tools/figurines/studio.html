@@ -11,7 +11,7 @@
 <script>
 const say = (t) => { document.getElementById("log").textContent = t; };
 async function go() {
-  const T = window.__THREE_MOD, SIZE = 560;
+  const T = window.__THREE_MOD, SIZE = 560, only = new URLSearchParams(location.search).get("id");   // ?id=prince : lui seul
   const R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   R.outputEncoding = T.sRGBEncoding;
   R.toneMapping = T.ACESFilmicToneMapping;
@@ -34,14 +34,15 @@ async function go() {
   cam.lookAt(0, 0.9, 0);
   const L = new window.__GLTFLoader();
   L.setMeshoptDecoder(window.__MeshoptDecoder);
-  for (const id of GAME.characters.map((c) => c.id).filter((c) => LuxAnim.has(c))) {
+  for (const id of GAME.characters.map((c) => c.id).filter((c) => LuxAnim.has(c) && (!only || c === only))) {
     say(id);
     const a = LuxAnim.create(T, (await L.loadAsync("/models/" + id + "-rig.glb")).scene, id, "");
     a.root.scale.setScalar(a.def.height);
     S.add(a.root);
+    if (a.clips.solo) { const g = LuxAnim.guitar.mesh(T); g.scale.setScalar(LuxAnim.guitar.hold(a, g, "play")); }   // PRINCE
     for (const skin of ["", "or", "magenta", "violet"]) {
       a.setSkin(skin);
-      a.play("idle");
+      a.play(a.clips.solo ? "solo" : "idle", { restart: true });
       for (let i = 0; i < 30; i++) a.update(1 / 30, 0);
       R.render(S, cam);
       const blob = await new Promise((r) => R.domElement.toBlob(r, "image/webp", 0.84));

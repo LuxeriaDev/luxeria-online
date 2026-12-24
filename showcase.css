@@ -79,18 +79,6 @@
 #world-flash { position: absolute; inset: 0; background: #fff; opacity: 0; will-change: opacity; }
 .world canvas { position: absolute; left: 0; top: 0; width: 100%; }
 #world { will-change: transform; transform: translate(calc(var(--mx, 0) * 8px), calc(var(--my, 0) * 5px)) scale(1.03); }
-.world b {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 9%;
-  color: #fff;
-  font-size: min(calc(var(--fit) * 1vw), 42vh);
-  line-height: 0.95;
-  text-align: center;
-  white-space: nowrap;
-  opacity: 0.2;
-}
 .home-layout.on-champs .menu-stage { left: calc(var(--spot) * 1%); }
 .show-open .menu-stage { opacity: 1; visibility: visible; transition: none; }
 /* figurine montrée le temps que le modèle 3D arrive (560 px pour 2 unités de haut) */
@@ -195,5 +183,4 @@
   /* couleurs et préféré : avec « Plus d'infos », pour laisser la place au héros */
   .champ-sheet:not(.more) .champ-line { display: none; }
   .champ-sheet.more ~ .deck-column { display: none; }
-  .world b { top: calc(240 * var(--u)); }
 }

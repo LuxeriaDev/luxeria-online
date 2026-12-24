@@ -2565,35 +2565,15 @@
 
   /* ---- guitare et Purple Rain (PRINCE) ---- */
 
-  /* Guitare électrique : corps à deux cornes, manche vers +X. Unités du modèle. */
-  function guitarMesh() {
-    var g = new THREE.Group(), s = new THREE.Shape();
-    s.moveTo(-0.13, 0.0); s.bezierCurveTo(-0.135, 0.09, -0.06, 0.10, -0.03, 0.062); s.bezierCurveTo(-0.005, 0.045, 0.02, 0.06, 0.075, 0.105);
-    s.bezierCurveTo(0.075, 0.06, 0.055, 0.04, 0.05, 0.02); s.lineTo(0.05, -0.02); s.bezierCurveTo(0.055, -0.035, 0.06, -0.05, 0.05, -0.08);
-    s.bezierCurveTo(0.015, -0.055, -0.005, -0.045, -0.03, -0.06); s.bezierCurveTo(-0.06, -0.10, -0.135, -0.09, -0.13, 0.0);
-    var body = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1, curveSegments: 6 }),
-      new THREE.MeshStandardMaterial({ color: lin(0x9a3dff), emissive: lin(0x6a14e0), emissiveIntensity: 0.5, roughness: 0.25, metalness: 0.1 }));
-    body.position.z = -0.011;
-    var gold = std(0xf5c542, { roughness: 0.35, metalness: 0.3 }), dark = std(0x2a1a3c, { roughness: 0.6 }), white = std(0xf6ecff, { roughness: 0.5 });
-    function box(w, h, d, x, y, z, m) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; }
-    g.add(body);
-    box(0.30, 0.024, 0.014, 0.18, 0, 0.012, dark); box(0.06, 0.044, 0.014, 0.355, 0.006, 0.010, body.material);
-    box(0.012, 0.05, 0.012, 0.01, 0, 0.022, white); box(0.012, 0.05, 0.012, -0.025, 0, 0.022, white); box(0.014, 0.044, 0.014, -0.075, 0, 0.022, gold);
-    for (var i = 0; i < 3; i++) { box(0.42, 0.002, 0.002, 0.135, (i - 1) * 0.008, 0.03, gold); box(0.009, 0.014, 0.009, 0.34 + i * 0.016, 0.034, 0.010, gold); }
-    g.traverse(function (o) { o.castShadow = true; o.raycast = function () {}; });
-    return g;
-  }
-
   /* La guitare n'existe que le temps d'une animation : `def.axe(nom, temps, durée)`. */
   function syncAxe(m, dt) {
     var A = m.actor, want = A && A.def.axe && !m.dying ? A.def.axe(A.name, A.t, A.clips[A.name].dur) : null;
     if (!m.axe && !want) return;
-    if (!m.axe) { m.axe = { g: guitarMesh(), k: 0, mode: null }; m.prop = m.axe.g; }
+    if (!m.axe) { m.axe = { g: LuxAnim.guitar.mesh(THREE), k: 0, mode: null }; m.prop = m.axe.g; }
     var X = m.axe;
     if (want && X.mode !== want && (X.k < 0.05 || !X.mode)) {
       X.mode = want;
-      if (want === "swing") { A.bones.handR.add(X.g); X.g.position.set(-0.30, 0.012, 0.012); X.g.rotation.set(0.5, 0, 0); X.size = 0.8; }
-      else { A.bones.chest.add(X.g); X.g.position.set(-0.035, -0.105, 0.125); X.g.rotation.set(-0.12, 0.10, 0.5); X.size = 1; }
+      X.size = LuxAnim.guitar.hold(A, X.g, want);
       var P = new THREE.Vector3(); X.g.getWorldPosition(P); fxParticles(P.x, P.y, P.z, 0xd9a6ff, 8, 0.5, 0.8, 0.4, 0.04);
     }
     X.k = Math.max(0, Math.min(1, X.k + (want === X.mode && want ? dt / 0.14 : -dt / 0.12)));

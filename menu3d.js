@@ -263,10 +263,12 @@
     }
     else {
       clear();
-      if (kept[w.id]) { actor = kept[w.id]; actor.setSkin(w.skin); actor.play("idle", { restart: true }); }
+      if (kept[w.id]) { actor = kept[w.id]; actor.setSkin(w.skin); actor.play(rest(), { restart: true }); }
       else {
         actor = kept[w.id] = window.LuxAnim.create(THREE, models[w.id], w.id, w.skin);
         actor.root.scale.setScalar(actor.def.height);
+        equip();
+        actor.play(rest(), { restart: true });
       }
       spin.add(actor.root);
       yaw = yawT = 0;
@@ -279,6 +281,14 @@
   /* Les héros déjà vus restent prêts : les détruire obligerait à recompiler la 3D au
      suivant, soit une demi-seconde de gel sur un appareil modeste. */
   var kept = {};
+
+  /* Animation de repos : PRINCE joue de sa guitare, qu'il garde toujours en main ici. */
+  function rest() { return actor.clips.solo ? "solo" : "idle"; }
+  function equip() {
+    if (!actor.clips.solo) return;
+    var g = window.LuxAnim.guitar.mesh(THREE);
+    g.scale.setScalar(window.LuxAnim.guitar.hold(actor, g, "play"));
+  }
 
   function clear() {
     stage().classList.remove("loading");
@@ -307,9 +317,9 @@
   }
 
   function perform() {
-    if (!actor || actor.name !== "idle") return;
-    /* La guitare de PRINCE et la seringue d'A.D. n'existent qu'en partie. */
-    actor.play(actor.id === "prince" || actor.id === "ad" ? "victory" : "special");
+    if (!actor || actor.name !== rest()) return;
+    /* La seringue d'A.D. n'existe qu'en partie. */
+    actor.play(actor.id === "ad" ? "victory" : "special");
     burst = 1;
   }
 
@@ -367,7 +377,7 @@
       actor.update(dt, 0);
       actor.u.uFlash.value = CALM ? 0 : Math.pow(1 - pop, 2) * 0.9;
       var c = actor.clips[actor.name];
-      if (actor.name !== "idle" && (actor.done || (c.loop && actor.t + dt >= c.dur))) actor.play("idle", { fade: 0.35 });
+      if (actor.name !== rest() && (actor.done || (c.loop && actor.t + dt >= c.dur))) actor.play(rest(), { fade: 0.35 });
     }
 
     rune.visible = beam.visible = !!actor;
