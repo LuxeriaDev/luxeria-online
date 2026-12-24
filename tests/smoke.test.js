@@ -261,3 +261,14 @@ test("le chargement mène directement à l'accueil, sans écran d'introduction",
   assert.match(app, /LuxMenu\.ready/);
   assert.match(read("menu3d.js"), /get ready\(\)/);
 });
+
+test("les dix modèles 3D ont la peinture et le masque d'équipe attendus par anim3d.js", () => {
+  const ids = [...read("game3d.js").matchAll(/^    (\w+): "(\w+-rig\.glb)"/gm)].map((m) => m[2]);
+  assert.equal(ids.length, 10);
+  ids.forEach((file) => {
+    const glb = fs.readFileSync(path.join(ROOT, "models", file)), j = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
+    const m = j.materials[0], pbr = m.pbrMetallicRoughness;
+    assert.ok(j.materials.length === 1 && pbr.baseColorTexture && pbr.metallicRoughnessTexture && !m.normalTexture && pbr.metallicFactor === 0, `Modèle à repasser par tools/rig : ${file}`);
+    assert.ok(glb.length < 1.6e6, `Modèle trop lourd : ${file}`);
+  });
+});

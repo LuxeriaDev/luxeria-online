@@ -110,65 +110,64 @@
   }
 
   /* ---- versions de couleur : le même modèle, repeint dans la matière ----
-     Deux tons par version (parties chaudes / parties froides du héros), du plus
-     sombre au plus clair. Le noir et le blanc sont à peine teintés ; `skin: true`
-     dans `look` garde la couleur de la peau. Valeurs linéaires. */
+     Chaque modèle porte sa part de couleur d'équipe (alpha de la texture : 1 = garde sa
+     couleur, 0,5 = prend celle de l'équipe) et le ton de cette part, du plus sombre au plus
+     clair (luminance du masque). Yeux, peau, blancs et métaux n'y figurent pas. L'écart du
+     bleu donne la rugosité ; sous 0,3, la lumière propre des yeux.
+     Cinq tons par version, en valeurs linéaires. */
   var SKINS = {
     or: {
-      warm: [[0.13, 0.045, 0.004], [0.86, 0.42, 0.012], [1, 0.66, 0.1]],
-      cool: [[0.1, 0.034, 0.003], [0.74, 0.29, 0.01], [1, 0.72, 0.24]],
-      tint: [1, 0.86, 0.56], rim: [0.75, 0.5, 0.14], glow: 0xffc93a
+      tone: [[0.1, 0.034, 0.004], [0.42, 0.155, 0.007], [0.85, 0.42, 0.012], [0.98, 0.65, 0.05], [1, 0.87, 0.36]],
+      rim: [0.75, 0.5, 0.14], glow: 0xffc93a
     },
     magenta: {
-      warm: [[0.09, 0.002, 0.07], [0.72, 0.012, 0.4], [1, 0.13, 0.62]],
-      cool: [[0.025, 0.004, 0.07], [0.25, 0.016, 0.52], [0.6, 0.2, 1]],
-      tint: [0.96, 0.8, 1], rim: [0.75, 0.25, 0.8], glow: 0xff3fd0
+      tone: [[0.07, 0.003, 0.07], [0.3, 0.007, 0.24], [0.74, 0.016, 0.44], [0.96, 0.1, 0.62], [1, 0.46, 0.84]],
+      rim: [0.75, 0.25, 0.8], glow: 0xff3fd0
     },
     violet: {
-      warm: [[0.03, 0.004, 0.09], [0.15, 0.022, 0.6], [0.2, 0.12, 0.8]],
-      cool: [[0.02, 0.004, 0.07], [0.11, 0.016, 0.45], [0.18, 0.11, 0.74]],
-      tint: [0.66, 0.72, 1], rim: [0.45, 0.28, 0.95], glow: 0x9b55ff
+      tone: [[0.018, 0.004, 0.07], [0.075, 0.013, 0.3], [0.19, 0.036, 0.7], [0.34, 0.12, 0.98], [0.64, 0.46, 1]],
+      rim: [0.45, 0.28, 0.95], glow: 0x9b55ff
     }
   };
   var SKIN_GLSL =
+    "vec4 lxK = texture2D(roughnessMap, vUv); float lxY = dot(lxK.rgb, vec3(0.299, 0.587, 0.114));\n" +
     "if (uSkin > 0.0) {\n" +
-    "  vec3 c0 = diffuseColor.rgb;\n" +
-    "  float hi = max(c0.r, max(c0.g, c0.b)), lo = min(c0.r, min(c0.g, c0.b)), sat = (hi - lo) / max(hi, 0.001);\n" +
-    "  float v = pow(clamp(mix(hi, dot(c0, vec3(0.3, 0.59, 0.11)), 0.45), 0.0, 1.0), 0.4545);\n" +
-    "  float side = smoothstep(-0.12, 0.12, (c0.r - c0.b) / max(hi, 0.001));\n" +
-    "  vec3 a = mix(uTone[3], uTone[0], side), b = mix(uTone[4], uTone[1], side), c = mix(uTone[5], uTone[2], side);\n" +
-    "  vec3 ramp = v < 0.55 ? mix(a, b, smoothstep(0.08, 0.55, v)) : mix(b, c, smoothstep(0.55, 1.0, v));\n" +
-    /* équipe violette : les pastels roses du héros glissent vers le lilas */
-    "  vec3 soft = uSkin > 1.5 ? mix(c0, vec3(c0.g, c0.g * 0.8, max(c0.r, c0.b)) * 0.85, smoothstep(0.0, 0.06, c0.b - c0.g) * step(c0.g, c0.r)) : c0;\n" +
-    "  vec3 res = mix(soft * uTone[6], ramp, smoothstep(mix(0.2, 0.46, v), mix(0.45, 0.76, v), sat) * smoothstep(0.2, 0.36, v));\n" +
-    /* peau : teintes orangées, ni roses ni jaunes */
-    "  float hue = (c0.g - c0.b) / max(hi - lo, 0.001);\n" +
-    "  float skin = uKeep * step(c0.g, c0.r) * smoothstep(-0.14, -0.04, hue) * (1.0 - smoothstep(0.42, 0.54, hue)) * smoothstep(0.2, 0.35, sat);\n" +
-    "  diffuseColor.rgb = mix(c0, mix(res, c0, skin), min(uSkin, 1.0));\n" +
-    "}\n";
+    "  float lxT = clamp((lxY - 0.2) / 0.6, 0.0, 1.0) * 4.0;\n" +
+    "  vec3 lxC = lxT < 2.0 ? mix(mix(uTone[0], uTone[1], min(lxT, 1.0)), uTone[2], max(lxT - 1.0, 0.0)) : mix(mix(uTone[2], uTone[3], min(lxT - 2.0, 1.0)), uTone[4], max(lxT - 3.0, 0.0));\n" +
+    "  diffuseColor.rgb = mix(diffuseColor.rgb, lxC, clamp((1.0 - sampledDiffuseColor.a) * 2.0, 0.0, 1.0));\n" +
+    "}\n" +
+    "diffuseColor.a = opacity;\n";
 
-  /* ---- matière cartoon : liseré de lumière, flash d'impact, échauffement ---- */
+  /* ---- matière peinte : la texture commande, la lumière la module ----
+     Le rendu du jeu (ACES) délave et brûle les couleurs vives. `lxPaint` calcule la
+     lumière à fournir pour retrouver à l'écran la couleur peinte ; l'éclairage de la
+     scène la fait ensuite varier, sans jamais l'écraser ni la blanchir. S'y ajoutent
+     liseré, flash d'impact et échauffement. */
+  var PAINT_GLSL =
+    "const mat3 lxIn = mat3(1.76474, -0.14703, -0.03634, -0.67578, 1.16025, -0.16244, -0.08896, -0.01322, 1.19877);\n" +
+    "const mat3 lxOut = mat3(0.64304, 0.05927, 0.00596, 0.31119, 0.93144, 0.06393, 0.04578, 0.00929, 0.93012);\n" +
+    "vec3 lxPaint(vec3 c) {\n" +
+    "  vec3 y = lxOut * min(c * 0.86, vec3(1.0)), A = 1.0 - 0.983729 * y, B = 0.0245786 - 0.432951 * y;\n" +
+    "  return max(vec3(0.0), lxIn * ((sqrt(B * B + 4.0 * A * (0.000090537 + 0.238081 * y)) - B) / (2.0 * A))) * 0.5357;\n" +
+    "}\n";
   function heroMaterial(src, def, THREE) {
     var m = src.clone(), u = { uFlash: { value: 0 }, uHeat: { value: 0 }, uTime: { value: 0 } };
     var look = def.look || {};
-    if (look.metal !== undefined) m.metalness = look.metal;
-    if (look.tint) m.color.setRGB(look.tint[0], look.tint[1], look.tint[2]);
-    if (look.rough !== undefined) m.roughness = look.rough;
+    m.metalness = 0; m.metalnessMap = null; m.roughness = 1;
     u.uRim = { value: m.color.clone().setRGB.apply(m.color.clone(), look.rim || [0.5, 0.6, 0.9]) };
     u.uHeatCol = { value: m.color.clone().setRGB.apply(m.color.clone(), look.heat || [1, 0.35, 0.05]) };
-    u.uSat = { value: look.saturation || 1 };
     u.uSkin = { value: 0 };
-    u.uKeep = { value: look.skin ? 1 : 0 };
-    u.uTone = { value: [0, 1, 2, 3, 4, 5, 6].map(function () { return new THREE.Vector3(); }) };
+    u.uTone = { value: [0, 1, 2, 3, 4].map(function () { return new THREE.Vector3(); }) };
     m.onBeforeCompile = function (sh) {
       for (var k in u) sh.uniforms[k] = u[k];
-      sh.fragmentShader = "uniform float uFlash,uHeat,uTime,uSat,uSkin,uKeep;uniform vec3 uRim,uHeatCol,uTone[7];\n" + sh.fragmentShader
+      sh.fragmentShader = "uniform float uFlash,uHeat,uTime,uSkin;uniform vec3 uRim,uHeatCol,uTone[5];\n" + PAINT_GLSL + sh.fragmentShader
         .replace("#include <map_fragment>", "#include <map_fragment>\n" + SKIN_GLSL)
+        .replace("#include <roughnessmap_fragment>", "float lxR = (lxK.b - lxY) * 2.778 + 0.5, lxG = clamp((0.3 - lxR) * 3.6, 0.0, 1.0), roughnessFactor = clamp(max(lxR, lxG), 0.3, 1.0);")
+        .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.diffuseColor = vec3(1.0);")
         .replace("#include <output_fragment>",
         "float lxF = 1.0 - saturate(dot(normalize(vViewPosition), normal));\n" +
-        "float lxL = dot(outgoingLight, vec3(0.299,0.587,0.114));\n" +
-        "outgoingLight = max(vec3(0.0), mix(vec3(lxL), outgoingLight, uSat));\n" +
-        "outgoingLight += uRim * pow(lxF, 3.0) * (0.55 + 0.45 * normal.y);\n" +
+        "outgoingLight = lxPaint(diffuseColor.rgb) * mix(1.9 * totalDiffuse / (totalDiffuse + 0.95), vec3(1.0 + 0.35 * lxG), lxG) + totalSpecular * (0.6 - 0.6 * lxG);\n" +
+        "outgoingLight += uRim * pow(lxF, 3.0) * (0.3 + 0.25 * normal.y);\n" +
         "outgoingLight += uHeatCol * uHeat * (pow(lxF, 1.6) * 1.5 + 0.12) * (0.8 + 0.2 * sin(uTime * 14.0));\n" +
         "outgoingLight = mix(outgoingLight, vec3(1.0, 0.93, 0.86), uFlash);\n#include <output_fragment>");
     };
@@ -222,8 +221,27 @@
   }
 
   /* ---- acteur : une copie animable d'un héros ---- */
+  /* Téléphone : textures ramenées à 1024 points. La mémoire graphique y est comptée et
+     son écran ne montrerait pas la différence. Une seule fois par modèle chargé. */
+  var PHONE = !!window.matchMedia && matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) <= 600;
+  function fit(source) {
+    if (!PHONE || source.userData.fit) return;
+    source.userData.fit = true;
+    source.traverse(function (o) {
+      if (o.material) [o.material.map, o.material.roughnessMap].forEach(function (t) {
+        var img = t && t.image, c;
+        if (!img || !(img.width > 1024)) return;
+        c = document.createElement("canvas"); c.width = c.height = 1024;
+        c.getContext("2d").drawImage(img, 0, 0, 1024, 1024);
+        t.image = c; t.needsUpdate = true;
+        if (img.close) img.close();
+      });
+    });
+  }
+
   function Actor(THREE, source, id, skin) {
     var def = DEFS[id], self = this, bones = {}, mat = null;
+    fit(source);
     this.id = id; this.def = def; this.bones = bones;
     this.root = source.clone(true);
     this.root.traverse(function (o) { if (o.isBone) bones[o.name] = o; });
@@ -259,9 +277,9 @@
     var s = SKINS[skin], look = this.def.look || {}, u = this.u;
     this.skin = s ? skin : null;
     this.glow = s ? s.glow : look.glow;
-    u.uSkin.value = s ? (skin === "violet" ? 2 : 1) : 0;
+    u.uSkin.value = s ? 1 : 0;
     u.uRim.value.setRGB.apply(u.uRim.value, s ? s.rim : look.rim || [0.5, 0.6, 0.9]);
-    if (s) s.warm.concat(s.cool, [s.tint]).forEach(function (c, i) { u.uTone.value[i].fromArray(c); });
+    if (s) s.tone.forEach(function (c, i) { u.uTone.value[i].fromArray(c); });
   };
 
   Actor.prototype.play = function (name, o) {

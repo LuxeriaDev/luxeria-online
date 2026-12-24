@@ -1,17 +1,19 @@
-/* node rig.mjs <hero> : models/<hero>-tripo.glb -> models/<hero>-rig.glb
-   Allege le maillage, cree le squelette et les poids, compresse le tout. */
+/* node rig.mjs <hero> [dossier] [sortie.glb] : models/<hero>-tripo.glb -> models/<hero>-rig.glb
+   Allege le maillage, cree le squelette et les poids, compresse le tout.
+   Avec un dossier : prend le modele repeint par repeindre.py. */
 import { Document } from '@gltf-transform/core';
 import { EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { reorder, quantize } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { statSync } from 'node:fs';
-import { loadLight, makeIO } from './lib-model.mjs';
+import { loadLight, loadPainted, makeIO } from './lib-model.mjs';
 import { HEROES } from './heroes.mjs';
 
 const id = process.argv[2], H = HEROES[id];
 if (!H) { console.error('Heros inconnu :', id); process.exit(1); }
 const dir = new URL('../../models/', import.meta.url).pathname;
-const m = await loadLight(`${dir}${id}-tripo.glb`, H.tris, H.tex);
+const [, , , painted, target] = process.argv;
+const m = painted ? await loadPainted(painted, id) : await loadLight(`${dir}${id}-tripo.glb`, H.tris, H.tex);
 
 /* ---- os ---- */
 const TREE = [['hips', null], ['spine', 'hips'], ['chest', 'spine'], ['neck', 'chest'], ['head', 'neck']];
@@ -49,44 +51,20 @@ const lockMask = (x, y, z) => {
   const g = 1 + Math.max(0, .5 - y) * 1.2;
   return ss(...K.r, Math.hypot(x / K.rx, (z - K.z) / K.rz) / g) * ss(.01, .02, -z);
 };
-/* Bras le long du corps : on les redresse a l'horizontale, comme les autres
-   modeles. Le calcul inverse exactement la deformation du squelette, donc bras
-   baisses le personnage retrouve sa forme d'origine. */
-const hang = H.hang && new Float32Array(m.pos.length / 3), P0 = H.hang ? m.pos.slice() : m.pos;
-if (hang) {
-  const G = H.hang, d = G.tip.map((v, k) => v - G.at[k]), len = Math.hypot(...d), [dx, dy, dz] = d.map((v) => v / len);
-  /* rotation minimale qui amene d sur +X (Rodrigues, axe d x X) */
-  const ax = [0, dz, -dy], sn = Math.hypot(...ax), u = ax.map((v) => v / sn), cs = dx, t = 1 - cs;
-  const R = [[cs + u[0] * u[0] * t, u[0] * u[1] * t - u[2] * sn, u[0] * u[2] * t + u[1] * sn], [u[1] * u[0] * t + u[2] * sn, cs + u[1] * u[1] * t, u[1] * u[2] * t - u[0] * sn], [u[2] * u[0] * t - u[1] * sn, u[2] * u[1] * t + u[0] * sn, cs + u[2] * u[2] * t]];
-  const inv = (M) => { const [[a, b, c], [e, f, g], [h, i, j]] = M, D = a * (f * j - g * i) - b * (e * j - g * h) + c * (e * i - f * h);
-    return [[f * j - g * i, c * i - b * j, b * g - c * f], [g * h - e * j, a * j - c * h, c * e - a * g], [e * i - f * h, b * h - a * i, a * f - b * e]].map((r) => r.map((v) => v / D)); };
-  const mul = (M, v) => M.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
-  for (let i = 0; i < hang.length; i++) {
-    const s = m.pos[i * 3] < 0 ? -1 : 1, p = [m.pos[i * 3] * s, m.pos[i * 3 + 1], m.pos[i * 3 + 2]], y = p[1];
-    if (y < G.low || y > G.y[0] + G.y[1]) continue;
-    let k = 0; while (k < G.edge.length - 2 && y > G.edge[k + 1][0]) k++;
-    const [y0, x0] = G.edge[k], [y1, x1] = G.edge[k + 1];
-    if (p[0] < x0 + (x1 - x0) * (y - y0) / (y1 - y0) || (y > .57 && (p[2] < G.z[0] || p[2] > G.z[1]))) continue;
-    const a = hang[i] = 1 - ss(...G.y, y);
-    const M = inv([0, 1, 2].map((r) => [0, 1, 2].map((c) => (r === c ? 1 - a : 0) + a * R[c][r])));
-    const q = mul(M, p.map((v, c) => v - G.at[c])), nn = mul(M, [m.nor[i * 3] * s, m.nor[i * 3 + 1], m.nor[i * 3 + 2]]), l = Math.hypot(...nn) || 1;
-    m.pos.set([(q[0] + G.at[0]) * s, q[1] + G.at[1], q[2] + G.at[2]], i * 3); m.nor.set([nn[0] / l * s, nn[1] / l, nn[2] / l], i * 3);
-  }
-  /* coupe les facettes qui soudaient le bras au manteau */
-  const keep = []; let cut = 0;
-  for (let t = 0; t < m.idx.length; t += 3) { const q = [0, 1, 2].map((k) => hang[m.idx[t + k]]); if (Math.max(...q) - Math.min(...q) > .6) cut++; else keep.push(m.idx[t], m.idx[t + 1], m.idx[t + 2]); }
-  m.idx = new Uint32Array(keep); console.log('bras redresses,', cut, 'facettes de contact coupees');
-}
+/* Bras sculptes le long du corps (`hang`) : bras.py les a separes et leves ; il donne leur poids.
+   Tresses couchees sur l'epaule (`locks.rest`) : `free` vaut 1 sur elles, -1 sur l'etoffe dessous. */
+const raised = m.arm, free = m.free;
+if (H.hang && !raised) { console.error('Bras le long du corps : passer par repeindre.py'); process.exit(1); }
 const n = m.pos.length / 3, J = new Uint8Array(n * 4), W = new Float32Array(n * 4), B = H.blend;
 for (let i = 0; i < n; i++) {
-  const x = P0[i * 3], y = P0[i * 3 + 1], z = P0[i * 3 + 2], ax = Math.abs(x), S = x >= 0 ? 'L' : 'R', w = {};
+  const x = m.pos[i * 3], y = m.pos[i * 3 + 1], z = m.pos[i * 3 + 2], ax = Math.abs(x), S = x >= 0 ? 'L' : 'R', w = {};
   const add = (b, v) => { if (v > 1e-4) w[b] = (w[b] || 0) + v; };
   const chain = (k, v, total) => { let r = total; for (let q = 0; q < k.length; q++) { const nx = q + 1 < k.length ? k[q + 1][1](v) : 0; add(k[q][0], r * (1 - nx)); r *= nx; } };
   /* au-dela des mains de la tete, tout ce qui est lateral est un bras */
   const inArm = (y > H.armY[0] || (H.lowHand && ax > .13 && y > H.lowHand)) && (y < H.armY[1] || ax > .2);
   const hair = H.hair ? Math.max(ss(H.hair.y, .006, y) * (1 - ss(H.hair.z, .008, z)), ss(H.hair.top, .004, y) * ss(.07, .01, ax)) : 0;
   const lock = lockMask(x, y, z);
-  const arm = hang ? hang[i] : inArm && hair < .5 ? ss(...B.shoulder, ax) * Math.max(ss(H.armY[0] + .02, .02, y), ss(.14, .03, ax)) * (1 - lock) : 0;   // la main peut descendre sous l'aisselle
+  const arm = raised ? raised[i] : inArm && hair < .5 ? ss(...B.shoulder, ax) * Math.max(ss(H.armY[0] + .02, .02, y), ss(.14, .03, ax)) * (1 - lock) : 0;   // la main peut descendre sous l'aisselle
   const tail = H.tail && y > H.tail.y[0] && y < H.tail.y[1] ? 1 - ss(H.tail.z, .015, z) : 0;
   const leg = (1 - arm) * (1 - lock) * (1 - tail) * (1 - ss(...B.leg, y)) * (H.skirt ? legMask(ax, y, z) : 1);
   const hairPart = (1 - arm - leg) * lock;
@@ -95,7 +73,7 @@ for (let i = 0; i < n; i++) {
   let torso = 1 - arm - leg - hairPart - cloth;
   if (H.antenna) { const t = torso * ss(...H.antenna.y, y) * ss(...H.antenna.x, ax); add('ant' + S, t); torso -= t; }
   if (cloth) addSkirt(add, x, y, z, cloth);
-  if (arm) chain([['shoulder' + S], ['upperArm' + S, (v) => ss(...B.upperArm, v)], ['foreArm' + S, (v) => ss(...B.foreArm, v)], ['hand' + S, (v) => ss(...B.hand, v)]], hang ? Math.abs(m.pos[i * 3]) : ax, arm);
+  if (arm) chain([['shoulder' + S], ['upperArm' + S, (v) => ss(...B.upperArm, v)], ['foreArm' + S, (v) => ss(...B.foreArm, v)], ['hand' + S, (v) => ss(...B.hand, v)]], ax, arm);
   if (leg) for (const [T, part] of [['L', ss(0, .03, x)], ['R', 1 - ss(0, .03, x)]]) if (part > 0) {
     const down = (k) => (v) => 1 - ss(...B[k], v);
     const ankle = H.peg === T ? 0 : leg * part * (1 - ss(...B.foot, y)), toe = ss(B.toe[0], B.toe[1], z);
@@ -104,7 +82,9 @@ for (let i = 0; i < n; i++) {
   }
   if (torso && hair > .5) add('head', torso);
   else if (torso) { const d = H.chin ? H.chin.drop * ss((H.chin.z[0] + H.chin.z[1]) / 2, (H.chin.z[1] - H.chin.z[0]) / 2, z) : 0;
-    chain([['hips'], ['spine', (v) => ss(...B.spine, v)], ['chest', (v) => ss(...B.chest, v)], ['neck', (v) => ss(B.neck[0] - d, B.neck[1], v)], ['head', (v) => ss(B.head[0] - d, B.head[1], v)]], y, torso); }
+    const up = 1 - Math.max(0, -(free?.[i] || 0));
+    chain([['hips'], ['spine', (v) => ss(...B.spine, v)], ['chest', (v) => ss(...B.chest, v)], ['neck', (v) => up * ss(B.neck[0] - d, B.neck[1], v)], ['head', (v) => ss(B.head[0] - d, B.head[1], v)]], y, torso); }
+  if (free?.[i] > 0) { for (const b in w) w[b] *= 1 - free[i]; add('head', free[i]); }
   const top = Object.entries(w).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((a, t) => a + t[1], 0);
   top.forEach(([b, v], k) => { J[i * 4 + k] = ix[b]; W[i * 4 + k] = v / sum; });
 }
@@ -115,7 +95,8 @@ const doc = new Document(), buf = doc.createBuffer();
 const acc = (type, a) => doc.createAccessor().setType(type).setArray(a).setBuffer(buf);
 const mat = doc.createMaterial(id).setMetallicFactor(m.mat.metal).setRoughnessFactor(m.mat.rough);
 const tex = (name, b) => b && doc.createTexture(name).setImage(new Uint8Array(b)).setMimeType('image/webp');
-mat.setBaseColorTexture(tex('base', m.tex.base)).setNormalTexture(tex('normal', m.tex.normal));
+mat.setBaseColorTexture(tex('base', m.tex.base));
+if (m.tex.normal) mat.setNormalTexture(tex('normal', m.tex.normal));
 if (m.tex.mr) mat.setMetallicRoughnessTexture(tex('mr', m.tex.mr));
 const prim = doc.createPrimitive().setMaterial(mat).setIndices(acc('SCALAR', m.idx))
   .setAttribute('POSITION', acc('VEC3', m.pos)).setAttribute('NORMAL', acc('VEC3', m.nor)).setAttribute('TEXCOORD_0', acc('VEC2', m.uv))
@@ -132,5 +113,5 @@ await doc.transform(reorder({ encoder: MeshoptEncoder }), quantize({ pattern: /^
 doc.createExtension(KHRMeshQuantization).setRequired(true); doc.createExtension(EXTTextureWebP).setRequired(true);
 doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
 const io = (await makeIO()).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
-const out = `${dir}${id}-rig.glb`; await io.write(out, doc);
+const out = target || `${dir}${id}-rig.glb`; await io.write(out, doc);
 console.log(`${id}: ${m.srcTris} -> ${m.idx.length / 3} triangles, ${n} sommets, ${bones.length} os, ${(statSync(`${dir}${id}-tripo.glb`).size / 1e6).toFixed(1)} -> ${(statSync(out).size / 1e6).toFixed(2)} Mo`);

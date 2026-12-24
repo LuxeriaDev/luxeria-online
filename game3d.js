@@ -217,7 +217,7 @@
   var failedModels = {};    // introuvables : une seule tentative, puis bouteille
 
   /* Mapping champion -> fichier GLB */
-  var MODEL_VERSION = 12;   // a incrementer quand les GLB sont remplaces (cache navigateur)
+  var MODEL_VERSION = 13;   // a incrementer quand les GLB sont remplaces (cache navigateur)
   var MODEL_MAP = {
     braut: "braut-rig.glb",
     ad: "ad-rig.glb",

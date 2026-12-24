@@ -30,7 +30,7 @@
     height: 1.55,
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,       // cases/s ; course dès 4 cases
     stride: { walk: 1.34, run: 1.8 },                // cases parcourues par cycle
-    look: { metal: 0, rough: 0.82, saturation: 1.12, rim: [0.55, 0.42, 0.75], heat: [1.0, 0.3, 0.04], glow: 0xff6a14 },
+    look: { rim: [0.55, 0.42, 0.75], heat: [1.0, 0.3, 0.04], glow: 0xff6a14 },
     solids: [
       { b: "foot", p: [0, -0.085, -0.08] }, { b: "toe", p: [0, -0.03, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.05 },
       { b: "hand", p: [0.05, 0, 0], r: 0.035 }, { b: "foreArm", p: [0, 0, 0], r: 0.045 },
@@ -184,7 +184,7 @@
     height: 1.34, aimed: true,
     speed: { walk: 2.0, run: 3.8 }, runFrom: 4,
     stride: { walk: 1.13, run: 1.38 },
-    look: { metal: 0, rough: 0.7, saturation: 1.08, rim: [0.35, 0.65, 1.0], heat: [0.12, 0.6, 1.0], glow: 0x2fa8ff },
+    look: { rim: [0.35, 0.65, 1.0], heat: [0.12, 0.6, 1.0], glow: 0x2fa8ff },
     solids: [
       { b: "foot", p: [0, -0.075, -0.045] }, { b: "toe", p: [0, -0.025, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.035 },
       { b: "hand", p: [0.04, 0, 0], r: 0.02 }, { b: "foreArm", p: [0, 0, 0], r: 0.03 },
@@ -348,7 +348,7 @@
     height: 1.46, reflect: true,
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,
     stride: { walk: 1.1, run: 1.54 },
-    look: { metal: 0, rough: 0.55, saturation: 1.08, rim: [1.0, 0.6, 0.85], heat: [1.0, 0.45, 0.85], glow: 0xff7ac8, skin: true },
+    look: { rim: [1.0, 0.6, 0.85], heat: [1.0, 0.45, 0.85], glow: 0xff7ac8 },
     solids: [
       { b: "foot", p: [0, -0.09, -0.012] }, { b: "toe", p: [0, -0.03, 0.045] }, { b: "shin", p: [0, 0, 0], r: 0.035 },
       { b: "hand", p: [0.03, 0, 0], r: 0.015 }, { b: "foreArm", p: [0, 0, 0], r: 0.025 },
@@ -500,7 +500,7 @@
     height: 1.52, drain: true,
     speed: { walk: 1.6, run: 3.1 }, runFrom: 4,
     stride: { walk: 1.27, run: 1.77 },
-    look: { metal: 0, rough: 0.7, saturation: 1.1, rim: [0.34, 0.38, 0.28], heat: [1.0, 0.72, 0.15], glow: 0xffc93a, skin: true },
+    look: { rim: [0.34, 0.38, 0.28], heat: [1.0, 0.72, 0.15], glow: 0xffc93a },
     solids: [
       { b: "foot", p: [0, -0.085, -0.055] }, { b: "toe", p: [0, -0.03, 0.055] }, { b: "shin", p: [0, 0, 0], r: 0.06 },
       { b: "hand", p: [0.05, 0, 0], r: 0.02 }, { b: "foreArm", p: [0, 0, 0], r: 0.03 },
@@ -641,7 +641,7 @@
     height: 1.42, eye: [0, 0.115, 0.14],
     speed: { walk: 1.6, run: 3.0 }, runFrom: 4,
     stride: { walk: 1.06, run: 1.41 },
-    look: { metal: 0, rough: 0.78, saturation: 1.18, tint: [0.66, 1.0, 0.72], rim: [0.2, 0.36, 0.14], heat: [0.45, 1.0, 0.2], glow: 0x9dff4a },
+    look: { rim: [0.2, 0.36, 0.14], heat: [0.45, 1.0, 0.2], glow: 0x9dff4a },
     solids: [
       { b: "foot", p: [0, -0.09, -0.09] }, { b: "toe", p: [0, -0.03, 0.08] }, { b: "shin", p: [0, 0, 0], r: 0.04 },
       { b: "hand", p: [0.05, 0, 0], r: 0.03 }, { b: "foreArm", p: [0.08, 0, 0], r: 0.04 },
@@ -788,7 +788,7 @@
     height: 1.5, aimed: true,
     speed: { walk: 1.7, run: 3.1 }, runFrom: 4,
     stride: { walk: 1.26, run: 1.63 },
-    look: { metal: 0, rough: 0.7, saturation: 1.12, rim: [0.26, 0.26, 0.24], heat: [0.15, 0.9, 0.35], glow: 0x4dff8c, skin: true },
+    look: { rim: [0.26, 0.26, 0.24], heat: [0.15, 0.9, 0.35], glow: 0x4dff8c },
     solids: [
       { b: "foot", p: [0, -0.105, -0.055] }, { b: "toe", p: [0, -0.03, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.04 },
       { b: "hand", p: [0.05, 0, 0], r: 0.02 }, { b: "foreArm", p: [0.06, 0, 0], r: 0.045 },
@@ -959,7 +959,7 @@
     height: 1.52, aimed: true, carries: true, glide: true,
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,
     stride: { walk: 1.6, run: 2.2 },
-    look: { metal: 0, rough: 0.72, saturation: 1.15, rim: [0.5, 0.36, 0.85], heat: [0.55, 0.15, 1.0], glow: 0xa855ff },
+    look: { rim: [0.5, 0.36, 0.85], heat: [0.55, 0.15, 1.0], glow: 0xa855ff },
     solids: [
       { b: "foot", p: [0, -0.095, -0.05] }, { b: "toe", p: [0, -0.03, 0.065] }, { b: "shin", p: [0, 0, 0], r: 0.07 },
       { b: "hand", p: [0.05, 0, 0], r: 0.02 }, { b: "foreArm", p: [0.03, 0, 0], r: 0.045 },
@@ -1101,7 +1101,7 @@
     height: 1.78, shell: true,
     speed: { walk: 1.45, run: 2.3 }, runFrom: 4,
     stride: { walk: 0.97, run: 1.3 },
-    look: { metal: 0, rough: 0.74, saturation: 1.12, rim: [0.3, 0.6, 0.85], heat: [0.1, 0.75, 1.0], glow: 0x22d3ee },
+    look: { rim: [0.3, 0.6, 0.85], heat: [0.1, 0.75, 1.0], glow: 0x22d3ee },
     solids: [
       { b: "foot", p: [0, -0.075, -0.05] }, { b: "toe", p: [0, -0.03, 0.07] }, { b: "shin", p: [0, 0, 0], r: 0.06 }, { b: "shinL", p: [0.005, -0.212, 0.02] },
       { b: "hand", p: [0.05, 0, 0], r: 0.03 }, { b: "foreArm", p: [0.03, 0, 0], r: 0.055 },
@@ -1239,7 +1239,7 @@
     height: 1.56,
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,
     stride: { walk: 1.34, run: 1.82 },
-    look: { metal: 0, rough: 0.5, saturation: 1.15, rim: [0.62, 0.42, 0.95], heat: [0.65, 0.2, 1.0], glow: 0xb45cff, skin: true },
+    look: { rim: [0.62, 0.42, 0.95], heat: [0.65, 0.2, 1.0], glow: 0xb45cff },
     axe: function (name, t, dur) {
       if (name === "attack") return t > 0.03 && t < dur - 0.3 ? "swing" : null;
       if (name === "far") return t < dur - 0.22 ? "play" : null;
@@ -1376,7 +1376,7 @@
     height: 1.72, field: true,
     speed: { walk: 1.5, run: 2.5 }, runFrom: 4,
     stride: { walk: 1.4, run: 1.96 },
-    look: { metal: 0, rough: 0.5, saturation: 1.12, rim: [0.6, 0.45, 1.0], heat: [0.6, 0.25, 1.0], glow: 0xa766ff },
+    look: { rim: [0.6, 0.45, 1.0], heat: [0.6, 0.25, 1.0], glow: 0xa766ff },
     solids: [
       { b: "foot", p: [0, -0.105, -0.07] }, { b: "toe", p: [0, -0.03, 0.05] }, { b: "shin", p: [0, 0, 0], r: 0.09 },
       { b: "hand", p: [0.03, 0, 0.03], r: 0.03 }, { b: "foreArm", p: [0, 0, 0], r: 0.055 },
