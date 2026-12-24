@@ -3683,7 +3683,7 @@ function attackAt(x, y) {
   if (wall) {
     pushUndo();
     markActivated(tok);
-    luxAnim("attack", { id: tok.id, charId: tok.charId, tx: x, ty: y });
+    luxAnim("attack", { id: tok.id, charId: tok.charId, tx: x, ty: y, flurry: tok.flurry ? (tok.flurrySecond ? 2 : 1) : 0 });
     const idx = (state.arkWalls || []).indexOf(wall);
     if (idx >= 0) state.arkWalls.splice(idx, 1);
     tok.hasAttacked = true;
@@ -3701,7 +3701,7 @@ function attackAt(x, y) {
   }
   pushUndo();
   markActivated(tok);
-  luxAnim("attack", { id: tok.id, charId: tok.charId, tx: x, ty: y });
+  luxAnim("attack", { id: tok.id, charId: tok.charId, tx: x, ty: y, flurry: tok.flurry ? (tok.flurrySecond ? 2 : 1) : 0 });
 
   const dw = state.walls.find((w) => w.x === x && w.y === y);
   if (dw) {
@@ -3889,6 +3889,7 @@ async function useAbility(tokenId) {
 
   switch (c.id) {
     case "ark": {
+      luxAnim("special", { id: tokenId, charId: c.id });
       pendingAbility = { tokenId, type: "ark" };
       log("Choisissez une case directement adjacente à ARK (haut, bas, gauche, droite) : un mur de bordure sera érigé sur ce côté.");
       renderBoard();
@@ -3898,6 +3899,7 @@ async function useAbility(tokenId) {
       const existing = state.guardZones.find((z) => z.ownerId === tokenId);
       if (!existing) {
         showAbilityBanner(c.id);
+        luxAnim("special", { id: tokenId, charId: c.id });
         state.guardZones.push({ player: tok.player, x: tok.x, y: tok.y, turnsLeft: 3, ownerId: tokenId });
         tok.cd = 5;
         fxCell(tok.x, tok.y, "guard");
@@ -3928,12 +3930,14 @@ async function useAbility(tokenId) {
       applyDamageToToken(tok, 2, null, { self: true });
       log("FAKIE sacrifie 2 PV pour utiliser Permutation.");
       if (tok.dead || tok.hp <= 0) break;
+      luxAnim("special", { id: tokenId, charId: c.id });
       pendingAbility = { tokenId, type: "fakie" };
       log("Choisissez un champion ennemi à échanger, n'importe où sur le terrain (les murs sont ignorés).");
       renderBoard();
       break;
     }
     case "dicrum": {
+      luxAnim("special", { id: tokenId, charId: c.id });
       pendingAbility = { tokenId, type: "dicrum" };
       log("Choisissez un ennemi à exactement 5 cases, en ligne horizontale ou verticale uniquement (aucune diagonale), avec ligne de vue dégagée.");
       renderBoard();
@@ -4005,6 +4009,7 @@ async function useAbility(tokenId) {
         renderBoard();
         return;
       }
+      luxAnim("special", { id: tokenId, charId: c.id });
       showAbilityBanner(c.id);
       log(`Choisissez un allié à 2 cases max, en ligne horizontale ou verticale uniquement (aucune diagonale), avec ligne de vue dégagée : il récupérera 1 PV au début de chacun de ses tours pendant 8 manches. ${state.bettaCharges} enchantement(s) en stock.`);
       renderBoard();
@@ -4035,6 +4040,7 @@ async function useAbility(tokenId) {
         renderBoard();
         return;
       }
+      luxAnim("special", { id: tokenId, charId: c.id });
       pendingAbility = { tokenId, type: "calix" };
       log("CALIX choisit le type de case qu'il va poser.");
       renderBoard();
@@ -4042,6 +4048,7 @@ async function useAbility(tokenId) {
       break;
     }
     case "ranium": {
+      luxAnim("special", { id: tokenId, charId: c.id });
       pendingAbility = { tokenId, type: "ranium" };
       log("Choisissez un champion adverse adjacent (portée 1, sans mur entre vous) : il sera empoisonné (1 dégât par tour, les poisons s'additionnent).");
       renderBoard();
@@ -4059,6 +4066,7 @@ async function useAbility(tokenId) {
     case "se7en": {
       const roll = Math.random() < (SE7EN_DEBUG_7 ? 1 : 0.01) ? 7 : Math.floor(Math.random() * 6) + 1;
       tok.cd = 4;
+      luxAnim("special", { id: tokenId, charId: c.id, roll });
       showSe7enDie(tok, roll);
       if (roll === 1 || roll === 2) {
         const loss = roll === 1 ? 2 : 1;
@@ -4082,7 +4090,7 @@ async function useAbility(tokenId) {
         renderBoard();
         break;
       }
-      pendingAbility = { tokenId, type: "se7en", dmg: roll === 7 ? 30 : roll === 5 ? 6 : roll === 6 ? 7 : 4 };
+      pendingAbility = { tokenId, type: "se7en", roll, dmg: roll === 7 ? 30 : roll === 5 ? 6 : roll === 6 ? 7 : 4 };
       log(
         roll === 7
           ? "SE7EN : un 7 écrase le dé ! Choisissez une cible à portée 2 pour 30 dégâts."
@@ -4099,6 +4107,7 @@ async function useAbility(tokenId) {
         renderBoard();
         return;
       }
+      luxAnim("special", { id: tokenId, charId: c.id });
       tok.flurry = true;
       tok.flurrySecond = false;
       tok.cd = 6;
@@ -4223,6 +4232,7 @@ async function resolvePendingOnCell(x, y) {
       alert("Un mur existe déjà sur ce côté.");
       return;
     }
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: x, ty: y });
     state.arkWalls.push({ key, hp: 1 });
     tok.cd = 5;
     fxCell(x, y, "earth");
@@ -4276,6 +4286,7 @@ async function resolvePendingOnCell(x, y) {
       alert(`${charById(target.charId).name} est déjà enchanté.`);
       return;
     }
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: target.x, ty: target.y });
     target.bettaRegen = 5;
     target.bettaOwnerId = tok.id;
     target.bettaRoundsLeft = 8;
@@ -4354,6 +4365,7 @@ async function resolvePendingOnCell(x, y) {
       return;
     }
     state.specialCells = state.specialCells || [];
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: x, ty: y });
     state.specialCells.push({ x, y, type: kind, ownerId: tok.id, ownerName: "CALIX" });
     tok.cd = 4;
     pendingAbility = null;
@@ -4392,6 +4404,7 @@ async function resolvePendingOnCell(x, y) {
       alert("RANIUM ne peut pas empoisonner à travers un mur : la cible doit être adjacente (pas en diagonale), sans obstacle entre vous.");
       return;
     }
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: x, ty: y });
     target.poison = (target.poison || 0) + 1;
     target.poisonBy = tok.player;
     tok.cd = 4;
@@ -4446,6 +4459,7 @@ async function resolvePendingOnCell(x, y) {
     tok.cd = 6;
     pendingAbility = null;
     busy = true;
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: target.x, ty: target.y });
     fxCell(tok.x, tok.y, "portal");
     fxCell(target.x, target.y, "portal");
     save();
@@ -4512,6 +4526,7 @@ async function resolvePendingOnCell(x, y) {
     pendingAbility = null;
     tok.hasAttacked = true;
     busy = true;
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: x, ty: y, roll: pa.roll });
     fxCell(x, y, isSeven ? "seven-burst" : "slash");
     if (isSeven) {
       fxCell(tok.x, tok.y, "flare");
@@ -4563,6 +4578,7 @@ async function resolvePendingOnCell(x, y) {
     tok.cd = 6;
     pendingAbility = null;
     busy = true;
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: x, ty: y });
     fxCell(tok.x, tok.y, "muzzle");
     fxCell(x, y, "shot");
     save();

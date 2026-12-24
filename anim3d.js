@@ -17,6 +17,8 @@
    pos : décalage du bassin. air : hauteur de saut. root : avancée (0 à 1).
    Les pieds sont recalés au sol automatiquement à chaque image.
    cloth : pans de tissu simulés (ressorts), voir `swing` plus bas.
+   free : os propres au héros (rat, mâchoire…), posés par leur nom dans les clips.
+   props : objets portés qu'il prend en main, voir `carry` plus bas.
    ========================================================================= */
 (function () {
   "use strict";
@@ -85,7 +87,7 @@
       for (var f = 0; f < n; f++) {
         var p = sampleClip(c, def.stance, c.dur * f / (n - 1));
         order.forEach(function (bn) { bones[bn].quaternion.set(0, 0, 0, 1); });
-        CORE.forEach(function (b) { if (p[b]) set(bones[b], p[b], 1); });
+        CORE.concat(def.free || []).forEach(function (b) { if (p[b]) set(bones[b], p[b], 1); });
         ["L", "R"].forEach(function (S) {
           for (var k in LIMB) if (p[k + S]) set(bones[LIMB[k] + S], p[k + S], S === "L" ? 1 : -1);
           var th = p["th" + S] || [0, 0, 0], sk = p["sk" + S] || [0, 0, 0];
@@ -156,7 +158,7 @@
   var SKIN_GLSL =
     "vec4 lxK = texture2D(roughnessMap, vUv); float lxY = dot(lxK.rgb, vec3(0.299, 0.587, 0.114));\n" +
     "float lxP = clamp((1.0 - sampledDiffuseColor.a) * 2.0, 0.0, 1.0), lxTo = clamp((lxY - 0.2) / 0.6, 0.0, 1.0), lxLid = 0.0;\n" +
-    "#ifdef LX_EYES\n" + EYE_GLSL + "#endif\n" +
+    "#ifdef LX_EYES\n" + EYE_GLSL + "#endif\n#ifdef LX_FACE\n" + FACE_GLSL + "#endif\n" +
     "if (uSkin > 0.0) {\n" +
     "  float lxT = lxTo * 4.0;\n" +
     "  vec3 lxC = lxT < 2.0 ? mix(mix(uTone[0], uTone[1], min(lxT, 1.0)), uTone[2], max(lxT - 1.0, 0.0)) : mix(mix(uTone[2], uTone[3], min(lxT - 2.0, 1.0)), uTone[4], max(lxT - 3.0, 0.0));\n" +
@@ -176,7 +178,23 @@
     "  vec3 y = lxOut * min(c * 0.86, vec3(1.0)), A = 1.0 - 0.983729 * y, B = 0.0245786 - 0.432951 * y;\n" +
     "  return max(vec3(0.0), lxIn * ((sqrt(B * B + 4.0 * A * (0.000090537 + 0.238081 * y)) - B) / (2.0 * A))) * 0.5357;\n" +
     "}\n";
+  /* ---- visages (SE7EN) ----
+     Planche de huit visages en transparence, un par résultat du dé ; la tête prend la
+     couleur du visage montré. uFaceBox : fenêtre posée de face sur la tête au repos ;
+     uFaceCut : bas de la tête, teinte d'origine à remplacer. */
+  var FACE_GLSL =
+    "if (vBind.y > uFaceCut.x) {\n" +
+    "  float n = floor(uFace + 0.5); vec3 fc = uFaceCol[int(n)];\n" +
+    "  float sh = clamp(dot(diffuseColor.rgb, vec3(0.3333)) / uFaceCut.y, 0.35, 1.45);\n" +
+    "  if (n > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, fc * sh, smoothstep(uFaceCut.x, uFaceCut.x + 0.006, vBind.y));\n" +
+    "  vec2 q = (vBind.xy - uFaceBox.xy) * uFaceBox.zw;\n" +
+    "  if (vBind.z > uFaceCut.z && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) {\n" +
+    "    vec4 t = texture2D(uFaceMap, vec2((mod(n, 4.0) + clamp(q.x, 0.01, 0.99)) / 4.0, (floor(n / 4.0) + clamp(q.y, 0.01, 0.99)) / 2.0));\n" +
+    "    diffuseColor.rgb = mix(diffuseColor.rgb, t.rgb / max(t.a, 0.01), t.a);\n" +
+    "  }\n" +
+    "}\n";
   var EYE_HEAD =
+    "#ifdef LX_FACE\nuniform sampler2D uFaceMap;uniform vec4 uFaceBox;uniform vec3 uFaceCut,uFaceCol[8];uniform float uFace;\n#endif\n" +
     "#ifdef LX_EYES\nuniform sampler2D uEyeMap;uniform vec4 uEyeBox,uEye;uniform vec3 uLid,uLidEq,uSlit;\n" +
     "vec3 lxTile(float n, vec2 p) { return texture2D(uEyeMap, vec2(p.x, (n + clamp(p.y, 0.01, 0.99)) / 6.0)).rgb; }\n#endif\n";
   function heroMaterial(src, def, THREE) {
@@ -199,6 +217,16 @@
       m.emissiveMap.generateMipmaps = false; m.emissiveMap.minFilter = THREE.LinearFilter;
       m.defines = Object.assign({}, m.defines, { LX_EYES: 1 });
     }
+    var faces = m.emissiveMap && m.userData.visages;
+    if (faces) {
+      var w = faces.box;
+      u.uFace = { value: 0 }; u.uFaceMap = { value: m.emissiveMap };
+      u.uFaceBox = { value: new THREE.Vector4(w[0], w[1], 1 / (w[2] - w[0]), 1 / (w[3] - w[1])) };
+      u.uFaceCut = { value: new THREE.Vector3(faces.cou, faces.ref, faces.z) };
+      u.uFaceCol = { value: faces.cols.map(function (c) { return new THREE.Vector3().fromArray(c); }) };
+      m.emissiveMap.generateMipmaps = false; m.emissiveMap.minFilter = THREE.LinearFilter;
+      m.defines = Object.assign({}, m.defines, { LX_FACE: 1 });
+    }
     m.emissiveMap = null;
     m.onBeforeCompile = function (sh) {
       sh.vertexShader = "varying vec3 vBind;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvBind = position;");
@@ -214,7 +242,7 @@
         "outgoingLight += uHeatCol * uHeat * (pow(lxF, 1.6) * 1.5 + 0.12) * (0.8 + 0.2 * sin(uTime * 14.0));\n" +
         "outgoingLight = mix(outgoingLight, vec3(1.0, 0.93, 0.86), uFlash);\n#include <output_fragment>");
     };
-    m.customProgramCacheKey = function () { return eyes ? "lux-hero-yeux" : "lux-hero"; };
+    m.customProgramCacheKey = function () { return eyes ? "lux-hero-yeux" : faces ? "lux-hero-visages" : "lux-hero"; };
     m.userData = { u: u, eyes: eyes };
     return m;
   }
@@ -263,6 +291,49 @@
     });
   }
 
+  /* ---- objets portés : fusil, bouclier, planche… Chacun est un os du modèle ----
+     props: { os: { at: fn(clip, temps, durée, acteur) -> place, dur: s, place: [os porteur, [x, y, z], [rx, ry, rz]] } }
+     Sans place, l'objet reste là où il est sculpté (dos, ceinture). « root » : posé au sol, sous le héros ;
+     « soles » : sous ses deux pieds, dans l'axe du pied droit vers le pied gauche.
+     D'une place à l'autre il glisse, sans jamais sauter. */
+  function makeProps(THREE, actor) {
+    var P = actor.def.props || {}, M = THREE.Matrix4, one = new THREE.Vector3(1, 1, 1);
+    if (Object.keys(P).some(function (k) { return P[k].ride; })) { actor.soles = new THREE.Object3D(); actor.root.add(actor.soles); }
+    return Object.keys(P).filter(function (k) { return actor.bones[k]; }).map(function (k) {
+      var b = actor.bones[k], o = { b: b, d: P[k], at: null, k: 1, slot: { "": { b: b.parent, m: new M().compose(b.position, b.quaternion, one) } },
+        p: b.position.clone(), q: b.quaternion.clone(), p0: b.position.clone(), q0: b.quaternion.clone(), s: b.scale.clone(), m: new M(), r: new M(), one: one };
+      Object.keys(P[k]).forEach(function (n) {
+        var s = P[k][n];
+        if (Array.isArray(s)) o.slot[n] = { b: s[0] === "soles" ? actor.soles : actor.bones[s[0]] || actor.root, m: new M().compose(new THREE.Vector3().fromArray(s[1]), new THREE.Quaternion().setFromEuler(new THREE.Euler(s[2][0] * D2R, s[2][1] * D2R, s[2][2] * D2R, "XYZ")), one) };
+      });
+      return o;
+    });
+  }
+
+  function carry(actor, dt) {
+    actor.root.updateMatrixWorld(true);
+    if (actor.soles) {
+      var o0 = actor.props[0], I = o0.r.copy(actor.root.matrixWorld).invert(), a = o0.p1 || (o0.p1 = o0.p.clone()), b = o0.p2 || (o0.p2 = o0.p.clone()), y = o0.p3 || (o0.p3 = o0.p.clone());
+      a.setFromMatrixPosition(actor.bones.footL.matrixWorld).applyMatrix4(I); b.setFromMatrixPosition(actor.bones.footR.matrixWorld).applyMatrix4(I);
+      actor.soles.position.copy(a).add(b).multiplyScalar(0.5);
+      y.set(0, 1, 0).transformDirection(actor.bones.footL.matrixWorld).transformDirection(I);
+      a.sub(b).normalize(); b.crossVectors(y, a).normalize(); y.crossVectors(a, b);
+      actor.soles.quaternion.setFromRotationMatrix(o0.m.makeBasis(b, y, a)); actor.soles.updateMatrixWorld(true);
+    }
+    actor.props.forEach(function (o) {
+      var want = o.d.at(actor.name, actor.t, actor.clips[actor.name].dur, actor) || "";
+      if (!o.slot[want]) want = "";
+      if (o.at === null) o.at = want;
+      else if (want !== o.at) { o.at = want; o.k = 0; o.p0.copy(o.p); o.q0.copy(o.q); }
+      o.k = Math.min(1, o.k + dt / (o.d.dur || 0.13));
+      /* tout se calcule dans le repère du héros : le parent d'origine ne compte plus */
+      o.r.copy(actor.root.matrixWorld).invert().multiply(o.slot[want].b.matrixWorld).multiply(o.slot[want].m).decompose(o.p, o.q, o.s);
+      if (o.k < 1) { var u = EASE.io(o.k); o.p.lerpVectors(o.p0, o.p, u); o.q.slerpQuaternions(o.q0, o.q, u); }
+      o.m.compose(o.p, o.q, o.one);
+      o.r.copy(o.b.parent.matrixWorld).invert().multiply(actor.root.matrixWorld).multiply(o.m).decompose(o.b.position, o.b.quaternion, o.b.scale);
+    });
+  }
+
   /* ---- acteur : une copie animable d'un héros ---- */
   /* Téléphone : textures ramenées à 1024 points. La mémoire graphique y est comptée et
      son écran ne montrerait pas la différence. Une seule fois par modèle chargé. */
@@ -303,7 +374,8 @@
     });
     this.u = mat.userData.u; this.mat = mat;
     this.setSkin(skin);
-    this.order = Object.keys(bones);
+    this.props = makeProps(THREE, this);           // avant la première pose : leur place au repos
+    this.order = Object.keys(bones).filter(function (b) { return !(def.props && def.props[b]); });
     this.rest = bones.hips.position.clone();
     this.clips = BAKED[id] || (BAKED[id] = bake(THREE, id, bones, this.order));
     this.name = "idle"; this.t = Math.random() * this.clips.idle.dur; this.rate = 1;
@@ -405,6 +477,7 @@
     this.bones.hips.position.set(this.rest.x + this.hNow[0], this.rest.y + this.hNow[1], this.rest.z + this.hNow[2]);
     this.rootF = c.root[f] * (1 - u) + c.root[f + 1] * u;
     if (this.cloth.length) swing(this, dt);
+    if (this.props.length) carry(this, dt);
     this.u.uTime.value += dt;
     if (this.u.uEye) live(this, dt);
   };
