@@ -1,5 +1,5 @@
 /* ==========================================================
-   Luxeria — Le Hall des Champions (menu Champions)
+   Luxeria — La Vitrine des Champions (menu Champions)
    ----------------------------------------------------------
    --u, --s, --hs et --pod viennent de menu.css. ".on-champs" : menu affiché,
    ".show-open" : un champion est sorti (showcase.js). --tint : sa couleur,
@@ -7,14 +7,17 @@
    ========================================================== */
 .home-layout { --spot: 42; }
 .home-layout.gaucher { --spot: 58; }
-.home-layout.on-champs { background: radial-gradient(ellipse 75% 85% at 50% 30%, rgba(255, 176, 84, 0.3), rgba(30, 11, 3, 0.55) 60%, rgba(12, 4, 1, 0.88)), url("figurines/bois.webp") 0 0 / 460px; }
+.home-layout.on-champs { background: radial-gradient(ellipse 70% 80% at 50% 45%, #12507a, #08263f 60%, #041320); }
 .home-layout.on-champs::after, .home-layout.on-champs .menu-fx { display: none; }
 
-/* ---- Boutique : mur de bois, enseigne, lampes ---- */
+/* rien ne s'anime dans les menus cachés */
+.on-champs .home-stats-panel *, .on-champs .home-center * { animation-play-state: paused !important; }
+
+/* ---- Vitrine ---- */
 .showcase {
   position: absolute;
   z-index: 6;
-  inset: calc(146 * var(--u)) calc(64 * var(--u)) calc(34 * var(--u));
+  inset: calc(140 * var(--u)) calc(64 * var(--u)) calc(30 * var(--u));
   opacity: 0;
   visibility: hidden;
   transform: translateX(calc(130 * var(--u) * var(--side, 1)));
@@ -22,56 +25,29 @@
 }
 .showcase.active { opacity: 1; visibility: visible; transform: none; transition: opacity 0.35s ease 0.08s, transform 0.55s var(--soft) 0.08s; }
 .show-open .showcase { opacity: 0; visibility: hidden; transition: none; }
-/* enseigne suspendue */
 .showcase-title {
   position: absolute;
   left: 0;
-  bottom: calc(100% + 20 * var(--u));
-  box-sizing: border-box;
-  width: calc(556 * var(--u));
+  bottom: calc(100% + 22 * var(--u));
+  width: calc(520 * var(--u));
   margin: 0;
-  padding: calc(18 * var(--u)) 0 calc(15 * var(--u));
-  border: max(2px, calc(4 * var(--u))) solid #d9a441;
-  border-radius: calc(10 * var(--u));
-  background: linear-gradient(rgba(38, 16, 5, 0.5), rgba(38, 16, 5, 0.72)), url("figurines/bois.webp") 0 0 / 260px;
-  box-shadow: inset 0 0 0 2px #5a3210, 0 6px 14px rgba(0, 0, 0, 0.55);
-  color: #ffe2a0;
-  font-size: calc(33 * var(--u));
+  color: #fff;
+  font-size: max(16px, calc(44 * var(--u)));
   font-weight: 700;
   line-height: 1.05;
-  text-align: center;
-  text-shadow: 0 2px 0 #3a1c08, 0 0 16px rgba(255, 190, 90, 0.55);
-  white-space: nowrap;
+  text-shadow: 0 0 22px #7fe6ff;
 }
-.showcase-title::before, .showcase-title::after { content: ""; position: absolute; bottom: 100%; width: max(3px, calc(5 * var(--u))); height: calc(60 * var(--u)); background: repeating-linear-gradient(#d9a441 0 5px, #7a4a14 5px 8px); }
-.showcase-title::before { left: 14%; }
-.showcase-title::after { right: 14%; }
-.home-layout.gaucher .showcase-title { left: auto; right: 0; }
-/* trois lampes au-dessus du comptoir */
-.shop-lamps { position: absolute; right: calc(170 * var(--u)); bottom: 100%; display: flex; gap: calc(66 * var(--u)); height: calc(146 * var(--u)); }
-.home-layout.gaucher .shop-lamps { right: auto; left: calc(170 * var(--u)); }
-.shop-lamps i { position: relative; width: calc(72 * var(--u)); }
-.shop-lamps i::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(92 * var(--u)); background: linear-gradient(#2a1408, #2a1408) 50% 0 / 3px 55% no-repeat, linear-gradient(90deg, #7a4a14, #f0bf62 40%, #8a5a1c) 50% 100% / 100% 45% no-repeat; clip-path: polygon(46% 0, 54% 0, 54% 55%, 72% 57%, 100% 100%, 0 100%, 28% 57%, 46% 55%); }
-.shop-lamps i::after { content: ""; position: absolute; left: 50%; top: calc(72 * var(--u)); width: calc(250 * var(--u)); height: calc(250 * var(--u)); transform: translate(-50%, -40%); border-radius: 50%; background: radial-gradient(circle, #fff3cf 0 7%, rgba(255, 196, 96, 0.5) 12%, rgba(255, 170, 70, 0.16) 38%, rgba(255, 170, 70, 0) 68%); }
-/* le meuble */
+.home-layout.gaucher .showcase-title { left: auto; right: 0; text-align: right; }
 .showcase-cases {
-  position: relative;
-  box-sizing: border-box;
   display: grid;
   grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)) minmax(0, 2fr) repeat(3, minmax(0, 1fr));
-  gap: max(8px, calc(16 * var(--u)));
+  gap: max(9px, calc(15 * var(--u)));
   height: 100%;
-  padding: max(9px, calc(18 * var(--u)));
-  border-radius: calc(12 * var(--u));
-  background: linear-gradient(rgba(60, 26, 8, 0.25), rgba(24, 9, 2, 0.6)), url("figurines/bois.webp") 0 0 / 340px;
-  box-shadow: inset 0 0 0 max(2px, calc(4 * var(--u))) #4a240c, inset 0 3px 0 max(2px, calc(5 * var(--u))) rgba(255, 210, 140, 0.35), 0 14px 34px rgba(0, 0, 0, 0.65);
+  padding: 6px;
 }
-/* corniche dorée */
-.showcase-cases::before { content: ""; position: absolute; left: calc(-14 * var(--u)); right: calc(-14 * var(--u)); top: calc(-9 * var(--u)); height: max(6px, calc(14 * var(--u))); border-radius: 3px; background: linear-gradient(#ffe2a0, #d9a441 45%, #7a4a14); box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5); }
-
-/* ---- Vitrines ---- */
 .home-layout .case, .home-layout .case:hover {
   position: relative;
+  contain: layout paint style;            /* une case ne redessine jamais les autres */
   grid-area: var(--row) / var(--col);
   display: block;
   min-width: 0;
@@ -79,79 +55,68 @@
   overflow: hidden;
   padding: 0;
   border: 0;
-  border-radius: 5px;
-  background: #1c0d05;
-  box-shadow: 0 0 0 max(2px, calc(4 * var(--u))) #d9a441, 0 0 0 max(3px, calc(6 * var(--u))) #5a3210, 0 7px 10px max(1px, calc(4 * var(--u))) rgba(0, 0, 0, 0.55);
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse 75% 60% at 50% 62%, var(--tint, #2a6c92) -30%, transparent 78%),
+    linear-gradient(#0f3f62, #04121f);
+  box-shadow: 0 0 0 2px #0e3a5a, 0 0 0 4px #3f9dc4, 0 -1px 0 5px #bff4ff, 0 8px 18px rgba(0, 0, 0, 0.5);
   color: #fff;
   transform: none;
   transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 .home-layout button.case { cursor: pointer; }
-.home-layout button.case:hover, .home-layout button.case:focus-visible { z-index: 3; transform: translateY(-4px) scale(1.03); box-shadow: 0 0 0 max(2px, calc(4 * var(--u))) #ffe2a0, 0 0 0 max(3px, calc(6 * var(--u))) #7a4a14, 0 0 34px rgba(255, 200, 110, 0.85); }
-.case-world { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 80%; transition: transform 0.4s ease; }
-button.case:hover .case-world { transform: scale(1.08); }
+.home-layout button.case:hover { z-index: 3; transform: translateY(-4px) scale(1.03); box-shadow: 0 0 0 2px #0e3a5a, 0 0 0 4px #bff4ff, 0 0 34px #7fe6ff; }
 /* profondeur de la case, puis reflet du verre par-dessus la figurine */
-.case::before { content: ""; position: absolute; inset: 0; z-index: 1; box-shadow: inset 0 10px 20px rgba(20, 8, 2, 0.6), inset 9px 0 14px rgba(20, 8, 2, 0.35), inset -9px 0 14px rgba(20, 8, 2, 0.35); }
+.case::before { content: ""; position: absolute; inset: 0; z-index: 1; box-shadow: inset 0 14px 26px rgba(0, 0, 0, 0.65), inset 12px 0 18px rgba(0, 0, 0, 0.35), inset -12px 0 18px rgba(0, 0, 0, 0.35); }
 .case::after {
   content: "";
   position: absolute;
   z-index: 4;
   inset: -20% -60%;
   pointer-events: none;
-  background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.2) 45%, rgba(255, 255, 255, 0.06) 52%, transparent 53% 56%, rgba(255, 255, 255, 0.14) 57%, transparent 60%);
-  transform: translateX(calc(var(--mx, 0) * 14%));
+  background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.17) 45%, rgba(255, 255, 255, 0.05) 52%, transparent 53% 56%, rgba(255, 255, 255, 0.12) 57%, transparent 60%);
 }
-/* spot chaud de chaque case */
-.case-light { position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 88%; background: linear-gradient(rgba(255, 226, 160, 0.75), rgba(255, 210, 130, 0)); clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); opacity: 0.55; transition: opacity 0.2s ease; }
-button.case:hover .case-light { opacity: 1; }
-.case-base { position: absolute; z-index: 1; left: 17%; right: 17%; bottom: 23%; height: 10%; border-radius: 50%; background: radial-gradient(ellipse at 50% 30%, #fff3cf, #d9a441 48%, #6b3f12 76%); box-shadow: 0 5px 0 #4a240c, 0 10px 10px rgba(0, 0, 0, 0.5); }
+.case-light { position: absolute; left: 8%; right: 8%; top: -6%; height: 80%; background: linear-gradient(rgba(255, 255, 255, 0.38), transparent); clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); opacity: 0.5; }
+.case-base { position: absolute; left: 18%; right: 18%; bottom: 19%; height: 13%; border-radius: 50%; background: radial-gradient(ellipse at 50% 30%, #bff4ff, #3f9dc4 45%, #0e3a5a 75%); box-shadow: 0 6px 0 #0e3a5a, 0 12px 12px rgba(0, 0, 0, 0.6); }
 .case img {
   position: absolute;
   z-index: 2;
   left: 50%;
-  bottom: 21%;
-  height: 82%;
+  bottom: 16%;
+  height: 86%;
   max-width: none;
-  transform: translate(calc(-50% + var(--mx, 0) * 7px), calc(var(--my, 0) * 3px));
-  filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.45));
+  transform: translateX(-50%);
   pointer-events: none;
 }
-/* plaque de laiton */
 .case-name {
   position: absolute;
   z-index: 3;
   left: 0;
   right: 0;
   bottom: 0;
-  padding: max(3px, calc(5 * var(--u))) 2px max(3px, calc(6 * var(--u)));
-  border-top: max(1px, calc(3 * var(--u))) solid #d9a441;
-  background: linear-gradient(rgba(74, 36, 12, 0.94), rgba(34, 14, 4, 0.97));
-  color: #ffe9bd;
-  font-size: max(12px, calc(25 * var(--u)));
+  padding: 3px 2px 4px;
+  border-top: 1px solid #3f9dc4;
+  background: linear-gradient(#0e3a5a, rgba(0, 0, 0, 0.6));
+  font-size: max(12px, calc(24 * var(--u)));
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.15;
   text-align: center;
 }
-.case-name small { display: block; color: #e0b878; font-size: max(12px, calc(17 * var(--u))); font-weight: 400; line-height: 1.15; }
+/* socle vide : assombri par un voile, moins coûteux qu'un filtre */
+.home-layout .case-empty, .home-layout .case-empty:hover { --tint: #1d4660; box-shadow: 0 0 0 2px #0b2436, 0 0 0 4px #2c6076, 0 0 0 5px #6d8e99, 0 8px 18px rgba(0, 0, 0, 0.5); }
+.case-empty::before { background: rgba(4, 14, 24, 0.42); }
+.case-empty .case-light { opacity: 0.14; }
 .case.cracked::after, .case.cracked .case-light { display: none; }
-/* niches ouvertes : les objets des champions */
-.home-layout .case-niche, .home-layout .case-niche:hover {
-  background: radial-gradient(ellipse 80% 70% at 50% 60%, var(--tint) -70%, transparent 80%), linear-gradient(rgba(44, 18, 5, 0.6), rgba(24, 9, 2, 0.8)), url("figurines/bois.webp") 0 40px / 220px;
-  box-shadow: 0 0 0 max(1px, calc(3 * var(--u))) #5a3210, inset 0 -6px 0 #6b3a16;
-}
-.case-niche::after { display: none; }
-.case-niche img { bottom: 4%; width: 96%; height: 88%; object-fit: contain; object-position: 50% 100%; }
-.case-niche .case-light { opacity: 0.38; }
-/* case du préféré : au centre, plus grande */
+/* case du préféré : au centre, plus grande, cadre doré */
 .home-layout .case-king, .home-layout .case-king:hover {
   grid-area: 1 / 4 / 3 / 5;
-  box-shadow: 0 0 0 max(3px, calc(7 * var(--u))) #f0bf62, 0 0 0 max(5px, calc(11 * var(--u))) #7a4a14, 0 0 46px rgba(255, 200, 110, 0.6);
+  box-shadow: 0 0 0 3px #7a4a14, 0 0 0 6px var(--gold), 0 0 0 8px var(--gold-hi), 0 0 46px rgba(240, 191, 98, 0.5);
 }
-.home-layout button.case-king:hover, .home-layout button.case-king:focus-visible { transform: scale(1.012); }
-.case-king img { bottom: 15%; height: 88%; filter: none; will-change: transform, scale; animation: case-breathe 3.2s ease-in-out infinite; transform-origin: 50% 92%; }
-.case-king .case-base { bottom: 18%; height: 8%; }
-.case-king .case-name { color: #ffe2a0; font-size: max(20px, calc(50 * var(--u))); }
-.case-king small { font-size: max(12px, calc(20 * var(--u))); }
+.home-layout button.case-king:hover { transform: scale(1.012); }
+.case-king img { bottom: 14%; height: 90%; will-change: transform, scale; animation: case-breathe 3.2s ease-in-out infinite; transform-origin: 50% 92%; }
+.case-king .case-base { bottom: 17%; height: 9%; background: radial-gradient(ellipse at 50% 30%, #fff3cf, var(--gold) 45%, #8a5a1c 75%); box-shadow: 0 9px 0 #7a4a14, 0 18px 18px rgba(0, 0, 0, 0.6); }
+.case-king .case-name { border-color: var(--gold); color: var(--gold-hi); font-size: max(20px, calc(48 * var(--u))); }
+.case-king small { display: block; font-size: max(12px, calc(20 * var(--u))); font-weight: 400; }
 @keyframes case-breathe { 50% { scale: 1.012 1.02; } }
 
 /* ---- Verre brisé ---- */
@@ -160,8 +125,9 @@ button.case:hover .case-light { opacity: 1; }
 /* ---- Monde du champion ---- */
 .world { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: #071726; visibility: hidden; }
 .show-open .world { visibility: visible; }
+#world-flash { position: absolute; inset: 0; background: #fff; opacity: 0; will-change: opacity; }
 .world canvas { position: absolute; left: 0; top: 0; width: 100%; }
-#world { transform: translate(calc(var(--mx, 0) * 8px), calc(var(--my, 0) * 5px)) scale(1.03); }
+#world { will-change: transform; transform: translate(calc(var(--mx, 0) * 8px), calc(var(--my, 0) * 5px)) scale(1.03); }
 .world b {
   position: absolute;
   left: 0;
@@ -261,10 +227,13 @@ button.case:hover .case-light { opacity: 1; }
 @media (max-height: 520px) and (min-aspect-ratio: 5/4) {
   .home-layout { --spot: 30; }
   .home-layout.gaucher { --spot: 70; }
-  .showcase { inset: calc(124 * var(--u)) calc(56 * var(--u)) calc(10 * var(--u)); }
-  .showcase-title { bottom: calc(100% + 16 * var(--u)); width: min(190px, 21vw); padding: 4px 0 3px; font-size: clamp(12px, 1.7vw, 14px); white-space: normal; }
-  .case-name small { display: none; }
-  .case-king .case-name small { display: block; }
+  .showcase { inset: calc(122 * var(--u)) calc(56 * var(--u)) calc(10 * var(--u)); }
+  .showcase-title { bottom: calc(100% + 14 * var(--u)); width: calc(480 * var(--u)); font-size: max(14px, calc(42 * var(--u))); }
+  /* le nom occupe plus de place : la figurine remonte */
+  .case img { bottom: 25%; height: 77%; }
+  .case-base { bottom: 26%; }
+  .case-king img { bottom: 21%; height: 82%; }
+  .case-king .case-base { bottom: 23%; }
   .champ-sheet { right: 52px; top: calc(112 * var(--u)); width: min(350px, 44vw); max-height: calc(100% - 120 * var(--u)); padding: 8px 14px 10px; overflow-y: auto; transform: none; }
   .home-layout.gaucher .champ-sheet { left: 52px; }
   .champ-sheet h2 { display: inline; margin-right: 8px; font-size: 26px; }
@@ -281,15 +250,9 @@ button.case:hover .case-light { opacity: 1; }
 /* ---- Écran vertical : le préféré en haut, la collection défile dessous ---- */
 @media (max-aspect-ratio: 5/4) {
   .home-layout, .home-layout.gaucher { --spot: 50; }
-  .showcase { inset: calc(250 * var(--u)) max(0px, 50% - 400 * var(--u)) 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #d9a441 transparent; }
-  .showcase-cases::before { left: 0; right: 0; }
-  .showcase-title, .home-layout.gaucher .showcase-title { position: relative; bottom: auto; width: fit-content; margin: 16px auto 14px; padding: 8px 14px 6px; font-size: max(17px, calc(42 * var(--u))); }
-  .showcase-title::before, .showcase-title::after { height: 18px; }
-  .shop-lamps { display: none; }
-  .showcase-cases { grid-template: none / repeat(4, minmax(0, 1fr)); grid-auto-rows: calc(200 * var(--u)); gap: 13px 11px; height: auto; margin: 0 10px 22px; padding: 14px 13px 16px; }
-  .case-name small { display: none; }
-  .case-king .case-name small { display: block; }
-  .case-niche:nth-last-child(-n + 3) { display: none; }      /* rangées de quatre complètes */
+  .showcase { inset: calc(250 * var(--u)) max(0px, 50% - 400 * var(--u)) 0; overflow-y: auto; overscroll-behavior: contain; }
+  .showcase-title, .home-layout.gaucher .showcase-title { position: static; width: auto; margin: 0; padding: 12px 0 8px; font-size: max(17px, calc(42 * var(--u))); text-align: center; }
+  .showcase-cases { grid-template: none / repeat(4, minmax(0, 1fr)); grid-auto-rows: calc(200 * var(--u)); gap: 13px 11px; height: auto; padding: 8px 14px 26px; }
   .home-layout .case, .home-layout .case:hover { grid-area: auto; }
   .home-layout .case-king, .home-layout .case-king:hover { grid-area: auto / 1 / span 3 / -1; }
   .home-layout.on-champs.show-open {

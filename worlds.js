@@ -60,21 +60,35 @@
   var AIR = {abyss:["#a9ccff",-1,"l"],ad:["#fff0a0",-1,"b"],braut:["#ffb04a",-1,"b"],cazou:["#e9c6ff",1,"b"],jay:["#4fae3c",1,"f"],koga:["#ff6b78",1,"f"],prince:["#c77dff",6,"p"],scrab:["#fff",1.2,"b"],vini:["#fff",.6,"l"],xixz:["#ffc7dc",.8,"f"]};
   var bits = [], current = "";
 
-  /* Décor fixe : dessiné net, puis adouci pour que le héros se détache. */
+  /* Décor fixe : dessiné net, réduit puis agrandi pour l'adoucir (un filtre de flou
+     figeait l'écran une demi-seconde). Le résultat est gardé tant que la taille ne change pas. */
+  var done = {};
   function paint(canvas, id, at) {
+    var W = canvas.width, H = canvas.height, key = W + "x" + H + "@" + at;
+    if (!done[id] || done[id].key !== key) {
+      done[id] = document.createElement("canvas");
+      done[id].width = W;
+      done[id].height = H;
+      done[id].key = key;
+      draw(done[id], id, at);
+    }
+    canvas.getContext("2d").drawImage(done[id], 0, 0);
+    current = id;
+    bits = Array.from({ length: (AIR[id] || AIR.abyss)[2] === "p" ? 100 : 42 }, function () {
+      return { x: Math.random(), y: Math.random(), v: 0.4 + Math.random(), s: Math.random() * 6.28 };
+    });
+  }
+
+  function draw(canvas, id, at) {
     var W = canvas.width, H = canvas.height, raw = document.createElement("canvas"), x = raw.getContext("2d");
     raw.width = W; raw.height = H;
     K = at;
     (SCENES[id] || SCENES.abyss)(x, W, H, seeded(id.charCodeAt(0) * 917 + id.length * 31));
-    var c = canvas.getContext("2d");
-    c.clearRect(0, 0, W, H);
-    c.drawImage(raw, 0, 0);
-    if ("filter" in c) {
-      var b = Math.max(1, H * 0.004);
-      c.filter = "blur(" + b + "px)";
-      c.drawImage(raw, -b * 3, -b * 3, W + b * 6, H + b * 6);
-      c.filter = "none";
-    }
+    var c = canvas.getContext("2d"), small = document.createElement("canvas"), k = Math.min(1, 200 / H);
+    small.width = Math.round(W * k); small.height = Math.round(H * k);
+    small.getContext("2d").drawImage(raw, 0, 0, small.width, small.height);
+    c.imageSmoothingQuality = "high";
+    c.drawImage(small, 0, 0, W, H);
     /* flaque de lumière sous les pieds, bords assombris */
     c.save();
     c.translate(W * K, H * 0.93);
@@ -86,10 +100,6 @@
     v.addColorStop(1, "rgba(4,10,24,0.62)");
     c.fillStyle = v;
     c.fillRect(0, 0, W, H);
-    current = id;
-    bits = Array.from({ length: (AIR[id] || AIR.abyss)[2] === "p" ? 100 : 42 }, function () {
-      return { x: Math.random(), y: Math.random(), v: 0.4 + Math.random(), s: Math.random() * 6.28 };
-    });
   }
 
   function air(canvas, dt) {

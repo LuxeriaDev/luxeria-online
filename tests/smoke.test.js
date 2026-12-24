@@ -108,7 +108,6 @@ test("la vitrine des champions a sa fiche, ses figurines et ses mondes", () => {
       assert.equal(image.toString("latin1", 8, 12), "WEBP");
       assert.ok(image.length < 60000, `Figurine trop lourde : ${id} ${skin}`);
     });
-    assert.ok(fs.existsSync(file(`figurines/objet-${id}.webp`)), `Objet de boutique absent : ${id}`);
     assert.match(worlds, new RegExp(`\\n  ${id}\\(x, W, H, r\\)`), `Monde absent : ${id}`);
     assert.equal((worlds.match(new RegExp(`\\b${id}: ?["\\[]`, "g")) || []).length, 2, `Lumière ou particules absentes : ${id}`);
   });

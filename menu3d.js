@@ -263,8 +263,11 @@
     }
     else {
       clear();
-      actor = window.LuxAnim.create(THREE, models[w.id], w.id, w.skin);
-      actor.root.scale.setScalar(actor.def.height);
+      if (kept[w.id]) { actor = kept[w.id]; actor.setSkin(w.skin); actor.play("idle", { restart: true }); }
+      else {
+        actor = kept[w.id] = window.LuxAnim.create(THREE, models[w.id], w.id, w.skin);
+        actor.root.scale.setScalar(actor.def.height);
+      }
       spin.add(actor.root);
       yaw = yawT = 0;
       pop = 0;
@@ -273,9 +276,13 @@
     applyGlow();
   }
 
+  /* Les héros déjà vus restent prêts : les détruire obligerait à recompiler la 3D au
+     suivant, soit une demi-seconde de gel sur un appareil modeste. */
+  var kept = {};
+
   function clear() {
     stage().classList.remove("loading");
-    if (actor) { spin.remove(actor.root); actor.dispose(); actor = null; }
+    if (actor) { spin.remove(actor.root); actor = null; }
   }
 
   function load(id) {
@@ -329,9 +336,10 @@
     seen = slow = 0;
   }
 
+  var nap = 0;                               // attente en cours quand rien n'est à montrer
   function frame(now) {
     if (failed) return;
-    if (!visible()) { lastT = 0; setTimeout(function () { requestAnimationFrame(frame); }, 200); return; }
+    if (!visible()) { lastT = 0; nap = setTimeout(function () { nap = 0; requestAnimationFrame(frame); }, 200); return; }
     requestAnimationFrame(frame);
     if (!renderer) {
       if (!window.__THREE_MOD || !window.__GLTFLoader || !window.__MeshoptDecoder) return;
@@ -430,6 +438,7 @@
     setSkin: setSkin,
     perform: perform,
     resize: resize,
+    wake: function () { clearTimeout(nap); if (nap) requestAnimationFrame(frame); nap = 0; },
     colors: COLORS,
     colorNames: COLOR_NAMES,
     get favourite() { return fav; },

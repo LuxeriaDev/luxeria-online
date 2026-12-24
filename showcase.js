@@ -1,8 +1,8 @@
 /* =========================================================================
-   Luxeria — « Le Hall des Champions », menu Champions
+   Luxeria — « La Vitrine des Champions », menu Champions
    -------------------------------------------------------------------------
-   Purement visuel. Une boutique en bois : chaque champion en 3D est une figurine
-   (figurines/*.webp) devant son monde, et un objet à lui décore une niche. La première fois qu'on touche une
+   Purement visuel. Les champions en 3D sont des figurines (figurines/*.webp) ;
+   les autres laissent un socle vide. La première fois qu'on touche une
    figurine sur cet appareil, la vitre se brise ; ensuite elle s'ouvre. Le champion
    sort dans son monde (worlds.js), rendu en 3D par menu3d.js.
    « .show-open » sur #home-layout dit qu'un champion est sorti.
@@ -13,7 +13,7 @@
   var CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var TALL = window.matchMedia("(max-aspect-ratio: 5/4)");
   var SLOTS = 19;                                        // cases autour de la case centrale
-  /* cases [colonne, ligne] : les champions au plus près du préféré, les objets autour */
+  /* cases [colonne, ligne] : les champions au plus près du préféré, les socles vides ensuite */
   var NEAR = [[3, 2], [5, 2], [3, 1], [5, 1], [3, 3], [5, 3], [2, 2], [6, 2], [4, 3]];
   var FAR = [[2, 1], [6, 1], [2, 3], [6, 3], [1, 2], [7, 2], [1, 1], [7, 1], [1, 3], [7, 3]];
   var FACES = ["abyss", "ad", "braut", "cazou", "jay", "koga", "prince", "scrab", "vini", "xixz"]; // ordre de portraits*.png, comme draft.js
@@ -40,40 +40,12 @@
 
   /* ---------------- vitrine ---------------- */
 
-  /* Monde du champion en petit, peint une seule fois par champion. */
-  var views = {};
-  function view(id) {
-    if (!views[id]) {
-      views[id] = document.createElement("canvas");
-      views[id].className = "case-world";
-      views[id].width = 420;
-      views[id].height = 420;
-      LuxWorlds.paint(views[id], id, 0.5);
-    }
-    return views[id];
-  }
-
-  /* Niche ouverte avec l'objet d'un champion. */
-  function niche(id, spot) {
-    var n = document.createElement("div"), img = document.createElement("img");
-    n.className = "case case-niche";
-    n.setAttribute("aria-hidden", "true");
-    n.style.setProperty("--col", spot[0]);
-    n.style.setProperty("--row", spot[1]);
-    n.style.setProperty("--tint", LuxWorlds.tint(id));
-    img.alt = "";
-    img.draggable = false;
-    img.src = "figurines/objet-" + id + ".webp";
-    n.innerHTML = '<i class="case-light"></i>';
-    n.append(img);
-    return n;
-  }
-
   function glassCase(c, spot, king) {
-    var b = document.createElement("button");
-    b.className = "case" + (king ? " case-king" : "");
+    var b = document.createElement(c ? "button" : "div");
+    b.className = "case" + (king ? " case-king" : "") + (c ? "" : " case-empty");
     if (spot) { b.style.setProperty("--col", spot[0]); b.style.setProperty("--row", spot[1]); }
     b.innerHTML = '<i class="case-light"></i><i class="case-base"></i>';
+    if (!c) { b.setAttribute("aria-hidden", "true"); return b; }
     b.type = "button";
     b.dataset.champion = c.id;
     b.style.setProperty("--tint", LuxWorlds.tint(c.id));
@@ -83,8 +55,7 @@
     img.src = figure(c.id, skinOf(c.id));
     name.className = "case-name";
     name.textContent = c.name;
-    name.insertAdjacentHTML(king ? "afterbegin" : "beforeend", "<small>" + (king ? "★ Champion préféré" : roleLabel(c.role)) + "</small>");
-    b.prepend(view(c.id));
+    if (king) name.insertAdjacentHTML("afterbegin", "<small>★ Champion préféré</small>");
     b.append(img, name);
     b.addEventListener("pointerenter", function () { warm(c.id); });
     b.addEventListener("click", function (e) { shatter(b, c.id, e); });
@@ -97,7 +68,7 @@
     var king = list.find(function (c) { return c.id === fav; });
     grid.replaceChildren();
     if (king) grid.append(glassCase(king, null, true));
-    for (var i = 0; i < Math.max(SLOTS, others.length); i++) grid.append(others[i] ? glassCase(others[i], spots[i]) : niche(list[(i * 3 + 1) % list.length].id, spots[i]));
+    for (var i = 0; i < Math.max(SLOTS, others.length); i++) grid.append(glassCase(others[i], spots[i]));
   }
 
   /* Le modèle est demandé dès que le doigt ou la souris arrive sur la case. */
@@ -132,8 +103,11 @@
   /* Éclats en anneaux autour du doigt. Toucher pendant l'effet le passe. */
   function explode(box, px, py, broken) {
     var c = el("show-glass"), g = c.getContext("2d");
-    var W = c.width = window.innerWidth, H = c.height = window.innerHeight, D = Math.hypot(W, H);
-    var N = 13, RINGS = [0, 0.09, 0.22, 0.45, 0.8, 1.25], pts, shards = [], i, k;
+    var W = window.innerWidth, H = window.innerHeight, D = Math.hypot(W, H), fine = 0.5;  // demi-finesse : quatre fois moins de points
+    c.width = Math.round(W * fine);
+    c.height = Math.round(H * fine);
+    g.setTransform(fine, 0, 0, fine, 0, 0);
+    var N = 11, RINGS = [0, 0.08, 0.2, 0.42, 0.8], pts, shards = [], i, k;
     pts = RINGS.map(function (ring, n) {
       return Array.from({ length: N }, function (_, m) {
         var a = (m + (n ? (Math.random() - 0.5) * 0.6 : 0)) / N * Math.PI * 2, d = ring * D * (0.85 + Math.random() * 0.3);
@@ -153,6 +127,7 @@
       shard(pts[i - 1][k], pts[i][k], pts[i][q]);
       if (i > 1) shard(pts[i - 1][k], pts[i][q], pts[i - 1][q]);
     }
+    shards = shards.filter(function (o) { return o.x > -150 && o.x < W + 150 && o.y > -150 && o.y < H + 150; });
     var start = performance.now(), done = false, skip = false;
     function pass() { skip = true; }
     setTimeout(function () { window.addEventListener("pointerdown", pass, { once: true }); }, 0);
@@ -168,8 +143,6 @@
       g.fillRect(0, 0, W, H);
       g.strokeStyle = "#fff";
       g.lineWidth = 1.6;
-      g.shadowColor = "#8fe8ff";
-      g.shadowBlur = 8;
       g.beginPath();
       for (k = 0; k < N; k++) for (i = 1; i < RINGS.length && i / RINGS.length <= grow; i++) {
         g.moveTo.apply(g, at(pts[i - 1][k]));
@@ -185,6 +158,7 @@
       g.lineWidth = 1.2;
       shards.forEach(function (o) {
         var X = o.x + o.vx * s, Y = o.y + o.vy * s + 900 * s * s, z = 1 + o.near * s * 1.4, a = o.turn * s;
+        if (X < -300 || X > W + 300 || Y > H + 300) return;
         var ca = Math.cos(a) * z, sa = Math.sin(a) * z, flat = Math.cos(a * 1.7);
         g.beginPath();
         o.p.forEach(function (v, n) {
@@ -205,7 +179,7 @@
       if (t < CRACK && !skip) { cracks(t); requestAnimationFrame(step); return; }
       if (!done) { done = true; broken(); }
       if (skip || t > CRACK + FLY) {
-        g.clearRect(0, 0, W, H);
+        c.width = c.height = 1;                            // plus rien à superposer à l'écran
         window.removeEventListener("pointerdown", pass);
         return;
       }
@@ -231,10 +205,10 @@
     lay.classList.add("show-open");
     el("panel-champions").inert = true;
     fit();
-    LuxMenu.resize();
+    LuxMenu.wake();
     waiting = true;                                      // l'attaque part quand le modèle est là
     el("stage-standin").hidden = false;
-    if (!CALM && lay.animate) el("world").animate([{ filter: "brightness(3)" }, { filter: "none" }], { duration: 420 });
+    if (!CALM && lay.animate) el("world-flash").animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 420 });
     el("show-back").focus({ preventScroll: true });
     if (!loop) { lastT = 0; loop = requestAnimationFrame(frame); }
   }
@@ -289,7 +263,12 @@
     var lay = layout(), W = lay.clientWidth, H = lay.clientHeight, sheet = TALL.matches ? el("champ-sheet").offsetHeight : 0;
     lay.style.setProperty("--sheet", sheet + "px");
     var high = H - Math.max(0, sheet - 30), at = TALL.matches ? 0.5 : parseFloat(getComputedStyle(lay).getPropertyValue("--spot")) / 100 || 0.42;
-    [el("world"), el("world-air")].forEach(function (c) { c.width = W; c.height = high; c.style.height = high + "px"; });
+    /* le décor est flou : peint à demi-taille, il se prépare quatre fois plus vite */
+    [[el("world"), 0.5], [el("world-air"), 1]].forEach(function (c) {
+      c[0].width = Math.round(W * c[1]);
+      c[0].height = Math.round(high * c[1]);
+      c[0].style.height = high + "px";
+    });
     LuxWorlds.paint(el("world"), LuxMenu.viewed.id, at);
   }
 
@@ -334,11 +313,16 @@
       clearTimeout(later);
       later = setTimeout(function () { fit(); if (open) LuxMenu.resize(); }, 120);
     });
-    /* relief : figurines et monde suivent légèrement la souris */
+    /* relief : le monde suit légèrement la souris (pas les 20 cases : trop lourd à redessiner) */
+    var at = null;
     if (!CALM) window.addEventListener("pointermove", function (e) {
-      if (e.pointerType !== "mouse" || !layout().classList.contains("on-champs")) return;
-      layout().style.setProperty("--mx", (1 - e.clientX / window.innerWidth * 2).toFixed(3));
-      layout().style.setProperty("--my", (1 - e.clientY / window.innerHeight * 2).toFixed(3));
+      if (e.pointerType !== "mouse" || !open) return;
+      if (!at) requestAnimationFrame(function () {         // une fois par image au plus
+        el("world").style.setProperty("--mx", (1 - at.x / window.innerWidth * 2).toFixed(2));
+        el("world").style.setProperty("--my", (1 - at.y / window.innerHeight * 2).toFixed(2));
+        at = null;
+      });
+      at = { x: e.clientX, y: e.clientY };
     });
   }
 

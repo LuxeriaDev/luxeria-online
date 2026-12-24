@@ -1,5 +1,4 @@
-/* Photographie les figurines de la boutique (figurines/*.webp) avec les vrais modèles.
-   http://localhost:4191/tools/figurines/objets.html fabrique ses objets et son bois.
+/* Photographie les figurines de la vitrine (figurines/*.webp) avec les vrais modèles.
    node tools/figurines/studio.mjs, puis ouvrir http://localhost:4191 et attendre « FINI ». */
 import http from "node:http";
 import fs from "node:fs";

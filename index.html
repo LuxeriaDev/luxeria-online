@@ -35,7 +35,7 @@
   <div id="home-screen" class="booting" inert>
     <div class="home-layout" id="home-layout">
       <!-- Monde du champion ouvert dans la vitrine : décor, particules, nom géant -->
-      <div class="world" aria-hidden="true"><canvas id="world"></canvas><canvas id="world-air"></canvas><b id="world-name"></b></div>
+      <div class="world" aria-hidden="true"><canvas id="world"></canvas><canvas id="world-air"></canvas><i id="world-flash"></i><b id="world-name"></b></div>
       <!-- Formes et particules animées, devant le décor -->
       <div class="menu-fx" id="menu-fx" aria-hidden="true"><i class="fx-frame"></i><canvas></canvas></div>
 
@@ -151,13 +151,12 @@
         <div class="terrain-cards" id="home-terrain-cards"></div>
       </section>
       <canvas class="show-glass" id="show-glass" aria-hidden="true"></canvas>
-      <!-- Le Hall des Champions (boutique) : les figurines, puis le champion ouvert -->
-      <section class="showcase" id="panel-champions" data-panel="2" aria-label="Le Hall des Champions">
-        <div class="shop-lamps" aria-hidden="true"><i></i><i></i><i></i></div>
-        <h2 class="showcase-title">Le Hall des Champions</h2>
+      <!-- Vitrine des Champions : les figurines, puis le champion ouvert -->
+      <section class="showcase" id="panel-champions" data-panel="2" aria-label="La Vitrine des Champions">
+        <h2 class="showcase-title">La Vitrine des Champions</h2>
         <div class="showcase-cases" id="home-champion-grid" role="group" aria-label="Choisir un champion"></div>
       </section>
-      <button type="button" class="show-back" id="show-back">‹ Boutique</button>
+      <button type="button" class="show-back" id="show-back">‹ Vitrine</button>
       <button type="button" class="show-step show-prev" id="show-prev" aria-label="Champion précédent">‹</button>
       <button type="button" class="show-step show-next" id="show-next" aria-label="Champion suivant">›</button>
       <article class="champ-sheet" id="champ-sheet" aria-live="polite">
