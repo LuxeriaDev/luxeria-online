@@ -52,35 +52,6 @@
   };
   function icon(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + (ICON[n] || ICON.passive) + '"/></svg>'; }
 
-  /* ---------- sons (synthèse, aucun fichier) ---------- */
-
-  var muted = localStorage.getItem("luxeriaMute") === "1", bus = null;
-  function tone(from, to, len, type, vol, when) {
-    if (muted) return;
-    try {
-      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      bus = bus || new AC(); if (bus.state === "suspended") { bus.resume(); if (bus.state === "suspended") return; }
-      var t = bus.currentTime + (when || 0), o = bus.createOscillator(), g = bus.createGain();
-      o.type = type || "sine"; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + len);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.05, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      o.connect(g); g.connect(bus.destination); o.start(t); o.stop(t + len + 0.02);
-    } catch (e) { /* audio indisponible */ }
-  }
-  var SOUND = {
-    select: function () { tone(520, 780, 0.09, "sine", 0.05); },
-    move: function () { tone(210, 150, 0.09, "triangle", 0.07); tone(230, 160, 0.09, "triangle", 0.06, 0.16); },
-    attack: function () { tone(900, 170, 0.17, "sawtooth", 0.028); },
-    special: function () { tone(330, 660, 0.25, "sine", 0.05); tone(495, 990, 0.32, "sine", 0.035, 0.08); },
-    hurt: function () { tone(190, 55, 0.2, "square", 0.05); },
-    heal: function () { tone(660, 880, 0.15, "sine", 0.045); tone(880, 1320, 0.22, "sine", 0.035, 0.1); },
-    down: function () { tone(320, 60, 0.55, "sawtooth", 0.04); },
-    turn: function () { tone(392, 392, 0.16, "sine", 0.05); tone(587, 587, 0.28, "sine", 0.05, 0.13); },
-    warn: function () { tone(240, 200, 0.14, "triangle", 0.06); },
-    tick: function () { tone(1000, 900, 0.05, "square", 0.025); },
-    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, f, 0.4, "triangle", 0.05, i * 0.13); }); }
-  };
-  function play(n) { if (SOUND[n] && !document.hidden) SOUND[n](); }
-
   /* ---------- écriture : seulement ce qui change ---------- */
 
   var seen = {};
@@ -284,7 +255,6 @@
     if (last && last.textContent === text) box.removeChild(last);
     var d = document.createElement("div"); d.className = "toast " + (kind || ""); d.textContent = text; box.appendChild(d);
     while (box.children.length > 3) box.removeChild(box.firstChild);
-    if (kind === "warn") play("warn");
     setTimeout(function () { d.classList.add("k-out"); setTimeout(function () { d.remove(); }, 260); }, 2200 + text.length * 28);
   }
 
@@ -330,7 +300,7 @@
       for (var j = 0; j < i; j++) { var o = spots[j]; if (Math.abs(o.x - s.x) < 31 * (o.k + s.k) && s.y > o.y - 21 * o.k && s.y < o.y + 21) { s.y = o.y - 22 * o.k; } }
       s.e.style.transform = "translate(" + s.x.toFixed(1) + "px," + s.y.toFixed(1) + "px) translate(-50%,-100%) scale(" + s.k.toFixed(2) + ")";
     });
-    Object.keys(tagEls).forEach(function (id) { if (!live[id]) { if (shown[id] !== undefined && state.phase === "playing") play("down"); tagEls[id].remove(); delete tagEls[id]; delete shown[id]; } });
+    Object.keys(tagEls).forEach(function (id) { if (!live[id]) { tagEls[id].remove(); delete tagEls[id]; delete shown[id]; } });
     for (var i = floats.length - 1; i >= 0; i--) {
       var f = floats[i], q = f.id ? at(f.id) : spot(f.x, f.y, f.z);
       if (q) f.last = q; else q = f.last;
@@ -342,7 +312,6 @@
   function floating(o, n) {
     var e = document.createElement("div"); e.className = "float " + (n < 0 ? "bad" : "good"); e.innerHTML = "<b>" + (n > 0 ? "+" : "−") + Math.abs(n) + "</b>"; e.style.visibility = "hidden";
     $("hud-tags").appendChild(e); o.e = e; o.t = performance.now(); floats.push(o);
-    play(n < 0 ? "hurt" : "heal");
   }
 
   /* ---------- survol ---------- */
@@ -423,16 +392,14 @@
 
   /* ---------- rafraîchissement ---------- */
 
-  var lastTurn = null, lastSel = null, lastTick = null, lastWin = null;
+  var lastTurn = null;
   function refresh() {
     if (!onBoardTab() || !window.LuxView) return;
     aim(); banner(); tagTop = Math.round(safe().top * $("hud").clientHeight) + 14; teams(); card(); hint(); foe(); sides();
     if (state.phase === "playing" && !state.winner && lastTurn !== state.turn + state.turnCount) {
-      if (lastTurn !== null) { play("turn"); var b = $("hud-banner"); b.classList.remove("pop"); void b.offsetWidth; b.classList.add("k-pop"); }
+      if (lastTurn !== null) { var b = $("hud-banner"); b.classList.remove("pop"); void b.offsetWidth; b.classList.add("k-pop"); }
       lastTurn = state.turn + state.turnCount;
     }
-    if (selectedTokenId !== lastSel) { lastSel = selectedTokenId; if (lastSel) play("select"); }
-    if (state.winner !== lastWin) { lastWin = state.winner; if (lastWin) play("win"); }
   }
 
   function init() {
@@ -451,15 +418,12 @@
     option("opt-assist", "luxeriaCamAssist", function (v) { LuxView.options.assist = v; }, true);
     option("opt-cine", "luxeriaCinematics", function (v) { LuxView.options.cine = v; }, true);
     option("opt-quality", "luxeriaAutoQuality", LuxView.autoQuality, true);
-    var snd = $("opt-sound"); snd.checked = !muted; snd.addEventListener("change", function () { muted = !snd.checked; localStorage.setItem("luxeriaMute", muted ? "1" : "0"); play("select"); });
 
     document.addEventListener("luxeria:anim", function (e) {
       if (!onBoardTab()) return;
       var k = e.detail && e.detail.kind;
-      if (k === "move" || k === "attack") play(k); else if (k === "special" && e.detail.phase !== "release") { play("special"); var s = document.querySelector("#hud-slots .gold"); if (s) { s.classList.remove("cast"); void s.offsetWidth; s.classList.add("k-cast"); } }
+      if (k === "special" && e.detail.phase !== "release") { var s = document.querySelector("#hud-slots .gold"); if (s) { s.classList.remove("cast"); void s.offsetWidth; s.classList.add("k-cast"); } }
     });
-    /* chronomètre : un battement discret dans les cinq dernières secondes */
-    new MutationObserver(function () { var t = $("turn-timer"); if (t.classList.contains("urgent") && t.textContent !== lastTick) { lastTick = t.textContent; play("tick"); } }).observe($("turn-timer"), { childList: true });
 
     document.addEventListener("keydown", function (e) {
       if (!onBoardTab() || e.ctrlKey || e.metaKey || e.altKey || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || document.querySelector("dialog[open]")) return;

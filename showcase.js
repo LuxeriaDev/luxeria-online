@@ -1,8 +1,8 @@
 /* =========================================================================
-   Luxeria — « La Vitrine des Légendes », menu Champions
+   Luxeria — « Le Hall des Champions », menu Champions
    -------------------------------------------------------------------------
-   Purement visuel. Les champions en 3D sont des figurines (figurines/*.webp) ;
-   les autres laissent un socle vide. La première fois qu'on touche une
+   Purement visuel. Une boutique en bois : chaque champion en 3D est une figurine
+   (figurines/*.webp) devant son monde, et un objet à lui décore une niche. La première fois qu'on touche une
    figurine sur cet appareil, la vitre se brise ; ensuite elle s'ouvre. Le champion
    sort dans son monde (worlds.js), rendu en 3D par menu3d.js.
    « .show-open » sur #home-layout dit qu'un champion est sorti.
@@ -13,7 +13,7 @@
   var CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var TALL = window.matchMedia("(max-aspect-ratio: 5/4)");
   var SLOTS = 19;                                        // cases autour de la case centrale
-  /* cases [colonne, ligne] : les champions au plus près du préféré, les socles vides ensuite */
+  /* cases [colonne, ligne] : les champions au plus près du préféré, les objets autour */
   var NEAR = [[3, 2], [5, 2], [3, 1], [5, 1], [3, 3], [5, 3], [2, 2], [6, 2], [4, 3]];
   var FAR = [[2, 1], [6, 1], [2, 3], [6, 3], [1, 2], [7, 2], [1, 1], [7, 1], [1, 3], [7, 3]];
   var FACES = ["abyss", "ad", "braut", "cazou", "jay", "koga", "prince", "scrab", "vini", "xixz"]; // ordre de portraits*.png, comme draft.js
@@ -40,12 +40,40 @@
 
   /* ---------------- vitrine ---------------- */
 
+  /* Monde du champion en petit, peint une seule fois par champion. */
+  var views = {};
+  function view(id) {
+    if (!views[id]) {
+      views[id] = document.createElement("canvas");
+      views[id].className = "case-world";
+      views[id].width = 420;
+      views[id].height = 420;
+      LuxWorlds.paint(views[id], id, 0.5);
+    }
+    return views[id];
+  }
+
+  /* Niche ouverte avec l'objet d'un champion. */
+  function niche(id, spot) {
+    var n = document.createElement("div"), img = document.createElement("img");
+    n.className = "case case-niche";
+    n.setAttribute("aria-hidden", "true");
+    n.style.setProperty("--col", spot[0]);
+    n.style.setProperty("--row", spot[1]);
+    n.style.setProperty("--tint", LuxWorlds.tint(id));
+    img.alt = "";
+    img.draggable = false;
+    img.src = "figurines/objet-" + id + ".webp";
+    n.innerHTML = '<i class="case-light"></i>';
+    n.append(img);
+    return n;
+  }
+
   function glassCase(c, spot, king) {
-    var b = document.createElement(c ? "button" : "div");
-    b.className = "case" + (king ? " case-king" : "") + (c ? "" : " case-empty");
+    var b = document.createElement("button");
+    b.className = "case" + (king ? " case-king" : "");
     if (spot) { b.style.setProperty("--col", spot[0]); b.style.setProperty("--row", spot[1]); }
     b.innerHTML = '<i class="case-light"></i><i class="case-base"></i>';
-    if (!c) { b.setAttribute("aria-hidden", "true"); return b; }
     b.type = "button";
     b.dataset.champion = c.id;
     b.style.setProperty("--tint", LuxWorlds.tint(c.id));
@@ -55,7 +83,8 @@
     img.src = figure(c.id, skinOf(c.id));
     name.className = "case-name";
     name.textContent = c.name;
-    if (king) name.insertAdjacentHTML("afterbegin", "<small>★ Champion préféré</small>");
+    name.insertAdjacentHTML(king ? "afterbegin" : "beforeend", "<small>" + (king ? "★ Champion préféré" : roleLabel(c.role)) + "</small>");
+    b.prepend(view(c.id));
     b.append(img, name);
     b.addEventListener("pointerenter", function () { warm(c.id); });
     b.addEventListener("click", function (e) { shatter(b, c.id, e); });
@@ -68,7 +97,7 @@
     var king = list.find(function (c) { return c.id === fav; });
     grid.replaceChildren();
     if (king) grid.append(glassCase(king, null, true));
-    for (var i = 0; i < Math.max(SLOTS, others.length); i++) grid.append(glassCase(others[i], spots[i]));
+    for (var i = 0; i < Math.max(SLOTS, others.length); i++) grid.append(others[i] ? glassCase(others[i], spots[i]) : niche(list[(i * 3 + 1) % list.length].id, spots[i]));
   }
 
   /* Le modèle est demandé dès que le doigt ou la souris arrive sur la case. */
@@ -85,55 +114,16 @@
     try { var list = JSON.parse(localStorage.getItem(OPENED)); return Array.isArray(list) ? list : []; } catch (e) { return []; }
   }
 
-  /* Bruit de verre fabriqué ici, sans fichier ; muet si le son du jeu est coupé. */
-  var audio = null;
-  function ring(at, freq, level, length) {
-    var o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(level, at);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + length);
-    o.connect(g).connect(audio.destination);
-    o.start(at);
-    o.stop(at + length);
-  }
-  function hiss(at, level, length, low) {
-    var n = Math.floor(audio.sampleRate * length), buffer = audio.createBuffer(1, n, audio.sampleRate), data = buffer.getChannelData(0);
-    for (var i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
-    var s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
-    s.buffer = buffer;
-    f.type = "highpass";
-    f.frequency.value = low;
-    g.gain.value = level;
-    s.connect(f).connect(g).connect(audio.destination);
-    s.start(at);
-  }
-  function sound(broken) {
-    try {
-      if (localStorage.getItem("luxeriaMute") === "1") return;
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      audio.resume();
-      var now = audio.currentTime + 0.01, i;
-      if (!broken) {                                     // la vitre se fissure
-        for (i = 0; i < 4; i++) hiss(now + i * 0.06, 0.12, 0.03, 2500);
-        return;
-      }
-      hiss(now, 0.3, 0.5, 1800);
-      for (i = 0; i < 16; i++) ring(now + Math.pow(Math.random(), 1.6) * 0.7, 2200 + Math.random() * 5200, 0.012 + Math.random() * 0.022, 0.12 + Math.random() * 0.3);
-    } catch (e) {}
-  }
-
   function shatter(box, id, e) {
     if (busy || open) return;
     warm(id);
     if (CALM || opened().indexOf(id) >= 0) { show(id); return; }
     busy = true;
-    sound(false);
     box.classList.add("cracked");
     var r = box.getBoundingClientRect();
     var x = e.clientX || r.left + r.width / 2, y = e.clientY || r.top + r.height / 2;
     explode(r, x, y, function () {
       busy = false;
-      sound(true);
       try { localStorage.setItem(OPENED, JSON.stringify(opened().concat(id))); } catch (e) {}
       if (el("panel-champions").classList.contains("active")) show(id);
     });

@@ -108,36 +108,6 @@ let busy = false;
 let undoStack = [];
 let buildMode = null;
 
-/* Petit clic audio sur tous les boutons, sans fichier externe : le son est
-   généré une seule fois par l'API Web Audio au premier clic de l'utilisateur. */
-let _clickAudio = null;
-function playClickSound() {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    if (!_clickAudio) _clickAudio = new AC();
-    if (_clickAudio.state === "suspended") _clickAudio.resume();
-    const t = _clickAudio.currentTime;
-    const osc = _clickAudio.createOscillator();
-    const gain = _clickAudio.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(760, t);
-    osc.frequency.exponentialRampToValueAtTime(420, t + 0.035);
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(0.06, t + 0.005);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
-    osc.connect(gain);
-    gain.connect(_clickAudio.destination);
-    osc.start(t);
-    osc.stop(t + 0.05);
-  } catch (e) { /* audio indisponible : on ignore silencieusement */ }
-}
-document.addEventListener("click", function (e) {
-  if (!e.isTrusted) return; /* on ne joue que les vrais clics utilisateur */
-  const b = e.target && e.target.closest ? e.target.closest("button") : null;
-  if (b && !b.disabled) playClickSound();
-}, true);
-
 /* ---- Mode IA : une ou plusieurs équipes peuvent être contrôlées par l'IA.
    En 4 joueurs, les équipes non prises par un humain sont attribuées à l'IA. ---- */
 let aiMode = false;

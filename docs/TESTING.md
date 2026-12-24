@@ -90,15 +90,15 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Contrôler PC, téléphone horizontal, téléphone vertical, puis le réglage Gaucher.
 - En partie 3D : champions de l'équipe A en or, de l'équipe B en violet (pas en rose), avec anneaux, barres de PV, zones et légende assortis, même si les deux équipes ont le même champion.
 
-## Menu Champions : la Vitrine des Légendes
+## Menu Champions : le Hall des Champions
 
-- Le préféré est au centre, en grand ; les neuf autres champions en 3D l'entourent et les socles vides, sans nom, ne se touchent pas. Sur écran vertical, la vitrine défile.
-- La première fois qu'on touche une figurine, la vitre se fissure puis éclate, avec un bruit de verre (muet si le son est coupé dans les Réglages) ; un second toucher passe l'effet. Les fois suivantes, même après rechargement, le champion apparaît directement (effacer `luxeriaShowcaseOpened` pour revoir l'effet). Le champion apparaît dans son monde et joue son attaque. Avec les animations réduites, il apparaît directement.
+- Boutique en bois : le préféré est au centre, en grand ; les neuf autres champions en 3D l'entourent, chacun devant son monde ; dix niches montrent un objet par champion et ne se touchent pas. L'enseigne ne passe jamais sous les onglets. Sur écran vertical, la boutique défile.
+- La première fois qu'on touche une figurine, la vitre se fissure puis éclate ; un second toucher passe l'effet. Les fois suivantes, même après rechargement, le champion apparaît directement (effacer `luxeriaShowcaseOpened` pour revoir l'effet). Le champion apparaît dans son monde et joue son attaque. Avec les animations réduites, il apparaît directement.
 - « Plus d'infos » déplie la capacité et le passif sans recouvrir le héros ni sortir de l'écran ; « Son attaque » et un clic sur le héros le font attaquer ; glisser le tourne.
 - Les trois pastilles changent la couleur ; elle reste sur sa figurine jusqu'au rechargement. Pour le préféré, elle vaut aussi à l'accueil et reste enregistrée.
 - « Au centre » change le préféré, couleur comprise : il est au centre au retour, à l'accueil et après rechargement.
-- « ‹ Vitrine » et Échap referment ; les flèches (écran et clavier, inversées en gaucher) passent d'un champion à l'autre. Changer d'onglet referme aussi.
-- « Changer de champion », à l'accueil, ouvre la vitrine. Contrôler PC, téléphone horizontal, vertical et Gaucher.
+- « ‹ Boutique » et Échap referment ; les flèches (écran et clavier, inversées en gaucher) passent d'un champion à l'autre. Changer d'onglet referme aussi.
+- « Changer de champion », à l'accueil, ouvre la boutique. Contrôler PC, téléphone horizontal, vertical et Gaucher.
 
 ## Draft
 

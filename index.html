@@ -151,12 +151,13 @@
         <div class="terrain-cards" id="home-terrain-cards"></div>
       </section>
       <canvas class="show-glass" id="show-glass" aria-hidden="true"></canvas>
-      <!-- Vitrine des Légendes : les figurines, puis le champion ouvert -->
-      <section class="showcase" id="panel-champions" data-panel="2" aria-label="La Vitrine des Légendes">
-        <h2 class="showcase-title">La Vitrine des Légendes</h2>
+      <!-- Le Hall des Champions (boutique) : les figurines, puis le champion ouvert -->
+      <section class="showcase" id="panel-champions" data-panel="2" aria-label="Le Hall des Champions">
+        <div class="shop-lamps" aria-hidden="true"><i></i><i></i><i></i></div>
+        <h2 class="showcase-title">Le Hall des Champions</h2>
         <div class="showcase-cases" id="home-champion-grid" role="group" aria-label="Choisir un champion"></div>
       </section>
-      <button type="button" class="show-back" id="show-back">‹ Vitrine</button>
+      <button type="button" class="show-back" id="show-back">‹ Boutique</button>
       <button type="button" class="show-step show-prev" id="show-prev" aria-label="Champion précédent">‹</button>
       <button type="button" class="show-step show-next" id="show-next" aria-label="Champion suivant">›</button>
       <article class="champ-sheet" id="champ-sheet" aria-live="polite">
@@ -329,7 +330,6 @@
             <label class="opt"><input type="checkbox" id="opt-assist"> Caméra assistée</label>
             <label class="opt"><input type="checkbox" id="opt-cine"> Cinématiques des capacités</label>
             <label class="opt" title="Adapte la finesse de l'image à votre appareil pour rester fluide"><input type="checkbox" id="opt-quality"> Fluidité automatique</label>
-            <label class="opt"><input type="checkbox" id="opt-sound"> Sons de combat</label>
             <button data-act="fullscreen">Plein écran <kbd>F</kbd></button>
             <button id="stop-timer">Arrêter le chronomètre pour ce tour</button>
             <h4>Terrain</h4>
