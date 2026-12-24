@@ -93,7 +93,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 ## Menu Champions : la Vitrine des Légendes
 
 - Le préféré est au centre, en grand ; les neuf autres champions en 3D l'entourent et les socles vides, sans nom, ne se touchent pas. Sur écran vertical, la vitrine défile.
-- Toucher une figurine fissure la vitre puis la fait éclater ; un second toucher passe l'effet. Le champion apparaît dans son monde et joue son attaque. Avec les animations réduites, il apparaît directement.
+- La première fois qu'on touche une figurine, la vitre se fissure puis éclate, avec un bruit de verre (muet si le son est coupé dans les Réglages) ; un second toucher passe l'effet. Les fois suivantes, même après rechargement, le champion apparaît directement (effacer `luxeriaShowcaseOpened` pour revoir l'effet). Le champion apparaît dans son monde et joue son attaque. Avec les animations réduites, il apparaît directement.
 - « Plus d'infos » déplie la capacité et le passif sans recouvrir le héros ni sortir de l'écran ; « Son attaque » et un clic sur le héros le font attaquer ; glisser le tourne.
 - Les trois pastilles changent la couleur ; elle reste sur sa figurine jusqu'au rechargement. Pour le préféré, elle vaut aussi à l'accueil et reste enregistrée.
 - « Au centre » change le préféré, couleur comprise : il est au centre au retour, à l'accueil et après rechargement.

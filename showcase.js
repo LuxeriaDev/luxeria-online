@@ -2,8 +2,9 @@
    Luxeria — « La Vitrine des Légendes », menu Champions
    -------------------------------------------------------------------------
    Purement visuel. Les champions en 3D sont des figurines (figurines/*.webp) ;
-   les autres laissent un socle vide. Toucher une figurine brise la vitre : le
-   champion sort dans son monde (worlds.js), rendu en 3D par menu3d.js.
+   les autres laissent un socle vide. La première fois qu'on touche une
+   figurine sur cet appareil, la vitre se brise ; ensuite elle s'ouvre. Le champion
+   sort dans son monde (worlds.js), rendu en 3D par menu3d.js.
    « .show-open » sur #home-layout dit qu'un champion est sorti.
    ========================================================================= */
 (function () {
@@ -17,6 +18,8 @@
   var FAR = [[2, 1], [6, 1], [2, 3], [6, 3], [1, 2], [7, 2], [1, 1], [7, 1], [1, 3], [7, 3]];
   var FACES = ["abyss", "ad", "braut", "cazou", "jay", "koga", "prince", "scrab", "vini", "xixz"]; // ordre de portraits*.png, comme draft.js
   var CRACK = 300, FLY = 900;                            // ms : fissures, puis éclats
+
+  var OPENED = "luxeriaShowcaseOpened";                  // champions dont la vitre a déjà été brisée
 
   var skins = {}, open = false, busy = false, waiting = false, lastT = 0, loop = 0;
 
@@ -78,16 +81,60 @@
 
   /* ---------------- vitre brisée ---------------- */
 
+  function opened() {
+    try { var list = JSON.parse(localStorage.getItem(OPENED)); return Array.isArray(list) ? list : []; } catch (e) { return []; }
+  }
+
+  /* Bruit de verre fabriqué ici, sans fichier ; muet si le son du jeu est coupé. */
+  var audio = null;
+  function ring(at, freq, level, length) {
+    var o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(level, at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    o.connect(g).connect(audio.destination);
+    o.start(at);
+    o.stop(at + length);
+  }
+  function hiss(at, level, length, low) {
+    var n = Math.floor(audio.sampleRate * length), buffer = audio.createBuffer(1, n, audio.sampleRate), data = buffer.getChannelData(0);
+    for (var i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    var s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+    s.buffer = buffer;
+    f.type = "highpass";
+    f.frequency.value = low;
+    g.gain.value = level;
+    s.connect(f).connect(g).connect(audio.destination);
+    s.start(at);
+  }
+  function sound(broken) {
+    try {
+      if (localStorage.getItem("luxeriaMute") === "1") return;
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      audio.resume();
+      var now = audio.currentTime + 0.01, i;
+      if (!broken) {                                     // la vitre se fissure
+        for (i = 0; i < 4; i++) hiss(now + i * 0.06, 0.12, 0.03, 2500);
+        return;
+      }
+      hiss(now, 0.3, 0.5, 1800);
+      for (i = 0; i < 16; i++) ring(now + Math.pow(Math.random(), 1.6) * 0.7, 2200 + Math.random() * 5200, 0.012 + Math.random() * 0.022, 0.12 + Math.random() * 0.3);
+    } catch (e) {}
+  }
+
   function shatter(box, id, e) {
     if (busy || open) return;
     warm(id);
-    if (CALM) { show(id); return; }
+    if (CALM || opened().indexOf(id) >= 0) { show(id); return; }
     busy = true;
+    sound(false);
     box.classList.add("cracked");
     var r = box.getBoundingClientRect();
     var x = e.clientX || r.left + r.width / 2, y = e.clientY || r.top + r.height / 2;
     explode(r, x, y, function () {
       busy = false;
+      sound(true);
+      try { localStorage.setItem(OPENED, JSON.stringify(opened().concat(id))); } catch (e) {}
       if (el("panel-champions").classList.contains("active")) show(id);
     });
   }
@@ -234,11 +281,9 @@
         skins[id] = skin;
         LuxMenu.setSkin(skin);
         Array.from(host.children).forEach(function (n) { n.setAttribute("aria-pressed", n === b ? "true" : "false"); });
-        face(el("champ-photo"), id, skin);
       });
       return b;
     }));
-    face(el("champ-photo"), id, now);
     el("stage-standin").src = figure(id, now);
   }
 

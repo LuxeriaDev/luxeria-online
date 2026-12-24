@@ -176,7 +176,7 @@
 .champ-text p { margin: 0 0 8px; }
 .champ-text strong { color: var(--gold); }
 .champ-line { display: flex; align-items: center; gap: 10px; margin-top: max(7px, calc(12 * var(--u))); }
-.home-layout .champ-dot, .home-layout .champ-dot:hover, .champ-lock {
+.home-layout .champ-dot, .home-layout .champ-dot:hover {
   position: relative;
   flex: none;
   width: max(46px, calc(74 * var(--u)));
@@ -206,12 +206,6 @@
 .home-layout .champ-act { background: #246687; color: #fff; }
 .home-layout .champ-act:hover { background: #328bb3; }
 .home-layout .champ-fav:hover:not(:disabled) { filter: brightness(1.07); }
-/* photo de profil pas encore gagnée : prise dans un cristal */
-.champ-lock { border-radius: 8px; cursor: default; }
-.champ-lock i { position: absolute; inset: 0; filter: brightness(0.75) saturate(0.45); }
-.champ-lock::after { content: ""; position: absolute; inset: 0; background: linear-gradient(125deg, #dffbffcc 8%, #5cc9ee88 9% 34%, #e4fcffaa 35% 38%, #3a9fd077 39% 63%, #c9f5ffbb 64% 67%, #2c86bb88 68%); }
-.champ-photo p { margin: 0; color: #cfe9f3; font-size: max(12.5px, calc(19 * var(--u))); line-height: 1.3; }
-.champ-photo b { display: block; color: #fff; }
 
 /* ---- Retour et champion suivant ---- */
 .home-layout .show-back, .home-layout .show-step { position: absolute; z-index: 8; border: 0; border-radius: 0; background: rgba(5, 20, 34, 0.72); color: #fff; font-weight: 700; visibility: hidden; cursor: pointer; }
