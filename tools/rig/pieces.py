@@ -321,15 +321,6 @@ def meche(Q, w, e, centre=(0, .88, 0), prof=(.55, 1., .98, .70), m=5, seed=0, do
     l = (m - 2) * k; F += [(l + j, l + (j + 1) % k, len(P) - 1) for j in range(k)] + [(2, 1, 0), (3, 2, 0)]; return maille(P, F)
 
 
-def coiffe(c, r, L, w, e, seed=0, m=5, dos=.45):
-    """Meches couchees sur un crane ellipsoide (centre c, rayons r). L : (azimut, haut, bas, sortie, largeur) ; azimut 0 devant, 90 sa gauche ;
-    haut et bas : angles depuis le sommet ; sortie : la pointe s'ecarte."""
-    c, r, out = A(*c), A(*r), []
-    for i, (az, h, b, s, k) in enumerate(L):
-        q = np.linspace(h, b, 5); v = az + np.linspace(0, 1, 5) * rng(seed + i).uniform(-9, 9); f = 1 + A(-.05, .02, .05, .07, .06 + s) ; D = np.stack([np.sin(rad(q)) * np.sin(rad(v)), np.cos(rad(q)), np.sin(rad(q)) * np.cos(rad(v))], 1); out.append(meche(c + D * r * f[:, None], w * k, e * k, c, m=m, seed=seed + i, dos=dos))
-    return out
-
-
 def main_(h, s=1., pli=(16, 24, 18), ecart=4., seed=0, gros=1., pouce=1.):
     """Main gauche au repos, paume vers le bas, doigts vers +x ; h : poignet. pli : flexion des trois phalanges."""
     h = A(*h); T = lambda *p: h + s * A(*p); o = [coque(T(*[(x, y * gros, z) for x, y, z in ((-.004, .0085, -.0105), (-.004, .0085, .0105), (-.004, -.0085, -.0100), (-.004, -.0085, .0100), (.014, .0098, .0165), (.014, -.0088, .0160), (.014, .0085, -.0155), (.014, -.0085, -.0150), (.0355, .0068, .0165), (.0355, -.0062, .0165), (.0335, .0066, -.0160), (.0335, -.0058, -.0160), (.037, .0078, .002))]))]
@@ -338,11 +329,6 @@ def main_(h, s=1., pli=(16, 24, 18), ecart=4., seed=0, gros=1., pouce=1.):
         for f, p in zip((.44, .32, .24), pli): an += rad(p); a = a + s * l * f * A(np.cos(an) * np.cos(v), -np.sin(an), np.cos(an) * np.sin(v)); Q.append(a)
         o.append(fut(Q, [s * gros * k for k in (.0056, .0055, .0051, .0040)], 6, ref=(0, 1, 0), jit=.03, seed=seed + i, dome=.45))
     P = T((.006, -.002, .0090), (.017, -.005, .0225), (.028, -.009, .0290), (.037, -.013, .0310)); o.append(fut(P, [s * gros * pouce * k for k in (.0074, .0066, .0058, .0044)], 6, ref=(0, 1, 0), jit=.03, seed=seed + 9, dome=.45)); return o
-
-
-def poing_(h, s=1., seed=0, gros=1.):
-    """Poing gauche ferme sur un manche tenu selon z."""
-    return main_(h, s, (62, 78, 58), 1., seed, gros, 1.05)
 
 
 def tourne(M, deg, axe='y', o=(0, 0, 0)): R = Ro.from_euler(axe, deg, degrees=True).as_matrix(); o = A(*o); return M.transform(np.c_[R, o - R @ o])
@@ -359,19 +345,6 @@ def poche(S, p, w, h, e, rabat=.30, k=200):
 
 
 CONTOUR = A((-.036, -.066), (.030, -.066), (.046, -.050), (.050, -.010), (.060, .045), (.057, .095), (.036, .132), (-.006, .140), (-.040, .122), (-.054, .080), (-.052, .030), (-.046, -.020), (-.046, -.052))
-
-
-def basket(c, tour=7, hs=.038, col=.128, larg=1., long=1., bout=.068, crans=(-.045, .044, .088), arche=True, cou=(.037, .041), sangles=(.034, .062), seed=0):
-    """Chaussure gauche epaisse posee au sol. c : (x, z) de la cheville. Rend semelle, tige, languette, sangle et boucle."""
-    K = CONTOUR * A(larg, long); f = lambda k, v, q=None: [(u * k, v, w * k + (1 - k) * .03) for u, w in (K if q is None else K[q(K[:, 1])])]; s = coque(f(.965, 0) + f(1., hs * .45) + f(.975, hs)); L = larg
-    for w in crans:
-        for g in (1, -1): s = s - bloc((g * .058 * L, 0, w * long), (.019, .0130, .0070), .0012)
-    s = s - bloc((-.004, 0, .138 * long), (.007, .009, .014), .001); s = s - bloc((0, 0, .006), (.1, .0150, .021), .002) if arche else s
-    a = coque(f(.90, hs - .004, lambda w: w > .02) + [(g * u * L, v, w * long) for g in (1, -1) for u, v, w in ((.030, bout + .010, .060), (.030, bout, .090), (.017, bout - .006, .118))]); b = coque(f(.90, hs - .004, lambda w: w < .07) + [(g * u * L, v, w) for g in (1, -1) for u, v, w in ((.031, col - .030, -.046), (.035, col - .028, -.008), (.032, col - .030, .028), (.029, bout + .012, .062))])
-    k = creuse([(col - .048, 0, -.012, cou[0], cou[1]), (col - .022, 0, -.013, cou[0] * 1.03, cou[1] * 1.02), (col, 0, -.015, cou[0], cou[1])], .009, (0, .01), n=9, jit=.03, seed=seed); S = Surface(a, b, n=20000)
-    l = coque([(g * u, v, w) for g in (1, -1) for u, v, w in ((.016, bout + .010, .070), (.018, col - .006, .032), (.016, col + .012, .022), (.016, col + .010, .012), (.017, col - .020, .018), (.014, bout, .058))]); r, bo = [], []
-    for w in sangles: r.append(ruban([(-.052 * L, hs + .006, w - .004), (-.034 * L, .8 * bout + .012, w), (0, col, w + .004), (.034 * L, .8 * bout + .012, w), (.052 * L, hs + .006, w - .004)], .0145, .0075, S, leve=.0005, seed=seed)); q, n = S.pres(A((.020 * L, col, w + .003)), .008); bo.append(place(bloc((0, 0, 0), (.0095, .0085, .0032), .0012), vers(n[0]), q[0]))
-    T = lambda m: tourne(m, tour).translate((c[0], 0, c[1])); return dict(semelle=[T(s)], tige=[T(a), T(b), T(k)], languette=[T(l)], sangle=[T(m) for m in r], boucle=[T(m) for m in bo])
 
 
 # ---------------------------------------------------------------- poids

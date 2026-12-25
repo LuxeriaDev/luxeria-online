@@ -1,4 +1,4 @@
-/* node assembler.mjs <champion> <dossier> [sortie.glb] : fichiers de sculpture.py -> models/<champion>-rig.glb */
+/* node assembler.mjs <champion> <dossier> [sortie.glb] : fichiers d'un héros taillé (ark.py…) -> models/<champion>-rig.glb */
 import { readFileSync, statSync } from 'node:fs';
 import { loadPainted, writeHero } from './lib-model.mjs';
 
