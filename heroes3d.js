@@ -178,7 +178,7 @@
      De loin il lance un éclat comme une boule de neige ; au contact il
      claque le sol et fait jaillir des pointes. Gel : il claque des doigts. */
 
-  function scamper(u) {
+  function trottine(u) {                               // petits pas vifs, tête qui dodeline
     var p = gait(u, 34, 66, 12, 8, 36, 0.03), a = u * PI2;
     p.head = [-6 + 4 * sin(2 * a), -4 * cos(a), 7 * sin(a)];
     p.ua = p.fa = undefined; delete p.ua; delete p.fa;
@@ -186,7 +186,7 @@
     p.faL = [0, -62, 0]; p.faR = [0, -62, 0];
     return p;
   }
-  function dash(u) {                                   // bras rejetés en arrière
+  function detale(u) {                                 // bras rejetés en arrière
     var p = gait(u, 50, 92, 18, 40, 0, 0.09), a = u * PI2;
     p.uaL = [64 + 5 * sin(2 * a), 0, -66]; p.uaR = [64 - 5 * sin(2 * a), 0, -66];
     p.faL = [0, -8, 0]; p.faR = [0, -8, 0];
@@ -218,8 +218,8 @@
           thL: [-24 - 3 * h - 3 * s, 0, 7], thR: [-24 - 3 * h + 3 * s, 0, 7], sk: [36 + 6 * h, 0, 0]
         };
       } },
-      walk: { dur: 1, loop: true, fn: scamper },
-      run: { dur: 0.5, loop: true, fn: dash },
+      walk: { dur: 1, loop: true, fn: trottine },
+      run: { dur: 0.5, loop: true, fn: detale },
 
       /* Lancer : armé jambe levée, bras fouetté, l'éclat part de la main */
       attack: { dur: 1.0, marks: { form: 0.08, throw: 0.40 }, keys: [

@@ -405,9 +405,7 @@ test("les dix-neuf modèles 3D ont la peinture et le masque d'équipe attendus p
 test("heroes3d.js : aucune fonction ne reprend le nom d'une autre", () => {
   /* deux déclarations du même nom : la dernière remplace la première, et un héros prend la démarche d'un autre */
   const names = [...read("heroes3d.js").matchAll(/^ {2}function (\w+)\(/gm)].map((m) => m[1]);
-  const twice = names.filter((n, i) => names.indexOf(n) !== i);
-  /* scamper et dash (SCRAB) sont en ligne ainsi : les renommer changerait sa course, à voir avec l'utilisateur */
-  assert.deepEqual(twice.filter((n) => n !== "scamper" && n !== "dash"), []);
+  assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
 });
 
 test("chaque squelette porte les os que sa définition anime, et chaque héros a ses propres gestes", () => {
