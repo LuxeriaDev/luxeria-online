@@ -247,7 +247,7 @@ test("mes decks : une équipe valable par mode, une seule classe, trois titulair
   try {
     const sizes = run(`const out = []; for (let i = 0; i < 60; i++) DECK_MODES.forEach((m) => { clearDeck(m); fillDeck(m); const t = savedDeck(m) || []; out.push(m + t.length + teamRolesUnique(t)); }); return [...new Set(out)].sort();`);
     assert.deepEqual(sizes, ["classic5true", "quad4true", "rampage3true"]);
-    const d = run(`clearDeck("classic"); ["jay", "abyss", "ark", "koga", "vini"].forEach((id) => changeDeck("classic", id)); changeDeck("classic", "ad"); toggleDeckStarter("classic", "vini"); return loadDecks().classic;`);
+    const d = run(`clearDeck("classic"); ["jay", "abyss", "moms", "koga", "vini"].forEach((id) => changeDeck("classic", id)); changeDeck("classic", "ad"); toggleDeckStarter("classic", "vini"); return loadDecks().classic;`);
     assert.deepEqual(d, { team: ["ad", "abyss", "koga", "vini"], starters: ["ad", "abyss", "koga"] }, "même classe : remplacée ; jamais plus de 3 titulaires");
     const heroes = [...read("heroes3d.js").matchAll(/LuxAnim\.define\("([a-z0-9]+)"/g)].map((m) => m[1]);
     assert.deepEqual(run("return DECK_CHAMPIONS").sort(), heroes.sort(), "seuls les champions en 3D entrent dans un deck");
@@ -391,15 +391,57 @@ test("le chargement mène directement à l'accueil, sans écran d'introduction",
   assert.match(read("menu3d.js"), /get ready\(\)/);
 });
 
-test("les dix modèles 3D ont la peinture et le masque d'équipe attendus par anim3d.js", () => {
+test("les dix-neuf modèles 3D ont la peinture et le masque d'équipe attendus par anim3d.js", () => {
   const ids = [...read("game3d.js").matchAll(/^    (\w+): "(\w+-rig\.glb)"/gm)].map((m) => m[2]);
-  assert.equal(ids.length, 10);
+  assert.equal(ids.length, 19);
   ids.forEach((file) => {
     const glb = fs.readFileSync(path.join(ROOT, "models", file)), j = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
     const m = j.materials[0], pbr = m.pbrMetallicRoughness;
     assert.ok(j.materials.length === 1 && pbr.baseColorTexture && pbr.metallicRoughnessTexture && !m.normalTexture && pbr.metallicFactor === 0, `Modèle à repasser par tools/rig : ${file}`);
     assert.ok(glb.length < 1.6e6, `Modèle trop lourd : ${file}`);
   });
+});
+
+test("heroes3d.js : aucune fonction ne reprend le nom d'une autre", () => {
+  /* deux déclarations du même nom : la dernière remplace la première, et un héros prend la démarche d'un autre */
+  const names = [...read("heroes3d.js").matchAll(/^ {2}function (\w+)\(/gm)].map((m) => m[1]);
+  const twice = names.filter((n, i) => names.indexOf(n) !== i);
+  /* scamper et dash (SCRAB) sont en ligne ainsi : les renommer changerait sa course, à voir avec l'utilisateur */
+  assert.deepEqual(twice.filter((n) => n !== "scamper" && n !== "dash"), []);
+});
+
+test("chaque squelette porte les os que sa définition anime, et chaque héros a ses propres gestes", () => {
+  const defs = {}, context = vm.createContext({ window: {}, Math, Object });
+  vm.runInContext(read("anim3d.js"), context, { filename: "anim3d.js" });
+  const define = context.window.LuxAnim.define;
+  context.window.LuxAnim.define = (id, def) => { defs[id] = def; define(id, def); };
+  context.LuxAnim = context.window.LuxAnim;
+  vm.runInContext(read("heroes3d.js"), context, { filename: "heroes3d.js" });
+  const map = Object.fromEntries([...read("game3d.js").matchAll(/^    (\w+): "(\w+-rig\.glb)"/gm)].map((m) => [m[1], m[2]]));
+  assert.deepEqual(Object.keys(map).sort(), Object.keys(defs).sort(), "MODEL_MAP et LuxAnim.define doivent nommer les mêmes champions.");
+  const common = ["hips", "spine", "chest", "neck", "head"].concat(...["L", "R"].map((s) => ["upperArm", "foreArm", "hand", "thigh", "shin", "foot", "toe"].map((b) => b + s)));
+  const seen = {};
+  Object.entries(defs).forEach(([id, def]) => {
+    const glb = fs.readFileSync(path.join(ROOT, "models", map[id])), j = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
+    const bones = new Set(j.skins[0].joints.map((i) => j.nodes[i].name)), slots = Object.values(def.props || {}).flatMap((o) => Object.values(o).filter(Array.isArray).map((s) => s[0]));
+    common.concat(Object.keys(def.props || {}), def.free || [], (def.cloth || []).map((c) => c.b), slots.filter((b) => b !== "root" && b !== "soles")).forEach((b) => assert.ok(bones.has(b), `${id} : os absent du modèle : ${b}`));
+    const tris = j.meshes.reduce((n, m) => n + m.primitives.reduce((k, q) => k + j.accessors[q.indices].count / 3, 0), 0);
+    assert.ok(tris > 15000 && tris < 31000, `${id} : ${tris} triangles`);
+    ["idle", "walk", "run", "attack", "special", "hit", "victory", "defeat"].forEach((clip) => {
+      const c = def.clips[clip], key = clip + JSON.stringify(c.keys || String(c.fn)) + (c.fn ? JSON.stringify([0.1, 0.35, 0.6].map((u) => c.fn(u))) : "") + JSON.stringify(def.stance);
+      assert.ok(!seen[key], `${id} : ${clip} est la copie de ${seen[key]}`);
+      seen[key] = id;
+    });
+  });
+});
+
+test("les vingt champions ne sont réunis que dans la version V1.X", () => {
+  const app = read("app.js"), pick = new Function(app.match(/const VERSION_V01_CHAMPIONS[\s\S]*?\n\};/)[0] + "; return VERSION_CHAMPIONS;")();
+  assert.deepEqual(Object.values(pick).map((l) => l.length), [10, 15, 20]);
+  ["rapido", "betta", "fakie", "guard", "ranium"].forEach((id) => assert.ok(!pick["v0.1"].includes(id) && !pick.v1.includes(id) && pick.v1x.includes(id), id));
+  ["se7en", "ark", "calix", "dicrum"].forEach((id) => assert.ok(!pick["v0.1"].includes(id) && pick.v1.includes(id), id));
+  /* menu, draft et decks ne lisent que la liste de la version choisie */
+  assert.ok(!/allCharacters/.test(read("showcase.js") + read("draft.js") + read("decks.js") + read("menu3d.js") + read("versus.js")));
 });
 
 test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statistiques", () => {

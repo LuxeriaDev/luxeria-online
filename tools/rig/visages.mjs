@@ -10,6 +10,7 @@
    -visage.json. */
 import sharp from 'sharp';
 import { rmSync, writeFileSync } from 'node:fs';
+import { VISAGES_NEUF } from './regards.mjs';
 
 const PX = 12; // pixels par millième
 export const setTeam = (v) => { team = v; };
@@ -18,7 +19,7 @@ const hex = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).pa
 /** Couleur ; part et ton : reprise par la couleur d'équipe (0 : garde la sienne) ; lueur : lumière propre. */
 let glow = 0;
 export const c = (color, part = 0, tone = 0) => (team ? `#${hex(part)}${hex(glow)}${hex(tone)}` : color);
-const lit = (v, make) => { const old = glow; glow = v; const s = make(); glow = old; return s; };
+export const lit = (v, make) => { const old = glow; glow = v; const s = make(); glow = old; return s; };
 let ids = 0, defs = '';
 const def = (make) => { const id = 'd' + ids++; defs += make(id); return id; };
 const stops = (list) => list.map(([o, col, part, tone, a]) => `<stop offset="${o}" stop-color="${c(col, part, tone)}"${a == null ? '' : ` stop-opacity="${a}"`}/>`).join('');
@@ -238,6 +239,8 @@ export async function render(box, make, flat, scale = PX) {
   return sharp(Buffer.from(svg), { unlimited: true });
 }
 
+Object.assign(FACES, VISAGES_NEUF); // champions sculptés : regards.mjs
+
 if (process.argv[1]?.endsWith('visages.mjs')) {
   const [, , dir, ...list] = process.argv;
   for (const id of list.length ? list : Object.keys(FACES)) {
@@ -247,7 +250,7 @@ if (process.argv[1]?.endsWith('visages.mjs')) {
     await (await render(f.box, () => f.efface(), true)).toColourspace('b-w').png({ compressionLevel: 2 }).toFile(`${dir}/${id}-efface.png`);
     for (const k of ['plat', 'champ']) if (f[k]) await (await render(f.box, f[k], true)).toColourspace('b-w').png({ compressionLevel: 2 }).toFile(`${dir}/${id}-${k}.png`); else rmSync(`${dir}/${id}-${k}.png`, { force: true });
     team = true; await (await render(f.box, f.art)).png({ compressionLevel: 2 }).toFile(`${dir}/${id}-regard.png`); team = false;
-    writeFileSync(`${dir}/${id}-visage.json`, JSON.stringify({ box: f.box, px: PX, vu: f.vu }));
+    writeFileSync(`${dir}/${id}-visage.json`, JSON.stringify({ box: f.box, px: PX, vu: f.vu, ...(f.clair && { clair: f.clair }) }));
     console.log(id, f.box.join(' '));
   }
 }
