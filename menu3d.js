@@ -108,10 +108,14 @@
 
   function init() {
     var host = el("menu-stage");
-    THREE = window.__THREE_MOD;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-    } catch (e) { failed = true; return; }
+    THREE = window.__THREE_MOD || window.THREE;
+    /* carte graphique occupée ou bridée : on redemande sans rien exiger avant de renoncer */
+    [{ antialias: true, alpha: true, powerPreference: "high-performance" }, { alpha: true }].some(function (wish) {
+      try { renderer = new THREE.WebGLRenderer(wish); } catch (e) { renderer = null; }
+      return renderer;
+    });
+    failed = !renderer;
+    if (failed) return;
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.2;
@@ -346,14 +350,25 @@
     seen = slow = 0;
   }
 
+  /* Le rendu, démarré sur demande : le menu Terrains peut s'ouvrir avant l'accueil,
+     ou après un premier refus de la carte graphique. */
+  function ensure() {
+    if (!renderer && (window.__THREE_MOD || window.THREE) && el("menu-stage")) {
+      init();
+      if (renderer && halted) { halted = false; requestAnimationFrame(frame); }
+    }
+    return renderer;
+  }
+
+  var halted = false;                        // boucle arrêtée faute de 3D
   var nap = 0;                               // attente en cours quand rien n'est à montrer
   function frame(now) {
-    if (failed) return;
+    if (failed) { halted = true; return; }
     if (!visible()) { lastT = 0; nap = setTimeout(function () { nap = 0; requestAnimationFrame(frame); }, 200); return; }
     requestAnimationFrame(frame);
-    if (!renderer) {
+    if (!renderer || !loader) {
       if (!window.__THREE_MOD || !window.__GLTFLoader || !window.__MeshoptDecoder) return;
-      init();
+      if (!renderer) init();
       if (failed) return;
       loader = new window.__GLTFLoader();
       loader.setMeshoptDecoder(window.__MeshoptDecoder);
@@ -455,6 +470,7 @@
     get viewed() { return view; },
     get actor() { return actor; },
     get renderer() { return renderer; },
+    ensure: ensure,
     /* Lu par l'écran de chargement (app.js) ; vrai aussi quand la 3D est indisponible. */
     get ready() {
       return ready || failed || !fav.id || models[fav.id] === null ||

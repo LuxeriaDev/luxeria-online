@@ -77,7 +77,14 @@
 .analyse-scene { position: absolute; inset: 0; background: #0d2c46; cursor: grab; touch-action: none; }
 .analyse-scene:active { cursor: grabbing; }
 .analyse-scene canvas { display: block; width: 100% !important; height: 100% !important; }
-.analyse-scene [data-plan] { position: absolute; left: 4%; top: 24%; width: 54%; }
+/* sans 3D : photo du terrain, bords fondus dans la couleur du ciel */
+.analyse-photo { position: absolute; }
+.analyse-photo img, .analyse-photo svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.analyse-photo img { -webkit-mask: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 7%, #000 93%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent) intersect, linear-gradient(transparent, #000 7%, #000 93%, transparent); }
+.analyse-photo polygon { fill-opacity: 0.6; stroke: #fff; stroke-width: 3; stroke-linejoin: round; animation: analyse-lueur 1.6s ease-in-out infinite; }
+@keyframes analyse-lueur { 50% { fill-opacity: 0.85; } }
+.en-photo .analyse-scene { cursor: pointer; }
+.en-photo .analyse-geste { display: none; }
 
 .analyse-tete { position: absolute; left: calc(56 * var(--u)); top: calc(140 * var(--u)); right: calc(690 * var(--u)); display: flex; gap: calc(12 * var(--u)); pointer-events: none; }
 .analyse-tete > * { pointer-events: auto; }
@@ -144,4 +151,4 @@
   .analyse-fiche { font-size: max(14px, calc(27 * var(--u))); }
   .analyse-texte { min-height: 4em; }
 }
-@media (prefers-reduced-motion: reduce) { .monde-voile { display: none; } }
+@media (prefers-reduced-motion: reduce) { .monde-voile { display: none; } .analyse-photo polygon { animation: none; } }

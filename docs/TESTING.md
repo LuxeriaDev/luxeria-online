@@ -187,4 +187,5 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Chaque élément de la fiche éclaire les bonnes cases ; un second appui éteint.
 - « ← Continent », Échap et l'onglet Terrains ramènent au continent ; ‹ › et les flèches changent de terrain.
 - Changer d'onglet pendant la plongée, puis revenir : aucun nuage ne reste, le champion de l'accueil est à sa place.
+- Navigateur sans accélération graphique : la photo du terrain remplace la 3D, sans déformation ; la fiche éclaire les bonnes cases et toucher une case l'explique.
 - « Mes créations » ouvre la galerie (créer, modifier, importer, exporter).

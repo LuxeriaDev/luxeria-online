@@ -588,6 +588,7 @@ test("le menu Terrains présente les cartes officielles et des champions de la V
   lieux.forEach((l) => {
     assert.ok(maps.includes(l.id), `Terrain inconnu : ${l.id}`);
     assert.ok(l.phrase && l.conseils.length === 3, `Fiche incomplète : ${l.id}`);
+    assert.ok(fs.existsSync(file(`terrain-${l.lieu}.webp`)), `Photo de secours absente : ${l.lieu}`);
     l.conseils.forEach(([id, why]) => assert.ok(roster.includes(id) && why, `Conseil hors V0.1 : ${id}`));
   });
   ["monde.webp", "monde-portrait.webp", "monde-nuages.webp"].forEach((f) => assert.ok(fs.existsSync(file(f)), `Image absente : ${f}`));

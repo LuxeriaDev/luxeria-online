@@ -209,9 +209,10 @@
   }
 
   function stage3d() {
-    T = window.__THREE_MOD; R = window.LuxMenu && LuxMenu.renderer;
-    if (!T || !R || !window.LuxBoard) return false;
+    T = window.__THREE_MOD || window.THREE; R = window.LuxMenu && LuxMenu.ensure();
+    if (!T || !R || !window.LuxBoard || R.getContext().isContextLost()) return false;
     if (scene) return true;
+    R.domElement.addEventListener("webglcontextlost", function () { if (V) { clean(); showPhoto(); info(""); } });
     scene = new T.Scene(); scene.fog = new T.Fog(0xffffff, 34, 62);
     camera = new T.PerspectiveCamera(32, 1, 0.5, 300);
     mood = { hemi: new T.HemisphereLight(), key: new T.DirectionalLight(), fill: new T.DirectionalLight() };
@@ -228,9 +229,11 @@
   function teams(m) { return ["A", "B", "C", "D"].filter(function (p) { return (m.startZones && m.startZones[p] || []).length && (p < "C" || mapFitsMode(m, "quad")); }); }
   function at(m, x, y) { return has(m.voidCells, x, y) ? "void" : has(m.fireCells, x, y) ? "fire" : has(m.healCells, x, y) ? "heal" : has(m.speedCells, x, y) ? "speed" : null; }
 
+  function goalsOf(m) { return mapFitsMode(m, "quad") ? [] : ["A", "B"].filter(function (p) { return m.objectives && m.objectives[p]; }); }
+
   function build(m, id) {
     clean();
-    var goals = mapFitsMode(m, "quad") ? [] : ["A", "B"].filter(function (p) { return m.objectives && m.objectives[p]; });
+    var goals = goalsOf(m);
     var ctx = {
       THREE: T, lin: lin, softTex: softTex, label: label, id: id, cols: m.cols, rows: m.rows,
       kind: function (x, y) { return m.tiles && m.tiles[y] && m.tiles[y][x] === 1 ? "rock" : at(m, x, y); },
@@ -279,12 +282,17 @@
   }
 
   /* Place laissée libre par la fiche : le terrain s'y centre, le ciel remplit tout l'écran. */
-  function frame3d() {
-    if (!V || !R) return;
+  function room() {
     var host = el("analyse-scene"), w = host.clientWidth, h = host.clientHeight, H0 = host.getBoundingClientRect(), f = el("analyse-fiche").getBoundingClientRect(), top = el("analyse-tete").getBoundingClientRect();
-    if (!w || !h) return;
-    var free = { x0: 0, x1: w, y0: top.bottom - H0.top, y1: h };
+    if (!w || !h) return null;
+    var free = { w: w, h: h, x0: 0, x1: w, y0: top.bottom - H0.top, y1: h };
     if (f.width > w * 0.7) free.y1 = f.top - H0.top; else if (f.left - H0.left > w / 2) free.x1 = f.left - H0.left; else free.x0 = f.right - H0.left;
+    return free;
+  }
+  function frame3d() {
+    var free = V && R && room();
+    if (!free) return;
+    var w = free.w, h = free.h;
     R.setPixelRatio(Math.min(window.devicePixelRatio || 1, V.ratio || 1.75)); R.setSize(w, h, false);
     camera.aspect = w / h;
     camera.setViewOffset(w, h, w / 2 - (free.x0 + free.x1) / 2, h / 2 - (free.y0 + free.y1) / 2, w, h);
@@ -317,6 +325,103 @@
     /* appareil lent : image moins fine plutôt que saccadée */
     slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 1);
     if (slow > 25 && (V.ratio || 1.75) > 1) { V.ratio = (V.ratio || 1.75) > 1.3 ? 1.25 : 1; slow = 0; frame3d(); }
+  }
+
+  /* ---------------- sans 3D : la photo du terrain ---------------- */
+
+  /* Photos prises par tools/monde/photos.mjs avec cette même caméra : on sait donc où
+     tombe chaque case, pour l'éclairer et la toucher comme en 3D. */
+  var PHOTO = { w: 2560, h: 1600, fov: 32, yaw: 0.18, tilt: 0.88, far: 46, quadYaw: 0.4, quadFar: 54 };
+  var F = null, again = 0;                                                    // F : photo affichée
+
+  function shotOf(m) { var q = m.cols === m.rows; return { yaw: q ? PHOTO.quadYaw : PHOTO.yaw, d: q ? PHOTO.quadFar : PHOTO.far }; }
+  function spotOn(m, x, y, z) {                                               // point du terrain -> pixel de la photo
+    var s = shotOf(m), a = Math.sin(s.yaw), b = Math.cos(s.yaw), c = Math.sin(PHOTO.tilt), e = Math.cos(PHOTO.tilt);
+    var k = PHOTO.h / 2 / Math.tan(PHOTO.fov * Math.PI / 360) / (s.d - (x * a * e + y * c + z * b * e));
+    return [PHOTO.w / 2 + (x * b - z * a) * k, PHOTO.h / 2 - (y * e - (x * a + z * b) * c) * k];
+  }
+  /* contour d'un volume posé au centre (x, z), en pixels de la photo */
+  function outline(m, x, z, w, d, y0, y1) {
+    var P = [], ox = x - (m.cols - 1) / 2, oz = z - (m.rows - 1) / 2;
+    [-1, 1].forEach(function (i) { [-1, 1].forEach(function (j) { [y0, y1].forEach(function (y) { P.push(spotOn(m, ox + i * w / 2, y, oz + j * d / 2)); }); }); });
+    P.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    function half(l) {
+      var o = [];
+      l.forEach(function (p) {
+        while (o.length > 1 && (o[o.length - 1][0] - o[o.length - 2][0]) * (p[1] - o[o.length - 2][1]) - (o[o.length - 1][1] - o[o.length - 2][1]) * (p[0] - o[o.length - 2][0]) <= 0) o.pop();
+        o.push(p);
+      });
+      return o.slice(0, -1);
+    }
+    return half(P).concat(half(P.slice().reverse()));
+  }
+
+  function showPhoto() {
+    var m = GAME.maps[current], fog = LuxBoard.theme(current).fog;
+    F = { m: m, box: document.createElement("div") };
+    F.box.className = "analyse-photo";
+    F.box.innerHTML = '<img alt="" draggable="false" src="terrain-' + lieu(current).lieu + '.webp"><svg viewBox="0 0 ' + PHOTO.w + " " + PHOTO.h + '" aria-hidden="true"></svg>';
+    el("analyse-scene").appendChild(F.box);
+    el("analyse-scene").style.background = "#" + ("00000" + fog.toString(16)).slice(-6);
+    el("terrain-analyse").classList.add("en-photo");
+    framePhoto();
+    /* la 3D peut encore arriver : on la redemande quelques fois, sans déranger la lecture */
+    var tries = 0;
+    clearInterval(again);
+    again = setInterval(function () {
+      if (!F || ++tries > 10) { clearInterval(again); return; }
+      if (busy || document.hidden || !stage3d()) return;
+      var k = kind;
+      showScene(); kind = ""; info(k);
+    }, 1500);
+  }
+  function hidePhoto() {
+    clearInterval(again);
+    if (F) F.box.remove();
+    F = null;
+    el("analyse-scene").style.background = "";
+    el("terrain-analyse").classList.remove("en-photo");
+  }
+  /* le plateau tient dans la place libre, le ciel déborde tout autour */
+  function framePhoto() {
+    var free = F && room();
+    if (!free) return;
+    var a = F.m.cols / 2 + 0.9, b = F.m.rows / 2 + 0.9, q = [[-a, -b], [a, -b], [a, b], [-a, b]].map(function (p) { return spotOn(F.m, p[0], 0, p[1]); });
+    var xs = q.map(function (p) { return p[0]; }), ys = q.map(function (p) { return p[1]; });
+    var x0 = Math.min.apply(0, xs), x1 = Math.max.apply(0, xs), y0 = Math.min.apply(0, ys), y1 = Math.max.apply(0, ys);
+    var k = Math.min((free.x1 - free.x0) * 0.97 / (x1 - x0), (free.y1 - free.y0) * 0.93 / (y1 - y0));
+    F.box.style.width = PHOTO.w * k + "px"; F.box.style.height = PHOTO.h * k + "px";
+    F.box.style.left = (free.x0 + free.x1) / 2 - (x0 + x1) / 2 * k + "px";
+    F.box.style.top = (free.y0 + free.y1) / 2 - (y0 + y1) / 2 * k + "px";
+  }
+  function markPhoto(list, color, walls, tint) {
+    F.box.querySelector("svg").innerHTML = list.map(function (c) {
+      var o = walls ? outline(F.m, c[0], c[1], c[2] ? 0.26 : 1.04, c[2] ? 1.04 : 0.26, 0, 0.84) : outline(F.m, c[0], c[1], 0.94, 0.94, 0.1, 0.3);
+      return '<polygon points="' + o.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ") + '" fill="' + (tint ? tint(c) : color) + '"/>';
+    }).join("");
+  }
+  function touchPhoto(e) {
+    var r = F.box.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * PHOTO.w, y = (e.clientY - r.top) / r.height * PHOTO.h, m = F.m;
+    for (var i = 0; i < m.cols; i++) for (var j = 0; j < m.rows; j++) {
+      var o = outline(m, i, j, 1, 1, 0.1, 0.1), inside = false;
+      for (var n = 0, l = o.length - 1; n < o.length; l = n++) if ((o[n][1] > y) !== (o[l][1] > y) && x < (o[l][0] - o[n][0]) * (y - o[n][1]) / (o[l][1] - o[n][1]) + o[n][0]) inside = !inside;
+      if (inside) { explain(m, i, j); return; }
+    }
+  }
+  /* Outil hors jeu : l'image d'un terrain, prise avec la caméra décrite par PHOTO. */
+  function photo(id) {
+    if (open || !stage3d()) return null;
+    var m = GAME.maps[id], s = shotOf(m), e = Math.cos(PHOTO.tilt);
+    build(m, id);
+    R.setPixelRatio(1); R.setSize(PHOTO.w, PHOTO.h, false); R.toneMappingExposure = 1.12;
+    camera.clearViewOffset(); camera.aspect = PHOTO.w / PHOTO.h; camera.fov = PHOTO.fov; camera.updateProjectionMatrix();
+    camera.position.set(Math.sin(s.yaw) * e * s.d, Math.sin(PHOTO.tilt) * s.d, Math.cos(s.yaw) * e * s.d); camera.lookAt(0, 0, 0);
+    scene.fog.near = s.d + 14; scene.fog.far = s.d + 46;
+    V.scenery.tick(8); V.cells.tick(8, camera.position);
+    R.render(scene, camera);
+    var url = R.domElement.toDataURL("image/webp", 0.86);
+    clean(); R.toneMappingExposure = 1.2; LuxMenu.resize();
+    return url;
   }
 
   /* ---------------- la fiche ---------------- */
@@ -368,6 +473,7 @@
     el("analyse-texte").textContent = f ? f.text : "Touchez un élément de la liste, ou une case du terrain, pour savoir ce qu'il fait.";
     el("analyse-texte").classList.toggle("on", !!f);
     if (V) { if (f) mark(cell ? [cell] : f.at, f.color, f.walls && !cell, f.tint); else mark([]); }
+    else if (F) { if (f) markPhoto(cell ? [cell] : f.at, f.color, f.walls && !cell, f.tint); else markPhoto([]); }
   }
 
   function touch(e) {
@@ -376,7 +482,10 @@
     if (!ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -0.1), p)) return;
     var m = V.m, x = Math.round(p.x + (m.cols - 1) / 2), y = Math.round(p.z + (m.rows - 1) / 2);
     if (x < 0 || y < 0 || x >= m.cols || y >= m.rows) return;
-    var goal = V.goals.some(function (g) { return m.objectives[g].x === x && m.objectives[g].y === y; });
+    explain(m, x, y);
+  }
+  function explain(m, x, y) {
+    var goal = goalsOf(m).some(function (g) { return m.objectives[g].x === x && m.objectives[g].y === y; });
     info(goal ? "goal" : at(m, x, y) || (teams(m).some(function (q) { return has(m.startZones[q], x, y); }) ? "zone" : ""), [x, y]);
   }
 
@@ -385,20 +494,20 @@
   function veil(on) { el("monde-voile").classList.toggle("ferme", on); }
 
   function showTerrain() {
-    var box = el("terrain-analyse"), host = el("analyse-scene");
-    box.hidden = false;
+    el("terrain-analyse").hidden = false;
     fill();
-    host.querySelectorAll(".map-preview, .preview-grid, [data-plan]").forEach(function (n) { n.remove(); });
-    if (stage3d()) {
-      if (R.domElement.parentNode !== host) host.appendChild(R.domElement);
-      R.toneMappingExposure = 1.12;
-      build(GAME.maps[current], current);
-      frame3d();
-      draw3d(performance.now() / 1000, 0.016);
-    } else {                                                                    // sans 3D : le plan à plat
-      var plan = previewGrid(GAME.maps[current]); plan.setAttribute("data-plan", ""); host.appendChild(plan);
-    }
+    hidePhoto();
+    if (stage3d()) showScene(); else showPhoto();
     info("");
+  }
+  function showScene() {
+    var host = el("analyse-scene");
+    hidePhoto();
+    if (R.domElement.parentNode !== host) host.appendChild(R.domElement);
+    R.toneMappingExposure = 1.12;
+    build(GAME.maps[current], current);
+    frame3d();
+    draw3d(performance.now() / 1000, 0.016);
   }
 
   function dive(l) {
@@ -445,7 +554,7 @@
   function hideTerrain() {
     el("terrain-analyse").hidden = true;
     el("panel-terrains").classList.remove("plonge");
-    clean();
+    clean(); hidePhoto();
     if (R) R.toneMappingExposure = 1.2;                                        // réglage du menu (menu3d.js)
     current = null; kind = "";
   }
@@ -532,14 +641,15 @@
       yawT -= dx * 0.007; tiltT = Math.min(1.45, Math.max(0.42, tiltT + dy * 0.005));
     });
     S.addEventListener("pointerup", function (e) { if (V && start && !start.moved && list().length === 1) touch(e); delete P[e.pointerId]; });
+    S.addEventListener("click", function (e) { if (F) touchPhoto(e); });
     S.addEventListener("pointercancel", function (e) { delete P[e.pointerId]; });
     S.addEventListener("wheel", function (e) { if (!V) return; e.preventDefault(); touched = true; zoomT = Math.min(1.15, Math.max(0.42, zoomT * Math.exp(e.deltaY * 0.001))); }, { passive: false });
-    window.addEventListener("resize", function () { if (!open) return; var was = I; fit(); if (V && I !== was) pose(); frame3d(); });
+    window.addEventListener("resize", function () { if (!open) return; var was = I; fit(); if (V && I !== was) pose(); frame3d(); framePhoto(); });
     /* images demandées après l'accueil, pour ne pas ralentir l'ouverture du jeu */
     window.addEventListener("load", function () { setTimeout(function () { clouds.src = "monde-nuages.webp"; new Image().src = IMAGES[TALL.matches ? "haut" : "large"].src; }, 6000); });
   }
 
-  window.LuxTerrains = { enter: enter, close: close, key: key, choose: choose, lieux: LIEUX, get current() { return current; }, get busy() { return busy; } };
+  window.LuxTerrains = { enter: enter, close: close, key: key, choose: choose, photo: photo, lieux: LIEUX, get current() { return current; }, get busy() { return busy; } };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire); else wire();
 })();
