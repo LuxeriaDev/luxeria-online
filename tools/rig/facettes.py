@@ -154,10 +154,10 @@ class Atelier:
         W = pose(s.J, s.garde); Rg = np.array([W[b][0] for b in s.os]); Ns = np.einsum('nij,nj->ni', Rg[os_], N); lum = .5 + .5 * Ns @ unit(A(-.42, .78, .55)); r = rng(4); ton = np.clip(r.normal(size=ng), -2, 2)[g]; dirn = r.normal(size=(ng, 3))[g]; pente = np.clip(((X - gc[g]) * dirn).sum(1) / np.maximum(gr[g], .002), -1.6, 1.6)
         Po = P.copy(); Xo, No = X, N
         if ouvre: jb = s.os.index(ouvre[0]); Rj = Ro.from_euler('x', ouvre[1], degrees=True).as_matrix(); piv = A(*s.J[ouvre[0]][1]); vj = np.unique(F[B == jb]); Po[vj] = (P[vj] - piv) @ Rj.T + piv; h = os_ == jb; Xo, No = X.copy(), N.copy(); Xo[h] = (X[h] - piv) @ Rj.T + piv; No[h] = N[h] @ Rj.T
-        I = np.zeros(Z.shape, int) - 1; I[Z] = np.arange(len(X)); half = I[::2, ::2]; hz = half >= 0; q = half[hz]; pr, lo = np.zeros(len(q)), np.zeros(len(q)); ia = np.array([b.startswith(isole) for b in s.os])      # les bras bougent : ils ne salissent pas le corps, ni lui les bras
+        I = np.zeros(Z.shape, int) - 1; I[Z] = np.arange(len(X)); half = I[::2, ::2]; hz = half >= 0; q = half[hz]; pr, lo = np.zeros(len(q)), np.zeros(len(q)); ia = np.array([b.startswith(isole) for b in s.os]); porte = np.array([bool(s.mats[m].get('ombre', 1)) for m in noms])      # les bras bougent : ils ne salissent pas le corps, ni lui les bras ; matiere ombre=0 (monture) : n'assombrit rien
         for v in (True, False):
             w = ia[os_[q]] == v
-            if w.any(): pr[w], lo[w] = ombre(Po, F[ia[B] == v], Xo[q[w]], No[q[w]])
+            if w.any(): pr[w], lo[w] = ombre(Po, F[(ia[B] == v) & porte[M]], Xo[q[w]], No[q[w]])
         H = np.zeros(half.shape + (2,), 'f4'); H[hz] = np.c_[pr, lo]; H = spread(H, hz); H = np.asarray([np.asarray(Image.fromarray(H[..., i]).resize((size, size), Image.BILINEAR)) for i in (0, 1)]); pr, lo = H[0][Z], H[1][Z]; say('ombres')
         n1, n2, n3 = (np.asarray(noise(X, fq, sd), 'f8') for fq, sd in ((13, 1), (58, 2), (420, 3))); n1, n2, n3 = ((v - np.median(v)) / max(np.percentile(np.abs(v - np.median(v)), 95), 1e-6) for v in (n1, n2, n3))
         gm = rng(9); pick = gm.integers(0, len(X), 900); tr_ = cKDTree(X); grain = np.zeros(len(X)); [np.maximum.at(grain, np.array(ix, int), v) for ix, v in ((tr_.query_ball_point(X[p], q), v) for p, q, v in zip(pick, gm.uniform(.0006, .0017, 900), gm.uniform(.3, 1, 900))) if ix]
