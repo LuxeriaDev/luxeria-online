@@ -2693,7 +2693,7 @@
     height: 1.5, aimed: true,
     speed: { walk: 1.9, run: 3.5 }, runFrom: 4,
     stride: { walk: 1.14, run: 1.6 },
-    look: { rim: [0.46, 0.4, 0.34], heat: [1.0, 0.72, 0.2], glow: AUR },
+    look: { rim: [0.24, 0.2, 0.17], heat: [1.0, 0.72, 0.2], glow: AUR },
     /* billes d'or en orbite autour d'une main : [os, rayon, nombre, vitesse] */
     orbs: function (n, t, d) { return n === "cast" ? ["handR", 0.17, 4, 3.2] : n === "idle" && t > 3.0 && t < 5.6 ? ["handR", 0.12, 3, 2.4] : n === "victory" ? ["handL", 0.2, 5, 4] : n === "attack" && t > 0.14 && t < 0.42 ? ["handR", 0.03, 1, 6] : n === "special" && t < 0.98 ? ["handR", 0.2, 5, 5] : null; },
     solids: [
@@ -2706,17 +2706,17 @@
       { b: "bunL", tip: [0.05, 0.09, 0], k: 260, c: 9, max: 9 }, { b: "bunR", tip: [-0.05, 0.09, 0], k: 260, c: 9, max: 9 }
     ],
     stance: {
-      hips: [0, 0, -4], pos: [-0.008, 0, 0], spine: [0, 0, 4], chest: [-4, 0, 0], neck: [0, 0, 0], head: [-1, 0, -2],
-      sh: [0, 0, 0], ua: [0, 0, -56], fa: [0, -26, 0], ha: [0, 0, 6], thL: [-2, 0, 3], skL: [6, 0, 0], thR: [-16, 0, 6], skR: [24, 0, 0], ft: 0
+      hips: [0, 0, 0], pos: [0, 0, 0], spine: [0, 0, 0], chest: [-1, 0, 0], neck: [0, 0, 0], head: [0, 0, 0],
+      sh: [0, 0, 0], ua: [4, 0, -77], fa: [0, -12, 6], ha: [0, 0, 0], th: [-2, 0, 0.5], sk: [4, 0, 0], ft: 0
     },
     clips: {
-      /* main sur la hanche, puis fait danser trois billes au-dessus de sa paume */
+      /* droite comme sur sa planche, puis fait danser trois billes au-dessus de sa paume */
       idle: { dur: 6, loop: true, fn: function (u) {
         var s = sin(u * PI2), b = sin(u * PI2 * 2), t = u * 6, o = t > 2.7 && t < 5.9 ? Math.pow(sin((t - 2.7) / 3.2 * Math.PI), 0.6) : 0, h = 1 - o, w = sin(u * PI2 * 6);
         return {
-          hips: [0, 0, -4 - 2 * s], pos: [-0.008 - 0.006 * s, 0, 0], spine: [-b, 0, 4 + 2 * s], chest: [-4 - 2 * b, -7 * o, 0], neck: [3 * o, -4 * o, 0], head: [-1 + 7 * o + b, -12 * o + 8 * s * h, -2 - 5 * o], sh: [0, 0, 1.5 * b],
-          uaL: [18, 22, -44 + b], faL: [0, -86, 0], haL: [0, 0, -20], uaR: [-26 * o, -26 * o, -56 + 4 * o], faR: [0, -26 - 62 * o, 0], haR: [-70 * o, 0, 6 + 7 * w * o],
-          thL: [-2 + s, 0, 3], skL: [6 + b, 0, 0], thR: [-16 - 2 * s, 0, 6], skR: [24 + 3 * s, 0, 0]
+          hips: [0, 0, -1.2 * s], pos: [-0.004 * s, 0, 0], spine: [-b, 0, 1.2 * s], chest: [-1 - 1.5 * b, -7 * o, 0], neck: [3 * o, -4 * o, 0], head: [8 * o + b, -14 * o + 5 * s * h, -5 * o], sh: [0, 0, 1.2 * b],
+          uaL: [4, 0, -77 + b], faL: [0, -12 - 2 * b, 6], haL: [0, 0, 0], uaR: [4 - 30 * o, -26 * o, -77 + 25 * o + b * h], faR: [0, -12 - 76 * o, 6 * h], haR: [-70 * o, 0, 7 * w * o],
+          thL: [-2 + 0.6 * s, 0, 0.5 + 1.2 * s], skL: [4 + b, 0, 0], thR: [-2 - 0.6 * s, 0, 0.5 - 1.2 * s], skR: [4 + b, 0, 0]
         };
       } },
       walk: { dur: 0.92, loop: true, fn: function (u) { return bounce(u, 30, 46, 10, 6, 28, 0.012); } },

@@ -207,10 +207,10 @@ def tube(R, bouts=(0, 0), ferme=False, seed=0, net=.75):
 
 
 def tranches(L, n=12, p=2.3, jit=.03, seed=0, axe='y', tour=.5):
-    """Anneaux d'un vetement : (place, centre a, centre b, demi a, demi b). axe y : a = x, b = z ; axe x (bras) : a = y, b = z."""
-    g = rng(seed + 3); q = (np.arange(n) + tour + g.uniform(-.17, .17, n)) * 2 * np.pi / n; c, s = np.cos(q), np.sin(q); k = (np.abs(c) ** p + np.abs(s) ** p) ** (-1 / p); L = A(*L); R = []
+    """Anneaux d'un vetement : (place, centre a, centre b, demi a, demi b), p : carrure (une seule, ou une par anneau). axe y : a = x, b = z ; axe x (bras) : a = y, b = z."""
+    g = rng(seed + 3); q = (np.arange(n) + tour + g.uniform(-.17, .17, n)) * 2 * np.pi / n; c, s = np.cos(q), np.sin(q); L = A(*L); R = []; p = np.broadcast_to(p, len(L))
     for i, (h, a, b, ra, rb) in enumerate(L):
-        r = k * (1 + g.uniform(-jit, jit, n)); w = np.full(n, h) + (g.uniform(-.13, .13, n) * abs(L[i + 1, 0] - L[i - 1, 0]) / 2 if 0 < i < len(L) - 1 else 0); u, v = a + c * r * ra, b + s * r * rb; R.append(np.c_[u, w, v] if axe == 'y' else np.c_[w, u, v])
+        r = (np.abs(c) ** p[i] + np.abs(s) ** p[i]) ** (-1 / p[i]) * (1 + g.uniform(-jit, jit, n)); w = np.full(n, h) + (g.uniform(-.13, .13, n) * abs(L[i + 1, 0] - L[i - 1, 0]) / 2 if 0 < i < len(L) - 1 else 0); u, v = a + c * r * ra, b + s * r * rb; R.append(np.c_[u, w, v] if axe == 'y' else np.c_[w, u, v])
     return np.array(R)
 
 
