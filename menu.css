@@ -322,6 +322,25 @@
   box-shadow: inset 0 max(2px, calc(4 * var(--u))) 0 var(--line);
 }
 
+/* ---- Reprendre la partie en cours ---- */
+.home-resume[hidden] { display: none; }
+.home-resume, .home-resume:hover {
+  position: absolute; z-index: 5; box-sizing: border-box;
+  left: calc(64 * var(--u)); top: calc(var(--mid) + 158 * var(--u)); width: calc(408 * var(--u)); height: calc(86 * var(--u));
+  padding: 0 calc(12 * var(--u)); border: 0; border-radius: 0; box-shadow: none; transform: none; cursor: pointer;
+  background: linear-gradient(var(--gold), var(--gold)) 0 0 / max(3px, calc(6 * var(--u))) 100% no-repeat, linear-gradient(#287797, #174d6e);
+  color: #fff; font: 700 max(12px, calc(28 * var(--u)))/1.1 var(--font); white-space: nowrap;
+  clip-path: polygon(0 0, calc(100% - 18 * var(--u)) 0, 100% calc(18 * var(--u)), 100% 100%, calc(18 * var(--u)) 100%, 0 calc(100% - 18 * var(--u)));
+}
+.home-stats-panel.no-game ~ .home-center .home-resume { top: calc(var(--mid) + 424 * var(--u)); }
+.home-resume:hover { filter: brightness(1.14); }
+.home-layout .home-resume:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+
+@media (max-height: 520px) and (min-aspect-ratio: 5/4) {
+  .home-layout .home-center .home-resume { left: auto; right: calc(64 * var(--u)); top: calc(236 * var(--u)); width: calc(386 * var(--u)); height: max(36px, calc(88 * var(--u))); }
+  .home-layout.gaucher .home-center .home-resume { right: auto; left: calc(64 * var(--u)); }
+}
+
 /* ---- JOUER ---- */
 .home-play-main, .home-play-main:hover {
   position: absolute;
@@ -557,7 +576,7 @@
    podium à l'autre (menu3d.js). */
 .home-layout[data-go="1"] { --go: 1; }
 .home-layout[data-go="-1"] { --go: -1; }
-#home-screen.open .home-layout[data-go].on-main :is(.home-stats-panel, .home-mode-select, .home-play-main, .home-hero) { animation-name: menu-come; }
+#home-screen.open .home-layout[data-go].on-main :is(.home-stats-panel, .home-resume, .home-mode-select, .home-play-main, .home-hero) { animation-name: menu-come; }
 .home-layout .home-center, .home-stats-panel { transition: opacity 0.4s ease, transform 0.5s var(--soft), visibility 0s; }
 .home-layout .home-center.hidden, .home-stats-panel.hidden {
   opacity: 0;
@@ -577,6 +596,7 @@
 .home-layout.gaucher .home-logo { left: auto; right: calc(60 * var(--u)); text-align: right; }
 .home-layout.gaucher .home-profile { right: auto; left: calc(158 * var(--u)); }
 .home-layout.gaucher .home-stats-panel,
+.home-layout.gaucher .home-resume,
 .home-layout.gaucher .home-mode-select,
 .home-layout.gaucher .home-play-main { left: auto; right: calc(64 * var(--u)); }
 .home-layout.gaucher .home-hero { right: auto; left: calc(64 * var(--u)); }
@@ -757,6 +777,8 @@
 
   .home-mode-select, .home-mode-select:hover { left: calc(50% - 376 * var(--u)); top: auto; bottom: calc(190 * var(--u)); width: calc(752 * var(--u)); height: calc(100 * var(--u)); }
   .home-mode-select button { font-size: calc(24 * var(--u)); }
+  .home-resume, .home-resume:hover { left: calc(50% + 24 * var(--u)); top: calc(490 * var(--u)); width: calc(352 * var(--u)); height: max(44px, calc(92 * var(--u))); padding: 0 calc(40 * var(--u)); white-space: normal; }
+  .home-stats-panel.no-game ~ .home-center .home-resume { top: calc(446 * var(--u)); }
   .home-play-main, .home-play-main:hover { left: calc(50% - 376 * var(--u)); top: auto; bottom: calc(36 * var(--u)); width: calc(752 * var(--u)); height: calc(142 * var(--u)); }
   .play-sub { font-size: calc(24 * var(--u)); }
   .home-foot, .home-keys { display: none; }
@@ -768,7 +790,7 @@
   .home-layout.gaucher .home-stats-panel,
   .home-layout.gaucher .home-mode-select,
   .home-layout.gaucher .home-play-main { right: calc(50% - 376 * var(--u)); }
-  .home-layout.gaucher .home-hero { left: calc(50% - 376 * var(--u)); }
+  .home-layout.gaucher .home-hero, .home-layout.gaucher .home-resume { left: calc(50% - 376 * var(--u)); right: auto; }
 
   /* Terrains et Champions : pleine largeur ; l'aperçu recouvre la liste. */
   .home-layout .side-panel, .home-layout .home-detail-space,

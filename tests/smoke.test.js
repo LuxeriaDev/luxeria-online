@@ -519,3 +519,59 @@ test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) =>
     state.placingPlayer = "${team}"; state.placingStage = "objective"; var o = aiChoosePlacementCell();
     return activeShrinkSchedule().slice(0, 4).some(function (e) { return shrinkCellsFor(e).some(function (k) { return k[0] === o[0] && k[1] === o[1]; }); });`), false, id + team)));
 });
+
+/* Partie d'essai en Objectif : liste de [équipe, champion, x, y, PV]. */
+const SCENE = `function sc(list) { setActiveMap("map2"); setAiTeams([]); busy = false; undoStack = [];
+    pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null; selectedTokenId = null;
+    state = Object.assign(defaultState(), { mode: "classic", phase: "playing", turn: "A", turnCount: 2 });
+    state.objectivePos = Object.assign(teamMap(null), { A: { x: 0, y: 4 }, B: { x: 14, y: 4 } });
+    state.starters = Object.assign(teamMap([]), { A: ["cazou", "ad", "scrab"], B: ["braut", "jay", "xixz"] });
+    state.tokens = list.map(function (t) { return { id: t[0] + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: t[4] || charById(t[1]).hp, cd: 0, poison: 0, stunned: 0, dead: false, buffs: {}, movLeft: null, hasMoved: false, hasAttacked: false, abilityUsed: false }; }); }
+  function mark(id) { var t = tokenById(id); return [t.hp, t.cd, t.abilityUsed, state.activatedTokenIds.length, !!pendingAbility]; } `;
+
+test("une capacité sans cible est refusée sans rien coûter, et renoncer à viser rend tout", async (t) => {
+  const game = require("../server/engine").createEngine({ mode: "classic", version: "v0.1", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  const run = (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${SCENE} ${code} })())`, game.context));
+  const cast = (id, list, more = "") => run(`sc(${JSON.stringify(list)}); ${more} var ok = abilityStatus(tokenById("${id}")).ready; useAbility("${id}"); return [ok].concat(mark("${id}"));`);
+  const far = ["B", "braut", 12, 3];
+  assert.deepEqual(cast("Ascrab", [["A", "scrab", 3, 3], far]), [false, 8, 0, false, 0, false]);
+  assert.deepEqual(cast("Acazou", [["A", "cazou", 3, 3], far]), [false, 10, 0, false, 0, false]);
+  assert.deepEqual(cast("Acazou", [["A", "cazou", 3, 3, 3], ["B", "braut", 4, 3]]), [false, 3, 0, false, 0, false], "CAZOU ne se tue pas.");
+  assert.deepEqual(cast("Aad", [["A", "ad", 3, 3], far]), [false, 9, 0, false, 0, false], "personne n'est blessé");
+  assert.deepEqual(cast("Aad", [["A", "ad", 3, 3, 5], far], "state.healingBlocked = true;"), [false, 5, 0, false, 0, false], "Purple Rain");
+  assert.deepEqual(cast("Acazou", [["A", "cazou", 3, 3], ["B", "braut", 4, 3]]), [true, 7, 6, true, 1, true]);
+  assert.deepEqual(run(`cancelPending(); return mark("Acazou").concat(undoStack.length);`), [10, 0, false, 0, false, 0]);
+  assert.deepEqual(cast("Acazou", [["A", "cazou", 3, 3], ["B", "braut", 4, 3]]), [true, 7, 6, true, 1, true]);
+  assert.deepEqual(run(`endPlayerTurn(); var c = tokenById("Acazou"); return [c.hp, c.cd, state.turn];`), [10, 0, "B"], "fin du tour sans viser");
+  assert.deepEqual(cast("Ascrab", [["A", "scrab", 3, 3], ["B", "braut", 5, 3]]), [true, 8, 0, true, 1, true]);
+  assert.deepEqual(run(`resolvePendingOnCell(5, 3); return [tokenById("Bbraut").hp, tokenById("Bbraut").stunned, tokenById("Ascrab").cd];`), [10, 1, 3]);
+  /* trois champions au plus sur le terrain */
+  assert.deepEqual(run(`sc([["A","scrab",3,3],["A","ad",2,3],["A","cazou",2,5],["B","braut",12,3]]); state.reserve.A = [{ charId: "abyss", hp: 13 }];
+    fieldFromReserve("A", state.reserve.A[0]); var full = !!pendingSpawn; state.tokens.shift(); fieldFromReserve("A", state.reserve.A[0]); return [full, !!pendingSpawn];`), [false, true]);
+});
+
+test("une partie rechargée reprend avec son IA, son niveau et le choix en suspens", () => {
+  /* la page du joueur : mêmes fichiers que le serveur, sans l'arbitre qui remplace save() */
+  const make = () => {
+    const box = Object.assign({ console, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, addEventListener() {}, removeEventListener() {},
+      dispatchEvent: () => true, alert() {}, confirm: () => false }, require("../server/dom").createPage({ luxeriaVersion: "v0.1" }));
+    box.window = box.self = box;
+    const context = vm.createContext(box);
+    ["data.js", "maps.js", "app.js"].forEach((f) => vm.runInContext(read(f), context));
+    return { context };
+  };
+  const on = (g) => (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${SCENE} ${code} })())`, g.context));
+  const first = on(make());
+  const saved = first(`sc([]); var plain = canResumeGame(); aiDifficulty = "confirme"; setAiTeams(["B"]); startGame(); var s = state.session, bots = Object.assign({}, botNumbers);
+    sc([["A", "koga", 3, 3, 2], ["B", "braut", 4, 3]]); state.session = s; setAiTeams(["B"]); state.reserve.A = [{ charId: "jay", hp: 9 }]; state.turn = "B";
+    applyDamageToToken(tokenById("Akoga"), 4, tokenById("Bbraut")); return [plain, localStorage.getItem(STORAGE_KEY), bots.B];`);
+  assert.equal(saved[0], false, "Sans partie commencée, rien à reprendre.");
+  assert.ok(JSON.parse(saved[1]).waiting.grave && JSON.parse(saved[1]).waiting.replace);
+  const again = on(make());
+  assert.deepEqual(again(`localStorage.setItem(STORAGE_KEY, ${JSON.stringify(saved[1])}); state = load(); var can = canResumeGame(); resumeGame();
+    return [can, aiMode, aiTeams, aiDifficulty, botNumbers.B, !!pendingDeathTile, pendingReplaceChoice && pendingReplaceChoice.charId, state.winner, state.waiting === undefined];`),
+  [true, true, ["B"], "confirme", saved[2], true, "koga", null, true]);
+  assert.equal(again(`state.winner = "A"; return canResumeGame();`), false);
+  assert.ok(read("index.html").includes('id="home-resume"'));
+});

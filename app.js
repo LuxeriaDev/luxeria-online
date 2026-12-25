@@ -583,10 +583,19 @@ function rampageFloor(hp) {
 function save() {
   if (tutorial || lanMode && lanRole === "client") return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.assign({}, state, { waiting: waitingChoice() })));
   } catch (e) {}
 }
 
+/* Choix en suspens (case de KOGA, remplaçant, cible d'une capacité) : gardé dans
+   la sauvegarde pour être redemandé par resumeGame() si la page est rechargée. */
+function waitingChoice() {
+  const ps = pendingSpawn && pendingSpawn.mode === "replace" ? pendingSpawn : null;
+  const dead = pendingReplaceChoice || (ps && { player: ps.player, deadTokenId: ps.tokenId, charId: ps.charId });
+  const refund = pendingAbility && pendingAbility.refund;
+  if (!dead && !pendingDeathTile && !refund) return state.waiting;
+  return { replace: dead || undefined, grave: pendingDeathTile || undefined, refund: refund || undefined };
+}
 function pushUndo() {
   if (busy) return;
   undoStack.push(JSON.stringify(state));
@@ -2251,8 +2260,40 @@ function quitVersus() {
   });
 }
 
+/* ---------- Reprendre la partie en cours ----------
+   startGame() note dans state.session qui joue ; l'accueil propose alors de
+   revenir à la partie, même après un rechargement de la page. */
+function canResumeGame() {
+  return !!state.session && !state.winner && !onlineMode && !lanMode && !tutorial;
+}
+function resumeGame() {
+  if (!canResumeGame()) return;
+  const s = state.session;
+  Object.assign(botNumbers, s.bots || {});
+  setAiTeams(s.ai);
+  humanTeams = (s.humans || ["A", "B"]).slice();
+  aiDifficulty = s.difficulty || "intermediaire";
+  buildMode = null;
+  renderBuildBanner();
+  hideHome();
+  document.querySelector('[data-tab="board"]').click();
+  const w = state.waiting;
+  delete state.waiting;
+  if (w) {
+    if (w.refund) giveBack(w.refund);
+    if (w.grave) kogaDeathZone(w.grave.x, w.grave.y, w.grave.player);
+    if (w.replace) handleReserveReplacementOnDeath({ id: w.replace.deadTokenId, charId: w.replace.charId, player: w.replace.player });
+  }
+  save();
+  renderBoard();
+  if (state.phase === "placement") aiOnGameStart(); else aiScheduleTurn();
+  startTurnTimer();
+}
+
 function startGame() {
   resetGameStats();
+  state.session = { ai: aiTeams.slice(), humans: humanTeams.slice(), difficulty: aiDifficulty, bots: Object.assign({}, botNumbers) };
+  delete state.waiting;
   state.tokens = [];
   state.walls = [];
   state.arkWalls = [];
@@ -3159,6 +3200,8 @@ function abilityStatus(tok) {
   if (tok.charId === "rapido" && tok.flurry) return no("Déferlement en cours.");
   if (tok.charId === "rapido" && tok.hasMoved) return no("À lancer avant de se déplacer.");
   if (tok.charId === "betta" && !(state.bettaCharges > 0)) return no("Plus aucun enchantement en stock.");
+  const obstacle = abilityObstacle(tok);
+  if (obstacle) return no(obstacle);
   return { ready: true, auto: false, reason: "" };
 }
 
@@ -3522,7 +3565,8 @@ async function handleReserveReplacementOnDeath(deadToken) {
   if (!reserve.length) return;
   /* Le choix appartient TOUJOURS au propriétaire du champion éliminé, même si
      c'est l'adversaire qui est en train de jouer. */
-  pendingReplaceChoice = { player, deadTokenId: deadToken.id };
+  pendingReplaceChoice = { player, deadTokenId: deadToken.id, charId: deadToken.charId };
+  save();
   await deathTileDone;
   if (!pendingReplaceChoice) return;
   const opts = {
@@ -3557,7 +3601,7 @@ async function handleReserveReplacementOnDeath(deadToken) {
     renderBoard();
     return;
   }
-  pendingSpawn = { mode: "replace", player, reserveIdx: idx, tokenId: deadToken.id };
+  pendingSpawn = { mode: "replace", player, reserveIdx: idx, tokenId: deadToken.id, charId: deadToken.charId };
   const placeHint = `équipe ${player}, choisissez une case libre de votre zone de départ`;
   log(`${charById(entry.charId).name} va remplacer ${charById(deadToken.charId).name} : ${placeHint}. (Échap pour annuler)`);
   save();
@@ -3855,6 +3899,48 @@ function showAbilityBanner(charId) {
   setTimeout(() => bn.remove(), 1000);
 }
 
+/* Capacités à cible de la V0.1 : renoncer avant d'avoir visé rend le tour, les PV
+   et la recharge. Les autres (dé de SE7EN…) restent dépensées. */
+const REFUNDED = ["ad", "cazou", "scrab"];
+
+function giveBack(r) {
+  const tok = tokenById(r.id);
+  if (!tok) return;
+  tok.hp = r.hp;
+  tok.cd = r.cd;
+  tok.abilityUsed = false;
+  state.activatedTokenIds = r.ids.slice();
+  state.activatedTokenId = r.last;
+  state.actionsLeft = r.left;
+}
+function dropAbility() {
+  const r = pendingAbility && pendingAbility.refund;
+  pendingAbility = null;
+  if (r) giveBack(r);
+  return r || null;
+}
+
+function adTargets(tok) {
+  return state.tokens.filter((t) => !t.dead && t.player === tok.player && t.hp < charById(t.charId).hp &&
+    inStraightLine(tok.x, tok.y, t.x, t.y, 4) && hasClearLoS(tok.x, tok.y, t.x, t.y));
+}
+/* Pourquoi la capacité ne servirait à rien d'ici ("" = elle peut être lancée). */
+function abilityObstacle(tok) {
+  const foes = state.tokens.filter((t) => !t.dead && t.player !== tok.player);
+  if (tok.charId === "scrab" && !foes.some((t) => inScrabGelZone(tok.x, tok.y, t.x, t.y))) {
+    return "Gel : aucun adversaire à 3 cases ou moins de SCRAB.";
+  }
+  if (tok.charId === "cazou") {
+    if (tok.hp <= 3) return "Manipulation coûte 3 PV : CAZOU n'en a plus assez.";
+    if (!foes.some((t) => cazouInRange5(tok, t) && !inGuardDome(t))) return "Manipulation : aucun adversaire à 2 cases ou moins de CAZOU.";
+  }
+  if (tok.charId === "ad") {
+    if (state.healingBlocked) return "Soin impossible : la Purple Rain de PRINCE bloque tous les soins.";
+    if (!adTargets(tok).length) return "Soin : aucun allié blessé à portée de A.D.";
+  }
+  return "";
+}
+
 async function useAbility(tokenId) {
   if (busy) return;
   const tok = tokenById(tokenId);
@@ -3885,10 +3971,21 @@ async function useAbility(tokenId) {
     renderBoard();
     return;
   }
+  /* Rien à viser : on refuse avant de dépenser le tour, les PV ou la recharge. */
+  const obstacle = abilityObstacle(tok);
+  if (obstacle) {
+    alert(obstacle);
+    renderBoard();
+    return;
+  }
   pendingAbility = null;
+  const refund = REFUNDED.includes(c.id) ? {
+    id: tok.id, hp: tok.hp, cd: tok.cd, undo: undoStack.length,
+    ids: (state.activatedTokenIds || []).slice(), last: state.activatedTokenId, left: state.actionsLeft
+  } : null;
   pushUndo();
   markActivated(tok);
-  if (typeof trackAbility === "function") trackAbility(tok.charId, tok.player);
+  if (!refund) trackAbility(tok.charId, tok.player);
   if (c.id !== "rapido") tok.abilityUsed = true;
 
   if (c.id !== "koga" && c.id !== "betta" && c.id !== "guard") {
@@ -3952,24 +4049,17 @@ async function useAbility(tokenId) {
       break;
     }
     case "ad": {
-      pendingAbility = { tokenId, type: "ad", targets: [] };
+      pendingAbility = { tokenId, type: "ad", targets: adTargets(tok).map((t) => t.id), refund };
       luxAnim("special", { id: tokenId, charId: c.id });
-      log("Choisissez un allié à 4 cases max, en ligne horizontale ou verticale uniquement (aucune diagonale), avec ligne de vue dégagée.");
-      computeAllyTargets(tok, 4, tok.player);
+      log("Choisissez un allié blessé à 4 cases max, en ligne horizontale ou verticale uniquement (aucune diagonale), avec ligne de vue dégagée.");
       renderBoard();
       break;
     }
     case "cazou": {
-      const enemies = state.tokens.filter((t) => !t.dead && t.player !== tok.player);
-      if (!enemies.length) {
-        alert("Aucun champion adverse à manipuler.");
-        renderBoard();
-        return;
-      }
       luxAnim("special", { id: tokenId, charId: c.id });
       log("Cliquez d'abord le champion adverse à manipuler, puis la case libre où le déposer.");
       tok.cd = 6;
-      pendingAbility = { tokenId, type: "cazou", selected: null };
+      pendingAbility = { tokenId, type: "cazou", selected: null, refund };
       log("CAZOU sacrifie 3 PV et manipule un champion adverse dans une zone 5×5 autour de lui, puis le dépose dans une zone 9×9 autour de lui.");
       applyDamageToToken(tok, 3, null, { self: true });
       break;
@@ -3988,13 +4078,8 @@ async function useAbility(tokenId) {
       const targets = state.tokens.filter(
         (t) => !t.dead && t.player !== tok.player && inScrabGelZone(tok.x, tok.y, t.x, t.y)
       );
-      if (!targets.length) {
-        alert("Gel : aucun champion adverse dans la zone carrée 7×7 centrée sur SCRAB.");
-        renderBoard();
-        return;
-      }
       luxAnim("special", { id: tokenId, charId: c.id });
-      pendingAbility = { tokenId, type: "scrab", targets: targets.map((t) => t.id) };
+      pendingAbility = { tokenId, type: "scrab", targets: targets.map((t) => t.id), refund };
       log("SCRAB déclenche Gel : cliquez le champion adverse à geler (zone carrée 7×7 centrée sur SCRAB). Il subira 1 dégât et sera gelé au prochain tour adverse.");
       renderBoard();
       break;
@@ -4192,7 +4277,7 @@ function cazouDestInRange9(cazou, x, y) {
 async function resolvePendingOnCell(x, y) {
   const pa = pendingAbility;
   const tok = tokenById(pa.tokenId);
-  if (!tok) return;
+  if (!tok) { pendingAbility = null; renderBoard(); return; }
 
   /* Manipulation de CAZOU — 1er clic : saisir le champion adverse concerné.
      Traite AVANT pushUndo() pour ne pas empiler un snapshot identique. */
@@ -4266,6 +4351,7 @@ async function resolvePendingOnCell(x, y) {
       alert("Case non libre (occupée, objectif ou obstacle).");
       return;
     }
+    trackAbility(tok.charId, tok.player);
     fxCell(enemy.x, enemy.y, "teleport");
     enemy.x = x;
     enemy.y = y;
@@ -4437,9 +4523,11 @@ async function resolvePendingOnCell(x, y) {
     }
     const target = state.tokens.find((t) => t.x === x && t.y === y && pa.targets.includes(t.id));
     if (!target) {
-      alert("Cible invalide.");
+      const full = state.tokens.some((t) => t.x === x && t.y === y && t.player === tok.player && t.hp >= charById(t.charId).hp);
+      alert(full ? "Ce champion a déjà tous ses PV." : "Cible invalide.");
       return;
     }
+    trackAbility(tok.charId, tok.player);
     tok.cd = 5;
     pendingAbility = null;
     busy = true;
@@ -4493,6 +4581,7 @@ async function resolvePendingOnCell(x, y) {
       alert("Choisissez un champion adverse présent dans la zone de Gel de SCRAB.");
       return;
     }
+    trackAbility(tok.charId, tok.player);
     tok.cd = 3;
     pendingAbility = null;
     target.stunned = 1;
@@ -4706,7 +4795,8 @@ function cancelPending() {
       if (lanIsActingPlayer()) onlineAct({ kind: "cancel" });
       return true;
     }
-    pendingAbility = null;
+    const refund = dropAbility();
+    if (refund) undoStack.length = Math.min(undoStack.length, refund.undo);
     log("Sélection de cible annulée.");
     save();
     renderBoard();
@@ -4732,6 +4822,7 @@ document.getElementById("undo-btn").addEventListener("click", undoLast);
 
 function endPlayerTurn() {
   const current = state.turn;
+  dropAbility();
   if (typeof trackTurn === "function") trackTurn();
   turnTimerHeld = false;
   state.rapidoBuff = null;
@@ -4921,6 +5012,8 @@ document.getElementById("reset-board").addEventListener("click", () => {
   if (!confirm("Réinitialiser la partie ? Toutes les positions, PV et états seront perdus.")) return;
   setAiTeams([]);
   const keep = confirm("Conserver les decks actuels ? (Non = tout vider)");
+  delete state.session;
+  delete state.waiting;
   if (keep) {
     state.starters = teamMap([]);
     state.reserve = teamMap([]);
@@ -5017,6 +5110,10 @@ function fieldFromReserve(player, reserveEntry) {
   if (noReserveMode()) return;
   const idx = state.reserve[player].indexOf(reserveEntry);
   if (idx < 0) return;
+  if (state.tokens.filter((t) => t.player === player && !t.dead).length >= (state.starters[player] || []).length) {
+    alert("Votre équipe est déjà complète sur le terrain.");
+    return;
+  }
   if (!freeSpawnCells(player).length) {
     alert("Aucune case libre dans la zone de départ du remplaçant.");
     return;
@@ -8937,6 +9034,8 @@ function trackWin(winner) {
   finalizeGameStats();
 }
 function renderHomeStats() {
+  const back = document.getElementById("home-resume");
+  if (back) back.hidden = !canResumeGame();
   const s = loadGameStats();
   const g = s.lastGame || s;
   const el = (id) => document.getElementById(id);
@@ -9477,6 +9576,8 @@ function initHomeMenu() {
   }, true);
 
   /* JOUER ne configure plus que la composition et le terrain du mode choisi. */
+  const resume = document.getElementById("home-resume");
+  if (resume) resume.addEventListener("click", (e) => { e.stopPropagation(); resumeGame(); });
   const playMain = document.getElementById("home-play-main");
   if (playMain) playMain.addEventListener("click", (e) => {
     e.stopPropagation();

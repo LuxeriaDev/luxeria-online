@@ -351,7 +351,7 @@ var LuxHost = (function () {
       dropAsks(c.team);
       Promise.resolve().then(function () {
         if (state.winner || state.turn !== c.team || pendingReplaceChoice || pendingDeathTile) return;
-        pendingAbility = null; pendingSpawn = null; queue = [];
+        pendingSpawn = null; queue = [];
         endPlayerTurn();
       });
     }
@@ -397,7 +397,7 @@ var LuxHost = (function () {
         if (pendingSpawn) return owns && pendingSpawn.mode !== "replace" ? function () { pendingSpawn = null; log("Placement annulé."); renderBoard(); } : null;
         return turn && pendingAbility ? function () { cancelPending(); } : null;
       case "end":
-        return turn && !frozen ? function () { pendingAbility = null; pendingSpawn = null; dropAsks(team); endPlayerTurn(); } : null;
+        return turn && !frozen ? function () { pendingSpawn = null; dropAsks(team); endPlayerTurn(); } : null;
     }
     return null;
   }
@@ -476,7 +476,7 @@ var LuxHost = (function () {
       else if (phase === "versus") { HOST.send(null, versusMessage()); versusCheck(); }
       else if (phase === "game" && !state.winner) {
         if (pendingSpawn && pendingSpawn.player === team) { if (pendingSpawn.mode === "replace") resolveSpawn(); else pendingSpawn = null; }
-        if (state.phase === "playing" && state.turn === team) { pendingAbility = null; aiScheduleTurn(); }
+        if (state.phase === "playing" && state.turn === team) { dropAbility(); aiScheduleTurn(); }
       }
     }
     if (phase === "game") lanBroadcast();
