@@ -37,7 +37,7 @@ class Vues:
         import cv2; from scipy import ndimage as nd
         a = np.asarray(Image.open(f).convert('RGB')); s.k, s.v = k, vues; s.N = [a] + [cv2.resize(a, None, fx=1 / d, fy=1 / d, interpolation=cv2.INTER_AREA) for d in (2, 4)]; b = s.N[2].astype(float); fd = nd.gaussian_filter1d(np.median(np.concatenate([b[:, :6], b[:, -6:]], 1), axis=1), 12, axis=0)[:, None]
         m = np.abs(b - fd).max(2) > 14; m = nd.binary_fill_holes(nd.binary_opening(m))
-        if chaud: d = b - fd; m = (np.abs(d).max(2) > 9) | (cv2.GaussianBlur((d[..., 0] - d[..., 1]).astype('f4'), (0, 0), 1.) > chaud); m = nd.binary_fill_holes(nd.binary_closing(nd.binary_opening(m), iterations=2))      # vetements aussi sombres que le fond : la teinte les separe
+        if chaud: d = b - fd; t = cv2.GaussianBlur((d[..., 0] - d[..., 1]).astype('f4'), (0, 0), 1.) > abs(chaud); m = t if chaud < 0 else (np.abs(d).max(2) > 9) | t; m = nd.binary_fill_holes(nd.binary_closing(nd.binary_opening(m), iterations=2))      # vetements aussi sombres que le fond : la teinte les separe (chaud < 0 : la teinte seule, quand la planche a un halo clair)
         s.m0 = m.astype('f4'); s.m = nd.binary_erosion(m, iterations=marge).astype('f4')
 
     def dir(s, v): return A(*s.DIR[v[0]]) if isinstance(v[0], str) else A(np.sin(rad(v[0])), 0, np.cos(rad(v[0])))

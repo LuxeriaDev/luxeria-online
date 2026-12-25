@@ -1520,7 +1520,7 @@
 
   var STEEL = 0xffe6b0;
   /* bouclier au bras gauche, tenu devant ; les deux mains posées dessus une fois planté */
-  var WALL = { ua: [-22, -34, -42], fa: [0, -92, 0], ha: [0, 0, 0] }, POMMEL = { ua: [-34, -26, -56], fa: [0, -52, 0], ha: [0, 0, -30] };
+  var WALL = { ua: [-42, -104, -41], fa: [0, -82, -4] }, POMMEL = { ua: [-52, -64, -80], fa: [0, -42, 0], ha: [0, 0, -24] };
   function march(u, A, K, lean, arm, bob) {
     var p = gait(u, A, K, 10, lean, arm, bob), c = cos(u * PI2), s = sin(u * PI2), t = Math.pow(Math.abs(s), 3);
     p.hips = [lean * 0.4, -7 * c, 5 * s]; p.pos = [0.02 * s, 0, 0]; p.spine = [lean * 0.5 + 2 * t, 3 * c, -3 * s];
@@ -1533,45 +1533,47 @@
     height: 1.74,
     speed: { walk: 1.35, run: 2.3 }, runFrom: 4,
     stride: { walk: 1.22, run: 1.62 },
-    look: { rim: [0.62, 0.6, 0.7], heat: [1.0, 0.72, 0.3], glow: 0xffd27a },
+    look: { rim: [0.26, 0.25, 0.3], heat: [1.0, 0.72, 0.3], glow: 0xffd27a },
     props: { shield: { dur: 0.2,
       at: function (n, t, d) {
         if (n === "attack") return t > 0.06 && t < d - 0.26 ? "arm" : null;
-        if (n === "special") return t < 0.16 ? null : t < 1.24 ? "arm" : "ground";
+        if (n === "special") return t < 0.16 ? null : t < 0.62 ? "arm" : t < 1.08 ? "sky" : "ground";
         if (n === "ward") return "ground";
-        if (n === "victory") return "arm";
+        if (n === "victory") return t > 1.3 && t < 3.1 ? "high" : "arm";
         return null;
       },
-      arm: ["foreArmL", [0.225, 0.02, 0.0], [0, -90, 0]], ground: ["root", [0, 0.30, 0.235], [-6, 180, 0]] } },
+      /* sanglé à l'avant-bras ; brandi à plat vers le ciel ; levé debout ; planté */
+      arm: ["foreArmL", [0.055, 0, -0.06], [0, 0, 0]], sky: ["foreArmL", [0.225, 0.02, 0], [0, -90, 0]],
+      high: ["foreArmL", [0.14, 0, 0.06], [180, 0, -90]], ground: ["root", [0, 0.25, 0.285], [-6, 180, 0]] } },
     rest: function (tok) { return tok && (state.guardZones || []).some(function (z) { return z.ownerId === tok.id && z.x === tok.x && z.y === tok.y; }) ? "ward" : null; }, builds: "dome",
     solids: [
-      { b: "foot", p: [0, -0.07, -0.05] }, { b: "toe", p: [0, -0.03, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.05 },
+      { b: "foot", p: [0, -0.098, -0.045] }, { b: "toe", p: [0, -0.03, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.05 },
       { b: "hand", p: [0.04, 0, 0], r: 0.03 }, { b: "foreArm", p: [0, 0, 0], r: 0.05 },
       { b: "head", p: [0, 0.09, 0], r: 0.09 }, { b: "chest", p: [0, 0.02, 0], r: 0.11 }, { b: "hips", p: [0, 0, 0], r: 0.1 }
     ],
     cloth: [
-      { b: "skirtF", tip: [0, -0.26, 0.02], legs: "LR", push: function (th, k) { return max(0, -th - 6) * 0.72; }, k: 120, c: 9, max: 26 },
-      { b: "skirtB", tip: [0, -0.26, -0.03], legs: "LR", push: function (th, k) { return max(0, th + k * 0.35 - 6) * 0.6; }, k: 120, c: 9, max: 26 }
+      { b: "skirtF", tip: [0, -0.26, 0.001], legs: "LR", push: function (th, k) { return max(0, -th - 4) * 0.85; }, k: 130, c: 9, max: 30 },
+      { b: "skirtB", tip: [0, -0.26, -0.001], legs: "LR", push: function (th, k) { return max(0, th + k * 0.4 - 4) * 0.9; }, k: 130, c: 9, max: 30 }
     ],
     stance: {
-      hips: [2, 0, 0], spine: [2, 0, 0], chest: [-2, 0, 0], neck: [0, 0, 0], head: [2, 0, 0],
-      sh: [0, 0, 0], ua: [2, 0, -58], fa: [0, -20, 0], ha: [0, 0, 0], th: [-8, 0, 3], sk: [12, 0, 0], ft: 0
+      hips: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0],
+      sh: [0, 0, 0], ua: [0, 0, -66], fa: [0, -15, -6], ha: [0, 0, 0], th: [-2, 0, 0], sk: [3, 0, 0], ft: 0
     },
     clips: {
       /* souffle lent sous l'armure ; le heaume balaie l'horizon, puis se redresse */
       idle: { dur: 6.4, loop: true, fn: function (u) {
         var b = sin(u * PI2 * 2), w = sin(u * PI2), look = 24 * (Math.pow(max(0, sin(u * PI2 - 0.5)), 3) - Math.pow(max(0, sin(u * PI2 + 2.6)), 3));
         return {
-          hips: [2, 0, 0.8 * w], pos: [0.005 * w, 0, 0], spine: [2 - b, look * 0.1, 0], chest: [-2 - 1.8 * b, look * 0.22, -0.8 * w], neck: [0, look * 0.4, 0], head: [2 + 1.2 * b, look * 0.7, 0], sh: [0, 0, 2.2 * b],
-          uaL: [2 + 1.5 * b, 0, -58 + 1.6 * b], uaR: [2 - 1.5 * b, 0, -58 + 1.6 * b], fa: [0, -20 - 4 * b, 0], thL: [-9 - b, 0, 3], thR: [-7 - b, 0, 3], sk: [12 + 2 * b, 0, 0]
+          hips: [0, 0, 0.8 * w], pos: [0.005 * w, 0, 0], spine: [-b, look * 0.1, 0], chest: [-1.8 * b, look * 0.22, -0.8 * w], neck: [0, look * 0.4, 0], head: [1.2 * b, look * 0.7, 0], sh: [0, 0, 2.2 * b],
+          uaL: [1.5 * b, 0, -66 + 1.4 * b], uaR: [-1.5 * b, 0, -66 + 1.4 * b], fa: [0, -15 - 4 * b, -6], thL: [-2.4 - b, 0, 0], thR: [-1.6 - b, 0, 0], sk: [3 + 2 * b, 0, 0]
         };
       } },
       /* dôme actif : campé derrière le bouclier planté, mains sur le bord */
       ward: { dur: 5.2, loop: true, fn: function (u) {
         var b = sin(u * PI2 * 2), y = 16 * sin(u * PI2);
         return {
-          hips: [8, 0, 0], spine: [6 - b, 0, 0], chest: [2 - 1.6 * b, y * 0.2, 0], neck: [-6, y * 0.4, 0], head: [-6 + b, y * 0.8, 0], sh: [0, 0, 3 + 2 * b],
-          ua: POMMEL.ua, fa: [0, POMMEL.fa[1] - 2 * b, 0], ha: POMMEL.ha, thL: [-26 - b, 0, 9], skL: [32 + 2 * b, 0, 0], thR: [-14 - b, 0, 9], skR: [30 + 2 * b, 0, 0]
+          hips: [12, 0, 0], spine: [10 - b, 0, 0], chest: [4 - 1.6 * b, y * 0.1, 0], neck: [-10, y * 0.4, 0], head: [-10 + b, y * 0.8, 0], sh: [0, 0, 2 * b],
+          ua: POMMEL.ua, fa: [0, POMMEL.fa[1] - 2 * b, 0], ha: POMMEL.ha, thL: [-30 - b, 0, 10], skL: [34 + 2 * b, 0, 0], thR: [-10 - b, 0, 9], skR: [30 + 2 * b, 0, 0]
         };
       } },
       walk: { dur: 1.1, loop: true, fn: function (u) { return march(u, 25, 42, 5, 13, 0); } },
@@ -1581,9 +1583,9 @@
       attack: { dur: 1.35, marks: { draw: 0.12, swing: 0.44, contact: 0.56 }, keys: [
         { t: 0 },
         { t: 0.16, ease: "out", hips: [4, 10, 0], spine: [2, 8, 0], chest: [-4, 16, 0], neck: [0, -14, 0], head: [2, -14, 0], uaL: [40, 20, -10], faL: [0, -120, 0], uaR: [-10, 0, -50], faR: [0, -40, 0], th: [-20, 0, 6], sk: [30, 0, 0] },
-        { t: 0.36, ease: "out", root: -0.18, hips: [10, 34, 0], spine: [8, 14, 0], chest: [4, 26, 0], neck: [-6, -32, 0], head: [-6, -34, 0], uaL: [-6, -10, -34], faL: [0, -112, 0], uaR: [-30, -36, -30], faR: [0, -60, 0], thL: [-26, 0, 6], skL: [44, 0, 0], thR: [-46, 0, 8], skR: [58, 0, 0] },
-        { t: 0.56, ease: "in", root: 1, hips: [16, -26, 0], spine: [12, -10, 0], chest: [8, -20, 0], neck: [-12, 22, 0], head: [-14, 26, 0], uaL: [-26, -56, -16], faL: [0, -62, 0], uaR: [36, 10, -40], faR: [0, -70, 0], thL: [-54, 0, 6], skL: [54, 0, 0], thR: [26, 0, 6], skR: [16, 0, 0], ftR: 24 },
-        { t: 0.76, ease: "out", root: 1, hips: [18, -30, 0], spine: [12, -12, 0], chest: [8, -22, 0], neck: [-12, 25, 0], head: [-14, 28, 0], uaL: [-24, -60, -14], faL: [0, -56, 0], uaR: [40, 12, -42], faR: [0, -74, 0], thL: [-58, 0, 6], skL: [60, 0, 0], thR: [28, 0, 6], skR: [16, 0, 0], ftR: 26 },
+        { t: 0.36, ease: "out", root: -0.18, hips: [10, 34, 0], spine: [8, 14, 0], chest: [4, 26, 0], neck: [-6, -32, 0], head: [-6, -34, 0], uaL: [-9, -114, -9], faL: [0, -116, -14], uaR: [-30, -36, -30], faR: [0, -60, 0], thL: [-26, 0, 6], skL: [44, 0, 0], thR: [-46, 0, 8], skR: [58, 0, 0] },
+        { t: 0.56, ease: "in", root: 1, hips: [16, -26, 0], spine: [12, -10, 0], chest: [8, -20, 0], neck: [-12, 22, 0], head: [-14, 26, 0], uaL: [-37, -28, 9], faL: [0, -119, -15], uaR: [36, 10, -40], faR: [0, -70, 0], thL: [-54, 0, 6], skL: [54, 0, 0], thR: [26, 0, 6], skR: [16, 0, 0], ftR: 24 },
+        { t: 0.76, ease: "out", root: 1, hips: [18, -30, 0], spine: [12, -12, 0], chest: [8, -22, 0], neck: [-12, 25, 0], head: [-14, 28, 0], uaL: [-37, -20, 16], faL: [0, -121, -13], uaR: [40, 12, -42], faR: [0, -74, 0], thL: [-58, 0, 6], skL: [60, 0, 0], thR: [28, 0, 6], skR: [16, 0, 0], ftR: 26 },
         { t: 1.04, root: 0.25, hips: [4, 8, 0], chest: [-2, 10, 0], uaL: [20, 10, -30], faL: [0, -96, 0], uaR: [0, 0, -52], faR: [0, -30, 0], th: [-20, 0, 5], sk: [30, 0, 0] },
         { t: 1.35, root: 0 }
       ] },
@@ -1593,11 +1595,11 @@
         { t: 0 },
         { t: 0.20, ease: "out", hips: [4, 12, 0], spine: [2, 8, 0], chest: [-4, 18, 0], neck: [0, -14, 0], head: [2, -16, 0], uaL: [40, 20, -10], faL: [0, -120, 0], th: [-18, 0, 5], sk: [28, 0, 0] },
         { t: 0.52, ease: "io", hips: [8, 0, 0], spine: [8, 0, 0], chest: [6, 0, 0], neck: [-4, 0, 0], head: [-2, 0, 0], uaL: WALL.ua, faL: WALL.fa, uaR: [-30, -40, -50], faR: [0, -84, 0], th: [-40, 0, 9], sk: [58, 0, 0] },
-        { t: 0.90, ease: "out", air: 0.03, hips: [-6, 0, 0], spine: [-8, 0, 0], chest: [-12, 0, 0], neck: [-6, 0, 0], head: [-14, 0, 0], sh: [0, 0, 8], uaL: [-10, -40, 58], faL: [0, -62, 0], uaR: [-10, -40, 58], faR: [0, -62, 0], th: [-6, 0, 5], sk: [8, 0, 0], ft: 12 },
-        { t: 1.24, ease: "in", hips: [22, 0, 0], spine: [18, 0, 0], chest: [10, 0, 0], neck: [-14, 0, 0], head: [-10, 0, 0], ua: [-40, -28, -50], fa: [0, -44, 0], ha: [0, 0, -20], thL: [-88, 0, 10], skL: [92, 0, 0], ftL: -4, thR: [-10, 0, 8], skR: [92, 0, 0], ftR: 40 },
-        { t: 1.95, ease: "lin", hips: [20, 0, 0], spine: [16, 0, 0], chest: [8, 0, 0], neck: [-14, 0, 0], head: [-14, 0, 0], ua: [-40, -28, -50], fa: [0, -44, 0], ha: [0, 0, -20], thL: [-86, 0, 10], skL: [90, 0, 0], ftL: -4, thR: [-8, 0, 8], skR: [90, 0, 0], ftR: 40 },
-        { t: 2.60, ease: "io", hips: [8, 0, 0], spine: [6, 0, 0], chest: [0, 0, 0], neck: [-6, 0, 0], head: [-6, 0, 0], ua: POMMEL.ua, fa: POMMEL.fa, ha: POMMEL.ha, thL: [-26, 0, 9], skL: [32, 0, 0], thR: [-14, 0, 9], skR: [30, 0, 0] },
-        { t: 3.10, hips: [8, 0, 0], spine: [6, 0, 0], chest: [2, 0, 0], neck: [-6, 0, 0], head: [-6, 0, 0], ua: POMMEL.ua, fa: POMMEL.fa, ha: POMMEL.ha, thL: [-26, 0, 9], skL: [32, 0, 0], thR: [-14, 0, 9], skR: [30, 0, 0] }
+        { t: 0.90, ease: "out", air: 0.03, hips: [-6, 0, 0], spine: [-8, 0, 0], chest: [-12, 0, 0], neck: [-6, 0, 0], head: [-14, 0, 0], sh: [0, 0, 8], uaL: [-2, -80, 46], faL: [0, -20, 0], uaR: [-10, -60, 52], faR: [0, -40, 0], th: [-6, 0, 5], sk: [8, 0, 0], ft: 12 },
+        { t: 1.24, ease: "in", hips: [22, 0, 0], spine: [18, 0, 0], chest: [10, 0, 0], neck: [-14, 0, 0], head: [-10, 0, 0], ua: [-52, -56, -45], fa: [0, -119, 0], ha: [0, 0, -14], thL: [-80, 0, 24], skL: [84, 0, 0], ftL: -4, thR: [-10, 0, 8], skR: [92, 0, 0], ftR: 40 },
+        { t: 1.95, ease: "lin", hips: [20, 0, 0], spine: [16, 0, 0], chest: [8, 0, 0], neck: [-14, 0, 0], head: [-14, 0, 0], ua: [-47, -55, -47], fa: [0, -111, 0], ha: [0, 0, -14], thL: [-78, 0, 24], skL: [82, 0, 0], ftL: -4, thR: [-8, 0, 8], skR: [90, 0, 0], ftR: 40 },
+        { t: 2.60, ease: "io", hips: [12, 0, 0], spine: [10, 0, 0], chest: [2, 0, 0], neck: [-10, 0, 0], head: [-10, 0, 0], ua: POMMEL.ua, fa: POMMEL.fa, ha: POMMEL.ha, thL: [-30, 0, 10], skL: [34, 0, 0], thR: [-10, 0, 9], skR: [30, 0, 0] },
+        { t: 3.10, hips: [12, 0, 0], spine: [10, 0, 0], chest: [4, 0, 0], neck: [-10, 0, 0], head: [-10, 0, 0], ua: POMMEL.ua, fa: POMMEL.fa, ha: POMMEL.ha, thL: [-30, 0, 10], skL: [34, 0, 0], thR: [-10, 0, 9], skR: [30, 0, 0] }
       ] },
 
       /* l'armure encaisse : à peine un pas, puis il se redresse */
@@ -1624,7 +1626,7 @@
         var r = Math.pow((1 - cos(u * PI2)) / 2, 1.6), k = 1 - r, b = sin(u * PI2 * 4), hit = Math.pow(max(0, sin(u * PI2 * 4 + 0.6)), 4) * k;
         return {
           hips: [0, 0, 0], spine: [-2 - 4 * r, 0, 0], chest: [-6 - 8 * r, 6 * k, 0], neck: [-2 * r, 0, 0], head: [-2 - 12 * r, -4 * k, 0], sh: [0, 0, 6 * r],
-          uaL: [-14 + 4 * r, -30 * k - 20 * r, -42 + 110 * r], faL: [0, -92 * k - 26 * r, 0],
+          uaL: [-28 * k + 18 * r, -96 * k - 2 * r, -55 * k + 72 * r], faL: [0, -76 * k - 3 * r, -3 * k + 8 * r],
           uaR: [-26 * k - 4 * r, -34 * k, -48 - 6 * r], faR: [0, (-116 + 26 * hit) * k - 30 * r, 0], thL: [-8, 0, 6], skL: [12 + 2 * b, 0, 0], thR: [-8, 0, 6], skR: [12 + 2 * b, 0, 0]
         };
       } }
