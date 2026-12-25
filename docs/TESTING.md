@@ -168,6 +168,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 - Première visite (stockage vidé) : le guide propose les leçons une seule fois ; jamais avec un lien d’invitation.
 - Faire les six leçons : un geste faux est refusé sans rien perdre, la suite vient seule après le temps de lire (ou avec « Continuer »), sans écran de titre ; la sixième se joue en quatre manches environ ; perdue, elle recommence.
+- Leçon 1 : le nom KOGA est écrit sous le repère. Leçon 6 : les deux façons de gagner sont montrées puis restent affichées ; en suivant seulement les repères, la partie se gagne ; en choisissant un autre champion, le conseil le suit ; tour joué, « Fin du tour » est entouré.
 - Quitter à la troisième leçon puis « Apprendre à jouer » : « Reprendre » rouvre la troisième, « Recommencer » la première. Les six terminées : la liste, dans les Réglages, rouvre la leçon voulue.
 - Avant la sixième leçon, « Apprendre à jouer » est à l’accueil ; après, seulement dans les Réglages.
 - Leçons 1 à 5 : seuls les boutons déjà expliqués sont affichés, sans feu ni case spéciale ; la leçon 6 montre tout. Quitter une leçon puis lancer une partie sur la Vallée : le feu et les cases sont revenus.

@@ -615,11 +615,12 @@
 
   <!-- Apprendre à jouer : fenêtres, guide et repère -->
   <dialog id="tuto-dialog" class="tuto-dialog" aria-labelledby="tuto-title"><div id="tuto-body"></div></dialog>
-  <div id="tuto-mark" class="tuto-mark" aria-hidden="true" hidden></div>
+  <div id="tuto-mark" class="tuto-mark" aria-hidden="true" hidden><b></b></div>
   <section id="tuto-guide" class="tuto-guide" aria-label="Guide" hidden>
     <svg class="tuto-bottle" viewBox="0 0 120 155" aria-hidden="true"><use href="#guide-bottle"/></svg>
     <div class="tuto-bubble">
       <div role="status"><p class="tuto-say"></p><p class="tuto-note"></p></div>
+      <p id="tuto-goal" class="tuto-goal" hidden><b>Pour gagner</b><span></span><span></span></p>
       <div class="tuto-buttons"><button type="button" id="tuto-next" class="tuto-gold" hidden></button><button type="button" id="tuto-quit">Quitter</button></div>
     </div>
   </section>

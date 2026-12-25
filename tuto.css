@@ -64,11 +64,24 @@
   .tuto-guide #tuto-next { width: 100%; margin-top: 7px; }
 }
 
+/* nom du champion entouré ; les deux façons de gagner (mini-partie) */
+.tuto-mark b { position: absolute; left: 50%; top: calc(100% + 5px); translate: -50% 0; padding: 3px 10px; background: #ffc933; color: #10243a; font: 700 17px/1.2 var(--font); white-space: nowrap; }
+.tuto-mark b:empty, .tuto-goal[hidden] { display: none; }
+.tuto-goal { display: grid; margin-top: 9px; padding-top: 7px; border-top: 1px solid #3b6f8d; font-size: 15px; line-height: 1.35; } .tuto-goal b { color: #f6c24b; }
+@media (max-width: 700px) and (orientation: portrait) {
+  .tuto-bubble { flex-wrap: wrap; } .tuto-bubble > div:first-child { flex-basis: 0; }
+  /* mini-partie : sous le plateau, car l'objectif à détruire est tout en haut */
+  [data-tuto="6"] .tuto-guide { top: auto; bottom: calc(var(--foot, 160px) + 8px); }
+  .tuto-goal { order: 3; flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 0 7px; margin: 0; padding-top: 4px; font-size: 13px; }
+}
+@media (max-height: 520px) and (orientation: landscape) { .tuto-goal { font-size: 13px; margin-top: 6px; padding-top: 5px; } .tuto-mark b { font-size: 14px; } }
+
 /* pendant une leçon, l'interface ne garde que l'utile */
+.tuto-on :is(#hud-views, #hud-tip, #hud-foe, .slot[data-act="swap"], #hud-hint:not(:has([data-act="cancel"]))) { display: none !important; }
 .tuto-on #nav-menu-btn, .tuto-on #undo-btn, .tuto-on #hud [data-n="tools"], .tuto-on #hud [data-n="log"] { display: none !important; }
 /* Chaque leçon n'ajoute que ce qu'elle explique ; la sixième a l'interface complète.
    `visibility` garde la place : le cadrage du plateau (LuxHud.safe) ne bouge pas d'une leçon à l'autre. */
-.tuto-on:not([data-tuto="6"]) :is(#hud-views, #hud-menu, #hud-tip, #hud-foe, #hud-load, #hud-hint:not(:has([data-act="cancel"])), .slot[data-act="swap"]) { display: none !important; }
+.tuto-on:not([data-tuto="6"]) :is(#hud-menu, #hud-load) { display: none !important; }
 .tuto-on:is([data-tuto="1"], [data-tuto="2"], [data-tuto="3"], [data-tuto="4"]) .side,
 .tuto-on:is([data-tuto="1"], [data-tuto="2"], [data-tuto="3"]) #hud-banner,
 .tuto-on[data-tuto="1"] :is(#hud-foot, #hud-tags) { visibility: hidden !important; }
@@ -78,9 +91,6 @@
 .victory-on .tuto-guide, .victory-on .tuto-mark, .victory-on #victory-screen .win-panel { visibility: hidden; }
 
 /* ---- Bouton du menu principal : sous le profil ; en vertical, sous « Dernière partie » ---- */
-.tuto-guide.quiet [role="status"] { display: none; }
-.tuto-guide.quiet .tuto-bubble { flex: none; background: none; border-image: none; border-color: transparent; }
-.tuto-guide.quiet #tuto-quit { background: #0b2239; }
 .home-learn[hidden], .settings-group[hidden] { display: none !important; }
 .home-learn, .home-learn:hover {
   --cut: calc(16 * var(--u));

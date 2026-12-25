@@ -473,6 +473,8 @@ test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statist
   used.forEach((id) => assert.ok(v01.includes(`"${id}"`), `${id} n'est pas dans la V0.1 : il n'a rien à faire dans les leçons.`));
   assert.match(tuto, /quip = setTimeout\(onward,/, "Les leçons s'enchaînent d'elles-mêmes.");
   assert.match(read("game3d.js"), /warm: function/);
+  assert.ok(html.includes('id="tuto-goal"') && /ask: true, cell/.test(tuto) && /show: "#hud-right"/.test(tuto), "Les deux façons de gagner sont montrées avant la mini-partie, puis restent affichées.");
+  assert.match(tuto, /function advise\(\)[\s\S]*act: "end"/, "Le guide dit quand finir son tour.");
   assert.match(app, /luxeriaTuto[^;]*done >= 6/, "La photo du guide se gagne avec la sixième leçon.");
 });
 

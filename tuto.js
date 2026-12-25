@@ -11,7 +11,7 @@
 
   var KEY = "luxeriaTuto", COUNT = 6;
   var dialog = document.getElementById("tuto-dialog"), body = document.getElementById("tuto-body");
-  var guide = document.getElementById("tuto-guide"), mark = document.getElementById("tuto-mark"), shade = document.getElementById("tuto-shade");
+  var guide = document.getElementById("tuto-guide"), mark = document.getElementById("tuto-mark"), shade = document.getElementById("tuto-shade"), goal = document.getElementById("tuto-goal");
   if (!dialog || !guide || typeof setAiTeams !== "function") return;
 
   /* ---------- progression ---------- */
@@ -66,14 +66,15 @@
   /* Champions à charger pendant une leçon, pour que la suivante s'ouvre sans attendre. */
   var NEXT = [["prince", "xixz"], ["scrab"], ["vini"], ["braut"], [], []];
 
-  /* Une étape : texte, geste attendu (`cell`, `token`, `act`), case ou bouton éclairé, et `until`, vrai quand c'est fait.
+  /* `ask` : une explication à lire, sans geste ; `show` y entoure une partie de l'écran.
+     Une étape : texte, geste attendu (`cell`, `token`, `act`), case ou bouton éclairé, et `until`, vrai quand c'est fait.
      `keep` garde ce champion choisi ; `back` revient à l'étape précédente si elle est défaite. */
   var LESSONS = [
     {
       name: "Premiers pas", what: "Se déplacer",
       set: function () { scene([tok("A", "koga", 1, 5)]); },
       steps: [
-        { say: "Touche KOGA pour le choisir.", token: "A-koga", until: function () { return selectedTokenId === "A-koga"; } },
+        { say: "Voici KOGA, ton champion. Il est entouré en doré : touche-le.", token: "A-koga", until: function () { return selectedTokenId === "A-koga"; } },
         { say: "Les cases vertes montrent où il peut aller. Touche celle qui est entourée.", keep: "A-koga", cell: [4, 5], until: function () { return at("A-koga", 4, 5); } },
         { say: "Bien joué ! Tu sais déplacer un champion.", note: OK, end: true }
       ]
@@ -102,7 +103,7 @@
       set: function () { scene([tok("A", "koga", 2, 5), tok("B", "vini", 8, 5)]); selectToken("A-koga"); },
       steps: [
         { say: "À chaque tour, un seul de tes champions peut agir. Déplace KOGA.", keep: "A-koga", cell: [4, 5], until: function () { return at("A-koga", 4, 5); } },
-        { say: "Appuie maintenant sur «\u00a0Fin du tour\u00a0».", act: "end", until: function () { return state.turn === "B"; } },
+        { say: "Ton champion a joué. Appuie sur «\u00a0Fin du tour\u00a0» pour passer la main.", act: "end", until: function () { return state.turn === "B"; } },
         { say: "C'est le tour de ton adversaire. Attends qu'il ait joué.", until: function () { return state.turn === "A"; } },
         { say: "C'est de nouveau à toi. Vous jouez chacun votre tour.", note: OK, end: true }
       ]
@@ -130,7 +131,9 @@
           { objectivePos: Object.assign(teamMap(null), { A: { x: 2, y: 4 }, B: { x: 12, y: 4 } }), objectives: Object.assign(teamMap(20), { B: 8 }) });
       },
       steps: [
-        { say: "Avance et détruis leur objectif affaibli. À toi de jouer\u00a0!", note: "Évite le feu : chaque case en feu enlève 1 point de vie.", free: true, until: function () { return state.winner === "A"; } },
+        { say: "Il y a deux façons de gagner. La première : détruire l'objectif adverse.", note: "C'est le cristal violet. Il a 8 points de vie.", ask: true, cell: [12, 4], tag: "Objectif", until: function () { return passed; } },
+        { say: "La deuxième : éliminer tous les champions adverses, ici XIXZ et KOGA.", note: "Une seule des deux suffit. Je vais te guider.", ask: true, show: "#hud-right", until: function () { return passed; } },
+        { free: true, until: function () { return state.winner === "A"; } },
         { say: "Tu as gagné ta première partie !", note: OK, end: true, cheer: true }
       ]
     }
@@ -138,7 +141,7 @@
 
   /* ---------- déroulement ---------- */
 
-  var lesson = -1, step = -1, touched = null, run = 0, timer = 0, saved = null, own = false, leaving = false, rested = 0, helped = false, lost = false, foePlayed = false, passing = false;
+  var lesson = -1, step = -1, touched = null, run = 0, timer = 0, saved = null, own = false, leaving = false, rested = 0, helped = false, lost = false, foePlayed = false, passing = false, passed = false, hint = null, hintKey = "", hintAt = 0, held = 0;
   function now() { return lesson >= 0 && step >= 0 ? LESSONS[lesson].steps[step] : null; }
 
   var OOPS = ["Ce n'est pas le bon endroit. Touche ce qui est entouré en doré."], oops = 0, quip = 0;
@@ -152,21 +155,93 @@
   function speak(text, note) {
     guide.querySelector(".tuto-say").textContent = text;
     guide.querySelector(".tuto-note").textContent = note || "";
-    guide.classList.remove("pop", "quiet"); void guide.offsetWidth; guide.classList.add("pop");
+    guide.classList.remove("pop"); void guide.offsetWidth; guide.classList.add("pop");
   }
 
-  /* Pendant la mini-partie, la bulle ne doit pas cacher le plateau (téléphone). */
-  function hush() { if (now() && now().free) { guide.querySelector(".tuto-say").textContent = ""; guide.classList.add("quiet"); } }
+  /* ---------- mini-partie : le guide propose toujours le prochain geste ----------
+     Un conseil, jamais une obligation. Il suit le champion choisi par le joueur, et ne lit que les
+     fonctions de app.js (cases accessibles, cases visées) : aucune règle ici. */
+
+  function nameOf(t) { return charById(t.charId).name; }
+  /* Nombre de pas de chaque case jusqu'à l'objectif adverse, murs compris. */
+  function steps(player) {
+    var o = state.objectivePos.B, far = {}, queue = [[o.x, o.y]];
+    far[o.x + "," + o.y] = 0;
+    for (var i = 0; i < queue.length; i++) {
+      var x = queue[i][0], y = queue[i][1];
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+        var nx = x + d[0], ny = y + d[1], k = nx + "," + ny;
+        if (k in far || !isPassable(nx, ny, player) || edgeWalled(x, y, nx, ny)) return;
+        far[k] = far[x + "," + y] + 1; queue.push([nx, ny]);
+      });
+    }
+    return far;
+  }
+  /* Ce que ce champion a de mieux à faire : frapper l'objectif, frapper un adversaire, sinon avancer. */
+  function bestFor(t, far) {
+    var spent = t.hasAttacked || t.abilityUsed, home = [t.x, t.y], best = null, o = state.objectivePos.B;
+    if (spent || t.stunned > 0 || championAlreadyActed(t)) return null;
+    var here = far[t.x + "," + t.y];
+    [home].concat(reachableFrom(t.x, t.y, movementBudget(t), t.player)).forEach(function (c) {
+      var path = c === home ? [] : pathTo(t, c[0], c[1]) || [], target = null, worth = 0, atk = charById(t.charId).atk;
+      var burns = path.slice(1).filter(function (p) { return isFire(p[0], p[1]); }).length;
+      if (burns >= t.hp) return;
+      t.x = c[0]; t.y = c[1];
+      try {
+        attackCellsOf(t).forEach(function (a) {
+          var foe = state.tokens.find(function (f) { return !f.dead && f.player === "B" && f.x === a[0] && f.y === a[1]; }), w = 0;
+          if (a[0] === o.x && a[1] === o.y) w = state.objectives.B <= atk ? 1000 : 70 + atk;
+          else if (foe) w = foe.hp <= atk ? 60 : 30 + atk;
+          if (w > worth) { worth = w; target = { x: a[0], y: a[1], foe: foe ? foe.id : null }; }
+        });
+      } finally { t.x = home[0]; t.y = home[1]; }
+      if (!target) { worth = here - far[c[0] + "," + c[1]]; if (!(worth > 0)) return; }
+      worth -= burns * 6 + path.length * 0.1;
+      if (!best || worth > best.worth) best = { worth: worth, id: t.id, to: c === home ? null : c, target: target };
+    });
+    return best;
+  }
+  function advise() {
+    if (state.turn !== "A") return { say: "C'est le tour de l'adversaire. Attends qu'il ait joué." };
+    if (pendingAbility) return { say: "Touche une cible pour utiliser la capacité." };
+    var far = steps("A"), mine = state.tokens.filter(function (t) { return t.player === "A" && !t.dead; });
+    var chosen = mine.find(function (t) { return t.id === selectedTokenId; }), plan = chosen && bestFor(chosen, far);
+    if (!plan) mine.forEach(function (t) { var p = bestFor(t, far); if (p && (!plan || p.worth > plan.worth)) plan = p; });
+    if (!plan) return { say: "Ton tour est terminé. Appuie sur «\u00a0Fin du tour\u00a0».", act: "end" };
+    var name = nameOf(tokenById(plan.id));
+    if (plan.id !== selectedTokenId) return { say: "À toi de jouer ! Choisis un champion. Je te conseille " + name + ".", token: plan.id };
+    if (plan.to) return { say: "Déplace " + name + " sur la case entourée.", cell: plan.to };
+    if (plan.target.foe) return { say: "Touche " + nameOf(tokenById(plan.target.foe)) + " pour l'attaquer avec " + name + ".", token: plan.target.foe };
+    return { say: "Touche l'objectif pour l'attaquer avec " + name + ".", cell: [plan.target.x, plan.target.y], tag: "Objectif" };
+  }
+  function coach() {
+    goals();
+    if (moving() && state.turn === "A" || performance.now() < held) return;
+    var key = [state.turn, state.turnCount, selectedTokenId, !!pendingAbility, state.objectives.B].concat(state.tokens.map(function (t) {
+      return [t.x, t.y, t.hp, t.dead, t.hasMoved, t.hasAttacked, t.abilityUsed, t.movLeft];
+    })).join("|");
+    if (key === hintKey) return;
+    hintKey = key; hint = advise(); hintAt = performance.now();
+    if (guide.querySelector(".tuto-say").textContent !== hint.say) speak(hint.say, "");
+  }
+  /* Les deux façons de gagner restent affichées, avec ce qu'il reste à faire. */
+  function goals() {
+    var left = state.tokens.filter(function (t) { return t.player === "B" && !t.dead; }).length;
+    var text = ["Détruis l'objectif (" + Math.max(0, state.objectives.B) + " PV)", "ou élimine l'équipe (" + left + " en vie)"];
+    goal.hidden = false;
+    goal.querySelectorAll("span").forEach(function (e, i) { if (e.textContent !== text[i]) e.textContent = text[i]; });
+  }
 
   function setStep(n) {
     clearTimeout(quip);
-    step = n; touched = null; rested = 0;
+    step = n; touched = null; rested = 0; passed = false; hint = null; hintKey = ""; held = 0; goal.hidden = true;
     var s = now(), next = document.getElementById("tuto-next");
     /* « Attaquer » resté choisi masquerait la case verte demandée */
     if (s.cell && LuxView.play && LuxView.play.focus) LuxView.play.setFocus(null);
-    speak(s.say, s.note);
-    next.hidden = !s.end;
-    next.textContent = lesson === COUNT - 1 ? "Terminer" : "Continuer";
+    if (s.free) coach(); else speak(s.say, s.note);
+    next.hidden = !s.end && !s.ask;
+    next.textContent = s.end && lesson === COUNT - 1 ? "Terminer" : "Continuer";
+    if (s.ask) next.focus({ preventScroll: true });
     if (!s.end) return;
     keep({ done: Math.max(progress().done, lesson + 1) });
     guide.style.setProperty("--done", (lesson + 1) / COUNT);
@@ -193,6 +268,7 @@
   function place() {
     function end(id) { return document.getElementById(id).getBoundingClientRect().bottom; }
     var left = lesson < 3 ? 0 : lesson === 3 ? end("hud-banner") : end("hud-left");
+    guide.style.setProperty("--foot", Math.round(innerHeight - document.getElementById("hud-foot").getBoundingClientRect().top) + "px");
     guide.style.setProperty("--left-end", Math.round(left) + "px");
     guide.style.setProperty("--teams-end", Math.round(lesson > 3 ? Math.max(left, end("hud-right")) : left) + "px");
   }
@@ -205,6 +281,7 @@
     if (LuxView.play && LuxView.play.inspected) touched = LuxView.play.inspected;
     if (s.back && s.back()) { setStep(step - 1); return; }
     if (s.until()) {
+      if (s.ask) { setStep(step + 1); return; }
       if (LESSONS[lesson].steps[step + 1].cheer && !rested) { rested = 1; cheer(); return; }
       /* laisser finir le geste à l'écran avant de parler */
       if (!moving() && ++rested > 3) { if (LuxView.play) LuxView.play.inspect(null); setStep(step + 1); }
@@ -213,6 +290,7 @@
     if (s.keep && !moving() && selectedTokenId !== s.keep && !tokenById(s.keep).dead) selectToken(s.keep);
     if (s.free && state.winner) { retry(); return; }
     if (s.free && !moving()) assist();
+    if (s.free && !lost) coach();
   }
 
   /* Perdu (ou égalité) : la mini-partie recommence. */
@@ -230,7 +308,7 @@
     if (!helped && state.turn === "A" && state.turnCount >= 5 && state.objectives.B > 3) {
       helped = true; state.objectives.B = 3; renderBoard();
       speak("Je t'aide : leur objectif est presque détruit. Attaque-le !", "");
-      quip = setTimeout(hush, 7000);
+      held = performance.now() + 4500;
     }
   }
 
@@ -264,7 +342,7 @@
       if (tutorial && !own && lesson >= 0) {
         if (leaving) return;
         var s = now();
-        if (!s || s.end) return;
+        if (!s || s.end || s.ask) return;
         if (!s.free && !allowed.apply(null, [s].concat([].slice.call(arguments)))) { wrong(); return; }
       }
       return orig.apply(this, arguments);
@@ -272,7 +350,10 @@
   }
   function onCell(s, x, y) { var t = s.token && tokenById(s.token); return t ? t.x === x && t.y === y : !!s.cell && s.cell[0] === x && s.cell[1] === y; }
   /* Ce champion est-il celui que l'étape demande de toucher ? (play3d.js) */
-  function wants(x, y) { var s = now(); return !!s && !s.end && !!s.token && onCell(s, x, y); }
+  function wants(x, y) { var s = asked(); return !!s && !!s.token && onCell(s, x, y); }
+  /* Et cette case ? Un champion debout devant elle ne doit pas prendre le clic. */
+  function wantsCell(x, y) { var s = asked(); return !!s && !s.token && onCell(s, x, y); }
+  function asked() { var s = now(); return !s || s.end || s.ask ? null : s.free ? hint : s; }
   guard("cellClick", onCell);
   guard("attackAt", onCell);
   guard("handleTokenClick", function (s, t) { return s.token === t.id; });
@@ -314,7 +395,6 @@
       if (t < (chained ? 450 : 1300) || l.done < l.total && t < 15000) { setTimeout(ready, 100); return; }
       shade.classList.remove("on");
       LuxView.warm(NEXT[n]);
-      if (now().free) quip = setTimeout(hush, 8000);
     })();
   }
 
@@ -354,16 +434,24 @@
 
   /* ---------- repère doré ---------- */
 
+  /* Le nom est écrit sous le repère : au début, personne ne sait encore qui est KOGA. */
+  /* Mini-partie : repère immédiat aux deux premières manches et pour finir le tour, puis seulement si le joueur hésite. */
+  function shown() {
+    var s = now();
+    if (!s || !s.free) return s;
+    return hint && !lost && (hint.act || state.turnCount <= 2 || performance.now() - hintAt > 4000) ? hint : null;
+  }
   function follow() {
     requestAnimationFrame(follow);
-    var s = now(), p = null;
-    if (s && !leaving && !s.end && !s.free && !moving() && !s.until() && !dialog.open && !shade.classList.contains("on")) {
-      if (s.act) {
-        var b = document.querySelector(s.act === "end" ? "#next-turn" : '#hud [data-act="' + s.act + '"]'), r = b && b.getBoundingClientRect();
+    var s = now(), p = null, text = "";
+    if (s && !leaving && !s.end && !moving() && !s.until() && !dialog.open && !shade.classList.contains("on") && (s = shown())) {
+      if (s.act || s.show) {
+        var b = document.querySelector(s.show || (s.act === "end" ? "#next-turn" : '#hud [data-act="' + s.act + '"]')), r = b && b.getBoundingClientRect();
         if (r && r.width) p = { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width + 14, h: r.height + 14 };
       } else {
         var t = s.token && tokenById(s.token), c = t ? [t.x, t.y] : s.cell;
         if (c) p = LuxView.spot(c[0], c[1], t ? 0.25 : 0.1);
+        text = t ? nameOf(t) : s.tag;
       }
     }
     mark.hidden = !p;
@@ -371,6 +459,8 @@
     mark.classList.toggle("flat", !!p.w);
     mark.style.width = p.w ? p.w + "px" : ""; mark.style.height = p.h ? p.h + "px" : "";
     mark.style.left = p.x + "px"; mark.style.top = p.y + "px";
+    var tag = mark.firstElementChild;
+    if (tag.textContent !== (text || "")) tag.textContent = text || "";
   }
   requestAnimationFrame(follow);
 
@@ -429,6 +519,7 @@
 
   document.getElementById("tuto-next").addEventListener("click", function () {
     if (leaving) return;
+    if (now() && now().ask) { passed = true; return; }
     if (lesson < COUNT - 1) { onward(); return; }
     leave(gift);
   });
@@ -447,5 +538,5 @@
     hello();
   })();
 
-  window.LuxTuto = { open: enter, start: start, leave: leave, wants: wants, get lesson() { return lesson; }, get step() { return step; }, lessons: LESSONS };
+  window.LuxTuto = { open: enter, start: start, leave: leave, wants: wants, wantsCell: wantsCell, get lesson() { return lesson; }, get step() { return step; }, lessons: LESSONS };
 })();
