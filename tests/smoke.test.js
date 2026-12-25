@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -516,4 +516,19 @@ test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) =>
   ["map1", "map2", "user-1790786227257"].forEach((id) => ["A", "B"].forEach((team) => assert.equal(run(`setActiveMap("${id}"); state = defaultState(); state.mode = "classic"; state.phase = "placing";
     state.placingPlayer = "${team}"; state.placingStage = "objective"; var o = aiChoosePlacementCell();
     return activeShrinkSchedule().slice(0, 4).some(function (e) { return shrinkCellsFor(e).some(function (k) { return k[0] === o[0] && k[1] === o[1]; }); });`), false, id + team)));
+});
+
+test("le menu Terrains présente les cartes officielles et des champions de la V0.1", () => {
+  const source = read("terrains.js"), html = read("index.html"), app = read("app.js");
+  const lieux = vm.runInNewContext("(" + source.match(/var LIEUX = (\[[\s\S]*?\n  \]);/)[1] + ")");
+  const roster = JSON.parse(app.match(/VERSION_V01_CHAMPIONS = (\[.*?\]);/)[1]);
+  const maps = read("data.js") + read("maps.js");
+  assert.deepEqual(Array.from(lieux, (l) => l.id), ["map1", "map2", "user-1790786227257", "map4"]);
+  lieux.forEach((l) => {
+    assert.ok(maps.includes(l.id), `Terrain inconnu : ${l.id}`);
+    assert.ok(l.phrase && l.conseils.length === 3, `Fiche incomplète : ${l.id}`);
+    l.conseils.forEach(([id, why]) => assert.ok(roster.includes(id) && why, `Conseil hors V0.1 : ${id}`));
+  });
+  ["monde.webp", "monde-portrait.webp", "monde-nuages.webp"].forEach((f) => assert.ok(fs.existsSync(file(f)), `Image absente : ${f}`));
+  Array.from(source.matchAll(/\bel\("([a-z-]+)"\)/g), (m) => m[1]).forEach((id) => assert.ok(html.includes(`id="${id}"`), `Élément absent : #${id}`));
 });

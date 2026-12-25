@@ -178,3 +178,12 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 - Contre l'IA : seuls Intermédiaire et Confirmé sont proposés.
 - Confirmé : jouer une partie entière en Objectif et en Rampage. Observer un repli après une attaque, le changement d'un titulaire blessé, l'aura de JAY lancée seulement quand un allié est blessé, et la case laissée par KOGA.
+
+## Menu Terrains
+
+- Le continent s'affiche sans bord vide sur ordinateur, téléphone horizontal et vertical ; moulin, drapeaux, feux et nuages bougent.
+- Choisir un lieu : la vue plonge dans les nuages, puis le terrain apparaît. Tourner, zoomer (molette, deux doigts), toucher une case.
+- Chaque élément de la fiche éclaire les bonnes cases ; un second appui éteint.
+- « ← Continent », Échap et l'onglet Terrains ramènent au continent ; ‹ › et les flèches changent de terrain.
+- Changer d'onglet pendant la plongée, puis revenir : aucun nuage ne reste, le champion de l'accueil est à sa place.
+- « Mes créations » ouvre la galerie (créer, modifier, importer, exporter).

@@ -222,7 +222,7 @@
     });
   }
 
-  window.LuxShowcase = { enter: enter, close: close, key: key, show: show, strip: strip, fit: fit, get open() { return open; } };
+  window.LuxShowcase = { face: face, enter: enter, close: close, key: key, show: show, strip: strip, fit: fit, get open() { return open; } };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
   else wire();

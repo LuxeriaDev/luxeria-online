@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Studio du continent</title>
+<body style="margin:0;background:#345;color:#fff;font:14px sans-serif">
+<p id="log">Préparation…</p>
+<img id="a" style="width:100%"><img id="b" style="height:900px"><img id="c" style="width:900px">
+<pre id="points"></pre>
+<script src="/three.min.js"></script>
+<script src="/tools/monde/continent.js"></script>
+<script>
+const say = (t) => { document.getElementById("log").textContent = t; };
+const draft = new URLSearchParams(location.search).has("essai");          // ?essai : petite image, rien d'enregistré
+const shrink = (src, w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, w, h); return c; };
+async function keep(canvas, name, img, q) {
+  const blob = await new Promise((r) => canvas.toBlob(r, "image/webp", q));
+  document.getElementById(img).src = URL.createObjectURL(blob);
+  if (!draft) await fetch("/?n=" + name, { method: "POST", body: blob });
+  return Math.round(blob.size / 1024) + " Ko";
+}
+async function go() {
+  const k = draft ? 0.5 : 1, R = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  R.outputEncoding = THREE.sRGBEncoding;
+  R.toneMapping = THREE.ACESFilmicToneMapping;
+  R.toneMappingExposure = 1.0;
+  R.shadowMap.enabled = true;
+  R.shadowMap.type = THREE.PCFSoftShadowMap;
+  const W = Continent.build(THREE), points = {}, sizes = [];
+  for (const [name, img, w, h, view] of [["monde", "a", 2560, 1440, "large"], ["monde-portrait", "b", 1200, 2200, "haut"]]) {
+    say(name);
+    const ss = k * (view === "large" ? 1.5 : 1.6);
+    R.setSize(Math.round(w * ss), Math.round(h * ss), false);
+    const cam = W.camera(view, w / h);
+    R.render(W.scene, cam);
+    sizes.push(await keep(shrink(R.domElement, w * k, h * k), name, img, 0.86));
+    points[view] = W.points(cam);
+  }
+  say("nuages");
+  R.setClearColor(0, 0);
+  R.setSize(1536, 384, false);
+  const C = Continent.clouds(THREE);
+  R.render(C.scene, C.camera);
+  sizes.push(await keep(shrink(R.domElement, 1536, 384), "monde-nuages", "c", 0.86));
+  document.getElementById("points").textContent = JSON.stringify(points);
+  say("FINI " + sizes.join(", "));
+}
+setTimeout(() => go().catch((e) => { say("Erreur : " + e.stack); }), 50);
+</script>
