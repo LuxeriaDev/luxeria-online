@@ -109,22 +109,22 @@ def _aretes(X, T, grp, st, sa, sb, sf, out):
         out[i, 0] = b0; out[i, 1] = f0; out[i, 2] = b1; out[i, 3] = f1
 
 
-def ombre(P, F, X, N, n=40, pres=.028, loin=.15, seed=2):
+def ombre(P, F, X, N, n=160, pres=.028, loin=.15, seed=2):
     """Occlusion proche et large. Une face noyee dans un autre volume (tranche d'un galon contre son etoffe) reste claire : elle ne se voit pas, mais son
     noir baverait dans la texture, le long de la couture."""
-    R = rays(P, F); g = rng(seed); a = b = 0; nf = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); k = np.zeros(len(X), int)
-    for _ in range(5): d = g.normal(size=X.shape); d /= np.linalg.norm(d, axis=1)[:, None]; d = d + N; d /= np.linalg.norm(d, axis=1)[:, None]; h = R.run(np.float32(X + N * .0009), np.float32(d), dists=np.full(len(X), 3, 'f4'), query='INTERSECT'); k += (h >= 0) & ((nf[h] * d).sum(1) > 0)
+    R = rays(P, F); g = rng(seed); a = b = 0; nf = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); k = np.zeros(len(X), int); v = max(5, n // 8)
+    for _ in range(v): d = g.normal(size=X.shape); d /= np.linalg.norm(d, axis=1)[:, None]; d = d + N; d /= np.linalg.norm(d, axis=1)[:, None]; h = R.run(np.float32(X + N * .0009), np.float32(d), dists=np.full(len(X), 3, 'f4'), query='INTERSECT'); k += (h >= 0) & ((nf[h] * d).sum(1) > 0)
     for _ in range(n):
         d = g.normal(size=X.shape); d /= np.linalg.norm(d, axis=1)[:, None]; d = d + N; d /= np.linalg.norm(d, axis=1)[:, None]; i = R.run(np.float32(X + N * .0009), np.float32(d), dists=np.full(len(X), loin, 'f4'), query='DISTANCE')
         a = a + np.clip(1 - i / pres, 0, 1); b = b + np.where(i < loin * .999, (1 - i / loin) ** 1.4, 0)
-    vu = k < 4; return a / n * vu, b / n * vu
+    vu = k < .7 * v; return a / n * vu, b / n * vu
 
 
 def rampe(L, R): R = np.asarray(R, float); return np.stack([np.interp(L, R[:, 0], R[:, i + 1]) for i in range(3)], 1) / 255
 
 
 class Atelier:
-    def __init__(s, id, J, mats, garde): s.id, s.J, s.mats, s.garde, s.pieces, s.os, s.tours = id, J, mats, garde, {}, list(J), {}      # tours : orientation de repos d'un accessoire
+    def __init__(s, id, J, mats, garde): s.id, s.J, s.mats, s.garde, s.pieces, s.os, s.tours, s.rayons = id, J, mats, garde, {}, list(J), {}, 160      # tours : orientation de repos d'un accessoire ; rayons : finesse des ombres (a 40, un tissu clair se tache pres des coutures)
 
     def pose(s, os, mat, *ms, deux=False):
         for m in ms:
@@ -158,7 +158,7 @@ class Atelier:
         I = np.zeros(Z.shape, int) - 1; I[Z] = np.arange(len(X)); half = I[::2, ::2]; hz = half >= 0; q = half[hz]; pr, lo = np.zeros(len(q)), np.zeros(len(q)); ia = np.array([b.startswith(isole) for b in s.os]); porte = np.array([bool(s.mats[m].get('ombre', 1)) for m in noms])      # les bras bougent : ils ne salissent pas le corps, ni lui les bras ; matiere ombre=0 (monture) : n'assombrit rien
         for v in (True, False):
             w = ia[os_[q]] == v
-            if w.any(): pr[w], lo[w] = ombre(Po, F[(ia[B] == v) & porte[M]], Xo[q[w]], No[q[w]])
+            if w.any(): pr[w], lo[w] = ombre(Po, F[(ia[B] == v) & porte[M]], Xo[q[w]], No[q[w]], s.rayons)
         H = np.zeros(half.shape + (2,), 'f4'); H[hz] = np.c_[pr, lo]; H = spread(H, hz); H = np.asarray([np.asarray(Image.fromarray(H[..., i]).resize((size, size), Image.BILINEAR)) for i in (0, 1)]); pr, lo = H[0][Z], H[1][Z]; say('ombres')
         n1, n2, n3 = (np.asarray(noise(X, fq, sd), 'f8') for fq, sd in ((13, 1), (58, 2), (420, 3))); n1, n2, n3 = ((v - np.median(v)) / max(np.percentile(np.abs(v - np.median(v)), 95), 1e-6) for v in (n1, n2, n3))
         gm = rng(9); pick = gm.integers(0, len(X), 900); tr_ = cKDTree(X); grain = np.zeros(len(X)); [np.maximum.at(grain, np.array(ix, int), v) for ix, v in ((tr_.query_ball_point(X[p], q), v) for p, q, v in zip(pick, gm.uniform(.0006, .0017, 900), gm.uniform(.3, 1, 900))) if ix]
