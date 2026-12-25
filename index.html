@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="style3d.css?v=17">
   <link rel="stylesheet" href="menu.css?v=9">
   <link rel="stylesheet" href="showcase.css?v=1">
+  <link rel="stylesheet" href="terrains.css?v=1">
   <link rel="stylesheet" href="draft.css?v=2">
   <link rel="stylesheet" href="decks.css?v=1">
   <link rel="stylesheet" href="versus.css?v=2">
@@ -74,11 +75,6 @@
         </div>
       </div>
 
-
-      <!-- Espace libre à gauche : aperçu du terrain -->
-      <div class="home-detail-space" id="home-detail-space">
-        <div id="terrain-preview" class="terrain-preview" style="display:none;"></div>
-      </div>
 
       <!-- Statistiques de la dernière partie (menu 1 uniquement) -->
       <div class="home-stats-panel" id="home-stats">
@@ -149,11 +145,35 @@
         <p class="home-keys" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> Naviguer <kbd>Entrée</kbd> Jouer</p>
       </div>
 
-      <!-- Menus latéraux : terrains (0) et champions (2) -->
-      <section class="side-panel side-panel-left" id="panel-terrains" data-panel="0">
-        <h2 class="home-panel-heading">TERRAINS</h2>
-        <p class="home-panel-sub">Choisissez le terrain de la prochaine partie.</p>
-        <div class="terrain-cards" id="home-terrain-cards"></div>
+      <!-- Terrains : le continent, puis l'analyse d'un terrain -->
+      <section class="monde" id="panel-terrains" data-panel="0" aria-label="Terrains">
+        <div class="monde-cadre" id="monde-cadre">
+          <img id="monde-image" alt="Le continent de Luxeria et ses quatre terrains">
+          <canvas id="monde-vie" aria-hidden="true"></canvas>
+          <div class="monde-lieux" id="monde-lieux"></div>
+        </div>
+        <p class="monde-aide">Choisissez un lieu pour analyser son terrain.</p>
+        <button type="button" class="monde-creations" id="monde-creations" title="Terrains créés ou importés sur cet appareil">Mes créations</button>
+        <div class="analyse" id="terrain-analyse" hidden>
+          <div class="analyse-scene" id="analyse-scene"></div>
+          <div class="analyse-tete" id="analyse-tete">
+            <button type="button" id="analyse-retour">← Continent</button>
+            <button type="button" id="analyse-avant" aria-label="Terrain précédent">‹</button>
+            <button type="button" id="analyse-apres" aria-label="Terrain suivant">›</button>
+          </div>
+          <p class="analyse-geste">Glissez pour tourner, molette ou deux doigts pour zoomer.</p>
+          <article class="analyse-fiche" id="analyse-fiche">
+            <h2 id="analyse-nom"></h2>
+            <p id="analyse-modes"></p>
+            <p id="analyse-phrase"></p>
+            <h3>Sur ce terrain</h3>
+            <div class="analyse-cases" id="analyse-cases"></div>
+            <p class="analyse-texte" id="analyse-texte" aria-live="polite"></p>
+            <h3>Champions à l'aise ici</h3>
+            <ul class="analyse-conseils" id="analyse-conseils"></ul>
+          </article>
+        </div>
+        <div class="monde-voile" id="monde-voile" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       </section>
       <!-- Champions : fiche, carrousel (le héros 3D est derrière, .menu-stage), deck -->
       <section class="showcase" id="panel-champions" data-panel="2" aria-label="Champions">
@@ -619,6 +639,7 @@
   <script src="menu3d.js?v=6"></script>
   <script src="worlds.js?v=1"></script>
   <script src="showcase.js?v=1"></script>
+  <script src="terrains.js?v=1"></script>
   <script src="menufx.js?v=4"></script>
   <script src="draft.js?v=2"></script>
   <script src="decks.js?v=1"></script>

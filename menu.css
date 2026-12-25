@@ -585,8 +585,6 @@
   transform: translateX(calc(-130 * var(--u) * var(--go, 1)));
   transition: opacity 0.25s ease, transform 0.45s ease-in, visibility 0s 0.45s;
 }
-.home-layout .side-panel { transition: opacity 0.35s ease, transform 0.55s var(--soft); }
-.home-layout .side-panel:not(.active) { transform: translateX(calc(-130 * var(--u) * var(--side, 1))); transition: opacity 0.25s ease, transform 0.45s ease-in; }
 @keyframes menu-come { from { opacity: 0; transform: translateX(calc(130 * var(--u) * var(--go, 1))); } }
 .home-layout.gaucher { --side: -1; }
 @keyframes menu-drop { from { opacity: 0; transform: translateY(calc(-40 * var(--u))); } }
@@ -623,39 +621,22 @@
 /* ==========================================================
    Terrains, Champions, Réglages : mêmes matières que l'accueil
    ========================================================== */
-.home-layout .side-panel, .home-layout .home-detail-space, .settings-panel, .version-confirm-box {
+.settings-panel, .version-confirm-box {
   border: 0;
   border-top: 3px solid var(--line);
   border-radius: 0;
   background: linear-gradient(110deg, rgba(255, 255, 255, 0.07), transparent 34%), linear-gradient(var(--panel-top), var(--panel-low));
   box-shadow: 0 18px 44px rgba(4, 18, 34, 0.55);
 }
-.home-layout .side-panel { top: 14%; height: 77%; }
-.home-layout .home-detail-space { top: 23%; height: 68%; }          /* sous le logo de l'illustration */
-.home-layout .terrain-back-btn { display: none; }
-.home-layout .home-panel-heading, .settings-title, .home-layout .terrain-preview-title, .version-confirm-box h3 { color: #fff; text-shadow: none; letter-spacing: 0.02em; }
-.home-layout .home-panel-sub { color: var(--mist); text-shadow: none; }
-.home-layout .terrain-card {
-  border: 0;
-  border-radius: 0;
-  background: rgba(8, 32, 54, 0.78);
-  color: #fff;
-  transition: background 0.15s ease;
-}
-.home-layout .terrain-card { align-items: flex-start; padding: 12px 20px; border-left: 5px solid var(--line); text-align: left; }
-.home-layout .terrain-card strong { font-size: 1.15rem; }
-.home-layout .terrain-card strong::first-letter { text-transform: uppercase; }
-.home-layout .terrain-card small { color: var(--mist); }
-.home-layout .terrain-card:hover { background: #246687; transform: none; }
-.home-layout .terrain-edit-btn, .settings-back {
+.settings-title, .version-confirm-box h3 { color: #fff; text-shadow: none; letter-spacing: 0.02em; }
+.settings-back {
   border: 0;
   border-radius: 0;
   background: #246687;
   color: #fff;
   font-weight: 700;
 }
-.home-layout .terrain-edit-btn:hover, .settings-back:hover { background: #328bb3; transform: none; }
-.home-layout .terrain-map-board { border: 1px solid var(--line-dim); border-radius: 0; }
+.settings-back:hover { background: #328bb3; transform: none; }
 
 .game-settings-screen { background: linear-gradient(rgba(6, 24, 44, 0.45), rgba(6, 24, 44, 0.7)), url("menu-bg.png") center / cover no-repeat; }
 .settings-title { margin-top: 34px; }
@@ -707,7 +688,6 @@
   .home-hero { padding-left: calc(20 * var(--u)); padding-right: calc(16 * var(--u)); }
   .home-stats-panel.no-game { top: auto; bottom: calc(50% - 139 * var(--u)); height: auto; }
   .home-hero .hero-actions button { height: calc(92 * var(--u)); }
-  .home-layout .side-panel, .home-layout .home-detail-space { top: 17%; height: 80%; padding: 10px 14px; }
   .settings-panel { max-height: 96vh; padding: 14px 22px; }
   .settings-back { left: 22px; top: 14px; }
   .settings-title { margin: 0 0 8px; font-size: 1.4rem; }
@@ -792,19 +772,6 @@
   .home-layout.gaucher .home-play-main { right: calc(50% - 376 * var(--u)); }
   .home-layout.gaucher .home-hero, .home-layout.gaucher .home-resume { left: calc(50% - 376 * var(--u)); right: auto; }
 
-  /* Terrains et Champions : pleine largeur ; l'aperçu recouvre la liste. */
-  .home-layout .side-panel, .home-layout .home-detail-space,
-  .home-layout.gaucher .side-panel, .home-layout.gaucher .home-detail-space {
-    left: 4%;
-    right: 4%;
-    width: auto;
-    top: calc(250 * var(--u));
-    bottom: 3%;
-    height: auto;
-    padding: 18px;
-  }
-  .home-layout .terrain-back-btn { display: inline-block; }
-  .home-layout .home-detail-space.open { z-index: 7; background: linear-gradient(#1d5272, #0b243c); }
 }
 
 /* Téléphones : aucun texte de l'accueil sous 12 px, flèches faciles à toucher. */

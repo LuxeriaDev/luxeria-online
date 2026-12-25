@@ -9153,10 +9153,8 @@ function setHomeMenu(idx) {
   const from = currentMenu;
   currentMenu = next;
   const center = document.getElementById("home-center");
-  const left = document.getElementById("panel-terrains");
   const right = document.getElementById("panel-champions");
   const stats = document.getElementById("home-stats");
-  const detailSpace = document.getElementById("home-detail-space");
   if (center) center.classList.toggle("hidden", next !== 1);
   const layout = document.getElementById("home-layout");
   /* Pour l'animation (menu.css) : onglet choisi et sens du mouvement à l'écran. */
@@ -9166,20 +9164,14 @@ function setHomeMenu(idx) {
   }
   if (layout) layout.classList.toggle("on-main", next === 1);
   if (layout) layout.classList.toggle("on-champs", next === 2);
-  if (left) left.classList.toggle("active", next === 0);
   if (right) right.classList.toggle("active", next === 2);
   if (window.LuxShowcase) { if (next === 2) LuxShowcase.enter(); else LuxShowcase.close(); }
+  if (window.LuxTerrains) { if (next === 0) LuxTerrains.enter(); else LuxTerrains.close(); }
   if (stats) stats.classList.toggle("hidden", next !== 1);
   const prevBtn = document.getElementById("menu-prev");
   const nextBtn = document.getElementById("menu-next");
   if (prevBtn) prevBtn.classList.toggle("hidden", next === 0);
   if (nextBtn) nextBtn.classList.toggle("hidden", next === 2);
-  /* L'aperçu appartient à son menu : il se ferme dès qu'on en change. */
-  if (detailSpace) {
-    detailSpace.classList.remove("open");
-    const tp = document.getElementById("terrain-preview");
-    if (tp) tp.style.display = "none";
-  }
   document.querySelectorAll(".menu-dot").forEach((d) => {
     const on = parseInt(d.getAttribute("data-menu"), 10) === next;
     d.classList.toggle("active", on);
@@ -9187,142 +9179,6 @@ function setHomeMenu(idx) {
   });
 }
 function switchMenu(dir) { setHomeMenu(currentMenu + dir); }
-
-/* Aperçu d'un terrain dans l'espace libre de gauche (murs, cases spéciales, quadrillage) */
-function showTerrainPreview(key) {
-  const m = GAME.maps[key];
-  const host = document.getElementById("terrain-preview");
-  const space = document.getElementById("home-detail-space");
-  if (!m || !host || !space) return;
-  host.innerHTML = "";
-  const head = document.createElement("div");
-  head.className = "terrain-preview-head";
-  /* Sur écran vertical, l'aperçu recouvre la liste : ce bouton y ramène. */
-  const backBtn = document.createElement("button");
-  backBtn.type = "button";
-  backBtn.className = "terrain-edit-btn terrain-back-btn";
-  backBtn.textContent = "← Terrains";
-  backBtn.addEventListener("click", () => setHomeMenu(0));
-  head.appendChild(backBtn);
-  const title = document.createElement("h3");
-  title.className = "terrain-preview-title";
-  title.textContent = m.name || key;
-  head.appendChild(title);
-  /* Accès direct à l'éditeur depuis le menu des terrains : on peut ainsi
-     modifier un terrain sans devoir lancer une partie. */
-  const editBtn = document.createElement("button");
-  editBtn.type = "button";
-  editBtn.className = "terrain-edit-btn";
-  editBtn.textContent = "✎ Modifier";
-  editBtn.title = "Ouvrir ce terrain dans l'éditeur";
-  editBtn.addEventListener("click", () => enterEditorForMap(key));
-  head.appendChild(editBtn);
-  const exportBtn = document.createElement("button");
-  exportBtn.type = "button";
-  exportBtn.className = "terrain-edit-btn terrain-export-btn";
-  exportBtn.textContent = "⤓ Exporter JSON";
-  exportBtn.title = "Copier le JSON de ce terrain pour l'envoyer ou le réimporter";
-  exportBtn.addEventListener("click", () => exportMapJson(key, exportBtn));
-  head.appendChild(exportBtn);
-  host.appendChild(head);
-
-  const board = document.createElement("div");
-  board.className = "terrain-map-board";
-  /* L'arène 15x15 est carrée : son aperçu ne doit pas être étiré comme les
-     terrains 15x10. */
-  if (m.cols === m.rows) board.classList.add("terrain-square");
-  /* Rotation d'un quart de tour : la zone A (x faible) passe en bas, la B en haut. */
-  const viewCols = m.rows;
-  const viewRows = m.cols;
-  board.style.gridTemplateColumns = "repeat(" + viewCols + ", 1fr)";
-  board.style.gridTemplateRows = "repeat(" + viewRows + ", 1fr)";
-  const toView = (x, y) => [y, viewRows - 1 - x];
-  const viewEdges = new Set();
-  (m.edgesWalls || []).forEach((edge) => {
-    const ends = String(edge).split("-");
-    if (ends.length !== 2) return;
-    const a = ends[0].split(",").map(Number);
-    const b = ends[1].split(",").map(Number);
-    const va = toView(a[0], a[1]);
-    const vb = toView(b[0], b[1]);
-    viewEdges.add(va[0] + "," + va[1] + "-" + vb[0] + "," + vb[1]);
-  });
-  const hasView = (list, vx, vy) => (list || []).some((p) => {
-    const v = toView(p[0], p[1]);
-    return v[0] === vx && v[1] === vy;
-  });
-  const walled = (x1, y1, x2, y2) =>
-    viewEdges.has(x1 + "," + y1 + "-" + x2 + "," + y2) ||
-    viewEdges.has(x2 + "," + y2 + "-" + x1 + "," + y1);
-
-  for (let vy = 0; vy < viewRows; vy++) {
-    for (let vx = 0; vx < viewCols; vx++) {
-      const x = viewRows - 1 - vy;
-      const y = vx;
-      const c = document.createElement("div");
-      c.className = "cell";
-      const tile = m.tiles && m.tiles[y] ? m.tiles[y][x] : 0;
-      if (tile === 1) {
-        c.classList.add("wall");
-      } else {
-        if (hasView((m.startZones || {}).A, vx, vy)) c.classList.add("spawn-a");
-        if (hasView((m.startZones || {}).B, vx, vy)) c.classList.add("spawn-b");
-        if (hasView((m.startZones || {}).C, vx, vy)) c.classList.add("spawn-c");
-        if (hasView((m.startZones || {}).D, vx, vy)) c.classList.add("spawn-d");
-        if (hasView(m.fireCells, vx, vy)) {
-          const f = document.createElement("div");
-          f.className = "fire";
-          c.appendChild(f);
-        } else if (hasView(m.healCells, vx, vy)) {
-          const h = document.createElement("div");
-          h.className = "special-heal";
-          h.textContent = "✚";
-          c.appendChild(h);
-        } else if (hasView(m.speedCells, vx, vy)) {
-          const s = document.createElement("div");
-          s.className = "special-speed";
-          s.textContent = "⚡";
-          c.appendChild(s);
-        } else if (hasView(m.voidCells, vx, vy)) {
-          const v = document.createElement("div");
-          v.className = "special-void";
-          c.appendChild(v);
-        }
-      }
-      if (walled(vx, vy, vx, vy - 1)) {
-        const b = document.createElement("div");
-        b.className = "ewall ewall-h";
-        c.appendChild(b);
-      }
-      if (walled(vx, vy, vx - 1, vy)) {
-        const b = document.createElement("div");
-        b.className = "ewall ewall-v";
-        c.appendChild(b);
-      }
-      board.appendChild(c);
-    }
-  }
-  host.appendChild(board);
-  host.style.display = "flex";
-  space.classList.add("open");
-}
-
-/* Cartes des terrains et des champions */
-function renderHomeCards() {
-  const tc = document.getElementById("home-terrain-cards");
-  if (tc) {
-    tc.innerHTML = "";
-    Object.keys(GAME.maps).forEach((key) => {
-      const m = GAME.maps[key];
-      const b = document.createElement("button");
-      b.className = "terrain-card";
-      b.innerHTML = "<strong>" + (m.name || key) + "</strong><small>" + (m.cols || "?") + "×" + (m.rows || "?") + " · " +
-        (mapFitsMode(m, "quad") ? "4 équipes" : "Objectif et Rampage") + "</small>";
-      b.addEventListener("click", () => showTerrainPreview(key));
-      tc.appendChild(b);
-    });
-  }
-}
 
 /* Le menu Champions est affiché par showcase.js, avec le champion en 3D (menu3d.js). */
 var CHAMPION_ROLE_COLORS = {
@@ -9417,7 +9273,6 @@ function initHomeMenu() {
 
   initProfile();
   renderHomeStats();
-  renderHomeCards();
   try {
     if (localStorage.getItem("luxeriaMode") === "gaucher") setHomeMode(true);
   } catch (e) {}
@@ -9556,7 +9411,8 @@ function initHomeMenu() {
     if (home.classList.contains("booting")) { e.stopPropagation(); return; }   // chargement en cours
     const above = document.querySelector("#game-settings-screen.open");
     const inMode = e.target && e.target.closest && e.target.closest("[data-game-mode]");
-    /* menu Champions : flèches et Échap appartiennent au carrousel */
+    /* menus Terrains et Champions : ils gardent les touches qui leur servent */
+    if (!above && window.LuxTerrains && LuxTerrains.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
     if (!above && window.LuxShowcase && LuxShowcase.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === "Escape") {
       if (modeMenu) modeMenu.style.display = "none";
