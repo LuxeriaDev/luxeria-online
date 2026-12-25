@@ -227,7 +227,7 @@
       m.emissiveMap.generateMipmaps = false; m.emissiveMap.minFilter = THREE.LinearFilter;
       m.defines = Object.assign({}, m.defines, { LX_FACE: 1 });
     }
-    /* sculptés (sculpture.py) : sous un bras levé, la peau étirée garde les normales du bras baissé ;
+    /* sculptés (tools/rig/facettes.py) : sous un bras levé, la peau étirée garde les normales du bras baissé ;
        très loin de la facette, elles la blanchissaient : la facette reprend alors la main */
     var carved = !!m.userData.sculpte;
     if (carved) m.defines = Object.assign({}, m.defines, { LX_CARVED: 1 });
