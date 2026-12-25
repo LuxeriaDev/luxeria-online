@@ -37,8 +37,17 @@
       jayAura: false, jayAuraTurns: 0, rainActive: false
     };
   }
+  /* Leçons 1 à 5 : ni feu ni case spéciale, jamais expliqués avant la mini-partie. Rien n'est enregistré :
+     la carte retrouve ses cases à la leçon 6 et en sortant. */
+  var FIELD = "map1", CELLS = ["fireCells", "healCells", "speedCells", "voidCells"], cells = null;
+  function calm(on) {
+    var m = GAME.maps[FIELD];
+    if (on && !cells) { cells = {}; CELLS.forEach(function (k) { cells[k] = m[k]; m[k] = []; }); }
+    if (!on && cells) { CELLS.forEach(function (k) { m[k] = cells[k]; }); cells = null; }
+  }
   function scene(tokens, more) {
-    setActiveMap("map1");
+    calm(lesson !== COUNT - 1);
+    setActiveMap(FIELD);
     state = defaultState();
     state.mapName = GAME.activeMap;
     state.phase = "playing";
@@ -118,7 +127,7 @@
           { objectivePos: Object.assign(teamMap(null), { A: { x: 2, y: 4 }, B: { x: 12, y: 4 } }), objectives: Object.assign(teamMap(20), { B: 10 }) });
       },
       steps: [
-        { say: "Traverse la carte et détruis leur objectif affaibli. À toi de jouer\u00a0!", free: true, until: function () { return state.winner === "A"; } },
+        { say: "Traverse la carte et détruis leur objectif affaibli. À toi de jouer\u00a0!", note: "Évite le feu : chaque case en feu enlève 1 point de vie.", free: true, until: function () { return state.winner === "A"; } },
         { say: "Tu as gagné ta première partie !", note: OK, end: true, cheer: true }
       ]
     }
@@ -162,11 +171,12 @@
 
   function moving() { return busy || aiRunning || LuxView.cine || window.LuxVictory && LuxVictory.open; }
 
-  /* La bulle se tient sous les équipes, quelle que soit leur hauteur (tuto.css). */
+  /* La bulle se tient sous ce qui est affiché en haut : rien, puis le tour (leçon 4), puis les équipes (tuto.css). */
   function place() {
-    var L = document.getElementById("hud-left").getBoundingClientRect(), R = document.getElementById("hud-right").getBoundingClientRect();
-    guide.style.setProperty("--left-end", Math.round(L.bottom) + "px");
-    guide.style.setProperty("--teams-end", Math.round(Math.max(L.bottom, R.bottom)) + "px");
+    function end(id) { return document.getElementById(id).getBoundingClientRect().bottom; }
+    var left = lesson < 3 ? 0 : lesson === 3 ? end("hud-banner") : end("hud-left");
+    guide.style.setProperty("--left-end", Math.round(left) + "px");
+    guide.style.setProperty("--teams-end", Math.round(lesson > 3 ? Math.max(left, end("hud-right")) : left) + "px");
   }
 
   function tick() {
@@ -270,6 +280,7 @@
     setAiTeams(["B"]);
     try { LESSONS[n].set(); } catch (e) { console.error(e); leave(list); return; }   // jamais bloqué sur l'écran de titre
     document.body.classList.add("tuto-on");
+    document.body.dataset.tuto = n + 1;     // ce que la leçon montre de l'interface (tuto.css)
     renderBoard();
     document.querySelector('[data-tab="board"]').click();
     LuxView.set("tactical");
@@ -303,10 +314,12 @@
       selectedTokenId = null; reachable = []; attackCells = []; undoStack = [];
       pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null;
       setAiTeams(saved.ai); aiDifficulty = saved.difficulty; turnTimerHeld = saved.held;
+      calm(false);
       setActiveMap(HOME_MAP);
       state = load();
       lesson = step = -1;
       document.body.classList.remove("tuto-on");
+      delete document.body.dataset.tuto;
       showHome();
       setHomeMenu(1);
       tutorial = false; leaving = false;

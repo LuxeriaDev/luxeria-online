@@ -453,6 +453,8 @@ test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statist
   ["cellClick", "attackAt", "handleTokenClick", "useAbility", "endPlayerTurn"].forEach((name) => assert.ok(tuto.includes(`guard("${name}"`), name));
   assert.match(read("play3d.js"), /LuxTuto\.wants\(body\.x, body\.y\)\) return body/, "Toucher le corps du champion demandé doit compter, même devant une case verte.");
   assert.match(tuto, /wants: wants/);
+  assert.match(tuto, /calm\(false\);\s*setActiveMap\(HOME_MAP\)/, "En quittant les leçons, la carte doit retrouver son feu et ses cases spéciales.");
+  assert.match(read("tuto.css"), /\.tuto-on:not\(\[data-tuto="6"\]\)/, "La sixième leçon garde l'interface complète.");
   const v01 = app.match(/VERSION_V01_CHAMPIONS = \[([^\]]+)\]/)[1], used = [...tuto.matchAll(/tok\("[AB]", "(\w+)"/g)].map((m) => m[1]);
   assert.ok(used.length > 10);
   used.forEach((id) => assert.ok(v01.includes(`"${id}"`), `${id} n'est pas dans la V0.1 : il n'a rien à faire dans les leçons.`));
