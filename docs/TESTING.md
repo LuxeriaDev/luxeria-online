@@ -56,6 +56,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 - Il s'affiche avant chaque partie, revanche comprise : local, IA, en ligne, Objectif, Rampage et 4 équipes ; titulaires devant, réserve derrière, à la couleur de l'équipe.
 - Même écran : un « Prêt » par équipe. Contre l'IA : l'ordinateur est prêt seul, le pseudo et la photo du joueur s'affichent. En ligne : chacun n'a que le sien, départ automatique après 20 s.
+- Les champions bougent (repos), puis font la fête quand leur équipe est prête et que son camp s'éclaire ; sans réseau rapide, la photo respire en attendant. Mouvement réduit : photos fixes.
 - « Quitter » et Échap demandent confirmation. Un rechargement en ligne pendant le versus y ramène.
 - Pseudo de 16 lettres, téléphone vertical et horizontal, animations réduites.
 

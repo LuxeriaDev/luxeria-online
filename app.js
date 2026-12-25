@@ -2356,7 +2356,7 @@ function presentMatch(story) {
     LuxVersus.update(ready);
     if (!activeTeams().every((p) => ready.includes(p))) return;
     LuxVersus.leave();
-    setTimeout(startGame, 60);            // laisse « Préparation du terrain… » s'afficher
+    setTimeout(startGame, 750);           // laisse l'équipe se réjouir d'être prête
   };
   LuxVersus.show({ teams: versusTeams(), ready, onReady: check, onQuit: quitVersus });
   setTimeout(() => activeTeams().filter(isAiTeam).forEach(check), 1700);

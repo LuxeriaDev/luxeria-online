@@ -75,6 +75,13 @@ test("le point d'entrée conserve l'ordre de chargement et les interfaces critiq
   const versus = read("versus.js"), figures = JSON.parse(versus.match(/var FIGURES = (\[.*?\]);/)[1]);
   assert.deepEqual(figures, JSON.parse(read("draft.js").match(/var FACES = (\[.*?\]);/)[1]));
   figures.forEach((id) => ["or", "violet"].forEach((skin) => assert.ok(fs.existsSync(file(`figurines/${id}-${skin}.webp`)), `Figurine absente : ${id} ${skin}`)));
+  /* champions filmés : tous ceux de la V0.1, dans chaque couleur d'équipe, en images vraiment animées et légères */
+  const filmed = JSON.parse(versus.match(/var FILMED = (\[.*?\]);/)[1]);
+  assert.deepEqual(filmed.slice().sort(), JSON.parse(read("app.js").match(/VERSION_V01_CHAMPIONS = (\[.*?\]);/)[1]).sort());
+  filmed.forEach((id) => ["", "-or", "-violet"].forEach((skin) => ["repos", "joie"].forEach((move) => {
+    const image = fs.readFileSync(file(`figurines/${id}${skin}-${move}.webp`));
+    assert.ok(image.includes("ANMF") && image.length < 700000, `Boucle invalide ou trop lourde : ${id}${skin}-${move}`);
+  })));
   assert.equal((read("app.js").match(/^ +startGame\(\);$/gm) || []).length, 0, "Une partie locale commence toujours par presentMatch().");
 });
 
