@@ -1678,7 +1678,7 @@
     height: 1.36, aimed: true,
     speed: { walk: 1.9, run: 3.7 }, runFrom: 4,
     stride: { walk: 1.06, run: 1.4 },
-    look: { rim: [0.22, 0.17, 0.1], heat: [0.12, 1.0, 0.35], glow: VENOM },
+    look: { rim: [0.1, 0.08, 0.05], heat: [0.12, 1.0, 0.35], glow: VENOM },
     free: ["rat"],
     props: { dagger: { dur: 0.1,
       at: function (n, t, d) {
@@ -1701,7 +1701,7 @@
     ],
     stance: {
       hips: [5, 0, 0], spine: [7, 0, 0], chest: [6, 0, 0], neck: [-6, 0, 0], head: [-8, 0, 0],
-      sh: [0, 0, 2], ua: [-6, -6, -60], fa: [0, -44, 0], ha: [0, 0, -6], thL: [-22, 0, 6], skL: [32, 0, 0], thR: [-14, 0, 6], skR: [28, 0, 0], ft: 0
+      sh: [0, 0, 2], ua: [-4, -6, -53], fa: [0, -40, 0], ha: [0, 0, -6], thL: [-22, 0, 6], skL: [32, 0, 0], thR: [-14, 0, 6], skR: [28, 0, 0], ft: 0
     },
     clips: {
       /* guette par-dessous le capuchon, puis se tourne vers son rat qui renifle */
@@ -1709,7 +1709,7 @@
         var b = sin(u * PI2 * 2), s = sin(u * PI2), r = Math.pow(max(0, sin(u * PI2 - 0.4)), 4), l = Math.pow(max(0, sin(u * PI2 + 2.5)), 4), sn = sin(u * PI2 * 10);
         return {
           hips: [5, 0, 2.5 * s], pos: [0.011 * s, 0, 0], spine: [7 - b, 0, -2 * s], chest: [6 - 2 * b, 3 * s, 0], neck: [-6, 10 * r - 9 * l, 0], head: [-8 + b + 5 * r, 30 * r - 24 * l, -8 * r + 4 * l], sh: [0, 0, 2 + 2.5 * b],
-          uaL: [-8 + 2 * s, -8, -60 + 2 * b], uaR: [-8 - 2 * s, -10, -60 + 2 * b], faL: [0, -46 - 4 * b, 0], faR: [0, -50 - 4 * b - 26 * l, 0], haR: [0, 0, -6 + 18 * l],
+          uaL: [-2 + 2 * s, -4, -51 + 2 * b], uaR: [-6 - 2 * s, -8, -55 + 2 * b], faL: [0, -38 - 4 * b, 0], faR: [0, -50 - 4 * b - 26 * l, 0], haR: [0, 0, -6 + 18 * l],
           thL: [-22 - 2 * s, 0, 6], skL: [32 + 2 * b, 0, 0], thR: [-14 + 2 * s, 0, 6], skR: [28 + 2 * b, 0, 0], rat: [4 * b + 9 * r + 3 * sn * (0.3 + r), 14 * r * sn * 0.3 - 10 * l, 5 * s]
         };
       } },

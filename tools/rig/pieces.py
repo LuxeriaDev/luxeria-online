@@ -145,6 +145,8 @@ def projection(V, C, garde, libre=None, sauf=(), force=5., decale={}, priorite={
                 j = niv[k] == z
                 if j.any(): q[j], a[j] = V.lit(v, Y[j], z)
             for nm in np.unique(m[k]): j = m[k] == nm; ga[j] = map_coordinates(K[nm], xy[:, j], order=1, mode='constant')
+            for nm in np.unique(m[k]):      # clair = (mini, maxi) : ni le noir d'une ouverture, ni le halo de la planche ne passent pour la matiere
+                if 'clair' in mats[nm]: j = m[k] == nm; l = q[j] @ [.2126, .7152, .0722]; lo, hi = mats[nm]['clair']; ga[j] *= lisse(lo - 14, lo, l) * (1 - lisse(hi, hi + 14, l))
             ga = np.where((lib[k] == 2) | ((lib[k] == 1) & (i == 0)), lisse(.3, .8, a), ga); ga = ga * (1 - mur[k]) * (filtre(i, c['X'][k], c['os'][k], m[k]) if filtre else 1); u = ga * np.clip(f_[k], 0, 1) ** (force(c['os'][k], m[k]) if callable(force) else force) * priorite.get(i, 1.); S[k] += u; G[k] += u[:, None] * q; H[k] = np.maximum(H[k], ga * lisse(.12, .42, f_[k]))
         a = lisse(.15, .75, H); ok = S > 1e-6; a[~ok] = 0; G[ok] /= S[ok][:, None] * 255; out = rgb.copy()
         for nm in np.unique(m[vise]):
