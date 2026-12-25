@@ -167,7 +167,8 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 ## Apprendre à jouer
 
 - Première visite (stockage vidé) : le guide propose les leçons une seule fois ; jamais avec un lien d’invitation.
-- Faire les six leçons : un geste faux est refusé sans rien perdre, la leçon suivante s’ouvre, la sixième se joue en cinq tours au moins ; perdue, elle recommence.
+- Faire les six leçons : un geste faux est refusé sans rien perdre, la suite vient seule après le temps de lire (ou avec « Continuer »), sans écran de titre ; la sixième se joue en quatre manches environ ; perdue, elle recommence.
+- Quitter à la troisième leçon puis « Apprendre à jouer » : « Reprendre » rouvre la troisième, « Recommencer » la première. Les six terminées : la liste, dans les Réglages, rouvre la leçon voulue.
 - Avant la sixième leçon, « Apprendre à jouer » est à l’accueil ; après, seulement dans les Réglages.
 - Leçons 1 à 5 : seuls les boutons déjà expliqués sont affichés, sans feu ni case spéciale ; la leçon 6 montre tout. Quitter une leçon puis lancer une partie sur la Vallée : le feu et les cases sont revenus.
 - Leçons 2 et 3 : toucher le corps de XIXZ, et pas seulement ses pieds ; leçon 2 aussi après avoir choisi « Attaquer ».

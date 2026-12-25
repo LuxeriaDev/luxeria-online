@@ -4192,6 +4192,7 @@
     get play() { return play; },
     get cine() { return !!cine; },
     spot: spot,
+    warm: function (ids) { ids.forEach(loadModel); },   // charge d'avance (leçons)
     loading: function () { var ids = neededModels(); return { total: ids.length, done: ids.filter(function (id) { return loadedModels[id] || failedModels[id]; }).length }; },
     show: function (id) { var t = tokenById(id); if (local(t)) setFollow(id); },
     autoQuality: setAutoQuality,

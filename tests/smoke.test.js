@@ -471,6 +471,8 @@ test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statist
   const v01 = app.match(/VERSION_V01_CHAMPIONS = \[([^\]]+)\]/)[1], used = [...tuto.matchAll(/tok\("[AB]", "(\w+)"/g)].map((m) => m[1]);
   assert.ok(used.length > 10);
   used.forEach((id) => assert.ok(v01.includes(`"${id}"`), `${id} n'est pas dans la V0.1 : il n'a rien à faire dans les leçons.`));
+  assert.match(tuto, /quip = setTimeout\(onward,/, "Les leçons s'enchaînent d'elles-mêmes.");
+  assert.match(read("game3d.js"), /warm: function/);
   assert.match(app, /luxeriaTuto[^;]*done >= 6/, "La photo du guide se gagne avec la sixième leçon.");
 });
 

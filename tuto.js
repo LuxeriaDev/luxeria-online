@@ -1,5 +1,5 @@
 /* =========================================================================
-   Luxeria — LuxTuto : « Apprendre à jouer », six leçons courtes
+   Luxeria — LuxTuto : « Apprendre à jouer », six leçons courtes jouées d'un trait
    -------------------------------------------------------------------------
    Les leçons se jouent avec les vraies règles de app.js : ce fichier installe
    une petite scène, dit quoi faire et n'accepte que le geste demandé. Aucune
@@ -62,7 +62,9 @@
 
   function at(id, x, y) { var t = tokenById(id); return !!t && t.x === x && t.y === y; }
   function foeHp(id) { var t = tokenById(id); return t && !t.dead ? t.hp : 0; }
-  var OK = "✓ Leçon réussie";
+  var OK = "✓ Réussi";
+  /* Champions à charger pendant une leçon, pour que la suivante s'ouvre sans attendre. */
+  var NEXT = [["prince", "xixz"], ["scrab"], ["vini"], ["braut"], [], []];
 
   /* Une étape : texte, geste attendu (`cell`, `token`, `act`), case ou bouton éclairé, et `until`, vrai quand c'est fait.
      `keep` garde ce champion choisi ; `back` revient à l'étape précédente si elle est défaite. */
@@ -120,14 +122,15 @@
     {
       name: "Le grand test", what: "Une mini-partie",
       /* Les six champions déjà vus dans les leçons. Objectifs à leur vraie place : il faut
-         traverser la carte. Celui de l'adversaire est affaibli (trois coups de BRAUT). */
+         avancer jusqu'à lui. Celui de l'adversaire est affaibli (deux coups de BRAUT) et l'équipe
+         du joueur part du milieu : environ quatre manches (mesuré par parties entre IA). */
       set: function () {
         aiDifficulty = "facile";
-        scene([tok("A", "braut", 3, 5), tok("A", "scrab", 3, 4), tok("A", "prince", 2, 5), tok("B", "xixz", 10, 4, 8), tok("B", "vini", 11, 5, 7), tok("B", "koga", 12, 5, 7)],
-          { objectivePos: Object.assign(teamMap(null), { A: { x: 2, y: 4 }, B: { x: 12, y: 4 } }), objectives: Object.assign(teamMap(20), { B: 10 }) });
+        scene([tok("A", "braut", 6, 4), tok("A", "scrab", 6, 5), tok("A", "prince", 5, 5), tok("B", "xixz", 10, 4, 6), tok("B", "koga", 11, 5, 5)],
+          { objectivePos: Object.assign(teamMap(null), { A: { x: 2, y: 4 }, B: { x: 12, y: 4 } }), objectives: Object.assign(teamMap(20), { B: 8 }) });
       },
       steps: [
-        { say: "Traverse la carte et détruis leur objectif affaibli. À toi de jouer\u00a0!", note: "Évite le feu : chaque case en feu enlève 1 point de vie.", free: true, until: function () { return state.winner === "A"; } },
+        { say: "Avance et détruis leur objectif affaibli. À toi de jouer\u00a0!", note: "Évite le feu : chaque case en feu enlève 1 point de vie.", free: true, until: function () { return state.winner === "A"; } },
         { say: "Tu as gagné ta première partie !", note: OK, end: true, cheer: true }
       ]
     }
@@ -135,7 +138,7 @@
 
   /* ---------- déroulement ---------- */
 
-  var lesson = -1, step = -1, touched = null, run = 0, timer = 0, saved = null, own = false, leaving = false, rested = 0, helped = false, lost = false, foePlayed = false;
+  var lesson = -1, step = -1, touched = null, run = 0, timer = 0, saved = null, own = false, leaving = false, rested = 0, helped = false, lost = false, foePlayed = false, passing = false;
   function now() { return lesson >= 0 && step >= 0 ? LESSONS[lesson].steps[step] : null; }
 
   var OOPS = ["Ce n'est pas le bon endroit. Touche ce qui est entouré en doré."], oops = 0, quip = 0;
@@ -163,11 +166,26 @@
     if (s.cell && LuxView.play && LuxView.play.focus) LuxView.play.setFocus(null);
     speak(s.say, s.note);
     next.hidden = !s.end;
-    next.textContent = lesson === COUNT - 1 ? "Terminer" : "Leçon suivante";
+    next.textContent = lesson === COUNT - 1 ? "Terminer" : "Continuer";
     if (!s.end) return;
     keep({ done: Math.max(progress().done, lesson + 1) });
+    guide.style.setProperty("--done", (lesson + 1) / COUNT);
     next.focus({ preventScroll: true });
+    /* D'un trait : la suite vient seule, après le temps de lire. Le bouton permet d'aller plus vite. */
+    if (lesson < COUNT - 1) quip = setTimeout(onward, 2400 + 45 * (s.say + (s.note || "")).length);
   }
+  /* Fondu court, sans titre, vers la leçon suivante. */
+  function onward() {
+    var s = now();
+    if (leaving || passing || !s || !s.end || lesson >= COUNT - 1) return;
+    clearTimeout(quip);
+    passing = true;
+    var mine = run;
+    title("");
+    shade.classList.add("soft", "on");
+    setTimeout(function () { if (mine === run && !leaving) start(lesson + 1, true); }, 320);
+  }
+  function title(text) { shade.querySelector("b").textContent = text; }
 
   function moving() { return busy || aiRunning || LuxView.cine || window.LuxVictory && LuxVictory.open; }
 
@@ -204,12 +222,12 @@
     clearTimeout(quip);
     var mine = run;
     speak("Perdu cette fois. La partie recommence.", "");
-    setTimeout(function () { if (mine === run && !leaving) start(lesson); }, 3200);
+    setTimeout(function () { if (mine === run && !leaving) start(lesson, true); }, 3200);
   }
 
   /* Dernière leçon : elle ne doit pas traîner. */
   function assist() {
-    if (!helped && state.turn === "A" && state.turnCount >= 8 && state.objectives.B > 3) {
+    if (!helped && state.turn === "A" && state.turnCount >= 5 && state.objectives.B > 3) {
       helped = true; state.objectives.B = 3; renderBoard();
       speak("Je t'aide : leur objectif est presque détruit. Attaque-le !", "");
       quip = setTimeout(hush, 7000);
@@ -265,22 +283,24 @@
   pushUndo = function () { if (!tutorial) undo(); };
   teamIdentity = function (team) { return tutorial && team === "B" ? { name: "Entraînement", avatar: null, bot: true, number: null } : identity(team); };
 
-  function start(n) {
+  /* `chained` : la leçon suit la précédente, sans écran de titre. */
+  function start(n, chained) {
     if (onlineMode || lanMode) return;
     run++;
     if (!tutorial) saved = { ai: aiTeams.slice(), difficulty: aiDifficulty, held: turnTimerHeld };
-    tutorial = true; leaving = false; helped = lost = false; foePlayed = false;
+    tutorial = true; leaving = false; helped = lost = foePlayed = passing = false;
     if (dialog.open) dialog.close();
     document.getElementById("game-settings-screen").classList.remove("open");
-    shade.querySelector("small").textContent = "Leçon " + (n + 1);
-    shade.querySelector("b").textContent = LESSONS[n].name;
+    title(chained ? "" : "Apprendre à jouer");
+    shade.classList.toggle("soft", !!chained);
     shade.classList.add("on");
     stopTurnTimer();
     lesson = n; step = 0;
     setAiTeams(["B"]);
-    try { LESSONS[n].set(); } catch (e) { console.error(e); leave(list); return; }   // jamais bloqué sur l'écran de titre
+    try { LESSONS[n].set(); } catch (e) { console.error(e); leave(); return; }   // jamais bloqué sur l'écran de titre
     document.body.classList.add("tuto-on");
     document.body.dataset.tuto = n + 1;     // ce que la leçon montre de l'interface (tuto.css)
+    guide.style.setProperty("--done", n / COUNT);
     renderBoard();
     document.querySelector('[data-tab="board"]').click();
     LuxView.set("tactical");
@@ -291,8 +311,9 @@
     (function ready() {
       if (mine !== run) return;
       var l = LuxView.loading(), t = performance.now() - since;
-      if (t < 1300 || l.done < l.total && t < 15000) { setTimeout(ready, 100); return; }
+      if (t < (chained ? 450 : 1300) || l.done < l.total && t < 15000) { setTimeout(ready, 100); return; }
       shade.classList.remove("on");
+      LuxView.warm(NEXT[n]);
       if (now().free) quip = setTimeout(hush, 8000);
     })();
   }
@@ -303,7 +324,8 @@
     leaving = true; run++;
     clearInterval(timer); clearTimeout(quip);
     guide.hidden = true; mark.hidden = true;
-    shade.querySelector("small").textContent = shade.querySelector("b").textContent = "";
+    title("");
+    shade.classList.remove("soft");
     shade.classList.add("on");
     if (LuxVictory.open) LuxVictory.close();
     if (!state.winner) state.winner = "draw";
@@ -361,20 +383,29 @@
     var f = body.querySelector("[autofocus]"); if (f) f.focus();
   }
   function hello() {
-    page("hello", BOTTLE + '<div class="tuto-talk"><h2 id="tuto-title">Guide</h2><p>Bienvenue ! Je suis ton guide. Je vais t\'apprendre à jouer en six leçons.</p>' +
-      '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="list" autofocus>C\'est parti</button><button type="button" data-tuto="close">Plus tard</button></div></div>');
+    page("hello", BOTTLE + '<div class="tuto-talk"><h2 id="tuto-title">Guide</h2><p>Bienvenue ! Je suis ton guide. Je vais t\'apprendre à jouer, pas à pas.</p>' +
+      '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="begin" autofocus>C\'est parti</button><button type="button" data-tuto="close">Plus tard</button></div></div>');
+  }
+  /* Une seule suite : première fois, elle démarre ; interrompue, elle reprend où elle en était.
+     Terminée, la liste permet de revoir la leçon voulue. */
+  function enter() {
+    var done = progress().done;
+    if (!done) hello();
+    else if (done < COUNT) resume(done);
+    else list();
+  }
+  function resume(done) {
+    page("hello", BOTTLE + '<div class="tuto-talk"><h2 id="tuto-title">Guide</h2><p>Tu as déjà fait ' + done + " étape" + (done > 1 ? "s" : "") + " sur " + COUNT + ". On continue ?</p>" +
+      '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="resume" autofocus>Reprendre</button><button type="button" data-tuto="begin">Recommencer</button><button type="button" data-tuto="close">Plus tard</button></div></div>');
   }
   function list() {
-    var done = progress().done;
     page("list", '<h2 id="tuto-title">Apprendre à jouer</h2><ol class="tuto-list">' + LESSONS.map(function (l, i) {
-      var kind = i < done ? "done" : i === done ? "next" : "locked";
-      return '<li><button type="button" class="' + kind + '" data-lesson="' + i + '"' + (kind === "locked" ? " disabled" : "") + (i === Math.min(done, COUNT - 1) ? " autofocus" : "") + "><small>" +
-        (kind === "done" ? "✓ Réussie" : kind === "next" ? "À faire" : "Bloquée") + "</small><b>" + (i + 1) + ". " + l.name + "</b><span>" + l.what + "</span></button></li>";
+      return '<li><button type="button" class="done" data-lesson="' + i + '"' + (i ? "" : " autofocus") + "><small>✓ Réussie</small><b>" + (i + 1) + ". " + l.name + "</b><span>" + l.what + "</span></button></li>";
     }).join("") + '</ol><div class="tuto-buttons"><button type="button" data-tuto="close">Fermer</button></div>');
   }
   function gift() {
     page("gift", '<h2 id="tuto-title">Nouvelle photo de profil !</h2><svg class="tuto-photo" viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-guide"/></svg>' +
-      "<p>Bravo, tu as terminé les six leçons ! Voici ta récompense.</p>" +
+      "<p>Bravo, tu sais jouer ! Voici ta récompense.</p>" +
       '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="photo" autofocus>Utiliser cette photo</button><button type="button" data-tuto="play">Plus tard</button></div>');
   }
   function play() {
@@ -386,7 +417,8 @@
     var b = e.target.closest("button"); if (!b) return;
     if (b.dataset.lesson) { start(+b.dataset.lesson); return; }
     var act = b.dataset.tuto;
-    if (act === "list") list();
+    if (act === "begin") start(0);
+    else if (act === "resume") start(Math.min(progress().done, COUNT - 1));
     else if (act === "photo") { setProfileAvatar("guide"); play(); }
     else if (act === "play") play();
     else if (act === "ai") { dialog.close(); setGameMode("ai"); document.getElementById("home-play-main").click(); }
@@ -397,13 +429,13 @@
 
   document.getElementById("tuto-next").addEventListener("click", function () {
     if (leaving) return;
-    if (lesson < COUNT - 1) { start(lesson + 1); return; }
+    if (lesson < COUNT - 1) { onward(); return; }
     leave(gift);
   });
-  document.getElementById("tuto-quit").addEventListener("click", function () { leave(list); });
-  document.getElementById("home-learn").addEventListener("click", function (e) { e.stopPropagation(); if (!onlineMode && !lanMode) list(); });
+  document.getElementById("tuto-quit").addEventListener("click", function () { leave(); });
+  document.getElementById("home-learn").addEventListener("click", function (e) { e.stopPropagation(); if (!onlineMode && !lanMode) enter(); });
 
-  document.getElementById("settings-learn-open").addEventListener("click", list);
+  document.getElementById("settings-learn-open").addEventListener("click", enter);
   entries();
 
   /* Première visite : proposé une seule fois, jamais par-dessus une invitation ou une partie. */
@@ -415,5 +447,5 @@
     hello();
   })();
 
-  window.LuxTuto = { open: list, start: start, leave: leave, wants: wants, get lesson() { return lesson; }, get step() { return step; }, lessons: LESSONS };
+  window.LuxTuto = { open: enter, start: start, leave: leave, wants: wants, get lesson() { return lesson; }, get step() { return step; }, lessons: LESSONS };
 })();
