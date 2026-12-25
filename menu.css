@@ -2,7 +2,7 @@
    Luxeria — menu principal, Terrains, Champions et Réglages
    ----------------------------------------------------------
    --u : une unité de la maquette 1920 × 1080 ; toutes les tailles en dépendent.
-   --s : un pixel de menu-bg.png à l'écran, pour poser le héros sur le podium.
+   --s : un pixel de menu-bg.webp à l'écran, pour poser le héros sur le podium.
    ".on-main" est posé par setHomeMenu() quand l'accueil est affiché,
    ".gaucher" par le réglage droitier / gaucher (disposition en miroir).
    ========================================================== */
@@ -41,7 +41,7 @@
   transition: opacity 0.55s ease;
   pointer-events: none;
 }
-.home-layout::before { background: url("menu-bg.png") center bottom / calc(1920 * var(--s)) auto no-repeat; }
+.home-layout::before { background: url("menu-bg.webp") center bottom / calc(1920 * var(--s)) auto no-repeat; }
 /* Ombre sur les bords : les panneaux ressortent, l'œil va au héros. */
 .home-layout::after {
   background:
@@ -638,7 +638,7 @@
 }
 .settings-back:hover { background: #328bb3; transform: none; }
 
-.game-settings-screen { background: linear-gradient(rgba(6, 24, 44, 0.45), rgba(6, 24, 44, 0.7)), url("menu-bg.png") center / cover no-repeat; }
+.game-settings-screen { background: linear-gradient(rgba(6, 24, 44, 0.45), rgba(6, 24, 44, 0.7)), url("menu-bg.webp") center / cover no-repeat; }
 .settings-title { margin-top: 34px; }
 .settings-group h3 { color: var(--mist); text-shadow: none; letter-spacing: 0.02em; }
 .setting-option, .setting-option:hover {

@@ -2,7 +2,7 @@
    Luxeria — champions du menu : le préféré à l'accueil, le catalogue 3D
    -------------------------------------------------------------------------
    Purement visuel. Un seul rendu 3D sert aux deux podiums : celui de l'accueil
-   (menu-bg.png) montre le champion préféré, celui du menu Champions
+   (menu-bg.webp) montre le champion préféré, celui du menu Champions
    (showcase.js) le champion du carrousel, dans son monde (worlds.js).
    Glisser le fait tourner, cliquer l'anime. Sans 3D, les fiches restent utilisables.
    ========================================================================= */
@@ -12,7 +12,7 @@
   var KEY = "luxeriaMenuHero", DEFAULT = "braut", SKIN_KEY = "luxeriaMenuSkin";
   /* Couleurs proposées par le bouton du menu Champions, dans l'ordre des appuis. */
   var COLORS = ["", "or", "magenta"], COLOR_NAMES = { "": "origine", or: "or", magenta: "magenta" };
-  /* Taille du cadre en pixels de menu-bg.png : mêmes valeurs dans menu.css. */
+  /* Taille du cadre en pixels de menu-bg.webp : mêmes valeurs dans menu.css. */
   var FRAME_H = 900, FEET = 90, PX = 372, FOV = 18, TILT = 0.185;
   var CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 

@@ -219,6 +219,11 @@ test("le décor animé du menu a ses deux emplacements", () => {
   assert.ok(fx.includes("prefers-reduced-motion"));
 });
 
+test("les images citées par les styles existent", () => {
+  const sheets = fs.readdirSync(ROOT).filter((f) => f.endsWith(".css"));
+  sheets.forEach((sheet) => [...read(sheet).matchAll(/url\("([\w./-]+)(?:\?[^"]*)?"\)/g)].forEach((m) => assert.ok(fs.existsSync(file(m[1])), `${sheet} : ${m[1]} absent`)));
+});
+
 test("l'écran de draft a ses éléments, ses portraits et suit la règle d'app.js", () => {
   const html = read("index.html"), draft = read("draft.js"), app = read("app.js");
   [...draft.matchAll(/\bel\("(draft-[a-z]+)"\)/g)].forEach((m) => assert.ok(html.includes(`id="${m[1]}"`), `Élément absent : #${m[1]}`));

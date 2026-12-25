@@ -1,7 +1,7 @@
 /* =========================================================================
    Luxeria — décor animé du menu : formes géométriques et particules
    -------------------------------------------------------------------------
-   Purement visuel. menu-bg.png ne contient que le fond et le
+   Purement visuel. menu-bg.webp ne contient que le fond et le
    podium ; les cubes, cristaux et anneaux sont dessinés ici, en 3D, dans un
    simple canvas 2D (aucune dépendance). Les coordonnées sont celles de l'image
    (1920 × 1080) : .fx-frame, dans menu.css, suit exactement le fond affiché.

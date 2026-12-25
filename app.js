@@ -755,10 +755,6 @@ function charRole(id) {
   return c ? c.role : "";
 }
 
-function teamHasRole(player, role) {
-  return (state.decks[player] || []).some((id) => charRole(id) === role);
-}
-
 /* Règle des doublons : un champion peut apparaître dans plusieurs équipes,
    mais chaque équipe ne peut comporter qu'UN SEUL champion par classe/rôle
    (impossible d'avoir deux Soutiens, par exemple). */
@@ -977,10 +973,6 @@ function randomTeam(size, exclude) {
     }
   }
   return normalizeTeam(team, size);
-}
-
-function randomFullTeam(exclude) {
-  return randomTeam(CLASS_ORDER.length, exclude);
 }
 
 function randomQuadTeam(exclude) {
@@ -1587,10 +1579,6 @@ function distanceCheb(x1, y1, x2, y2) {
   return Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
 }
 
-function distanceManhattan(tok, x2, y2) {
-  return Math.abs(x2 - tok.x) + Math.abs(y2 - tok.y);
-}
-
 /* Règle du jeu : aucune diagonale. Seules les lignes droites (horizontales ou
    verticales) sont autorisées pour les attaques et les portées de capacités. */
 function inStraightLine(x1, y1, x2, y2, dist) {
@@ -1615,10 +1603,6 @@ function lineCrossesGuardZone(x1, y1, x2, y2) {
     if (inGuardZone(x1 + i * sx, y1 + i * sy)) return true;
   }
   return false;
-}
-
-function tokenAt(x, y) {
-  return state.tokens.find((t) => !t.dead && t.x === x && t.y === y) || null;
 }
 
 function cellHasEntity(x, y) {
@@ -8482,12 +8466,6 @@ function aiBuildTeam(player) {
   }
 }
 
-/* Conservé pour les anciens appels / tests : l'IA classique contrôle l'équipe B. */
-function aiBuildTeamB() {
-  setAiTeams(["B"]);
-  aiBuildTeam("B");
-}
-
 /* ---------- Titulaires de l'IA ---------- */
 
 function aiPickStartersInDialog() {
@@ -8510,21 +8488,6 @@ function aiPickStartersInDialog() {
     for (let i = 0; i < n; i++) shuffled[i].classList.add("picked");
   });
   updateStarterConfirm();
-}
-
-function _aiPickStartersInDialogLegacy() {
-  const chips = Array.prototype.slice.call(
-    document.querySelectorAll('.starter-chip[data-player="B"]')
-  );
-  if (!chips.length) return;
-  const n = Math.min(3, chips.length);
-  /* Titulaires tirés au sort (et non « les 3 meilleurs ») : variété des départs. */
-  const shuffled = chips.slice();
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  for (let i = 0; i < n; i++) shuffled[i].classList.add("picked");
 }
 
 /* ---------- Menu IA ---------- */
@@ -8763,12 +8726,6 @@ function startTurnTimer() {
   }, 1000);
 }
 
-function resetTurnTimer() {
-  if (!turnTimerInterval) return;
-  if (!turnTimerShouldRun()) { stopTurnTimer(); return; }
-  startTurnTimer();
-}
-
 // La durée dépend du réglage Débutant / Expert ; pas de reset sur les actions.
 
 const _origEndPlayerTurnTT = endPlayerTurn;
@@ -8801,7 +8758,7 @@ function bootHome() {
   const screen = document.getElementById("loading-screen");
   let pct = 0, done = 0;
   const image = new Image();
-  image.src = "menu-bg.png";
+  image.src = "menu-bg.webp";
   const heroReady = new Promise((resolve) => {
     const check = setInterval(() => {
       /* accueil déjà quitté : une partie en ligne a repris pendant le chargement */
