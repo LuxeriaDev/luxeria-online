@@ -109,11 +109,14 @@ def _aretes(X, T, grp, st, sa, sb, sf, out):
 
 
 def ombre(P, F, X, N, n=40, pres=.028, loin=.15, seed=2):
-    R = rays(P, F); g = rng(seed); a = b = 0
+    """Occlusion proche et large. Une face noyee dans un autre volume (tranche d'un galon contre son etoffe) reste claire : elle ne se voit pas, mais son
+    noir baverait dans la texture, le long de la couture."""
+    R = rays(P, F); g = rng(seed); a = b = 0; nf = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); k = np.zeros(len(X), int)
+    for _ in range(5): d = g.normal(size=X.shape); d /= np.linalg.norm(d, axis=1)[:, None]; d = d + N; d /= np.linalg.norm(d, axis=1)[:, None]; h = R.run(np.float32(X + N * .0009), np.float32(d), dists=np.full(len(X), 3, 'f4'), query='INTERSECT'); k += (h >= 0) & ((nf[h] * d).sum(1) > 0)
     for _ in range(n):
         d = g.normal(size=X.shape); d /= np.linalg.norm(d, axis=1)[:, None]; d = d + N; d /= np.linalg.norm(d, axis=1)[:, None]; i = R.run(np.float32(X + N * .0009), np.float32(d), dists=np.full(len(X), loin, 'f4'), query='DISTANCE')
         a = a + np.clip(1 - i / pres, 0, 1); b = b + np.where(i < loin * .999, (1 - i / loin) ** 1.4, 0)
-    return a / n, b / n
+    vu = k < 4; return a / n * vu, b / n * vu
 
 
 def rampe(L, R): R = np.asarray(R, float); return np.stack([np.interp(L, R[:, 0], R[:, i + 1]) for i in range(3)], 1) / 255

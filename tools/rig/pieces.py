@@ -23,6 +23,7 @@ class Planche:
 
 
 lineaire = lambda v: np.where(v <= .04045, v / 12.92, ((np.maximum(v, 0) + .055) / 1.055) ** 2.4)
+lerp_ = lambda a, b, t: a * (1 - t) + b * t
 ecran = lambda v: np.where(v <= .0031308, v * 12.92, 1.055 * np.maximum(v, 0) ** (1 / 2.4) - .055)
 
 
@@ -61,11 +62,14 @@ class Vues:
         return o.reshape(h, w)
 
 
-def cartes(V, mats):
-    """Pour chaque matiere, ou la planche la montre vraiment (0..1) : bords rognes, petites taches retirees, coutures gardees."""
+def cartes(V, mats, unis=()):
+    """Pour chaque matiere, ou la planche la montre vraiment (0..1) : bords rognes, petites taches retirees, coutures gardees.
+    unis : groupes de matieres qui partagent leur masque, comme une etoffe et ses galons."""
     import cv2
     if hasattr(V, 'C'): return V.C
-    I = V.N[2]; C = I.reshape(-1, 3).astype('f4'); z = np.nonzero(V.m.ravel() > .5)[0]; noms = [n for n in mats if 'plage' in mats[n]]; E = np.stack([ecart(C[z], mats[n]) for n in noms]); b = E.min(0); r = lambda k: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)); V.C = {}
+    I = V.N[2]; C = I.reshape(-1, 3).astype('f4'); z = np.nonzero(V.m.ravel() > .5)[0]; noms = [n for n in mats if 'plage' in mats[n]]; E = np.stack([ecart(C[z], mats[n]) for n in noms]); b = E.min(0)
+    for g in unis: q = [noms.index(n) for n in g]; E[q] = E[q].min(0)
+    r = lambda k: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)); V.C = {}
     for n, e in zip(noms, E): m = np.zeros(len(C), 'u1'); m[z] = (e <= b * 1.25 + 8) & (e < 50); m = m.reshape(I.shape[:2]); m = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_OPEN, r(3)), cv2.MORPH_CLOSE, r(5)); V.C[n] = cv2.GaussianBlur(cv2.erode(m, r(3), iterations=mats[n].get('bord', 1)).astype('f4'), (0, 0), .9)
     return V.C
 
@@ -122,7 +126,8 @@ def projection(V, C, garde, libre=None, sauf=(), force=5., decale={}, priorite={
     """Fonction pour Atelier.projette : chaque texel prend la couleur de la planche dans la vue qui le voit le mieux, si elle y montre
     bien sa matiere ; ailleurs la peinture a facettes reste, ramenee au ton de la planche. libre(X, os, mat) : 1, toute couleur admise de
     face (visage) ; 2, dans toutes les vues (chaussures). sauf : matieres laissees a la taille ; decale : {(vue, os): (dx, dy)}, ou une fonction des points ;
-    filtre(vue, X, os, mat) : part (0..1) laissee a cette vue."""
+    filtre(vue, X, os, mat) : part (0..1) laissee a cette vue ; force : nettete du choix entre deux vues, un nombre ou une fonction (os, mat) ; matiere pur : part
+    de la teinte rendue a sa propre rampe (des cheveux noirs ne gardent aucun reflet de peau)."""
     def f(c, rgb):
         W = pose(C.J, garde); noms = C.os; P, J, w = c['P'], c['J'], c['W']; Q = np.zeros_like(P); R = np.array([W[b][0] for b in noms]); p = np.array([W[b][1] for b in noms]); o = A(*[C.J[b][1] for b in noms])
         for k in range(4): j = J[:, k].astype(int); Q += w[:, k:k + 1] * (np.einsum('nij,nj->ni', R[j], P - o[j]) + p[j])
@@ -140,11 +145,12 @@ def projection(V, C, garde, libre=None, sauf=(), force=5., decale={}, priorite={
                 j = niv[k] == z
                 if j.any(): q[j], a[j] = V.lit(v, Y[j], z)
             for nm in np.unique(m[k]): j = m[k] == nm; ga[j] = map_coordinates(K[nm], xy[:, j], order=1, mode='constant')
-            ga = np.where((lib[k] == 2) | ((lib[k] == 1) & (i == 0)), lisse(.3, .8, a), ga); ga = ga * (1 - mur[k]) * (filtre(i, c['X'][k], c['os'][k], m[k]) if filtre else 1); u = ga * np.clip(f_[k], 0, 1) ** force * priorite.get(i, 1.); S[k] += u; G[k] += u[:, None] * q; H[k] = np.maximum(H[k], ga * lisse(.12, .42, f_[k]))
+            ga = np.where((lib[k] == 2) | ((lib[k] == 1) & (i == 0)), lisse(.3, .8, a), ga); ga = ga * (1 - mur[k]) * (filtre(i, c['X'][k], c['os'][k], m[k]) if filtre else 1); u = ga * np.clip(f_[k], 0, 1) ** (force(c['os'][k], m[k]) if callable(force) else force) * priorite.get(i, 1.); S[k] += u; G[k] += u[:, None] * q; H[k] = np.maximum(H[k], ga * lisse(.12, .42, f_[k]))
         a = lisse(.15, .75, H); ok = S > 1e-6; a[~ok] = 0; G[ok] /= S[ok][:, None] * 255; out = rgb.copy()
         for nm in np.unique(m[vise]):
             j = m == nm; q = j & (a > .9) & (lib == 0)
-            if q.sum() > 800: out[j] = ecran(lineaire(out[j]) * np.clip(lineaire(G[q]).mean(0) / np.maximum(lineaire(rgb[q]).mean(0), 1e-4), .45, 2.2))
+            if q.sum() > 800 and mats[nm].get('cale', 1): out[j] = ecran(lineaire(out[j]) * np.clip(lineaire(G[q]).mean(0) / np.maximum(lineaire(rgb[q]).mean(0), 1e-4), .45, 2.2))
+            if 'pur' in mats[nm]: G[j] = lerp_(G[j], rampe(G[j] @ [.2126, .7152, .0722] * 255, mats[nm]['rampe']), mats[nm]['pur'])
             if 'eclat' in mats[nm]: L = np.maximum(G[j] @ [.2126, .7152, .0722], 1e-3); s = np.median(L[a[j] > .5]) * 1.3 if (a[j] > .5).any() else 1.; G[j] *= (np.where(L > s, s + (L - s) * mats[nm]['eclat'], L) / L)[:, None]      # reflets des aretes adoucis
             out[j] = out[j] * (1 - .62 * mur[j])[:, None]; out[j] = out[j] * (1 - a[j])[:, None] + G[j] * a[j][:, None]; out[j] = ecran(np.maximum(lineaire(out[j]), 0) ** mats[nm].get('gamma', 1.) * A(*np.broadcast_to(mats[nm].get('gain', 1.), 3)))      # gamma > 1 : contraste rendu a la peinture, que la lumiere du jeu eclaircit
         print(f'  projection : {np.mean(a > .5) * 100:.0f} % de la surface vient de la planche', flush=True); return np.clip(out, 0, 1)
@@ -274,9 +280,13 @@ def ruban(Q, w, e, S=None, N=None, leve=0., pas=.018, ferme=False, seed=0):
     return tube(np.stack([X - b - n, X + b - n, X + b * .9 + n, X - b * .9 + n], 1), ferme=ferme, seed=seed)
 
 
-def toile(G, e, ferme=False, seed=0):
-    """Etoffe mince tendue sur une grille de points G (colonnes x rangs x 3) ; ferme : la derniere colonne rejoint la premiere."""
-    G = np.asarray(G, float); m, k = G.shape[:2]; g = rng(seed); du = np.roll(G, -1, 0) - np.roll(G, 1, 0) if ferme else np.gradient(G, axis=0); N = np.cross(du, np.gradient(G, axis=1)); N /= np.maximum(np.linalg.norm(N, axis=2), 1e-12)[..., None]; h = m * k; P = np.concatenate([(G + N * e / 2).reshape(-1, 3), (G - N * e / 2).reshape(-1, 3)]); ix = lambda i, j: (i % m) * k + j; F = []; mur = lambda a, b: [(b, a, a + h), (b, a + h, b + h)]
+def toile(G, e, ferme=False, seed=0, rangs=None, cols=None):
+    """Etoffe mince tendue sur une grille de points G (colonnes x rangs x 3) ; ferme : la derniere colonne rejoint la premiere. rangs, cols : n'en batir
+    qu'une part (debut, fin) ; deux parts voisines se touchent sans fente, leurs normales sont celles de l'etoffe entiere."""
+    G = np.asarray(G, float); m, k = G.shape[:2]; g = rng(seed); du = np.roll(G, -1, 0) - np.roll(G, 1, 0) if ferme else np.gradient(G, axis=0); N = np.cross(du, np.gradient(G, axis=1)); N /= np.maximum(np.linalg.norm(N, axis=2), 1e-12)[..., None]
+    if rangs: G, N = G[:, rangs[0]:rangs[1]], N[:, rangs[0]:rangs[1]]
+    if cols: G, N, ferme = G[cols[0]:cols[1]], N[cols[0]:cols[1]], False
+    m, k = G.shape[:2]; h = m * k; P = np.concatenate([(G + N * e / 2).reshape(-1, 3), (G - N * e / 2).reshape(-1, 3)]); ix = lambda i, j: (i % m) * k + j; F = []; mur = lambda a, b: [(b, a, a + h), (b, a + h, b + h)]
     for i in range(m if ferme else m - 1):
         for j in range(k - 1): a, b, c, d = ix(i, j), ix(i + 1, j), ix(i + 1, j + 1), ix(i, j + 1); q = [(a, b, c), (a, c, d)] if g.random() < .5 else [(a, b, d), (b, c, d)]; F += q + [(z + h, y + h, x + h) for x, y, z in q]
         F += mur(ix(i, 0), ix(i + 1, 0)) + mur(ix(i + 1, k - 1), ix(i, k - 1))

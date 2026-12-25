@@ -1678,7 +1678,7 @@
     height: 1.36, aimed: true,
     speed: { walk: 1.9, run: 3.7 }, runFrom: 4,
     stride: { walk: 1.06, run: 1.4 },
-    look: { rim: [0.7, 0.55, 0.25], heat: [0.12, 1.0, 0.35], glow: VENOM },
+    look: { rim: [0.22, 0.17, 0.1], heat: [0.12, 1.0, 0.35], glow: VENOM },
     free: ["rat"],
     props: { dagger: { dur: 0.1,
       at: function (n, t, d) {
@@ -1689,7 +1689,7 @@
       },
       hand: ["handR", [-0.052, 0.0, 0.022], [0, 0, 90]], toss: ["root", [-0.16, 1.18, 0.2], [0, 0, 180]] } },
     solids: [
-      { b: "foot", p: [0, -0.07, -0.05] }, { b: "toe", p: [0, -0.025, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.04 },
+      { b: "foot", p: [0, -0.091, -0.05] }, { b: "toe", p: [0, -0.029, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.04 },
       { b: "hand", p: [0.04, 0, 0], r: 0.02 }, { b: "foreArm", p: [0, 0, 0], r: 0.035 },
       { b: "head", p: [0, 0.12, -0.02], r: 0.12 }, { b: "chest", p: [0, 0, 0], r: 0.08 }, { b: "hips", p: [0, 0, 0], r: 0.09 }
     ],

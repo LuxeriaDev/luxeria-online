@@ -11,8 +11,8 @@ export function regard(o) {
   const { axe = 0, a, b, haut, bas, iris: [ix, iy, rx, ry], tons, cil: [ep, px, py], peau, trait = '#170d10', creux = '#a8644e', blanc = ['#cfc6cf', '#f4eff2', '#fbf8f8'], pupille = '#07100a' } = o;
   const w = b[0] - a[0], x1 = a[0] + w * .22, x2 = a[0] + w * .68, top = (d) => `C${x1} ${haut[0] + d} ${x2} ${haut[1] + d} `, eye = o.oeil || `M${a.join(' ')} ${top(0)}${b.join(' ')} C${a[0] + w * .84} ${bas[1]} ${a[0] + w * .34} ${bas[0]} ${a.join(' ')} Z`;
   const lash = (k) => o.cilsTrace || `M${a[0] - .8} ${a[1] - .4} C${x1 - 1} ${haut[0] + ep * k * 1.1} ${x2} ${haut[1] + ep * k * 1.5} ${b[0] + px} ${b[1] + py} C${b[0] + px * .4} ${b[1] + py * .3} ${b[0] + .6} ${b[1] - .6} ${b[0] - .6} ${b[1] - .4} C${x2 - .6} ${haut[1] - ep * .1} ${x1 + .4} ${haut[0] - ep * .1} ${a[0] - .8} ${a[1] - .4} Z`;
-  const ball = () => lin(0, iy + ry, 0, iy - ry, tons.map((t, i) => [[0, .38, .72, 1][i], c(t)])), shade = `M${a[0] - 3} ${a[1] - 1} ${top(-ry * .42)}${b[0] + 3} ${b[1] - 1} L${b[0] + 3} ${b[1] + 30} L${a[0] - 3} ${a[1] + 30} Z`, white = () => lin(0, iy + ry, 0, iy - ry, blanc.map((t, i) => [[0, .45, 1][i], c(t)]));
-  const disc = (x) => e(x, iy, rx, ry, ball()) + e(x, iy, rx - .5, ry - .5, 'none', `stroke="${c(tons[0])}" stroke-width="${rx * .13}" ` + op(.85) + soft(.18)) + e(x, iy - ry * .62, rx * .56, ry * .24, c(tons[3]), op(.7) + soft(.5)) + (o.prunelle ? o.prunelle(x) : e(x, iy + ry * .04, rx * .36, ry * .46, c(pupille), soft(.25)));
+  const ball = () => lin(0, iy + ry, 0, iy - ry, tons.map((t, i) => [(o.paliers || [0, .38, .72, 1])[i], c(t)])), shade = `M${a[0] - 3} ${a[1] - 1} ${top(-ry * .42)}${b[0] + 3} ${b[1] - 1} L${b[0] + 3} ${b[1] + 30} L${a[0] - 3} ${a[1] + 30} Z`, white = () => lin(0, iy + ry, 0, iy - ry, blanc.map((t, i) => [[0, .45, 1][i], c(t)]));
+  const disc = (x) => e(x, iy, rx, ry, ball()) + e(x, iy, rx - .5, ry - .5, 'none', `stroke="${c(tons[0])}" stroke-width="${rx * .13}" ` + op(o.anneau ?? .85) + soft(.18)) + e(x, iy - ry * .62, rx * .56, ry * .24, c(tons[3]), op(.7) + soft(.5)) + (o.prunelle ? o.prunelle(x) : e(x, iy + ry * .04, rx * .36, ry * .46, c(pupille), soft(.25)));
   const lights = (x) => glint(-rx * .34, iy + ry * .34, rx * .25, ry * .24)(x) + glint(rx * .36, iy - ry * .4, rx * .13, ry * .12, .85)(x);
   const eclats = () => o.memeCote ? both(ix, axe, o.reflets) : two(o.reflets(ix), axe);
   const face = {
@@ -35,11 +35,12 @@ export function regard(o) {
 const etoile = (x, y, r, tour) => 'M' + [...Array(10).keys()].map((i) => { const t = (90 + tour + i * 36) * Math.PI / 180, k = i % 2 ? r * .44 : r; return `${(x + k * Math.cos(t)).toFixed(2)} ${(y + k * Math.sin(t)).toFixed(2)}`; }).join(' L') + ' Z';
 
 const NEUF = {
-  ranium: regard({
-    axe: 1, box: [-68, 740, 70, 834], cadre: [-60, 774, 62, 814], vu: [[0, 770], [-20, 774], [25, 774], [38, 791], [-36, 791], [32, 812], [-48, 808], [0, 755], [45, 770], [-45, 770]],
-    a: [18.5, 787], b: [57, 797.5], haut: [801, 810], bas: [778, 780.5], iris: [40.5, 791.8, 10.2, 11], tons: ['#0a2a16', '#1f7038', '#4fbb5c', '#c3f5a0'], cil: [3.4, 3.4, 4.4], peau: 'e6ab86', trait: '#130d12',
-    sourcil: 'M20.4 806.6 C30 811.4 44 820 56.4 829 C57.6 826.4 58 824 57.4 821.6 C46 813 32 806.2 21.4 803 C20.4 803.8 20 805.2 20.4 806.6 Z', gomme: 'M12 778 L62 778 L66 806 L62 834 L24 816 L12 806 Z',
-    plus: () => line('M-13.6 748.8 C-7 747.6 7 747.4 14.4 748.6', c('#8a4a40'), 1.1, op(.9) + soft(.25)),
+  ranium: regard({ // calque sur la planche agrandie : iris vert a demi couvert, cil noir epais qui file vers la tempe, regard dur
+    box: [-68, 790, 68, 858], cadre: [-66, 806, 66, 840], vu: [[0, 800], [0, 818], [-12, 806], [12, 806], [26, 800], [-26, 800], [40, 800], [-40, 800], [0, 790]], a: [19.7, 816.8], b: [56, 829], haut: [826, 830], bas: [811.2, 811.6], cil: [3.4, 6, 5],
+    oeil: 'M19.7 816.8 C20.6 819.2 23 821.6 25.2 823 C27.6 825.6 31 827.8 36 828.7 C40 829 43 828.6 45.5 828.3 L56 829 C55.6 826 54.4 821.4 52.8 818 C52 816.4 51.6 815.6 51 815 C47.6 812.6 43 811.4 37.6 811.2 C31 811.2 24.6 812.6 21.4 814.6 C20.2 815.4 19.6 816 19.7 816.8 Z',
+    cilsTrace: 'M18.6 817 C18.8 819.6 19.6 822 21.4 824.2 C24.6 827.4 30 830 35 831.4 C42 833.2 50 834.2 57 834.3 C59.4 834.4 61.4 834.8 63.2 835.4 C62.6 833.4 61 831.2 59.6 829.4 C58 825.6 56.2 821.4 53.6 817.8 L51.4 815 C53.4 818.6 55 823.4 56 829 L45.5 828.3 C42 828.9 37 829.2 33.4 828.6 C30 827.6 27.2 825.6 25 823 C22.6 821.4 20.4 819.6 18.6 817 Z',
+    iris: [35, 823.2, 9.4, 11.2], tons: ['#111215', '#26332f', '#6a9a50', '#8fae62'], paliers: [0, .42, .66, 1], anneau: .3, pupille: '#0c0c10', blanc: ['#a19a9c', '#ded8d4', '#fbf3ea'], peau: 'eea08c', trait: '#060407', creux: '#b5655a', dessous: '#8a4640',
+    prunelle: (x) => e(x + .4, 825.2, 5.2, 6.8, c('#0c0c10'), soft(.6)), reflets: (x) => e(x + 5.8, 825.2, 1.5, 1.9, c('#8aa9b5'), op(.8) + soft(.2)) + e(x - 5.4, 823.4, 2.3, 2.1, c('#4a6358'), op(.6) + soft(.4)),
   }),
   calix: regard({ // calque sur la planche agrandie : iris rose vif, cil noir qui file vers la tempe, regard malicieux
     box: [-50, 796, 50, 852], cadre: [-47, 809, 47, 839], vu: [[0, 834], [-20, 802], [20, 802], [24, 809], [-24, 809], [24, 836], [-24, 836]], a: [10.8, 818.2], b: [35.8, 826.8], haut: [826, 829], bas: [816.8, 817.2], cil: [3, 6, 4],
