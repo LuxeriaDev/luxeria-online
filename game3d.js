@@ -1035,6 +1035,14 @@
     return { x: (tagV.x + 1) / 2 * W, y: (1 - tagV.y) / 2 * H, d: d };
   }
 
+  /* Case à l'écran, en pixels de la page (repère du didacticiel). */
+  function spot(x, y, h) {
+    if (!mounted || !camera) return null;
+    tagV = tagV || new THREE.Vector3();
+    var c = cellPos(x, y), r = hostEl.getBoundingClientRect(), p = project(c.x, h, c.z, r.width, r.height);
+    return p && { x: p.x + r.left, y: p.y + r.top };
+  }
+
   function animateDecor(t) {
     if (scenery) scenery.tick(t);
     if (board) board.tick(t, camera.position);
@@ -4183,6 +4191,7 @@
     get subject() { return follow; },
     get play() { return play; },
     get cine() { return !!cine; },
+    spot: spot,
     loading: function () { var ids = neededModels(); return { total: ids.length, done: ids.filter(function (id) { return loadedModels[id] || failedModels[id]; }).length }; },
     show: function (id) { var t = tokenById(id); if (local(t)) setFollow(id); },
     autoQuality: setAutoQuality,

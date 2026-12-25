@@ -43,7 +43,7 @@ wss.on("connection", (ws) => {
   ws.alive = true;
   ws.room = null;
   ws.team = null;
-  ws.version = "v1x";
+  ws.version = "v0.1";
   ws.budget = 60;
   ws.on("pong", () => { ws.alive = true; });
   ws.on("message", (raw, binary) => {

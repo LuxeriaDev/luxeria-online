@@ -12,7 +12,7 @@ Ouvrir `http://localhost:3000` dans un navigateur Chromium récent. Les tests au
 
 ## Parcours manuel minimal
 
-1. Accueil : changer Local/IA/En ligne, version V0.1/V1/V1.X, difficulté et côté droitier/gaucher ; recharger la page et vérifier la persistance attendue.
+1. Accueil : changer Local/IA/En ligne, version V0.1 (V1 et V1.X refusées sans le code, demandées à nouveau après un retour en V0.1), difficulté et côté droitier/gaucher ; recharger la page et vérifier la persistance attendue.
 2. Terrains : ouvrir Vallée, Royaume, Forêt et Arène ; vérifier l'aperçu, les zones de départ et les cases spéciales. Créer puis exporter/importer une carte utilisateur sans altérer une carte officielle.
 3. Objectif : créer deux équipes de 5 classes distinctes, choisir trois titulaires, placer objectifs et champions, se déplacer, attaquer, annuler, remplacer un champion tombé et terminer un tour.
 4. Rampage : vérifier l'absence de réserve/objectifs, l'élimination d'équipe et le premier palier de feu.
@@ -161,3 +161,20 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Objectif : les 3 titulaires du deck sont déjà cochés et modifiables.
 - En ligne, composition libre : « Mon deck » dans le bandeau envoie l'équipe.
 - Un soin affiche son origine (JAY, BETTA, Case soin…). À 2 joueurs, l'arène n'est proposée nulle part.
+- Objectif contre l'IA : quand un bot élimine un de vos champions, choisir le remplaçant et le poser pendant le tour du bot ; le bot finit ensuite son tour.
+
+## Apprendre à jouer
+
+- Première visite (stockage vidé) : le guide propose les leçons une seule fois ; jamais avec un lien d’invitation.
+- Faire les six leçons : un geste faux est refusé sans rien perdre, la leçon suivante s’ouvre, la sixième se joue en cinq tours au moins ; perdue, elle recommence.
+- Avant la sixième leçon, « Apprendre à jouer » est à l’accueil ; après, seulement dans les Réglages.
+- Leçons 2 et 3 : toucher le corps de XIXZ, et pas seulement ses pieds ; leçon 2 aussi après avoir choisi « Attaquer ».
+- Refaire les leçons avec la version V0.1 (Réglages) : elles s’ouvrent toutes, et la version choisie est rendue en sortant.
+- Quitter pendant une leçon, y compris pendant le tour adverse : la partie commencée avant est intacte, les statistiques n’ont pas bougé.
+- À la fin : la photo « Guide » se choisit dans « Mon profil » ; avant, elle est verrouillée.
+- PC, téléphone horizontal et vertical, gaucher.
+
+## Niveaux de l'IA
+
+- Contre l'IA : seuls Intermédiaire et Confirmé sont proposés.
+- Confirmé : jouer une partie entière en Objectif et en Rampage. Observer un repli après une attaque, le changement d'un titulaire blessé, l'aura de JAY lancée seulement quand un allié est blessé, et la case laissée par KOGA.

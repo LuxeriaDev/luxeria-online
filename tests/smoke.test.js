@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -268,6 +268,31 @@ test("l'arène à 4 équipes n'est jamais proposée à deux joueurs", () => {
   assert.ok(start.includes("mapIdsForMode(currentMode())"), "dernier contrôle avant chaque partie locale");
 });
 
+test("un remplaçant se pose pendant le tour de l'ordinateur", () => {
+  const { createEngine } = require("../server/engine");
+  const game = createEngine({ mode: "classic", version: "v1x", turnSeconds: 30, send() {} });
+  const run = (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })())`, game.context));
+  try {
+    const out = run(`
+      setActiveMap("map1"); setAiTeams(["B"]);
+      state = Object.assign(defaultState(), { mode: "classic", phase: "playing", turn: "B" });
+      state.objectivePos = { A: { x: 0, y: 0 }, B: { x: 14, y: 9 } };
+      state.reserve.A = [{ charId: "braut", hp: 11 }];
+      [["A", "jay", 7, 5, true], ["A", "koga", 6, 5], ["B", "braut", 8, 5]].forEach(([player, charId, x, y, dead]) =>
+        state.tokens.push({ id: player + charId, player, charId, x, y, hp: dead ? 0 : 5, dead, buffs: {}, cd: 0, poison: 0, stunned: 0 }));
+      aiRunning = true;
+      const before = canPlaceSpawn();
+      pendingSpawn = { mode: "replace", player: "A", reserveIdx: 0, tokenId: "Ajay" };
+      const during = canPlaceSpawn(), cell = freeSpawnCells("A")[0];
+      cellClick(cell[0], cell[1]);
+      return [before, during, pendingSpawn, state.tokens.some((t) => !t.dead && t.player === "A" && t.charId === "braut")];`);
+    assert.deepEqual(out, [false, true, null, true]);
+  } finally { game.dispose(); }
+  /* l'ordinateur attend ce clic : la vue ne doit pas le refuser avec sa propre règle */
+  const play = read("play3d.js");
+  assert.ok(play.includes("if (canPlaceSpawn()) {") && !/pendingSpawn &&[^\n]*aiBlocksInput/.test(play));
+});
+
 test("l'aura de JAY ne soigne que son équipe", () => {
   const { createEngine } = require("../server/engine");
   for (const mode of ["classic", "rampage", "quad"]) for (const side of ["A", "B"]) {
@@ -391,7 +416,7 @@ test("chaque squelette porte les os que sa définition anime, et chaque héros a
   Object.entries(defs).forEach(([id, def]) => {
     const glb = fs.readFileSync(path.join(ROOT, "models", map[id])), j = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
     const bones = new Set(j.skins[0].joints.map((i) => j.nodes[i].name)), slots = Object.values(def.props || {}).flatMap((o) => Object.values(o).filter(Array.isArray).map((s) => s[0]));
-    common.concat(Object.keys(def.props || {}), def.free || [], (def.cloth || []).map((c) => c.b), slots.filter((b) => b !== "root")).forEach((b) => assert.ok(bones.has(b), `${id} : os absent du modèle : ${b}`));
+    common.concat(Object.keys(def.props || {}), def.free || [], (def.cloth || []).map((c) => c.b), slots.filter((b) => b !== "root" && b !== "soles")).forEach((b) => assert.ok(bones.has(b), `${id} : os absent du modèle : ${b}`));
     const tris = j.meshes.reduce((n, m) => n + m.primitives.reduce((k, q) => k + j.accessors[q.indices].count / 3, 0), 0);
     assert.ok(tris > 15000 && tris < 31000, `${id} : ${tris} triangles`);
     ["idle", "walk", "run", "attack", "special", "hit", "victory", "defeat"].forEach((clip) => {
@@ -409,4 +434,56 @@ test("les vingt champions ne sont réunis que dans la version V1.X", () => {
   ["se7en", "ark", "calix", "dicrum"].forEach((id) => assert.ok(!pick["v0.1"].includes(id) && pick.v1.includes(id), id));
   /* menu, draft et decks ne lisent que la liste de la version choisie */
   assert.ok(!/allCharacters/.test(read("showcase.js") + read("draft.js") + read("decks.js") + read("menu3d.js") + read("versus.js")));
+});
+
+test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statistiques", () => {
+  const html = read("index.html"), app = read("app.js"), tuto = read("tuto.js");
+  ["home-learn", "tuto-dialog", "tuto-guide", "tuto-mark", "tuto-shade", "tuto-next", "tuto-quit", "settings-learn", "settings-learn-open"].forEach((id) => assert.ok(html.includes(`id="${id}"`), id));
+  assert.equal((tuto.match(/^      name: "/gm) || []).length, 6, "Six leçons attendues.");
+  const body = (name) => app.slice(app.indexOf("function " + name + "("), app.indexOf("\n}", app.indexOf("function " + name + "(")));
+  ["save", "saveGameStats", "turnTimerShouldRun", "renderBoard"].forEach((name) => assert.match(body(name), /tutorial/, name));
+  ["cellClick", "attackAt", "handleTokenClick", "useAbility", "endPlayerTurn"].forEach((name) => assert.ok(tuto.includes(`guard("${name}"`), name));
+  assert.match(read("play3d.js"), /LuxTuto\.wants\(body\.x, body\.y\)\) return body/, "Toucher le corps du champion demandé doit compter, même devant une case verte.");
+  assert.match(tuto, /wants: wants/);
+  const v01 = app.match(/VERSION_V01_CHAMPIONS = \[([^\]]+)\]/)[1], used = [...tuto.matchAll(/tok\("[AB]", "(\w+)"/g)].map((m) => m[1]);
+  assert.ok(used.length > 10);
+  used.forEach((id) => assert.ok(v01.includes(`"${id}"`), `${id} n'est pas dans la V0.1 : il n'a rien à faire dans les leçons.`));
+  assert.match(app, /luxeriaTuto[^;]*done >= 6/, "La photo du guide se gagne avec la sixième leçon.");
+});
+
+test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) => {
+  const { createEngine } = require("../server/engine");
+  const app = read("app.js");
+  assert.deepEqual([...app.matchAll(/label: "[^"]+", value: "(facile|intermediaire|normal|difficile|expert|confirme)"/g)].map((m) => m[1]), ["intermediaire", "confirme"]);
+  const game = createEngine({ mode: "rampage", version: "v0.1", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  const run = (code) => JSON.parse(vm.runInContext("JSON.stringify((function () {" + code + "})())", game.context));
+  run(`setActiveMap("map1"); return 0;`);
+  const scene = (list) => run(`state = defaultState(); state.mode = "rampage"; state.phase = "playing"; state.turn = "B"; state.turnCount = 1;
+    state.tokens = ${JSON.stringify(list)}.map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: t[4] || charById(t[1]).hp, dead: false, cd: 0, buffs: {}, poison: 0, stunned: 0 }; });
+    return aiChoosePlan("B", "confirme");`);
+  let p = scene([["A", "braut", 1, 5], ["B", "abyss", 13, 5]]);
+  assert.equal(p.ability !== undefined, true, "ABYSS se protège quand personne n'est proche.");
+  p = scene([["A", "koga", 8, 5], ["B", "abyss", 9, 5]]);
+  assert.ok(p.target, "ABYSS frappe l'adversaire devant lui.");
+  p = scene([["A", "braut", 1, 5], ["B", "jay", 13, 5]]);
+  assert.ok(!p || !p.ability, "JAY garde son aura si personne n'est blessé.");
+  p = scene([["A", "braut", 1, 5], ["B", "prince", 13, 5]]);
+  assert.ok(!p || !p.ability, "PRINCE ne lance pas la pluie trop tôt.");
+  p = scene([["A", "braut", 1, 5], ["B", "ad", 13, 5], ["B", "xixz", 12, 5, 3]]);
+  assert.deepEqual([p.tokenId, !!p.ability], ["B-ad", true], "A.D. soigne un allié très blessé.");
+  /* feu : la sortie se compte murs compris, et un champion n'y reste pas sans rien faire */
+  assert.equal(run(`state.shrinkStep = 1; aiReadFire(); return aiFireDepth(5, 0);`) >= 1, true);
+  p = run(`state.shrinkStep = 1; state.tokens = [["A","braut",1,5],["B","prince",13,0]].map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: 8, dead: false, cd: 0, buffs: {}, poison: 0, stunned: 0 }; });
+    var q = aiChoosePlan("B", "confirme"); return { to: q && q.to, fire: !q || !q.to || isFire(q.to[0], q.to[1]) };`);
+  assert.equal(p.fire, false, "PRINCE sort du feu.");
+  /* attente : plus personne ne frappe, l'IA s'enhardit ; un coup porté la calme */
+  assert.deepEqual(run(`aiTempo = { hits: 0, since: 1, wait: 0 }; state.score = {}; state.turnCount = 9; aiReadTempo(); var w = aiTempo.wait;
+    state.score = { "A:braut": { d: 4, h: 0, k: 0 } }; aiReadTempo(); return [w, aiTempo.wait];`), [6, 0]);
+  /* Intermédiaire : l'adversaire qui frappe l'objectif est attaqué */
+  const hits = run(`state = defaultState(); state.mode = "classic"; state.phase = "playing"; state.turn = "B"; state.turnCount = 5;
+    state.objectivePos = JSON.parse(JSON.stringify(GAME.map.objectives)); var o = state.objectivePos.B;
+    state.tokens = [["A","braut",o.x,o.y+1],["B","prince",o.x+2,o.y+1]].map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: charById(t[1]).hp, dead: false, cd: 9, buffs: {}, poison: 0, stunned: 0 }; });
+    var n = 0; for (var i = 0; i < 20; i++) { var q = aiChoosePlan("B", "intermediaire"); if (q && q.target) n++; } return n;`);
+  assert.ok(hits >= 15, "PRINCE défend son objectif (" + hits + "/20).");
 });
