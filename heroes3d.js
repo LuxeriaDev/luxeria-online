@@ -2351,7 +2351,7 @@
   var LUCK = { red: 0xff3b30, green: 0x35c759, blue: 0x2f8cff, gold: 0xff9d1e };
   function luck(r) { return r >= 7 ? LUCK.gold : r >= 5 ? LUCK.blue : r >= 3 ? LUCK.green : LUCK.red; }
   /* mains dans les poches */
-  var POCKET = { ua: [16, -22, -71], fa: [8, -43, -12], ha: [-1, 3, 4] };
+  var POCKET = { ua: [8, -28, -72], fa: [9, -39, -22], ha: [-50, 28, 7] };
   function saunter(u, A, K, k0, lean, bob) {           /* épaules immobiles, tout vient des hanches */
     var p = gait(u, A, K, k0, lean, 0, bob), c = cos(u * PI2), s = sin(u * PI2);
     p.hips = [lean * 0.5, -9 * c, 5 * s]; p.spine = [lean * 0.3 - 2, 5 * c, -5 * s]; p.chest = [lean * 0.2 - 3, 4 * c, -2 * s]; p.head = [-lean * 0.7 + 2, -3 * c, 6 * s];
@@ -2364,28 +2364,28 @@
     height: 1.66, rolls: true,
     speed: { walk: 1.6, run: 2.8 }, runFrom: 4,
     stride: { walk: 1.3, run: 1.75 },
-    look: { rim: [0.6, 0.55, 0.62], heat: [1.0, 0.7, 0.2], glow: 0xffc83a },
+    look: { rim: [0.22, 0.2, 0.22], heat: [1.0, 0.7, 0.2], glow: 0xffc83a },
     solids: [
       { b: "foot", p: [0, -0.06, -0.05] }, { b: "toe", p: [0, -0.02, 0.07] }, { b: "shin", p: [0, 0, 0], r: 0.045 },
       { b: "hand", p: [0.04, 0, 0], r: 0.02 }, { b: "foreArm", p: [0, 0, 0], r: 0.035 },
       { b: "head", p: [0, 0.07, 0], r: 0.08 }, { b: "chest", p: [0, 0, 0], r: 0.09 }, { b: "hips", p: [0, 0, 0], r: 0.07 }
     ],
     cloth: [
-      { b: "skirtL", tip: [0.05, -0.28, 0], legs: "L", push: function (th) { return Math.abs(th) * 0.22; }, k: 85, c: 6, max: 46 },
-      { b: "skirtR", tip: [-0.05, -0.28, 0], legs: "R", push: function (th) { return Math.abs(th) * 0.22; }, k: 85, c: 6, max: 46 },
-      { b: "skirtB", tip: [0, -0.3, -0.05], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.5; }, k: 80, c: 6, max: 46 }
+      { b: "skirtL", tip: [0.05, -0.21, -0.01], legs: "L", push: function (th) { return Math.abs(th) * 0.22; }, k: 85, c: 6, max: 46 },
+      { b: "skirtR", tip: [-0.05, -0.21, -0.01], legs: "R", push: function (th) { return Math.abs(th) * 0.22; }, k: 85, c: 6, max: 46 },
+      { b: "skirtB", tip: [0, -0.23, -0.046], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.5; }, k: 80, c: 6, max: 46 }
     ],
     stance: {
-      hips: [-2, 0, 3], pos: [0.01, 0, 0], spine: [2, 0, -3], chest: [-3, 0, 0], neck: [3, 0, 0], head: [2, 0, 2],
-      sh: [0, 0, 1], ua: POCKET.ua, fa: POCKET.fa, ha: POCKET.ha, thL: [-12, 0, 6], skL: [16, 0, 0], thR: [0, 0, 3], skR: [4, 0, 0], ft: 0
+      hips: [-2, 0, 0], spine: [2, 0, 0], chest: [-3, 0, 0], neck: [3, 0, 0], head: [2, 0, 0],
+      sh: [0, 0, 0], ua: POCKET.ua, fa: POCKET.fa, ha: POCKET.ha, thL: [-7, 0, 2], skL: [9, 0, 0], thR: [0, 0, 2], skR: [3, 0, 0], ft: 0
     },
     clips: {
       /* bascule d'un pied sur l'autre, penche la tête, fait craquer sa nuque */
       idle: { dur: 6.4, loop: true, fn: function (u) {
         var s = sin(u * PI2), b = sin(u * PI2 * 2), k = Math.pow(max(0, sin(u * PI2 - 0.5)), 6), j = Math.pow(max(0, sin(u * PI2 + 2.6)), 6);
         return pockets({
-          hips: [-2, 0, 3 + 2 * s], pos: [0.01 + 0.007 * s, 0, 0], spine: [2 - b, 0, -3 - 2 * s], chest: [-3 - 1.6 * b, 5 * s, 0], neck: [3, 6 * s, 10 * k - 10 * j], head: [2 + b, 10 * s, 2 + 20 * k - 20 * j], sh: [0, 0, 1 + 2 * b + 4 * (k + j)],
-          thL: [-12 - 2 * s, 0, 6], skL: [16 + 3 * s, 0, 0], thR: [s, 0, 3], skR: [4 + max(0, -s) * 4, 0, 0]
+          hips: [-2, 0, 2 * s], pos: [0.007 * s, 0, 0], spine: [2 - b, 0, -2 * s], chest: [-3 - 1.6 * b, 5 * s, 0], neck: [3, 6 * s, 10 * k - 10 * j], head: [2 + b, 10 * s, 20 * k - 20 * j], sh: [0, 0, 2 * b + 4 * (k + j)],
+          thL: [-7 - 2 * s, 0, 2], skL: [9 + 3 * s, 0, 0], thR: [s, 0, 2], skR: [3 + max(0, -s) * 4, 0, 0]
         });
       } },
       walk: { dur: 1.06, loop: true, fn: function (u) { return saunter(u, 26, 42, 8, 1, 0); } },

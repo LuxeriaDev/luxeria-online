@@ -29,7 +29,8 @@ ecran = lambda v: np.where(v <= .0031308, v * 12.92, 1.055 * np.maximum(v, 0) **
 class Vues:
     """Planche agrandie quatre fois, relue sur le modele mis dans la pose de la planche.
     vues : [(sens, cx, bas, h)] en points de la planche d'origine ; sens : d'ou l'on regarde ('z+' face, 'x-' il regarde a droite,
-    'z-' dos, 'zm' dos retourne quand la planche s'y contredit, 'x+' il regarde a gauche, 'xm' le profil droit relu pour son cote gauche) ; cx : axe du corps, bas : sol, h : hauteur du heros."""
+    'z-' dos, 'zm' dos retourne quand la planche s'y contredit, 'x+' il regarde a gauche, 'xm' le profil droit relu pour son cote gauche) ; cx : axe du corps, bas : sol, h : hauteur du heros.
+    sens peut aussi etre un angle : 0 face, 90 de sa gauche, 180 dos (une planche dont les profils sont vus de trois quarts)."""
     DIR = {'z+': (0, 0, 1), 'z-': (0, 0, -1), 'zm': (0, 0, -1), 'x+': (1, 0, 0), 'x-': (-1, 0, 0), 'xm': (1, 0, 0)}
 
     def __init__(s, f, vues, k=4, marge=2):
@@ -37,7 +38,11 @@ class Vues:
         a = np.asarray(Image.open(f).convert('RGB')); s.k, s.v = k, vues; s.N = [a] + [cv2.resize(a, None, fx=1 / d, fy=1 / d, interpolation=cv2.INTER_AREA) for d in (2, 4)]; b = s.N[2].astype(float); fd = nd.gaussian_filter1d(np.median(np.concatenate([b[:, :6], b[:, -6:]], 1), axis=1), 12, axis=0)[:, None]
         m = np.abs(b - fd).max(2) > 14; m = nd.binary_fill_holes(nd.binary_opening(m)); s.m0 = m.astype('f4'); s.m = nd.binary_erosion(m, iterations=marge).astype('f4')
 
-    def pix(s, v, X): sens, cx, bas, h = v; u = dict([('z+', X[:, 0]), ('z-', -X[:, 0]), ('zm', X[:, 0]), ('x-', X[:, 2]), ('xm', X[:, 2]), ('x+', -X[:, 2])])[sens]; return cx + u * h, bas - X[:, 1] * h
+    def dir(s, v): return A(*s.DIR[v[0]]) if isinstance(v[0], str) else A(np.sin(rad(v[0])), 0, np.cos(rad(v[0])))
+
+    def droite(s, v): return A(*((1, 0, 0) if v[0][0] == 'z' else (0, 0, 1))) if isinstance(v[0], str) else A(np.cos(rad(v[0])), 0, -np.sin(rad(v[0])))
+
+    def pix(s, v, X): sens, cx, bas, h = v; u = X @ s.droite(v) if not isinstance(sens, str) else dict([('z+', X[:, 0]), ('z-', -X[:, 0]), ('zm', X[:, 0]), ('x-', X[:, 2]), ('xm', X[:, 2]), ('x+', -X[:, 2])])[sens]; return cx + u * h, bas - X[:, 1] * h
 
     def lit(s, v, X, niveau=1):
         """Couleurs (0..255) et presence de la figure ; niveau : 0 pleine finesse, 2 planche d'origine."""
@@ -68,7 +73,7 @@ def efface(V, i, traits, large):
     import cv2
     v = V.v[i]
     for n, k in enumerate((V.k, V.k / 2, V.k / 4)):
-        I = V.N[n].copy() if n == 0 else V.N[n]; Q = [np.stack([(v[1] + A(*q)[:, 0] * v[3]) * k, (v[2] - A(*q)[:, 1] * v[3]) * k], 1) for q in traits]; a = np.concatenate(Q); x0, y0 = np.maximum((a.min(0) - 12 * k).astype(int), 0); x1, y1 = (a.max(0) + 12 * k).astype(int); M = np.zeros((y1 - y0, x1 - x0), 'u1')
+        I = V.N[n].copy() if n == 0 else V.N[n]; Q = [np.stack([(v[1] + A(*q)[:, 0] * v[3]) * k, (v[2] - A(*q)[:, 1] * v[3]) * k], 1) for q in traits]; a = np.concatenate(Q); ma = (12 + large * v[3] / 2) * k; x0, y0 = np.maximum((a.min(0) - ma).astype(int), 0); x1, y1 = (a.max(0) + ma).astype(int); M = np.zeros((y1 - y0, x1 - x0), 'u1')
         for q in Q: cv2.polylines(M, [np.round(q - (x0, y0)).astype(np.int32)], False, 1, max(1, int(round(large * v[3] * k))))
         I[y0:y1, x0:x1] = cv2.inpaint(I[y0:y1, x0:x1].copy(), M, 3 * k, cv2.INPAINT_TELEA); V.N[n] = I
 
@@ -125,15 +130,15 @@ def projection(V, C, garde, libre=None, sauf=(), force=5., decale={}, priorite={
         if hasattr(C, 'adoucit'): N2[j] = C.adoucit(c['X'][j], N[j], c['os'][j], m[j])
         mur = np.zeros(len(X)); j = j & (m == 'cheveux'); mur[j] = (1 - lisse(.30, .62, (N[j] * N2[j]).sum(1))) * (1 - lisse(.945, .955, c['X'][j][:, 1])) * mats.get('cheveux', {}).get('mur', 1.)      # tranches et dessous d'une chevelure taillee : dans l'ombre
         for i, v in enumerate(V.v):
-            d = A(*V.DIR[v[0]]); f_ = N2 @ d; k = np.nonzero((f_ > .12) & (N @ d > .03) & vise & (filtre(i, c['X'], c['os'], m) > 0 if filtre else True))[0]; r = ray.run(np.float32(X[k] + N[k] * .0014 + d * .001), np.float32(np.broadcast_to(d, (len(k), 3))), dists=np.full(len(k), 3, 'f4'), query='DISTANCE'); k = k[r > 2.9]; Y = X[k].copy()
+            d = V.dir(v); f_ = N2 @ d; k = np.nonzero((f_ > .12) & (N @ d > .03) & vise & (filtre(i, c['X'], c['os'], m) > 0 if filtre else True))[0]; r = ray.run(np.float32(X[k] + N[k] * .0014 + d * .001), np.float32(np.broadcast_to(d, (len(k), 3))), dists=np.full(len(k), 3, 'f4'), query='DISTANCE'); k = k[r > 2.9]; Y = X[k].copy()
             for (vi, g), dx in decale.items():
-                if vi == i: j = np.isin(c['os'][k], g); q = dx(X[k][j]) if callable(dx) else dx; Y[j] += np.stack(np.broadcast_arrays(q[0], q[1], np.zeros(j.sum())), 1)[:, (0, 1, 2) if v[0][0] == 'z' else (2, 1, 0)]
+                if vi == i: j = np.isin(c['os'][k], g); q = dx(X[k][j]) if callable(dx) else dx; q = np.stack(np.broadcast_arrays(q[0], q[1], np.zeros(j.sum())), 1); Y[j] += q[:, :1] * V.droite(v) + q[:, 1:2] * A(0, 1, 0)
             q = np.zeros((len(k), 3)); ga = np.zeros(len(k)); a = np.zeros(len(k)); x, y = V.pix(v, Y); xy = np.stack([y - .5, x - .5])
             for z in range(3):
                 j = niv[k] == z
                 if j.any(): q[j], a[j] = V.lit(v, Y[j], z)
             for nm in np.unique(m[k]): j = m[k] == nm; ga[j] = map_coordinates(K[nm], xy[:, j], order=1, mode='constant')
-            ga = np.where((lib[k] == 2) | ((lib[k] == 1) & (v[0] == 'z+')), lisse(.3, .8, a), ga); ga = ga * (1 - mur[k]) * (filtre(i, c['X'][k], c['os'][k], m[k]) if filtre else 1); u = ga * np.clip(f_[k], 0, 1) ** force * priorite.get(i, 1.); S[k] += u; G[k] += u[:, None] * q; H[k] = np.maximum(H[k], ga * lisse(.12, .42, f_[k]))
+            ga = np.where((lib[k] == 2) | ((lib[k] == 1) & (i == 0)), lisse(.3, .8, a), ga); ga = ga * (1 - mur[k]) * (filtre(i, c['X'][k], c['os'][k], m[k]) if filtre else 1); u = ga * np.clip(f_[k], 0, 1) ** force * priorite.get(i, 1.); S[k] += u; G[k] += u[:, None] * q; H[k] = np.maximum(H[k], ga * lisse(.12, .42, f_[k]))
         a = lisse(.15, .75, H); ok = S > 1e-6; a[~ok] = 0; G[ok] /= S[ok][:, None] * 255; out = rgb.copy()
         for nm in np.unique(m[vise]):
             j = m == nm; q = j & (a > .9) & (lib == 0)

@@ -5,14 +5,14 @@ import sharp from 'sharp';
 import { writeFileSync } from 'node:fs';
 
 /** Tête sculptée : centre et rayon du disque (hauteur du héros = 1), bas de la tête, profondeur du visage, clarté peinte. */
-const TETE = { x: 0, y: .927, r: .0735, cou: .854, z: .03, ref: .37 };
+const TETE = { x: 0, y: .9255, r: .0735, cou: .8545, z: .031, ref: .45 };
 const N = 256, NOIR = '#17121a', DENT = '#e9ecf2', dir = process.argv[2];
 const COULEURS = ['f0b04a', 'd9483f', 'c93a34', '6fb486', '7cc394', '5790dd', '4d86d8', 'f29a35'];
 
 const trait = (d, w = .085, more = '') => `<path d="${d}" fill="none" stroke="${NOIR}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
 const plein = (d, c = NOIR) => `<path d="${d}" fill="${c}"/>`;
 const deux = (f) => f(-1) + f(1);
-const oeil = (r = .14) => deux((s) => `<ellipse cx="${s * .44}" cy=".05" rx="${r}" ry="${r * 1.12}" fill="${NOIR}"/><circle cx="${s * .44 - .045}" cy="${.05 + r * .42}" r="${r * .24}" fill="#fff" opacity=".85"/>`);
+const oeil = (r = .14) => deux((s) => `<ellipse cx="${s * .44}" cy=".03" rx="${r}" ry="${r * 1.04}" fill="${NOIR}"/><circle cx="${s * .44 + .05}" cy="${.03 + r * .45}" r="${r * .17}" fill="#fff" opacity=".6"/>`);
 const ferme = () => deux((s) => trait(`M${s * .44 - .15} .02 C${s * .44 - .1} .2 ${s * .44 + .1} .2 ${s * .44 + .15} .02`, .085));
 const colere = (k) => deux((s) => `<ellipse cx="${s * .44}" cy=".0" rx=".105" ry=".12" fill="${NOIR}"/>${trait(`M${s * .72} ${.24 + k * .06} L${s * .2} ${.06 - k * .02}`, .1 + k * .02)}`);
 const rire = (w, h, y, dents) => { const d = `M${-w} ${y} C${-w * .5} ${y - .1} ${w * .5} ${y - .1} ${w} ${y} C${w * .72} ${y - h} ${-w * .72} ${y - h} ${-w} ${y} Z`; return plein(d, '#33222c') + (dents ? `<clipPath id="b"><path d="${d}"/></clipPath><g clip-path="url(#b)">${plein(`M-1 ${y + .1} H1 V${y - .07 - dents * .13} C.4 ${y - .2 - dents * .13} -.4 ${y - .2 - dents * .13} -1 ${y - .07 - dents * .13} Z`, DENT)}</g>` : '') + trait(d, .07); };
@@ -22,7 +22,7 @@ const LETTRES = [['M.1 2 H.9 M.62 2 V.5 C.62 .1 .1 .1 .05 .5'], ['M0 0 L.5 2 L1 
 const jackpot = () => LETTRES.map(([d], i) => { const t = (i - 3) / 3, w = .148; return `<g transform="translate(${(i - 3.5) * .212 + .02} ${.05 + .045 * (1 - t * t)}) scale(${w} .165)">${trait(d, .075, 'vector-effect="non-scaling-stroke"').replace('stroke-width="0.075"', 'stroke-width="9.6"')}</g>`; }).join('');
 
 const VISAGES = [
-  () => oeil() + trait('M-.4 -.5 H.4', .09),
+  () => oeil() + plein('M-.42 -.55 H.42 V-.47 H-.42 Z'),
   () => colere(0) + trait('M-.33 -.58 C-.2 -.4 .2 -.4 .33 -.58', .085),
   () => colere(1) + trait('M-.42 -.62 C-.25 -.34 .22 -.36 .4 -.6 M.4 -.6 L.31 -.62', .1),
   () => oeil() + trait('M-.43 -.4 C-.24 -.7 .24 -.7 .43 -.4', .085),
