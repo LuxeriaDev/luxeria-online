@@ -120,7 +120,9 @@ def botte():
 
 # ---------------------------------------------------------------- poids, lumiere, planche
 def poids(P, b, Jt, Wt, ix):
-    corps(J, P, b, Jt, Wt, ix); j = (b == 'hips') & (C.vm == 'toile') & (P[:, 1] < .556)
+    corps(J, P, b, Jt, Wt, ix)
+    for s in 'LR': fondu(P, (b == 'foot' + s) & (C.vm == 'bas'), Jt, Wt, ix, [('shin' + s, 0, 1), ('foot' + s, -.123, .016)], -P[:, 1])      # la chaussette reste dans le bas du pantalon
+    j = (b == 'hips') & (C.vm == 'toile') & (P[:, 1] < .556)
     for s, g in (('L', 1), ('R', -1)): q = j & (P[:, 0] * g > (0 if g > 0 else -1e-9)); x, y = np.abs(P[q, 0]), P[q, 1]; t = lisse(.540, .462, y) * np.maximum(lisse(.004, .034, x), lisse(.470, .440, y)); k = lisse(.338, .282, y); Jt[q] = [ix('hips'), ix('thigh' + s), ix('shin' + s), 0]; Wt[q] = np.c_[1 - t, t * (1 - k), t * k, 0 * t]
 
 

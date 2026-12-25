@@ -67,11 +67,12 @@ def phalange(a, b, h, w, up=(0, 1, 0), seed=0):
     a, b = np.asarray(a, float), np.asarray(b, float); s = A(0, .13, .5, .87, 1); k = A(.72, 1, .80, 1, .72); return fut(a + (b - a) * s[:, None], np.c_[h * k, w * k], ref=up, carre=.5, jit=.05, seed=seed, dome=.1)
 
 
-def nappe(S, uv, bord, e, seed=0, sens=None):
-    """Etoffe a deux faces : S(u, v) -> points ; uv : points du patron, bord : contour ferme (indices)."""
-    T = Delaunay(uv).simplices; c = uv[T].mean(1); a, b = uv[bord], uv[np.roll(bord, -1)]; n = np.zeros(len(c), int)
+def nappe(S, uv, bord, e, seed=0, sens=None, pointes=()):
+    """Etoffe a deux faces : S(u, v) -> points ; uv : points du patron, bord : contour ferme (indices) ; pointes : triangles ajoutes sous le contour,
+    dont les sommets propres sont les derniers de uv."""
+    T = Delaunay(uv[:len(uv) - len(np.setdiff1d(np.ravel(pointes), bord))]).simplices; c = uv[T].mean(1); a, b = uv[bord], uv[np.roll(bord, -1)]; n = np.zeros(len(c), int)
     for (ax, ay), (bx, by) in zip(a, b): w = (ay > c[:, 1]) != (by > c[:, 1]); n += w & (c[:, 0] < (bx - ax) * (c[:, 1] - ay) / ((by - ay) or 1e-12) + ax)
-    T = T[n % 2 == 1]; ar = np.cross(*(np.c_[uv[T[:, i]] - uv[T[:, 0]], np.zeros(len(T))] for i in (1, 2)))[:, 2]; T = T[np.abs(ar) > 1e-9]; T[ar[np.abs(ar) > 1e-9] < 0] = T[ar[np.abs(ar) > 1e-9] < 0][:, ::-1]
+    T = np.concatenate([T[n % 2 == 1], np.reshape(pointes, (-1, 3)).astype(T.dtype)]); ar = np.cross(*(np.c_[uv[T[:, i]] - uv[T[:, 0]], np.zeros(len(T))] for i in (1, 2)))[:, 2]; T = T[np.abs(ar) > 1e-9]; T[ar[np.abs(ar) > 1e-9] < 0] = T[ar[np.abs(ar) > 1e-9] < 0][:, ::-1]
     X = S(uv); N = np.zeros_like(X); f = np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]]); [np.add.at(N, T[:, i], f) for i in range(3)]; N /= np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
     if sens is not None: N[:] = sens
     k = len(X); E = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); s = set(map(tuple, E)); L = np.array([x for x in map(tuple, E) if x[::-1] not in s]); R = np.concatenate([np.c_[L[:, 1], L[:, 0], L[:, 0] + k], np.c_[L[:, 1], L[:, 0] + k, L[:, 1] + k]])

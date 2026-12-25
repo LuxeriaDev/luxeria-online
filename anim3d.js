@@ -252,15 +252,16 @@
   }
 
   /* ---- tissu : chaque pan est un pendule à ressort, poussé par les jambes ----
-     { b: os, tip: [x,y,z] vers l'ourlet, legs: "LR", push: fn(cuisse, genou) -> degrés d'ouverture,
-       k: raideur, c: amorti, max: écart maximal en degrés }. L'inertie du
+     { b: os, tip: [x,y,z] vers l'ourlet, legs: "LR", push: fn(cuisse, genou, écart) -> degrés d'ouverture,
+       k: raideur, c: amorti, max: écart maximal en degrés, inward: écart permis
+       vers le corps (la jambe chasse le pan sans retard), arch: part du dos cambré qui écarte le pan }. L'inertie du
      déplacement et des vrilles fait voler la robe sans animation dédiée. */
   function makeCloth(THREE, actor) {
     var V = THREE.Vector3;
     return (actor.def.cloth || []).map(function (c) {
       var tip = new V().fromArray(c.tip), out = new V(tip.x, 0, tip.z).normalize();
       if (c.out) out.fromArray(c.out).normalize();
-      return { c: c, b: actor.bones[c.b], len: tip.length(), dir: tip.clone().normalize(), ax: new V(0, -1, 0).cross(out).normalize(),
+      return { c: c, b: actor.bones[c.b], len: tip.length(), dir: tip.clone().normalize(), out: out, ax: new V(0, -1, 0).cross(out).normalize(),
         p: new V(), v: new V(), on: false, t: new V(), w: new V(), q: new THREE.Quaternion(), q2: new THREE.Quaternion() };
     });
   }
@@ -274,8 +275,9 @@
       par.updateWorldMatrix(false, false);
       (s.c.legs || "").split("").forEach(function (S) {
         var th = B["thigh" + S].quaternion, sk = B["shin" + S].quaternion;
-        open = Math.max(open, s.c.push(Math.asin(Math.max(-1, Math.min(1, th.x))) * R2D, Math.asin(Math.max(-1, Math.min(1, sk.x))) * R2D));
+        open = Math.max(open, s.c.push(Math.asin(Math.max(-1, Math.min(1, th.x))) * R2D, Math.asin(Math.max(-1, Math.min(1, sk.x))) * R2D, Math.asin(Math.max(-1, Math.min(1, th.z))) * (S === "L" ? R2D : -R2D)));
       });
+      if (s.c.arch) open = Math.max(open, -s.c.arch * (Math.asin(B.spine.quaternion.x) + Math.asin(B.chest.quaternion.x)) * R2D);
       s.q.setFromAxisAngle(s.ax, open * D2R);
       s.t.copy(s.dir).applyQuaternion(s.q).multiplyScalar(s.len).add(s.b.position).applyMatrix4(par.matrixWorld);
       if (!s.on || s.p.distanceTo(s.t) > 0.9) { s.p.copy(s.t); s.v.set(0, 0, 0); s.on = true; }
@@ -288,6 +290,10 @@
       if (s.p.y < floor) s.p.y = floor;
       s.w.copy(s.p); par.worldToLocal(s.w); s.w.sub(s.b.position).normalize();
       s.t.copy(s.dir).applyQuaternion(s.q);
+      if (s.c.inward !== undefined) {                          // jamais à travers le corps
+        var has = s.w.dot(s.out), must = Math.min(0.99, s.t.dot(s.out) - Math.sin(s.c.inward * D2R));
+        if (has < must) s.w.addScaledVector(s.out, -has).setLength(Math.sqrt(1 - must * must)).addScaledVector(s.out, must);
+      }
       s.q2.setFromUnitVectors(s.t, s.w);                       // écart dû à l'inertie, borné
       var a = 2 * Math.acos(Math.min(1, Math.abs(s.q2.w))), m = (s.c.max || 35) * D2R;
       if (a > m) s.q2.slerp(s.q2.clone().identity(), 1 - m / a);

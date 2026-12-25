@@ -126,6 +126,7 @@ def reacteur():
 
 def poids(P, b, Jt, Wt, ix):
     corps(J, P, b, Jt, Wt, ix, raide=(b == 'chest') & (P[:, 2] < -.046) & (np.abs(P[:, 0]) < .032) & (C.vm != 'blouse'))
+    for s in 'LR': fondu(P, (b == 'foot' + s) & (C.vm == 'peau'), Jt, Wt, ix, [('shin' + s, 0, 1), ('foot' + s, -.118, .016)], -P[:, 1])      # la cheville reste dans le bas du pantalon
     j = np.isin(b, ('chest', 'hips')) & (C.vm == 'blouse') & (P[:, 1] < .54); pans(P, j, Jt, Wt, ix, (.5, .035), [('skirtB', -180), ('skirtR', -100), ('skirtFR', -45), ('skirtFL', 45), ('skirtL', 100), ('skirtB', 180)])
 
 

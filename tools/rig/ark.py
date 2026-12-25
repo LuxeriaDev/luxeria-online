@@ -15,7 +15,7 @@ OR = [(5, 9, 5, 1), (21, 31, 20, 2), (36, 51, 35, 4), (52, 73, 51, 7), (73, 101,
 LAITON = [(8, 12, 8, 4), (45, 56, 43, 25), (90, 108, 89, 55), (130, 150, 129, 84), (170, 189, 168, 116), (215, 230, 214, 166)]
 MATS = dict(os=dict(rampe=OS, base=141, facette=15, pente=8, arete=40, halo=6, fil=.0011, grain=1.7, fissures=34, lumiere=62, pres=.74, loin=.66, rough=.82), dent=dict(rampe=OS, base=164, lumiere=50, facette=4, arete=16, halo=4, pente=3, points=8, pres=.75, rough=.6),
             fond=dict(rampe=OS, base=13, facette=2, lumiere=12, arete=4, halo=0, points=0, rough=.95),
-            crete=dict(rampe=OR, base=134, facette=9, lumiere=52, arete=26, halo=4, fil=.0011, fissures=26, points=-14, grain=1.4, eq=1, rough=.62), cape=dict(rampe=OR, base=116, facette=8, pente=4, lumiere=36, arete=22, halo=3, fil=.0011, fissures=14, points=14, grain=1.5, creux=.22, pres=.70, eq=1, rough=.85),
+            crete=dict(rampe=OR, base=134, facette=9, lumiere=52, arete=26, halo=4, fil=.0011, fissures=26, points=-14, grain=1.4, eq=1, rough=.62), cape=dict(rampe=OR, base=136, facette=15, pente=6, lumiere=44, arete=24, halo=3, fil=.0010, fissures=14, points=14, grain=.7, creux=.18, pres=.46, loin=.45, eq=1, rough=.85),
             laiton=dict(rampe=LAITON, base=118, facette=8, arete=44, halo=12, rough=.45))
 C = Atelier('ark', J, MATS, GARDE); # le ton suit la peinture : l'or de la planche est rendu tel quel (look.tons dans heroes3d.js)
 C.ton = ((20, 190), (0, 1.)); os_ = lambda b, *m, deux=False: C.pose(b, 'os', *m, deux=deux); mir = lambda p: p * A(-1, 1, 1)
@@ -134,16 +134,18 @@ def etoffe():
     a = A(0, .694, .0775); R = Ro.from_euler('x', -12, degrees=True).as_matrix(); T = lambda q: q.transform(np.c_[R * 1.14, a]); q = np.arange(16) * np.pi / 8; disque = lambda r, z: [(r * np.cos(v), r * np.sin(v), z) for v in q]
     rond = coque(disque(.0190, -.007) + disque(.0218, -.003) + disque(.0218, .0035) + disque(.0192, .0065)) - coque(disque(.0158, .0035) + disque(.0166, .0090)); v = np.arange(8) * np.pi / 4 + np.pi / 2; e = np.where(np.arange(8) % 2 == 0, .0148, .0056); b = np.c_[e * np.cos(v), e * np.sin(v)]
     C.pose('chest', 'laiton', T(rond + maille(np.concatenate([np.c_[b, np.full(8, .0030)], [[0, 0, .0085], [0, 0, .0020]]]), [(i, (i + 1) % 8, 8) for i in range(8)] + [((i + 1) % 8, i, 9) for i in range(8)]))); C.pose('chest', 'laiton', caillou((.0335, .7050, .0725), (.0068, .0068, .0060), 22, 2.1, 72), deux=True)
-    # cape : pattes irregulieres, grandes facettes, plis qui s'ouvrent vers le bas
-    g = rng(73); tips = np.linspace(-.93, .93, 9) + g.uniform(-.03, .03, 9); low = [(-1., .905)]
-    for i, u in enumerate(tips): low += [(u, 1.0 + g.uniform(-.045, .035) + .03 * (i % 2 == 0))] + ([((u + tips[i + 1]) / 2 + g.uniform(-.02, .02), .895 + g.uniform(-.02, .02))] if i < 8 else [])
-    low += [(1., .905)]; bord = [(1., v) for v in np.linspace(.82, .08, 10)] + [(u, 0.) for u in np.linspace(1, -1, 9)] + [(-1., v) for v in np.linspace(.08, .82, 10)]; B = np.array(low + bord); lx, ly = .15, .56; pt = []
-    for j, v in enumerate(np.arange(.08, .90, .088)):
-        n = int(round(5 + 3 * v)); pt += [(u + g.uniform(-.045, .045), v + g.uniform(-.017, .017)) for u in (np.arange(n) + (.5 if j % 2 else 0.98)) / n * 2 - 1 if abs(u) < .93]
-    UV = np.concatenate([B, pt]) * A(lx, ly)
+    # cape : grandes pointes, etoffe froissee en triangles ; chaque pointe porte une arete, chaque creux un pli, qui s'effacent en montant
+    g = rng(73); bas = A((-1., .172), (-.90, .226), (-.80, .156), (-.69, .232), (-.58, .147), (-.47, .224), (-.35, .136), (-.18, .243), (.02, .113), (.22, .241), (.40, .126), (.55, .230), (.68, .149), (.78, .228), (.87, .146), (.94, .224), (1., .163)); lx, ly = .15, .56; v = lambda y: (.730 - y) / ly; pli = lambda u: np.interp(u, bas[:, 0], np.where(np.arange(len(bas)) % 2 == 0, 1., -1.))
+    k = np.arange(1, len(bas) - 1); haut = lambda i: v(bas[i, 1]) - (.036 if bas[i, 1] < .13 else .046) - (v(bas[i, 1]) - (v(bas[i - 1, 1]) + v(bas[i + 1, 1])) / 2)      # pied de l'arete de chaque pointe, un peu au-dessus des creux
+    bout = {i: haut(i) for i in k if i % 2 == 0}; cote = [.74, .62, .50, .38, .26, .13]; B = [(u, bout.get(i, v(y)) if 0 < i < len(bas) - 1 else .86) for i, (u, y) in enumerate(bas)] + [(1., q) for q in cote] + [(u, 0.) for u in np.linspace(1, -1, 7)] + [(-1., q) for q in cote[::-1]]
+    pt = [(bas[i, 0] * (1 - .02 * z) + g.uniform(-.008, .008), q + g.uniform(-.014, .014)) for z, (q, L) in enumerate(((.715, k), (.585, (2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14)), (.455, (2, 4, 6, 7, 8, 9, 10, 12, 14)))) for i in L]; plat = len(B) + len(pt)      # rangs du bas alignes sur les pointes et les creux ; patron tasse a cet endroit : les triangles suivent les plis
+    for q, m, o in ((.10, 6, .5), (.215, 6, .3), (.335, 7, .6)): pt += [(u + g.uniform(-.06, .06), q + g.uniform(-.022, .022)) for u in ((np.arange(m) + o) / m * 2 - 1) if abs(u) < .94]
+    fin = [(u, v(y)) for i, (u, y) in enumerate(bas) if i in bout] + [(-1., v(bas[0, 1])), (1., v(bas[-1, 1]))]; nb = len(B) + len(pt); T = [t for z, i in enumerate(bout) for t in ((i - 1, nb + z, i), (nb + z, i + 1, i))] + [(0, nb + len(bout), 1), (len(bas) - 1, len(bas) - 2, nb + len(bout) + 1)]
+    UV = np.concatenate([B, pt, fin]); UV = np.c_[UV[:, 0] * lx, np.where(UV[:, 1] < .4, ly * UV[:, 1], .4 * ly + .13 * (UV[:, 1] - .4))]; froisse = g.uniform(-.0064, .0064, len(UV)); froisse[nb:] *= .2; froisse[len(B):plat] *= .75
     def S(p):
-        u, v = p[:, 0] / lx, p[:, 1] / ly; w = .118 + .094 * np.clip(v, 0, 1.1) ** .9; a = u * 1.22; pli = .0050 * np.clip(v, 0, 1) ** 1.1 * np.cos(u * 14.5 + .7); return np.c_[w * np.sin(a) / np.sin(1.22) + .004 * v * np.sin(u * 14.5), .730 - ly * v, -.080 - .066 * np.clip(v, 0, 1) ** .7 + (.052 - .010 * v) * (1 - np.cos(a)) / (1 - np.cos(1.22)) + pli]
-    C.pose('chest', 'cape', nappe(S, UV, np.arange(len(B)), .0060))
+        u, h = p[:, 0] / lx, np.where(p[:, 1] < .4 * ly, p[:, 1] / ly, .4 + (p[:, 1] - .4 * ly) / .13); a = u * 1.22; w = .118 + .094 * np.clip(h, 0, 1.1) ** .9; e = .052 - .010 * h; X = np.c_[w * np.sin(a) / np.sin(1.22), .730 - ly * h, -.080 - .066 * np.clip((h - .05) / .95, 0, 1) ** .7 + e * (1 - np.cos(a)) / (1 - np.cos(1.22))]
+        N = np.c_[e * np.sin(a) / (1 - np.cos(1.22)), 0 * a, -w * np.cos(a) / np.sin(1.22)]; N /= np.linalg.norm(N, axis=1)[:, None]; bord = lisse(.55, .80, np.abs(u)); return X + N * ((pli(u) * (.0015 + (.0125 - .003 * bord) * np.clip((h - .30 * (1 - bord)) / .75, 0, 1.1) ** 1.3) + .0050 * np.clip(1 - np.abs(u - .02) / .22, 0, 1) + froisse) * lisse(.15, .30, h))[:, None]
+    C.pose('chest', 'cape', nappe(S, UV, np.arange(len(B)), .0060, pointes=T))
 
 
 def poids(P, b, Jt, Wt, ix):

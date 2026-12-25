@@ -31,6 +31,14 @@
     };
   }
 
+  /* Le pied de la jambe qui se lève suit le tibia au lieu de rester à plat. */
+  function foulee(p, u) {
+    var s = sin(u * PI2);
+    p.ftL += 0.72 * max(0, -s) * max(0, p.hips[0] + p.thL[0] + p.skL[0] - p.ftL);
+    p.ftR += 0.72 * max(0, s) * max(0, p.hips[0] + p.thR[0] + p.skR[0] - p.ftR);
+    return p;
+  }
+
   LuxAnim.define("braut", {
     height: tall(2.05),
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,       // cases/s ; course dès 4 cases
@@ -1531,7 +1539,7 @@
     p.hips = [lean * 0.4, -7 * c, 5 * s]; p.pos = [0.02 * s, 0, 0]; p.spine = [lean * 0.5 + 2 * t, 3 * c, -3 * s];
     p.chest = [lean * 0.4, 9 * c, -4 * s]; p.neck = [-lean * 0.5, -3 * c, 0]; p.head = [-lean * 0.6 + 2 * t, -4 * c, 2 * s]; p.sh = [0, 0, 3 * t];
     p.uaL = [arm * c - 2, 0, -56]; p.uaR = [-arm * c - 2, 0, -56]; p.faL = [0, -26 - arm * 0.5 * max(0, -c), 0]; p.faR = [0, -26 - arm * 0.5 * max(0, c), 0];
-    return p;
+    return foulee(p, u);
   }
 
   LuxAnim.define("guard", {
@@ -1557,8 +1565,8 @@
       { b: "head", p: [0, 0.09, 0], r: 0.09 }, { b: "chest", p: [0, 0.02, 0], r: 0.11 }, { b: "hips", p: [0, 0, 0], r: 0.1 }
     ],
     cloth: [
-      { b: "skirtF", tip: [0, -0.26, 0.001], legs: "LR", push: function (th, k) { return max(0, -th - 4) * 0.85; }, k: 130, c: 9, max: 30 },
-      { b: "skirtB", tip: [0, -0.26, -0.001], legs: "LR", push: function (th, k) { return max(0, th + k * 0.4 - 4) * 0.9; }, k: 130, c: 9, max: 30 }
+      { b: "skirtF", tip: [0, -0.26, 0.001], legs: "LR", push: function (th, k) { return max(0, -th - 3) * 0.92; }, k: 130, c: 9, max: 30, inward: 2 },
+      { b: "skirtB", tip: [0, -0.26, -0.001], legs: "LR", push: function (th, k) { return max(0, th + k * 0.55 - 1) * 1.1; }, k: 130, c: 9, max: 30, inward: 2 }
     ],
     stance: {
       hips: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0],
@@ -1671,12 +1679,12 @@
     var p = gait(u, 30, 58, 22, 16, 16, 0), c = cos(u * PI2), s = sin(u * PI2);
     p.hips = [9, -8 * c, 4 * s]; p.spine = [10, 4 * c, -3 * s]; p.chest = [8, 8 * c, -3 * s]; p.neck = [-9, -4 * c, 0]; p.head = [-12, -5 * c + 10 * sin(u * PI2), 2 * s];
     p.uaL = [-16 + 14 * c, -14, -54]; p.uaR = [-16 - 14 * c, -14, -54]; p.faL = [0, -58, 0]; p.faR = [0, -58, 0]; p.rat = [6 * sin(2 * u * PI2), 0, 4 * c];
-    return p;
+    return foulee(p, u);
   }
   function flit(u) {                                    /* course penchée, bras rejetés en arrière */
     var p = gait(u, 48, 90, 20, 38, 0, 0.07), s = sin(u * PI2);
     p.uaL = [62 + 5 * s, 0, -58]; p.uaR = [62 - 5 * s, 0, -58]; p.faL = p.faR = [0, -10, 0]; p.rat = [-14 + 6 * sin(2 * u * PI2), 0, 0];
-    return p;
+    return foulee(p, u);
   }
 
   LuxAnim.define("ranium", {
@@ -1699,10 +1707,10 @@
       { b: "head", p: [0, 0.12, -0.02], r: 0.12 }, { b: "chest", p: [0, 0, 0], r: 0.08 }, { b: "hips", p: [0, 0, 0], r: 0.09 }
     ],
     cloth: [
-      { b: "skirtF", tip: [0, -0.2, 0.02], legs: "LR", push: function (th) { return max(0, -th - 8) * 0.75; }, k: 130, c: 9, max: 30 },
-      { b: "skirtL", tip: [0.05, -0.24, -0.03], legs: "L", push: function (th) { return Math.abs(th) * 0.18; }, k: 120, c: 8, max: 24 },
-      { b: "skirtR", tip: [-0.05, -0.24, -0.03], legs: "R", push: function (th) { return Math.abs(th) * 0.18; }, k: 120, c: 8, max: 24 },
-      { b: "skirtB", tip: [0, -0.26, -0.05], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 8) * 0.55; }, k: 120, c: 8, max: 24 }
+      { b: "skirtF", tip: [0, -0.2, 0.02], legs: "LR", push: function (th) { return max(0, -th - 5) * 0.88; }, k: 130, c: 9, max: 30, inward: 2 },
+      { b: "skirtL", tip: [0.05, -0.24, -0.03], legs: "L", push: function (th, k, e) { return Math.abs(th) * 0.18 + max(0, e - 6) * 0.7; }, k: 120, c: 8, max: 24, inward: 3 },
+      { b: "skirtR", tip: [-0.05, -0.24, -0.03], legs: "R", push: function (th, k, e) { return Math.abs(th) * 0.18 + max(0, e - 6) * 0.7; }, k: 120, c: 8, max: 24, inward: 3 },
+      { b: "skirtB", tip: [0, -0.26, -0.05], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 5) * 0.9; }, k: 120, c: 8, max: 24, inward: 3 }
     ],
     stance: {
       hips: [5, 0, 0], spine: [7, 0, 0], chest: [6, 0, 0], neck: [-6, 0, 0], head: [-8, 0, 0],
@@ -1822,7 +1830,7 @@
     var p = gait(u, A, K, k0, lean, 14, bob), c = cos(u * PI2), s = sin(u * PI2);
     p.hips = [lean * 0.45, -6 * c, 3 * s]; p.chest = [lean * 0.4, 7 * c, -2 * s]; p.head = [-lean * 0.8, -4 * c, 0];
     p.uaL = [12 * c - 8, 0, -58]; p.uaR = [-12 * c - 8, 0, -58]; p.faL = [0, -36, 0]; p.faR = [0, -36, 0];
-    return p;
+    return foulee(p, u);
   }
 
   LuxAnim.define("dicrum", {
@@ -1844,11 +1852,11 @@
       { b: "head", p: [0, 0.1, 0], r: 0.12 }, { b: "chest", p: [0, 0, 0], r: 0.1 }, { b: "hips", p: [0, 0, 0], r: 0.09 }
     ],
     cloth: [
-      { b: "skirtL", tip: [0.08, -0.3, 0], legs: "L", push: function (th) { return Math.abs(th) * 0.2; }, k: 80, c: 6, max: 38 },
-      { b: "skirtR", tip: [-0.08, -0.3, 0], legs: "R", push: function (th) { return Math.abs(th) * 0.2; }, k: 80, c: 6, max: 38 },
-      { b: "skirtFL", tip: [0.06, -0.3, 0.05], legs: "L", push: function (th) { return max(0, -th - 6) * 0.6; }, k: 90, c: 7, max: 34 },
-      { b: "skirtFR", tip: [-0.06, -0.3, 0.05], legs: "R", push: function (th) { return max(0, -th - 6) * 0.6; }, k: 90, c: 7, max: 34 },
-      { b: "skirtB", tip: [0, -0.3, -0.06], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.5; }, k: 80, c: 6, max: 38 }
+      { b: "skirtL", tip: [0.08, -0.3, 0], legs: "L", push: function (th, k, e) { return Math.abs(th) * 0.2 + max(0, e - 6) * 0.8; }, k: 80, c: 6, max: 38, inward: 3 },
+      { b: "skirtR", tip: [-0.08, -0.3, 0], legs: "R", push: function (th, k, e) { return Math.abs(th) * 0.2 + max(0, e - 6) * 0.8; }, k: 80, c: 6, max: 38, inward: 3 },
+      { b: "skirtFL", tip: [0.06, -0.3, 0.05], legs: "L", push: function (th) { return max(0, -th - 4) * 0.85; }, k: 90, c: 7, max: 34, inward: 3 },
+      { b: "skirtFR", tip: [-0.06, -0.3, 0.05], legs: "R", push: function (th) { return max(0, -th - 4) * 0.85; }, k: 90, c: 7, max: 34, inward: 3 },
+      { b: "skirtB", tip: [0, -0.3, -0.06], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 4) * 0.9; }, k: 80, c: 6, max: 38, inward: 3 }
     ],
     stance: {
       hips: [2, 0, 0], spine: [2, 0, 0], chest: [2, 0, 0], neck: [-3, 0, 0], head: [-3, 0, 0],
@@ -1950,7 +1958,7 @@
     p.hips = [lean * 0.4, -10 * c, 7 * s]; p.spine = [lean * 0.5, 5 * c, -5 * s]; p.chest = [lean * 0.4, 10 * c, -5 * s]; p.head = [-lean * 0.8 + 4 * Math.abs(s), -5 * c, -5 * s];
     p.uaR = [CLUB.ua[0] - 4 * c, CLUB.ua[1], CLUB.ua[2] + 4 * Math.abs(s)]; p.faR = CLUB.fa; p.haR = CLUB.ha; p.uaL = [arm * c - 4, 0, -58]; p.faL = [0, -30 - arm * 0.6 * max(0, -c), 0];
     p.jaw = [9 + 7 * Math.abs(s), 0, 0];
-    return p;
+    return foulee(p, u);
   }
 
   LuxAnim.define("ark", {
@@ -1966,9 +1974,9 @@
       { b: "head", p: [0, 0.08, 0], r: 0.09 }, { b: "chest", p: [0, 0, 0], r: 0.09 }, { b: "hips", p: [0, 0, 0], r: 0.07 }
     ],
     cloth: [
-      { b: "capeL", tip: [0, -0.38, -0.02], legs: "L", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.45; }, k: 60, c: 5, max: 50 },
-      { b: "capeM", tip: [0, -0.40, -0.02], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.45; }, k: 55, c: 5, max: 50 },
-      { b: "capeR", tip: [0, -0.38, -0.02], legs: "R", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.45; }, k: 60, c: 5, max: 50 }
+      { b: "capeL", tip: [0, -0.38, -0.02], legs: "L", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.45; }, k: 60, c: 5, max: 50, inward: 2, arch: 0.6 },
+      { b: "capeM", tip: [0, -0.40, -0.02], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.45; }, k: 55, c: 5, max: 50, inward: 2, arch: 0.6 },
+      { b: "capeR", tip: [0, -0.38, -0.02], legs: "R", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.45; }, k: 60, c: 5, max: 50, inward: 2, arch: 0.6 }
     ],
     stance: {
       hips: [2, 0, 0], spine: [3, 0, 0], chest: [1, 0, 0], neck: [-2, 0, 0], head: [-2, 0, 0], jaw: [12, 0, 0],
@@ -2085,7 +2093,7 @@
   function scurry(u, A, K, k0, lean, arm, bob) {       /* petits pas pressés, manches flottantes */
     var p = gait(u, A, K, k0, lean, arm, bob), c = cos(u * PI2), s = sin(u * PI2);
     p.hips = [lean * 0.5, -6 * c, 3 * s]; p.head = [-lean * 0.8 + 3 * Math.abs(s), -4 * c, 4 * s]; p.sh = [0, 0, 4 * Math.abs(s)]; p.uaL[2] = p.uaR[2] = -56;
-    return p;
+    return foulee(p, u);
   }
 
   LuxAnim.define("fakie", {
@@ -2106,11 +2114,11 @@
       { b: "head", p: [0, 0.12, 0], r: 0.13 }, { b: "chest", p: [0, 0, 0], r: 0.09 }, { b: "hips", p: [0, 0, 0], r: 0.08 }
     ],
     cloth: [
-      { b: "skirtL", tip: [0.05, -0.28, 0], legs: "L", push: function (th) { return Math.abs(th) * 0.3; }, k: 80, c: 6, max: 42 },
-      { b: "skirtR", tip: [-0.05, -0.28, 0], legs: "R", push: function (th) { return Math.abs(th) * 0.22; }, k: 80, c: 6, max: 42 },
-      { b: "skirtFL", tip: [0.04, -0.28, 0.04], legs: "L", push: function (th) { return max(0, -th) * 0.95; }, k: 90, c: 7, max: 60 },
-      { b: "skirtFR", tip: [-0.04, -0.28, 0.04], legs: "R", push: function (th) { return max(0, -th) * 0.95; }, k: 90, c: 7, max: 60 },
-      { b: "skirtB", tip: [0, -0.28, -0.05], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.5; }, k: 75, c: 6, max: 42 }
+      { b: "skirtL", tip: [0.05, -0.28, 0], legs: "L", push: function (th, k, e) { return Math.abs(th) * 0.4 + max(0, e - 6) * 0.8; }, k: 80, c: 6, max: 42, inward: 3 },
+      { b: "skirtR", tip: [-0.05, -0.28, 0], legs: "R", push: function (th, k, e) { return Math.abs(th) * 0.34 + max(0, e - 6) * 0.8; }, k: 80, c: 6, max: 42, inward: 3 },
+      { b: "skirtFL", tip: [0.04, -0.28, 0.04], legs: "L", push: function (th) { return max(0, -th) * 0.95; }, k: 90, c: 7, max: 60, inward: 3 },
+      { b: "skirtFR", tip: [-0.04, -0.28, 0.04], legs: "R", push: function (th) { return max(0, -th) * 0.95; }, k: 90, c: 7, max: 60, inward: 3 },
+      { b: "skirtB", tip: [0, -0.28, -0.05], legs: "LR", push: function (th, k) { return max(0, th + k * 0.45 - 3) * 1.1; }, k: 75, c: 6, max: 42, inward: 3 }
     ],
     stance: {
       hips: [2, 0, 0], spine: [4, 0, 0], chest: [2, 0, 0], neck: [-2, 0, 0], head: [-2, 0, 0],
@@ -2231,7 +2239,7 @@
     var p = gait(u, A, K, 8, lean, arm, bob), c = cos(u * PI2), s = sin(u * PI2);
     p.hips = [lean * 0.4, -11 * c, 9 * s]; p.pos = [0.014 * s, 0, 0]; p.spine = [lean * 0.3 - 2, 7 * c, -9 * s]; p.chest = [lean * 0.3 - 4, 9 * c, -4 * s]; p.neck = [-lean * 0.3, -5 * c, 2 * s]; p.head = [-lean * 0.5, -5 * c, 3 * s];
     p.thL[2] = p.thR[2] = -3; p.uaL = [arm * c, 0, -48]; p.uaR = [-arm * c, 0, -48]; p.faL = [0, -30, 0]; p.faR = [0, -30, 0]; p.haL = [0, 0, 24 + 10 * s]; p.haR = [0, 0, 24 - 10 * s];
-    return p;
+    return foulee(p, u);
   }
 
   LuxAnim.define("calix", {
@@ -2247,9 +2255,9 @@
     cloth: [
       { b: "hairL", tip: [0.04, -0.12, -0.02], k: 60, c: 5, max: 26 }, { b: "hairR", tip: [-0.06, -0.12, -0.05], k: 60, c: 5, max: 26 }, { b: "hairB", tip: [0, -0.22, -0.07], k: 50, c: 5, max: 30 },
       { b: "hat", tip: [-0.054, -0.071, -0.09], k: 90, c: 6, max: 24 },
-      { b: "skirtL", tip: [0.105, -0.27, -0.15], legs: "L", push: function (th) { return Math.abs(th) * 0.22; }, k: 70, c: 6, max: 44 },
-      { b: "skirtR", tip: [-0.105, -0.27, -0.15], legs: "R", push: function (th) { return Math.abs(th) * 0.22; }, k: 70, c: 6, max: 44 },
-      { b: "skirtB", tip: [0, -0.23, -0.065], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.5; }, k: 70, c: 6, max: 44 }
+      { b: "skirtL", tip: [0.105, -0.27, -0.15], legs: "L", push: function (th, k, e) { return (th > 0 ? th * 0.55 : -th * 0.2) + max(0, e - 6) * 0.6; }, k: 70, c: 6, max: 44, inward: 3 },
+      { b: "skirtR", tip: [-0.105, -0.27, -0.15], legs: "R", push: function (th, k, e) { return (th > 0 ? th * 0.55 : -th * 0.2) + max(0, e - 6) * 0.6; }, k: 70, c: 6, max: 44, inward: 3 },
+      { b: "skirtB", tip: [0, -0.23, -0.065], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 4) * 0.85; }, k: 70, c: 6, max: 44, inward: 3 }
     ],
     stance: {
       hips: [0, 0, 5], pos: [0.012, 0, 0], spine: [-2, 0, -6], chest: [-5, 0, 0], neck: [0, 0, 1], head: [-1, 0, 2],
@@ -2363,7 +2371,7 @@
     var p = gait(u, A, K, k0, lean, 0, bob), c = cos(u * PI2), s = sin(u * PI2);
     p.hips = [lean * 0.5, -9 * c, 5 * s]; p.spine = [lean * 0.3 - 2, 5 * c, -5 * s]; p.chest = [lean * 0.2 - 3, 4 * c, -2 * s]; p.head = [-lean * 0.7 + 2, -3 * c, 6 * s];
     p.uaL = [POCKET.ua[0] - 4 * c, POCKET.ua[1], POCKET.ua[2]]; p.uaR = [POCKET.ua[0] + 4 * c, POCKET.ua[1], POCKET.ua[2]]; p.faL = p.faR = POCKET.fa; p.ha = POCKET.ha;
-    return p;
+    return foulee(p, u);
   }
   function pockets(o) { if (!o.ua && !o.uaR) { o.ua = POCKET.ua; o.fa = POCKET.fa; o.ha = POCKET.ha; } return o; }
 
@@ -2378,9 +2386,9 @@
       { b: "head", p: [0, 0.07, 0], r: 0.08 }, { b: "chest", p: [0, 0, 0], r: 0.09 }, { b: "hips", p: [0, 0, 0], r: 0.07 }
     ],
     cloth: [
-      { b: "skirtL", tip: [0.05, -0.21, -0.01], legs: "L", push: function (th) { return Math.abs(th) * 0.22; }, k: 85, c: 6, max: 46 },
-      { b: "skirtR", tip: [-0.05, -0.21, -0.01], legs: "R", push: function (th) { return Math.abs(th) * 0.22; }, k: 85, c: 6, max: 46 },
-      { b: "skirtB", tip: [0, -0.23, -0.046], legs: "LR", push: function (th, k) { return max(0, th + k * 0.3 - 6) * 0.5; }, k: 80, c: 6, max: 46 }
+      { b: "skirtL", tip: [0.05, -0.21, -0.01], legs: "L", push: function (th, k, e) { return Math.abs(th) * 0.22 + max(0, e - 4) * 0.9; }, k: 85, c: 6, max: 46, inward: 3 },
+      { b: "skirtR", tip: [-0.05, -0.21, -0.01], legs: "R", push: function (th, k, e) { return Math.abs(th) * 0.22 + max(0, e - 4) * 0.9; }, k: 85, c: 6, max: 46, inward: 3 },
+      { b: "skirtB", tip: [0, -0.23, -0.046], legs: "LR", push: function (th, k) { return max(0, th + k * 0.45 - 2) * 1.15; }, k: 80, c: 6, max: 46, inward: 3 }
     ],
     stance: {
       hips: [-2, 0, 0], spine: [2, 0, 0], chest: [-3, 0, 0], neck: [3, 0, 0], head: [2, 0, 0],
@@ -2540,7 +2548,7 @@
     var p = gait(u, 24, 40, 14, 6, 12, 0), c = cos(u * PI2), s = sin(u * PI2);
     p.hips = [3, -7 * c, 7 * s]; p.pos = [0.016 * s, 0, 0]; p.spine = [4, 4 * c, -7 * s]; p.head = [-3 + 4 * Math.abs(s), -4 * c, 3 * s]; p.thL[2] = p.thR[2] = 7;
     p.uaL = [10 * c, 0, -70]; p.uaR = [-10 * c, 0, -70]; p.faL = [0, -20, 0]; p.faR = [0, -20, 0];
-    return p;
+    return foulee(p, u);
   }
 
   LuxAnim.define("rapido", {
@@ -2693,7 +2701,7 @@
     var p = gait(u, A, K, k0, lean, arm, bob), c = cos(u * PI2), s = sin(u * PI2);
     p.hips = [lean * 0.4, -9 * c, 6 * s]; p.spine = [lean * 0.4, 6 * c, -6 * s]; p.chest = [lean * 0.3 - 4, 9 * c, -3 * s]; p.head = [-lean * 0.6 - 2 + 3 * Math.abs(s), -5 * c, 4 * s];
     p.uaL[2] = -54; p.uaR[2] = -54;
-    return p;
+    return foulee(p, u);
   }
 
   LuxAnim.define("betta", {
