@@ -123,6 +123,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Le bouton doré dit « Ajouter au deck », « Remplacer … » (même classe) ou « Retirer du deck » ; la colonne, la coche de la bande et le compte de l'onglet suivent aussitôt.
 - Aucun champion sans modèle 3D (MOM'S) ne peut entrer dans un deck, même au hasard ; un ancien deck qui en contient les perd sans erreur.
 - V0.1, V1 et V1.X montrent dix, quinze et vingt champions, dans le carrousel, les decks, la draft et l'accueil.
+- Téléphone, vertical ou horizontal : « Fiche » et « Mon deck » se partagent la place, sans déplacer le héros ; la bande de visages défile au doigt et ramène au milieu le champion choisi ; compléter un deck pour jouer ouvre directement « Mon deck ».
 - Contrôler PC, téléphone horizontal, vertical et Gaucher : le héros reste au-dessus du bouton, sans être coupé.
 
 ## Draft

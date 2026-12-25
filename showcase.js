@@ -81,6 +81,22 @@
     });
   }
 
+  /* Bande défilante (téléphone) : le champion montré revient au milieu. */
+  function center() {
+    var host = el("show-strip"), b = host.querySelector('[aria-pressed="true"]');
+    if (!b || host.scrollWidth <= host.clientWidth) return;
+    var h = host.getBoundingClientRect(), r = b.getBoundingClientRect();
+    host.scrollBy({ left: r.left + r.width / 2 - h.left - h.width / 2, behavior: CALM ? "auto" : "smooth" });
+  }
+
+  /* Téléphone : « sheet » (fiche) ou « deck » ; sur grand écran les deux restent visibles. */
+  function side(name) {
+    more(false);
+    el("panel-champions").classList.toggle("on-deck", name === "deck");
+    Array.from(el("show-tabs").children).forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.side === name ? "true" : "false"); });
+    fit();
+  }
+
   function show(id) {
     var c = heroes().find(function (o) { return o.id === id; }), lay = layout();
     if (!c) return;
@@ -94,6 +110,7 @@
     sides();
     LuxDecks.render();
     fit();
+    center();
     LuxMenu.wake();
     waiting = true;                                      // l'attaque part quand le modèle est là
     el("stage-standin").hidden = false;
@@ -202,12 +219,16 @@
       var b = e.target.closest("[data-champion]");
       if (b) show(b.dataset.champion);
     });
+    el("show-tabs").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-side]");
+      if (b) side(b.dataset.side);
+    });
     el("champ-act").addEventListener("click", function () { LuxMenu.perform(); });
     el("champ-more").addEventListener("click", function () { more(el("champ-text").hidden); fit(); });
     var later = 0;
     window.addEventListener("resize", function () {
       clearTimeout(later);
-      later = setTimeout(fit, 120);
+      later = setTimeout(function () { fit(); if (open) center(); }, 120);
     });
     /* relief : le monde suit légèrement la souris */
     var at = null;
@@ -222,7 +243,7 @@
     });
   }
 
-  window.LuxShowcase = { face: face, enter: enter, close: close, key: key, show: show, strip: strip, fit: fit, get open() { return open; } };
+  window.LuxShowcase = { face: face, enter: enter, close: close, key: key, show: show, side: side, strip: strip, fit: fit, get open() { return open; } };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
   else wire();

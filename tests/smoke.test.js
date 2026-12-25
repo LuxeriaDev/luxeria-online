@@ -118,6 +118,16 @@ test("la vitrine des champions a sa fiche, ses figurines et ses mondes", () => {
   assert.ok(show.includes("prefers-reduced-motion") && read("app.js").includes("LuxShowcase.enter()"));
 });
 
+test("sur téléphone, la fiche et le deck partagent la même place", () => {
+  const html = read("index.html"), phone = "@media (max-height: 520px) and (min-aspect-ratio: 5/4), (max-aspect-ratio: 5/4) and (max-width: 600px) {";
+  ["sheet", "deck"].forEach((side) => assert.ok(html.includes(`data-side="${side}"`), `Onglet absent : ${side}`));
+  ["showcase.css", "decks.css"].forEach((css) => {
+    const block = read(css).split(phone)[1];
+    assert.ok(block && block.includes("grid-area: panel"), `Réglage téléphone absent : ${css}`);
+  });
+  assert.ok(read("decks.js").includes('LuxShowcase.side("deck")'));
+});
+
 test("les versions de couleur du menu existent dans la matière des héros", () => {
   const anim = read("anim3d.js");
   const offered = JSON.parse(read("menu3d.js").match(/var COLORS = (\[[^\]]*\])/)[1]);

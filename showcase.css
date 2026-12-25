@@ -53,6 +53,8 @@
 .show-prev span::before { content: "‹ "; }
 .show-next span::after { content: " ›"; }
 
+.show-tabs { display: none; }               /* téléphone seulement */
+
 .show-strip { display: flex; justify-content: center; gap: calc(8 * var(--u)); width: 100%; }
 .home-layout .show-strip button, .home-layout .show-strip button:hover {
   position: relative;
@@ -144,26 +146,6 @@
 
 .home-layout.on-champs .menu-arrow { display: none; }
 
-/* ---- Téléphone à l'horizontale ---- */
-@media (max-height: 520px) and (min-aspect-ratio: 5/4) {
-  .showcase { inset: calc(112 * var(--u)) 10px 8px; grid-template-columns: 224px minmax(0, 1fr) 196px; gap: 8px; }
-  .home-layout.gaucher .showcase { grid-template-columns: 196px minmax(0, 1fr) 224px; }
-  .champ-sheet { align-self: stretch; padding: 8px 12px; }
-  .champ-sheet h2 { display: inline; margin-right: 8px; font-size: 24px; }
-  .champ-sheet .hero-role { margin: 0; vertical-align: 4px; }
-  .champ-sheet .hero-stats { margin: 4px 0 0; }
-  .champ-sheet .hero-stats dt { font-size: 11px; letter-spacing: -0.03em; }
-  .champ-line { margin-top: 5px; gap: 6px; }
-  .home-layout .champ-dot { width: 40px; }
-  .home-layout .champ-fav, .home-layout .champ-act { font-size: 12px; }
-  .champ-power { flex-wrap: wrap; gap: 0 8px; }
-  .champ-text { max-height: none; }
-  .show-mid { gap: 6px; }
-  .show-strip { gap: 3px; }
-  .home-layout .show-strip button, .home-layout .show-strip button:hover { flex-basis: 40px; }
-  .home-layout .show-side, .home-layout .show-side:hover { bottom: 100px; height: 120px; }
-}
-
 /* ---- Écran vertical : héros, fiche courte, puis le deck en bande ---- */
 @media (max-aspect-ratio: 5/4) {
   .showcase, .home-layout.gaucher .showcase {
@@ -183,4 +165,82 @@
   /* couleurs et préféré : avec « Plus d'infos », pour laisser la place au héros */
   .champ-sheet:not(.more) .champ-line { display: none; }
   .champ-sheet.more ~ .deck-column { display: none; }
+}
+
+/* ---- Téléphone : héros et visages d'un côté, un seul panneau de l'autre ----
+   (même condition dans decks.css) */
+@media (max-height: 520px) and (min-aspect-ratio: 5/4), (max-aspect-ratio: 5/4) and (max-width: 600px) {
+  .show-tabs { grid-area: tabs; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .home-layout .show-tabs button, .home-layout .show-tabs button:hover {
+    min-height: 44px;
+    padding: 0 6px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    background: rgba(5, 20, 34, 0.84);
+    box-shadow: none;
+    color: var(--ice);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transform: none;
+  }
+  .home-layout .show-tabs button[aria-pressed="true"] { border-color: var(--gold); background: #246687; color: #fff; }
+  .show-tabs small { color: var(--gold-hi); font-size: 13px; }
+
+  /* les deux panneaux partagent la même place : le héros ne bouge pas de l'un à l'autre */
+  .champ-sheet { grid-area: panel; align-self: stretch; }
+  .showcase:not(.on-deck) .deck-column, .showcase.on-deck .champ-sheet { visibility: hidden; }
+
+  .show-mid { gap: 6px; }
+  .show-strip {
+    flex: none;
+    justify-content: flex-start;
+    gap: 6px;
+    box-sizing: border-box;
+    padding: 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    pointer-events: auto;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px calc(100% - 18px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 18px calc(100% - 18px), transparent);
+  }
+  .show-strip::-webkit-scrollbar { display: none; }
+  .show-strip::before, .show-strip::after { content: ""; flex: 0 0 8px; }
+  .home-layout .show-strip button, .home-layout .show-strip button:hover { flex: 0 0 52px; }
+
+  /* voisins : de simples flèches, leurs visages sont dans la bande */
+  .home-layout .show-side, .home-layout .show-side:hover { top: calc(50% - 86px); bottom: auto; justify-content: center; width: 44px; height: 64px; background: rgba(5, 20, 34, 0.6); }
+  .show-side img { display: none; }
+  .show-side span { padding: 0; background: none; font-size: 0; }
+  .show-prev span::before, .show-next span::after { font-size: 34px; line-height: 1; }
+  .show-prev span::before { content: "‹"; }
+  .show-next span::after { content: "›"; }
+
+  .champ-sheet { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; column-gap: 10px; padding: 8px 12px; }
+  .champ-sheet h2 { margin: 0; font-size: 26px; }
+  .champ-sheet .hero-role { margin: 0; }
+  .champ-sheet .hero-stats { flex: 1 0 100%; margin: 6px 0 0; }
+  .champ-power, .champ-text { flex: 1 0 100%; }
+  .champ-text { max-height: none; font-size: 14px; }
+  .champ-sheet .champ-line, .champ-sheet:not(.more) .champ-line { display: flex; gap: 8px; margin-top: 4px; padding: 3px; }
+  .champ-line:last-child { flex: 1; }
+  .home-layout .champ-dot, .home-layout .champ-dot:hover { width: 44px; }
+  .home-layout .champ-fav, .home-layout .champ-act { min-height: 44px; }
+  .champ-sheet:not(.more) .champ-act { display: none; }   /* toucher le héros l'anime aussi */
+  .champ-sheet.more .champ-line:last-child { flex-basis: 100%; }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 5/4) {
+  .showcase { inset: calc(112 * var(--u)) 10px 6px; grid-template: "mid tabs" auto "mid panel" minmax(0, 1fr) / minmax(0, 1fr) clamp(290px, 40%, 340px); gap: 4px 10px; }
+  .home-layout.gaucher .showcase { grid-template: "tabs mid" auto "panel mid" minmax(0, 1fr) / clamp(290px, 40%, 340px) minmax(0, 1fr); }
+  .home-layout .show-strip button, .home-layout .show-strip button:hover { flex-basis: 46px; }
+}
+@media (max-aspect-ratio: 5/4) and (max-width: 600px) {
+  .showcase, .home-layout.gaucher .showcase { inset: calc(236 * var(--u)) 8px 8px; grid-template: "mid" minmax(200px, 1fr) "tabs" auto "panel" minmax(0, max-content) / minmax(0, 1fr); gap: 4px; }   /* le héros garde sa place, la fiche défile */
+}
+/* petit écran vertical : la place va au héros */
+@media (max-aspect-ratio: 5/4) and (max-width: 600px) and (max-height: 620px) {
+  .home-layout .show-strip button, .home-layout .show-strip button:hover { flex-basis: 44px; }
+  .show-mid { gap: 2px; }
 }

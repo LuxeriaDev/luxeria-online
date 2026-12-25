@@ -177,6 +177,11 @@
       </section>
       <!-- Champions : fiche, carrousel (le héros 3D est derrière, .menu-stage), deck -->
       <section class="showcase" id="panel-champions" data-panel="2" aria-label="Champions">
+      <!-- Téléphone : un seul panneau à la fois -->
+      <div class="show-tabs" id="show-tabs" role="group" aria-label="Panneau affiché">
+        <button type="button" data-side="sheet" aria-pressed="true">Fiche</button>
+        <button type="button" data-side="deck" aria-pressed="false">Mon deck <small id="show-count"></small></button>
+      </div>
       <article class="champ-sheet" id="champ-sheet" aria-live="polite">
         <h2 id="champ-name"></h2>
         <span class="hero-role" id="champ-role"></span>

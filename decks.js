@@ -46,6 +46,7 @@
     el("decks-help").textContent = !full ? "Un champion par classe" + (play ? " : complétez pour jouer." : ".")
       : mode !== "classic" ? "Deck prêt."
       : deck.starters.length === 3 ? "★ 3 titulaires, 2 en réserve." : "Touchez ★ : " + deck.starters.length + "/3 titulaires.";
+    el("show-count").textContent = full ? "✓" : deck.team.length + "/" + size;
     el("decks-fill").disabled = full;
     el("decks-clear").disabled = !deck.team.length;
     el("decks-play").hidden = !play;
@@ -59,6 +60,7 @@
     mode = MODES[m] ? m : mode;
     play = then || null;
     setHomeMenu(2);
+    LuxShowcase.side("deck");
   }
 
   /* Les panneaux sont réécrits : le curseur du clavier retrouve sa place. */

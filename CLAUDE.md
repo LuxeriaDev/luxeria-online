@@ -193,6 +193,8 @@ Menu Terrains (`.on-monde`, choix de l'utilisateur) : un continent peint, un lie
 
 Draft : `renderBuildBanner()` appelle `LuxDraft.render()`, seul rafraîchissement de l'écran, ouvert tant que `buildMode.draft` existe. Toute disponibilité vient de `draftStatus()` (`app.js`) et un choix passe par `pickForBuild()`. Le rendu 3D du menu (`menu3d.js`) se déplace dans `#draft-stage` et montre `LuxDraft.shown`. Les visages sont dans `portraits.png`, `portraits-or.png` et `portraits-violet.png` (192 px chacun, ordre de `FACES`) : à refaire quand un héros reçoit un modèle 3D. Titulaires (`#starter-dialog`, styles dans `draft.css`) : `showStarterTeams()` crée les cartes en local comme en ligne ; `.picked` et `data-id` portent le choix, lu par `starterPicks()`.
 
+Menu Champions sur téléphone : `LuxShowcase.side("sheet" | "deck")` choisit le panneau visible (`.on-deck`), les deux occupant la même place ; la condition d'écran est la même dans `showcase.css` et `decks.css`.
+
 Mes decks : `luxeriaDecks` garde par mode `team` et, en Objectif, `starters`. Les règles sont dans `app.js` (`loadDecks`, `deckStatus`, `changeDeck`, `savedDeck`) ; `decks.js` affiche, dans le menu Champions. `DECK_CHAMPIONS` (`app.js`) liste les seuls champions admis, ceux qui ont un modèle 3D (demande de l'utilisateur) : y ajouter tout nouveau héros 3D. « Mon deck » passe par `withDeck()` (un deck incomplet s'ouvre d'abord) puis `startWithDeck()` ; `presetStarters()` coche les titulaires. En ligne, le bouton est dans le bandeau de composition et le serveur contrôle l'équipe reçue.
 
 Soins : l'événement `heal` porte `by` (origine affichée sous le « +1 »), car JAY, BETTA et les cases soin rendent tous 1 PV. Le liseré de l'aura de JAY prend la couleur de son équipe.
