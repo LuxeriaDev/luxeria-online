@@ -2235,7 +2235,7 @@
      doigts ; Création dessine une case du bout de l'index. */
 
   var HEX = 0xb44dff, HEX2 = 0xffd86a;
-  function strut(u, A, K, lean, arm, bob) {            /* démarche croisée, hanches qui roulent */
+  function roule(u, A, K, lean, arm, bob) {            /* démarche croisée, hanches qui roulent */
     var p = gait(u, A, K, 8, lean, arm, bob), c = cos(u * PI2), s = sin(u * PI2);
     p.hips = [lean * 0.4, -11 * c, 9 * s]; p.pos = [0.014 * s, 0, 0]; p.spine = [lean * 0.3 - 2, 7 * c, -9 * s]; p.chest = [lean * 0.3 - 4, 9 * c, -4 * s]; p.neck = [-lean * 0.3, -5 * c, 2 * s]; p.head = [-lean * 0.5, -5 * c, 3 * s];
     p.thL[2] = p.thR[2] = -3; p.uaL = [arm * c, 0, -48]; p.uaR = [-arm * c, 0, -48]; p.faL = [0, -30, 0]; p.faR = [0, -30, 0]; p.haL = [0, 0, 24 + 10 * s]; p.haR = [0, 0, 24 - 10 * s];
@@ -2273,8 +2273,8 @@
           thL: [-10 - 3 * s, 0, 1], skL: [18 + 5 * s, 0, 0], thR: [0, 0, -3], skR: [4 + b, 0, 0]
         };
       } },
-      walk: { dur: 1.02, loop: true, fn: function (u) { return strut(u, 27, 42, 3, 20, 0); } },
-      run: { dur: 0.62, loop: true, fn: function (u) { return strut(u, 46, 78, 16, 40, 0.09); } },
+      walk: { dur: 1.02, loop: true, fn: function (u) { return roule(u, 27, 42, 3, 20, 0); } },
+      run: { dur: 0.62, loop: true, fn: function (u) { return roule(u, 46, 78, 16, 40, 0.09); } },
 
       /* Sortilège : pirouette, et l'étincelle part du bout des doigts */
       attack: { dur: 1.2, marks: { spin: 0.1, contact: 0.52 }, keys: [
