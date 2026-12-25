@@ -2532,7 +2532,7 @@
   function shuffle(u) {                                 /* démarche de bottes de neige */
     var p = gait(u, 24, 40, 14, 6, 12, 0), c = cos(u * PI2), s = sin(u * PI2);
     p.hips = [3, -7 * c, 7 * s]; p.pos = [0.016 * s, 0, 0]; p.spine = [4, 4 * c, -7 * s]; p.head = [-3 + 4 * Math.abs(s), -4 * c, 3 * s]; p.thL[2] = p.thR[2] = 7;
-    p.uaL = [10 * c, 0, -48]; p.uaR = [-10 * c, 0, -48]; p.faL = [0, -30, 0]; p.faR = [0, -30, 0];
+    p.uaL = [10 * c, 0, -70]; p.uaR = [-10 * c, 0, -70]; p.faL = [0, -20, 0]; p.faR = [0, -20, 0];
     return p;
   }
 
@@ -2540,7 +2540,7 @@
     height: 1.52,
     speed: { walk: 1.6, run: 4.4 }, runFrom: 2,          /* dès deux cases : sur la planche */
     stride: { walk: 1.06, run: 1.3 }, trail: "snow",
-    look: { rim: [0.45, 0.6, 0.85], heat: [0.4, 0.8, 1.0], glow: ICE },
+    look: { rim: [0.16, 0.2, 0.28], heat: [0.4, 0.8, 1.0], glow: ICE },
     props: { board: { dur: 0.2, ride: true,
       at: function (n, t, d) {
         if (n === "run") return "ride";
@@ -2557,17 +2557,17 @@
       { b: "head", p: [0, 0.08, 0], r: 0.1 }, { b: "chest", p: [0, 0, 0], r: 0.13 }, { b: "hips", p: [0, 0, 0], r: 0.11 }
     ],
     stance: {
-      hips: [1, 0, 0], spine: [3, 0, 0], chest: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0],
-      sh: [0, 0, 1], ua: [2, 0, -50], fa: [0, -26, 0], ha: [0, 0, 0], th: [-10, 0, 6], sk: [16, 0, 0], ft: 0
+      hips: [0, 0, 0], spine: [1, 0, 0], chest: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0],
+      sh: [0, 0, 0], ua: [-5, 0, -83], fa: [0, -9, 0], ha: [0, 0, 0], th: [-3, 0, 1], sk: [5, 0, 0], ft: 0
     },
     clips: {
       /* se dandine pour se réchauffer, frotte ses gants, ajuste son masque */
       idle: { dur: 6, loop: true, fn: function (u) {
         var h = Math.abs(sin(u * PI2 * 3)), s = sin(u * PI2 * 1.5 * 2), r = u < 0.45 ? Math.pow(max(0, sin(u / 0.45 * Math.PI)), 0.5) : 0, g = Math.exp(-Math.pow((u - 0.72) * 10, 2)), f = sin(u * PI2 * 14) * r;
         return {
-          hips: [1, 0, 3 * s * (0.4 + r)], pos: [0.008 * s, 0, 0], spine: [3 + 4 * r, 0, -3 * s * (0.4 + r)], chest: [2 * r - h, 0, 0], neck: [2 * r, 0, 0], head: [4 * r + 5 * g, 12 * g + 6 * s * (1 - r), 5 * g], sh: [0, 0, 1 + 7 * r + h],
-          uaL: [-30 * r, -44 * r, -50], faL: [0, -26 - 76 * r - 5 * f, 0], uaR: [-30 * r - 34 * g, -44 * r - 44 * g, -50 + 26 * g], faR: [0, -26 - 76 * r + 5 * f - 98 * g, 0], haL: [0, 8 * f, 0], haR: [0, -8 * f, 0],
-          thL: [-10 - 4 * max(0, s), 0, 6], skL: [16 + 8 * max(0, s), 0, 0], thR: [-10 - 4 * max(0, -s), 0, 6], skR: [16 + 8 * max(0, -s), 0, 0]
+          hips: [r, 0, 3 * s * (0.4 + r)], pos: [0.008 * s, 0, 0], spine: [1 + 6 * r, 0, -3 * s * (0.4 + r)], chest: [2 * r - h, 0, 0], neck: [2 * r, 0, 0], head: [4 * r + 5 * g, 12 * g + 6 * s * (1 - r), 5 * g], sh: [0, 0, 1 + 7 * r + h],
+          uaL: [-5 - 25 * r, -44 * r, -83 + 33 * r], faL: [0, -9 - 93 * r - 5 * f, 0], uaR: [-5 - 25 * r - 59 * g, -44 * r - 44 * g, -83 + 33 * r + 59 * g], faR: [0, -9 - 93 * r + 5 * f - 115 * g, 0], haL: [0, 8 * f, 0], haR: [0, -8 * f, 0],
+          thL: [-3 - 6 * r - 5 * max(0, s), 0, 1 + 4 * r], skL: [5 + 9 * r + 9 * max(0, s), 0, 0], thR: [-3 - 6 * r - 5 * max(0, -s), 0, 1 + 4 * r], skR: [5 + 9 * r + 9 * max(0, -s), 0, 0]
         };
       } },
       walk: { dur: 0.98, loop: true, fn: shuffle },

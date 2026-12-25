@@ -33,10 +33,12 @@ class Vues:
     sens peut aussi etre un angle : 0 face, 90 de sa gauche, 180 dos (une planche dont les profils sont vus de trois quarts)."""
     DIR = {'z+': (0, 0, 1), 'z-': (0, 0, -1), 'zm': (0, 0, -1), 'x+': (1, 0, 0), 'x-': (-1, 0, 0), 'xm': (1, 0, 0)}
 
-    def __init__(s, f, vues, k=4, marge=2):
+    def __init__(s, f, vues, k=4, marge=2, chaud=None):
         import cv2; from scipy import ndimage as nd
         a = np.asarray(Image.open(f).convert('RGB')); s.k, s.v = k, vues; s.N = [a] + [cv2.resize(a, None, fx=1 / d, fy=1 / d, interpolation=cv2.INTER_AREA) for d in (2, 4)]; b = s.N[2].astype(float); fd = nd.gaussian_filter1d(np.median(np.concatenate([b[:, :6], b[:, -6:]], 1), axis=1), 12, axis=0)[:, None]
-        m = np.abs(b - fd).max(2) > 14; m = nd.binary_fill_holes(nd.binary_opening(m)); s.m0 = m.astype('f4'); s.m = nd.binary_erosion(m, iterations=marge).astype('f4')
+        m = np.abs(b - fd).max(2) > 14; m = nd.binary_fill_holes(nd.binary_opening(m))
+        if chaud: d = b - fd; m = (np.abs(d).max(2) > 9) | (cv2.GaussianBlur((d[..., 0] - d[..., 1]).astype('f4'), (0, 0), 1.) > chaud); m = nd.binary_fill_holes(nd.binary_closing(nd.binary_opening(m), iterations=2))      # vetements aussi sombres que le fond : la teinte les separe
+        s.m0 = m.astype('f4'); s.m = nd.binary_erosion(m, iterations=marge).astype('f4')
 
     def dir(s, v): return A(*s.DIR[v[0]]) if isinstance(v[0], str) else A(np.sin(rad(v[0])), 0, np.cos(rad(v[0])))
 
@@ -64,7 +66,7 @@ def cartes(V, mats):
     import cv2
     if hasattr(V, 'C'): return V.C
     I = V.N[2]; C = I.reshape(-1, 3).astype('f4'); z = np.nonzero(V.m.ravel() > .5)[0]; noms = [n for n in mats if 'plage' in mats[n]]; E = np.stack([ecart(C[z], mats[n]) for n in noms]); b = E.min(0); r = lambda k: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)); V.C = {}
-    for n, e in zip(noms, E): m = np.zeros(len(C), 'u1'); m[z] = (e <= b * 1.25 + 8) & (e < 50); m = m.reshape(I.shape[:2]); m = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_OPEN, r(3)), cv2.MORPH_CLOSE, r(5)); V.C[n] = cv2.GaussianBlur(cv2.erode(m, r(3)).astype('f4'), (0, 0), .9)
+    for n, e in zip(noms, E): m = np.zeros(len(C), 'u1'); m[z] = (e <= b * 1.25 + 8) & (e < 50); m = m.reshape(I.shape[:2]); m = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_OPEN, r(3)), cv2.MORPH_CLOSE, r(5)); V.C[n] = cv2.GaussianBlur(cv2.erode(m, r(3), iterations=mats[n].get('bord', 1)).astype('f4'), (0, 0), .9)
     return V.C
 
 
@@ -286,6 +288,13 @@ def toile(G, e, ferme=False, seed=0):
 def galon(X, N, w, e, leve=0.):
     """Bordure plate le long d'un ourlet X (normales N) ; w : largeur vers la gauche du trajet, negative vers la droite ; une valeur ou une par point."""
     w = np.broadcast_to(np.asarray(w, float), len(X))[:, None]; X, N = np.asarray(X, float), np.asarray(N, float); T = np.gradient(X, axis=0); b = np.cross(N, T); b /= np.maximum(np.linalg.norm(b, axis=1), 1e-12)[:, None]; n = N / np.linalg.norm(N, axis=1)[:, None]; X = X + n * leve; R = np.stack([X - n * e / 2, X + n * e / 2, X + b * w + n * e / 2, X + b * w - n * e / 2], 1); return tube(R if w[0, 0] < 0 else R[:, ::-1])
+
+
+def gonfle(M, k=.02, creux=-.3):
+    """Etoffe rembourree : chaque facette coupee en quatre, milieux d'aretes pousses dehors (k x longueur) ; dans un pli, tires dedans."""
+    m = M.to_mesh(); P, F = np.asarray(m.vert_properties)[:, :3].astype(float), np.asarray(m.tri_verts).astype(int); _, i, r = np.unique(np.round(P, 6), axis=0, return_index=True, return_inverse=True); P, F = P[i], r.ravel()[F]; n = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); u = n / np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+    E = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1); U, v = np.unique(E, axis=0, return_inverse=True); v = v.ravel(); f = np.tile(np.arange(len(F)), 3); N = np.zeros((len(U), 3)); np.add.at(N, v, u[f]); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]; c = P[F].mean(1); X = (P[U[:, 0]] + P[U[:, 1]]) / 2; h = np.zeros(len(U)); np.add.at(h, v, ((c[f] - X[v]) * N[v]).sum(1)); L = np.linalg.norm(P[U[:, 1]] - P[U[:, 0]], axis=1)
+    X = X + N * (L * k * np.where(h > .04 * L, creux, 1.))[:, None]; a, b, q = (v[j * len(F):(j + 1) * len(F)] + len(P) for j in range(3)); A0, B0, C0 = F.T; return maille(np.concatenate([P, X]), np.concatenate([np.stack(z, 1) for z in ((A0, a, q), (a, B0, b), (q, b, C0), (a, b, q))]))
 
 
 def octa(c, a, b, e, R=np.eye(3)): return place(coque([(a, 0, 0), (-a, 0, 0), (0, b, 0), (0, -b, 0), (0, 0, e), (0, 0, -e)]), R, c)
