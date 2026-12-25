@@ -1,0 +1,147 @@
+/* ==========================================================
+   Luxeria — menu Terrains : continent et analyse (terrains.js)
+   ----------------------------------------------------------
+   --u vient de menu.css. ".on-monde" : menu affiché. ".plonge" :
+   la vue descend vers un lieu ou montre son terrain.
+   ========================================================== */
+.home-layout.on-monde { background: #1e74b0; }
+.home-layout.on-monde::before, .home-layout.on-monde::after, .home-layout.on-monde .menu-fx { display: none; }
+.on-monde .home-stats-panel *, .on-monde .home-center * { animation-play-state: paused !important; }
+
+.monde { position: absolute; inset: 0; z-index: 2; overflow: hidden; visibility: hidden; opacity: 0; background: #1e74b0; transition: opacity 0.35s ease, visibility 0s 0.35s; }
+.monde.active { visibility: visible; opacity: 1; transition: opacity 0.35s ease; }
+.monde button { font-family: var(--font); transform: none; }
+.monde button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+.monde-cadre { position: absolute; }
+.monde-cadre img, .monde-cadre canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.monde-cadre canvas { pointer-events: none; }
+.monde-cadre.bords img { -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
+
+/* un lieu : toute sa hauteur se touche, son nom est posé à ses pieds */
+.monde .lieu, .monde .lieu:hover {
+  position: absolute;
+  width: max(120px, calc(230 * var(--u)));
+  height: calc(var(--haut) + 40px);
+  margin-top: calc(-1 * var(--haut));
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #fff;
+  cursor: pointer;
+  transform: translateX(-50%);
+}
+.monde .lieu:focus-visible { outline: none; }
+.lieu span {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  padding: calc(7 * var(--u)) calc(22 * var(--u)) calc(9 * var(--u));
+  border-top: 3px solid var(--line);
+  background: linear-gradient(var(--panel-top), var(--panel-low));
+  box-shadow: 0 8px 20px rgba(4, 18, 34, 0.45);
+  text-align: center;
+  white-space: nowrap;
+  transform: translate(-50%, 50%);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.lieu strong { display: block; font-size: max(15px, calc(31 * var(--u))); line-height: 1.15; }
+.lieu small { display: block; color: var(--mist); font-size: max(12px, calc(19 * var(--u))); }
+.lieu:hover span, .lieu:focus-visible span { transform: translate(-50%, 50%) scale(1.08); background: linear-gradient(#328bb3, #1d5f86); border-top-color: #ffd873; }
+.lieu:focus-visible span { outline: 3px solid #fff; outline-offset: 2px; }
+
+.monde-aide { position: absolute; z-index: 2; left: 50%; bottom: calc(30 * var(--u)); margin: 0; padding: calc(8 * var(--u)) calc(26 * var(--u)); background: rgba(8, 32, 54, 0.78); color: #fff; font-size: max(13px, calc(24 * var(--u))); white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
+.monde .monde-creations, .monde .monde-creations:hover { position: absolute; z-index: 2; right: calc(62 * var(--u)); bottom: calc(26 * var(--u)); min-height: 40px; padding: 0 calc(26 * var(--u)); border: 0; border-radius: 0; background: #246687; color: #fff; font-size: max(13px, calc(24 * var(--u))); font-weight: 700; cursor: pointer; box-shadow: none; }
+.monde .monde-creations:hover { background: #328bb3; }
+.gaucher .monde .monde-creations { right: auto; left: calc(62 * var(--u)); }
+.monde-aide, .monde-creations, .monde-lieux { transition: opacity 0.25s ease; }
+.plonge .monde-aide, .plonge .monde-creations, .plonge .monde-lieux { opacity: 0; pointer-events: none; }
+.plonge .monde-lieux, .plonge .monde-creations { visibility: hidden; transition: opacity 0.25s ease, visibility 0s 0.25s; }
+
+/* ---- Nuages traversés pendant la plongée ---- */
+.monde-voile { position: absolute; inset: 0; z-index: 8; overflow: hidden; pointer-events: none; }
+.monde-voile::before { content: ""; position: absolute; inset: 0; background: #eef7fd; opacity: 0; transition: opacity 0.42s ease; }
+.monde-voile.ferme::before { opacity: 1; transition-delay: 0.06s; }
+.monde-voile i { position: absolute; width: max(90vw, 90vh); aspect-ratio: 4 / 3; background: url("monde-nuages.webp") 0 50% / 300% 100% no-repeat; opacity: 0; transition: transform 0.5s cubic-bezier(0.3, 0.2, 0.3, 1), opacity 0.35s ease; }
+.monde-voile i:nth-child(1) { left: -30%; top: -20%; transform: translate(-90%, -30%); }
+.monde-voile i:nth-child(2) { right: -30%; top: -10%; background-position-x: 50%; transform: translate(90%, -20%); }
+.monde-voile i:nth-child(3) { left: -20%; bottom: -25%; background-position-x: 100%; transform: translate(-80%, 50%); }
+.monde-voile i:nth-child(4) { right: -25%; bottom: -30%; transform: translate(80%, 50%); }
+.monde-voile.ferme i { opacity: 1; transform: none; }
+
+/* ---- Analyse d'un terrain ---- */
+.analyse { position: absolute; inset: 0; z-index: 4; }
+.analyse[hidden] { display: none; }
+.analyse-scene { position: absolute; inset: 0; background: #0d2c46; cursor: grab; touch-action: none; }
+.analyse-scene:active { cursor: grabbing; }
+.analyse-scene canvas { display: block; width: 100% !important; height: 100% !important; }
+.analyse-scene [data-plan] { position: absolute; left: 4%; top: 24%; width: 54%; }
+
+.analyse-tete { position: absolute; left: calc(56 * var(--u)); top: calc(140 * var(--u)); right: calc(690 * var(--u)); display: flex; gap: calc(12 * var(--u)); pointer-events: none; }
+.analyse-tete > * { pointer-events: auto; }
+.analyse .analyse-tete button, .analyse .analyse-tete button:hover { min-width: 44px; min-height: 44px; height: calc(64 * var(--u)); padding: 0 calc(24 * var(--u)); border: 0; border-radius: 0; background: #246687; color: #fff; font-size: max(14px, calc(26 * var(--u))); font-weight: 700; cursor: pointer; box-shadow: none; }
+.analyse .analyse-tete button:hover { background: #328bb3; }
+.analyse-geste { position: absolute; left: calc((100% - 650 * var(--u)) / 2); bottom: calc(24 * var(--u)); margin: 0; padding: calc(6 * var(--u)) calc(20 * var(--u)); background: rgba(8, 32, 54, 0.7); color: #fff; font-size: max(12px, calc(21 * var(--u))); white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
+
+.analyse-fiche {
+  position: absolute;
+  top: calc(140 * var(--u));
+  right: calc(56 * var(--u));
+  bottom: calc(34 * var(--u));
+  width: calc(610 * var(--u));
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: calc(22 * var(--u)) calc(28 * var(--u));
+  border-top: 3px solid var(--line);
+  background: linear-gradient(110deg, rgba(255, 255, 255, 0.07), transparent 34%), linear-gradient(var(--panel-top), var(--panel-low));
+  box-shadow: 0 18px 44px rgba(4, 18, 34, 0.55);
+  color: #fff;
+  font-size: max(13px, calc(22 * var(--u)));
+  line-height: 1.3;
+}
+.gaucher .analyse-fiche { right: auto; left: calc(56 * var(--u)); }
+.gaucher .analyse-tete { left: calc(690 * var(--u)); right: calc(56 * var(--u)); justify-content: flex-end; }
+.gaucher .analyse-geste { left: calc((100% + 650 * var(--u)) / 2); }
+.analyse-fiche h2 { margin: 0; color: #fff; font-size: max(24px, calc(56 * var(--u))); line-height: 1.05; text-align: left; }
+.analyse-fiche h3 { margin: calc(20 * var(--u)) 0 calc(9 * var(--u)); color: #ffd873; font-size: max(14px, calc(27 * var(--u))); }
+.analyse-fiche p { margin: 0; }
+#analyse-modes { margin: calc(4 * var(--u)) 0 calc(10 * var(--u)); color: var(--mist); }
+.analyse-cases { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(8 * var(--u)); }
+.analyse .analyse-cases button, .analyse .analyse-cases button:hover { display: flex; align-items: center; gap: calc(10 * var(--u)); min-height: max(34px, calc(50 * var(--u))); padding: 0 calc(11 * var(--u)); border: 0; border-left: 4px solid var(--c); border-radius: 0; background: rgba(8, 32, 54, 0.78); color: #fff; font-size: inherit; text-align: left; cursor: pointer; box-shadow: none; }
+.analyse .analyse-cases button:hover { background: #246687; }
+.analyse .analyse-cases button.on { background: #fff; color: #0b2a44; }
+.analyse-cases i { flex: none; width: 0.75em; height: 0.75em; background: var(--c); transform: rotate(45deg); }
+.analyse-cases b { margin-left: auto; }
+.analyse-texte { min-height: 4.9em; margin-top: calc(10 * var(--u)) !important; padding: calc(10 * var(--u)) calc(14 * var(--u)); box-sizing: border-box; background: rgba(4, 20, 36, 0.55); color: var(--mist); }
+.analyse-texte.on { color: #fff; }
+.analyse-conseils { margin: 0; padding: 0; list-style: none; }
+.analyse-conseils li { display: flex; gap: calc(14 * var(--u)); align-items: center; }
+.analyse-conseils li + li { margin-top: calc(10 * var(--u)); }
+.analyse-conseils .visage { flex: none; width: max(40px, calc(74 * var(--u))); aspect-ratio: 1; background-color: rgba(8, 32, 54, 0.78); }
+.analyse-conseils strong { color: #ffd873; }
+
+/* ---- Téléphone à l'horizontale ---- */
+@media (max-height: 520px) and (min-aspect-ratio: 5/4) {
+  .analyse-tete { top: calc(118 * var(--u)); right: 46%; }
+  .analyse-fiche { top: calc(118 * var(--u)); bottom: 8px; width: 42%; padding: 10px 14px; }
+  .gaucher .analyse-tete { left: 46%; }
+  .analyse-geste { display: none; }
+  .analyse-texte { min-height: 4em; }
+  .monde-aide { display: none; }
+}
+
+/* ---- Écran vertical : le terrain en haut, la fiche en bas ---- */
+@media (max-aspect-ratio: 5/4) {
+  .monde-aide { bottom: calc(92 * var(--u) + 14px); }
+  .monde .monde-creations, .gaucher .monde .monde-creations { right: 50%; left: auto; bottom: 12px; transform: translateX(50%); }
+  .analyse-tete, .gaucher .analyse-tete { left: 4%; right: 4%; top: calc(246 * var(--u)); justify-content: flex-start; }
+  .analyse-fiche, .gaucher .analyse-fiche { left: 0; right: 0; top: 54%; bottom: 0; width: auto; padding: 14px 5% 20px; }
+  .analyse-geste { display: none; }
+  .analyse-fiche { font-size: max(14px, calc(27 * var(--u))); }
+  .analyse-texte { min-height: 4em; }
+}
+@media (prefers-reduced-motion: reduce) { .monde-voile { display: none; } }

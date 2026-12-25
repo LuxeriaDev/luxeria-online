@@ -9,6 +9,7 @@
 import sharp from 'sharp';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { FACES, render, setTeam, cils, inside, c, lin, rad, soft, p, e, line, op, two, both } from './visages.mjs';
+import { YEUX_NEUF } from './regards.mjs'; // apres visages.mjs, qui le lit aussi
 
 const duo = (x, cx, f) => two(f(x), cx);
 const all = (col) => p('M-90 600 H90 V950 H-90 Z', col);
@@ -94,6 +95,7 @@ function skin(dir, id, [x0, y0, x1, y1], w, h, PX) {
   return { Z, on };
 }
 
+Object.assign(EYES, YEUX_NEUF);
 const [, , dir, ...list] = process.argv;
 for (const id of list.length ? list : Object.keys(EYES)) {
   const E = EYES[id], B = E.box, PX = E.px, L = {}, none = () => '';

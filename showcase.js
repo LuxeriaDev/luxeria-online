@@ -11,7 +11,7 @@
 
   var CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var TALL = window.matchMedia("(max-aspect-ratio: 5/4)");
-  var FACES = ["abyss", "ad", "braut", "cazou", "jay", "koga", "prince", "scrab", "vini", "xixz"]; // ordre de portraits*.png, comme draft.js
+  var FACES = ["abyss", "ad", "ark", "betta", "braut", "calix", "cazou", "dicrum", "fakie", "guard", "jay", "koga", "prince", "ranium", "rapido", "scrab", "se7en", "vini", "xixz"]; // ordre de portraits*.png, comme draft.js
 
   var skins = {}, open = false, waiting = false, lastT = 0, loop = 0;
 
@@ -222,7 +222,7 @@
     });
   }
 
-  window.LuxShowcase = { enter: enter, close: close, key: key, show: show, strip: strip, fit: fit, get open() { return open; } };
+  window.LuxShowcase = { face: face, enter: enter, close: close, key: key, show: show, strip: strip, fit: fit, get open() { return open; } };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
   else wire();

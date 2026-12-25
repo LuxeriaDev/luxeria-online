@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -219,12 +219,9 @@ test("le décor animé du menu a ses deux emplacements", () => {
   assert.ok(fx.includes("prefers-reduced-motion"));
 });
 
-test("les images citées par les styles existent et l'illustration des Terrains attend son ouverture", () => {
+test("les images citées par les styles existent", () => {
   const sheets = fs.readdirSync(ROOT).filter((f) => f.endsWith(".css"));
   sheets.forEach((sheet) => [...read(sheet).matchAll(/url\("([\w./-]+)(?:\?[^"]*)?"\)/g)].forEach((m) => assert.ok(fs.existsSync(file(m[1])), `${sheet} : ${m[1]} absent`)));
-  const uses = read("style.css").split("\n").filter((l) => l.includes("home-bg.webp"));
-  assert.equal(uses.length, 1);
-  assert.match(uses[0], /^\.home-layout\[data-menu-at="0"\]/);
 });
 
 test("l'écran de draft a ses éléments, ses portraits et suit la règle d'app.js", () => {
@@ -255,7 +252,7 @@ test("mes decks : une équipe valable par mode, une seule classe, trois titulair
   try {
     const sizes = run(`const out = []; for (let i = 0; i < 60; i++) DECK_MODES.forEach((m) => { clearDeck(m); fillDeck(m); const t = savedDeck(m) || []; out.push(m + t.length + teamRolesUnique(t)); }); return [...new Set(out)].sort();`);
     assert.deepEqual(sizes, ["classic5true", "quad4true", "rampage3true"]);
-    const d = run(`clearDeck("classic"); ["jay", "abyss", "ark", "koga", "vini"].forEach((id) => changeDeck("classic", id)); changeDeck("classic", "ad"); toggleDeckStarter("classic", "vini"); return loadDecks().classic;`);
+    const d = run(`clearDeck("classic"); ["jay", "abyss", "moms", "koga", "vini"].forEach((id) => changeDeck("classic", id)); changeDeck("classic", "ad"); toggleDeckStarter("classic", "vini"); return loadDecks().classic;`);
     assert.deepEqual(d, { team: ["ad", "abyss", "koga", "vini"], starters: ["ad", "abyss", "koga"] }, "même classe : remplacée ; jamais plus de 3 titulaires");
     const heroes = [...read("heroes3d.js").matchAll(/LuxAnim\.define\("([a-z0-9]+)"/g)].map((m) => m[1]);
     assert.deepEqual(run("return DECK_CHAMPIONS").sort(), heroes.sort(), "seuls les champions en 3D entrent dans un deck");
@@ -399,15 +396,57 @@ test("le chargement mène directement à l'accueil, sans écran d'introduction",
   assert.match(read("menu3d.js"), /get ready\(\)/);
 });
 
-test("les dix modèles 3D ont la peinture et le masque d'équipe attendus par anim3d.js", () => {
+test("les dix-neuf modèles 3D ont la peinture et le masque d'équipe attendus par anim3d.js", () => {
   const ids = [...read("game3d.js").matchAll(/^    (\w+): "(\w+-rig\.glb)"/gm)].map((m) => m[2]);
-  assert.equal(ids.length, 10);
+  assert.equal(ids.length, 19);
   ids.forEach((file) => {
     const glb = fs.readFileSync(path.join(ROOT, "models", file)), j = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
     const m = j.materials[0], pbr = m.pbrMetallicRoughness;
     assert.ok(j.materials.length === 1 && pbr.baseColorTexture && pbr.metallicRoughnessTexture && !m.normalTexture && pbr.metallicFactor === 0, `Modèle à repasser par tools/rig : ${file}`);
     assert.ok(glb.length < 1.6e6, `Modèle trop lourd : ${file}`);
   });
+});
+
+test("heroes3d.js : aucune fonction ne reprend le nom d'une autre", () => {
+  /* deux déclarations du même nom : la dernière remplace la première, et un héros prend la démarche d'un autre */
+  const names = [...read("heroes3d.js").matchAll(/^ {2}function (\w+)\(/gm)].map((m) => m[1]);
+  const twice = names.filter((n, i) => names.indexOf(n) !== i);
+  /* scamper et dash (SCRAB) sont en ligne ainsi : les renommer changerait sa course, à voir avec l'utilisateur */
+  assert.deepEqual(twice.filter((n) => n !== "scamper" && n !== "dash"), []);
+});
+
+test("chaque squelette porte les os que sa définition anime, et chaque héros a ses propres gestes", () => {
+  const defs = {}, context = vm.createContext({ window: {}, Math, Object });
+  vm.runInContext(read("anim3d.js"), context, { filename: "anim3d.js" });
+  const define = context.window.LuxAnim.define;
+  context.window.LuxAnim.define = (id, def) => { defs[id] = def; define(id, def); };
+  context.LuxAnim = context.window.LuxAnim;
+  vm.runInContext(read("heroes3d.js"), context, { filename: "heroes3d.js" });
+  const map = Object.fromEntries([...read("game3d.js").matchAll(/^    (\w+): "(\w+-rig\.glb)"/gm)].map((m) => [m[1], m[2]]));
+  assert.deepEqual(Object.keys(map).sort(), Object.keys(defs).sort(), "MODEL_MAP et LuxAnim.define doivent nommer les mêmes champions.");
+  const common = ["hips", "spine", "chest", "neck", "head"].concat(...["L", "R"].map((s) => ["upperArm", "foreArm", "hand", "thigh", "shin", "foot", "toe"].map((b) => b + s)));
+  const seen = {};
+  Object.entries(defs).forEach(([id, def]) => {
+    const glb = fs.readFileSync(path.join(ROOT, "models", map[id])), j = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
+    const bones = new Set(j.skins[0].joints.map((i) => j.nodes[i].name)), slots = Object.values(def.props || {}).flatMap((o) => Object.values(o).filter(Array.isArray).map((s) => s[0]));
+    common.concat(Object.keys(def.props || {}), def.free || [], (def.cloth || []).map((c) => c.b), slots.filter((b) => b !== "root" && b !== "soles")).forEach((b) => assert.ok(bones.has(b), `${id} : os absent du modèle : ${b}`));
+    const tris = j.meshes.reduce((n, m) => n + m.primitives.reduce((k, q) => k + j.accessors[q.indices].count / 3, 0), 0);
+    assert.ok(tris > 15000 && tris < 31000, `${id} : ${tris} triangles`);
+    ["idle", "walk", "run", "attack", "special", "hit", "victory", "defeat"].forEach((clip) => {
+      const c = def.clips[clip], key = clip + JSON.stringify(c.keys || String(c.fn)) + (c.fn ? JSON.stringify([0.1, 0.35, 0.6].map((u) => c.fn(u))) : "") + JSON.stringify(def.stance);
+      assert.ok(!seen[key], `${id} : ${clip} est la copie de ${seen[key]}`);
+      seen[key] = id;
+    });
+  });
+});
+
+test("les vingt champions ne sont réunis que dans la version V1.X", () => {
+  const app = read("app.js"), pick = new Function(app.match(/const VERSION_V01_CHAMPIONS[\s\S]*?\n\};/)[0] + "; return VERSION_CHAMPIONS;")();
+  assert.deepEqual(Object.values(pick).map((l) => l.length), [10, 15, 20]);
+  ["rapido", "betta", "fakie", "guard", "ranium"].forEach((id) => assert.ok(!pick["v0.1"].includes(id) && !pick.v1.includes(id) && pick.v1x.includes(id), id));
+  ["se7en", "ark", "calix", "dicrum"].forEach((id) => assert.ok(!pick["v0.1"].includes(id) && pick.v1.includes(id), id));
+  /* menu, draft et decks ne lisent que la liste de la version choisie */
+  assert.ok(!/allCharacters/.test(read("showcase.js") + read("draft.js") + read("decks.js") + read("menu3d.js") + read("versus.js")));
 });
 
 test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statistiques", () => {
@@ -419,6 +458,140 @@ test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statist
   ["cellClick", "attackAt", "handleTokenClick", "useAbility", "endPlayerTurn"].forEach((name) => assert.ok(tuto.includes(`guard("${name}"`), name));
   assert.match(read("play3d.js"), /LuxTuto\.wants\(body\.x, body\.y\)\) return body/, "Toucher le corps du champion demandé doit compter, même devant une case verte.");
   assert.match(tuto, /wants: wants/);
-  assert.ok(tuto.includes("GAME.characters = GAME.allCharacters") && tuto.includes("GAME.characters = saved.roster"), "Les leçons doivent marcher avec toutes les versions du jeu, puis rendre celle du joueur.");
+  assert.match(tuto, /calm\(false\);\s*setActiveMap\(HOME_MAP\)/, "En quittant les leçons, la carte doit retrouver son feu et ses cases spéciales.");
+  assert.match(read("tuto.css"), /\.tuto-on:not\(\[data-tuto="6"\]\)/, "La sixième leçon garde l'interface complète.");
+  const v01 = app.match(/VERSION_V01_CHAMPIONS = \[([^\]]+)\]/)[1], used = [...tuto.matchAll(/tok\("[AB]", "(\w+)"/g)].map((m) => m[1]);
+  assert.ok(used.length > 10);
+  used.forEach((id) => assert.ok(v01.includes(`"${id}"`), `${id} n'est pas dans la V0.1 : il n'a rien à faire dans les leçons.`));
   assert.match(app, /luxeriaTuto[^;]*done >= 6/, "La photo du guide se gagne avec la sixième leçon.");
+});
+
+test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) => {
+  const { createEngine } = require("../server/engine");
+  const app = read("app.js");
+  assert.deepEqual([...app.matchAll(/label: "[^"]+", value: "(facile|intermediaire|normal|difficile|expert|confirme)"/g)].map((m) => m[1]), ["intermediaire", "confirme"]);
+  const game = createEngine({ mode: "rampage", version: "v0.1", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  const run = (code) => JSON.parse(vm.runInContext("JSON.stringify((function () {" + code + "})())", game.context));
+  run(`setActiveMap("map1"); return 0;`);
+  const scene = (list) => run(`state = defaultState(); state.mode = "rampage"; state.phase = "playing"; state.turn = "B"; state.turnCount = 1;
+    state.tokens = ${JSON.stringify(list)}.map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: t[4] || charById(t[1]).hp, dead: false, cd: 0, buffs: {}, poison: 0, stunned: 0 }; });
+    return aiChoosePlan("B", "confirme");`);
+  let p = scene([["A", "braut", 1, 5], ["B", "abyss", 13, 5]]);
+  assert.equal(p.ability !== undefined, true, "ABYSS se protège quand personne n'est proche.");
+  p = scene([["A", "koga", 8, 5], ["B", "abyss", 9, 5]]);
+  assert.ok(p.target, "ABYSS frappe l'adversaire devant lui.");
+  p = scene([["A", "braut", 1, 5], ["B", "jay", 13, 5]]);
+  assert.ok(!p || !p.ability, "JAY garde son aura si personne n'est blessé.");
+  p = scene([["A", "braut", 1, 5], ["B", "prince", 13, 5]]);
+  assert.ok(!p || !p.ability, "PRINCE ne lance pas la pluie trop tôt.");
+  p = scene([["A", "braut", 1, 5], ["B", "ad", 13, 5], ["B", "xixz", 12, 5, 3]]);
+  assert.deepEqual([p.tokenId, !!p.ability], ["B-ad", true], "A.D. soigne un allié très blessé.");
+  /* feu : la sortie se compte murs compris, et un champion n'y reste pas sans rien faire */
+  assert.equal(run(`state.shrinkStep = 1; aiReadFire(); return aiFireDepth(5, 0);`) >= 1, true);
+  p = run(`state.shrinkStep = 1; state.tokens = [["A","braut",1,5],["B","prince",13,0]].map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: 8, dead: false, cd: 0, buffs: {}, poison: 0, stunned: 0 }; });
+    var q = aiChoosePlan("B", "confirme"); return { to: q && q.to, fire: !q || !q.to || isFire(q.to[0], q.to[1]) };`);
+  assert.equal(p.fire, false, "PRINCE sort du feu.");
+  /* attente : plus personne ne frappe, l'IA s'enhardit ; un coup porté la calme */
+  assert.deepEqual(run(`aiTempo = { hits: 0, since: 1, wait: 0 }; state.score = {}; state.turnCount = 9; aiReadTempo(); var w = aiTempo.wait;
+    state.score = { "A:braut": { d: 4, h: 0, k: 0 } }; aiReadTempo(); return [w, aiTempo.wait];`), [6, 0]);
+  /* Intermédiaire : l'adversaire qui frappe l'objectif est attaqué */
+  const hits = run(`state = defaultState(); state.mode = "classic"; state.phase = "playing"; state.turn = "B"; state.turnCount = 5;
+    state.objectivePos = JSON.parse(JSON.stringify(GAME.map.objectives)); var o = state.objectivePos.B;
+    state.tokens = [["A","braut",o.x,o.y+1],["B","prince",o.x+2,o.y+1]].map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: charById(t[1]).hp, dead: false, cd: 9, buffs: {}, poison: 0, stunned: 0 }; });
+    var n = 0; for (var i = 0; i < 20; i++) { var q = aiChoosePlan("B", "intermediaire"); if (q && q.target) n++; } return n;`);
+  assert.ok(hits >= 15, "PRINCE défend son objectif (" + hits + "/20).");
+  /* Confirmé : positions d'une partie analysée avec l'utilisateur (carte Royaume, objectif B en 12,4) */
+  const royaume = (round, hp, list) => run(`setActiveMap("map2"); state = defaultState(); state.mode = "classic"; state.phase = "playing"; state.turn = "B"; state.turnCount = ${round};
+    state.shrinkStep = activeShrinkSchedule().filter(function (e) { return e.round <= ${round}; }).length;
+    state.objectivePos = { A: { x: 0, y: 4 }, B: { x: 12, y: 4 } }; state.objectives = { A: 12, B: ${hp} }; aiTempo = { hits: 0, since: ${round}, wait: 0 };
+    state.tokens = ${JSON.stringify(list)}.map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: t[4], cd: t[5] || 0, dead: false, buffs: {}, poison: 0, stunned: 0 }; });
+    var q = aiChoosePlan("B", "confirme"); var u = aiTok(state, "B-abyss"), to = q && q.tokenId === u.id && (q.retreat || q.to) || [u.x, u.y];
+    return { id: q && q.tokenId, target: q && q.target, abyss: to };`);
+  p = royaume(18, 10, [["A", "ad", 13, 4, 4], ["A", "prince", 1, 5, 10], ["A", "braut", 3, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 12, 6, 13, 3], ["B", "scrab", 12, 3, 8, 3]]);
+  assert.deepEqual([p.id, p.target], ["B-abyss", [13, 4]], "ABYSS élimine celui qui frappe l'objectif.");
+  p = royaume(15, 14, [["A", "ad", 12, 6, 9], ["A", "prince", 1, 5, 10], ["A", "braut", 2, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 11, 3, 13, 3], ["B", "scrab", 12, 3, 8, 3]]);
+  assert.deepEqual(p.target, [12, 6], "l'équipe riposte contre celui qui frappe l'objectif.");
+  p = royaume(34, 6, [["A", "prince", 11, 4, 8, 3], ["A", "braut", 10, 4, 7], ["B", "jay", 13, 6, 9, 3], ["B", "abyss", 11, 6, 12], ["B", "scrab", 13, 5, 8, 3]]);
+  assert.ok(p.abyss[1] === 6, "ABYSS garde l'accès du bas au lieu de l'ouvrir : " + p.abyss);
+  /* un défenseur dans le passage fait baisser la menace sur l'objectif */
+  const [open, shut] = run(`aiReadFire(); var a = state.tokens.filter(function (t) { return t.player === "A"; }), g = { team: "B", x: 12, y: 4 };
+    return [aiPressure(a, [], g), aiPressure(a, [{ x: 12, y: 3 }, { x: 11, y: 6 }], g)];`);
+  assert.ok(shut < open, "boucher un accès protège l'objectif.");
+  /* Intermédiaire : l'objectif n'est pas posé là où le feu arrive tôt */
+  run(`aiDifficulty = "intermediaire"; return 0;`);
+  ["map1", "map2", "user-1790786227257"].forEach((id) => ["A", "B"].forEach((team) => assert.equal(run(`setActiveMap("${id}"); state = defaultState(); state.mode = "classic"; state.phase = "placing";
+    state.placingPlayer = "${team}"; state.placingStage = "objective"; var o = aiChoosePlacementCell();
+    return activeShrinkSchedule().slice(0, 4).some(function (e) { return shrinkCellsFor(e).some(function (k) { return k[0] === o[0] && k[1] === o[1]; }); });`), false, id + team)));
+});
+
+/* Partie d'essai en Objectif : liste de [équipe, champion, x, y, PV]. */
+const SCENE = `function sc(list) { setActiveMap("map2"); setAiTeams([]); busy = false; undoStack = [];
+    pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null; selectedTokenId = null;
+    state = Object.assign(defaultState(), { mode: "classic", phase: "playing", turn: "A", turnCount: 2 });
+    state.objectivePos = Object.assign(teamMap(null), { A: { x: 0, y: 4 }, B: { x: 14, y: 4 } });
+    state.starters = Object.assign(teamMap([]), { A: ["cazou", "ad", "scrab"], B: ["braut", "jay", "xixz"] });
+    state.tokens = list.map(function (t) { return { id: t[0] + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: t[4] || charById(t[1]).hp, cd: 0, poison: 0, stunned: 0, dead: false, buffs: {}, movLeft: null, hasMoved: false, hasAttacked: false, abilityUsed: false }; }); }
+  function mark(id) { var t = tokenById(id); return [t.hp, t.cd, t.abilityUsed, state.activatedTokenIds.length, !!pendingAbility]; } `;
+
+test("une capacité sans cible est refusée sans rien coûter, et renoncer à viser rend tout", async (t) => {
+  const game = require("../server/engine").createEngine({ mode: "classic", version: "v0.1", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  const run = (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${SCENE} ${code} })())`, game.context));
+  const cast = (id, list, more = "") => run(`sc(${JSON.stringify(list)}); ${more} var ok = abilityStatus(tokenById("${id}")).ready; useAbility("${id}"); return [ok].concat(mark("${id}"));`);
+  const far = ["B", "braut", 12, 3];
+  assert.deepEqual(cast("Ascrab", [["A", "scrab", 3, 3], far]), [false, 8, 0, false, 0, false]);
+  assert.deepEqual(cast("Acazou", [["A", "cazou", 3, 3], far]), [false, 10, 0, false, 0, false]);
+  assert.deepEqual(cast("Acazou", [["A", "cazou", 3, 3, 3], ["B", "braut", 4, 3]]), [false, 3, 0, false, 0, false], "CAZOU ne se tue pas.");
+  assert.deepEqual(cast("Aad", [["A", "ad", 3, 3], far]), [false, 9, 0, false, 0, false], "personne n'est blessé");
+  assert.deepEqual(cast("Aad", [["A", "ad", 3, 3, 5], far], "state.healingBlocked = true;"), [false, 5, 0, false, 0, false], "Purple Rain");
+  assert.deepEqual(cast("Acazou", [["A", "cazou", 3, 3], ["B", "braut", 4, 3]]), [true, 7, 6, true, 1, true]);
+  assert.deepEqual(run(`cancelPending(); return mark("Acazou").concat(undoStack.length);`), [10, 0, false, 0, false, 0]);
+  assert.deepEqual(cast("Acazou", [["A", "cazou", 3, 3], ["B", "braut", 4, 3]]), [true, 7, 6, true, 1, true]);
+  assert.deepEqual(run(`endPlayerTurn(); var c = tokenById("Acazou"); return [c.hp, c.cd, state.turn];`), [10, 0, "B"], "fin du tour sans viser");
+  assert.deepEqual(cast("Ascrab", [["A", "scrab", 3, 3], ["B", "braut", 5, 3]]), [true, 8, 0, true, 1, true]);
+  assert.deepEqual(run(`resolvePendingOnCell(5, 3); return [tokenById("Bbraut").hp, tokenById("Bbraut").stunned, tokenById("Ascrab").cd];`), [10, 1, 3]);
+  /* trois champions au plus sur le terrain */
+  assert.deepEqual(run(`sc([["A","scrab",3,3],["A","ad",2,3],["A","cazou",2,5],["B","braut",12,3]]); state.reserve.A = [{ charId: "abyss", hp: 13 }];
+    fieldFromReserve("A", state.reserve.A[0]); var full = !!pendingSpawn; state.tokens.shift(); fieldFromReserve("A", state.reserve.A[0]); return [full, !!pendingSpawn];`), [false, true]);
+});
+
+test("une partie rechargée reprend avec son IA, son niveau et le choix en suspens", () => {
+  /* la page du joueur : mêmes fichiers que le serveur, sans l'arbitre qui remplace save() */
+  const make = () => {
+    const box = Object.assign({ console, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, addEventListener() {}, removeEventListener() {},
+      dispatchEvent: () => true, alert() {}, confirm: () => false }, require("../server/dom").createPage({ luxeriaVersion: "v0.1" }));
+    box.window = box.self = box;
+    const context = vm.createContext(box);
+    ["data.js", "maps.js", "app.js"].forEach((f) => vm.runInContext(read(f), context));
+    return { context };
+  };
+  const on = (g) => (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${SCENE} ${code} })())`, g.context));
+  const first = on(make());
+  const saved = first(`sc([]); var plain = canResumeGame(); aiDifficulty = "confirme"; setAiTeams(["B"]); startGame(); var s = state.session, bots = Object.assign({}, botNumbers);
+    sc([["A", "koga", 3, 3, 2], ["B", "braut", 4, 3]]); state.session = s; setAiTeams(["B"]); state.reserve.A = [{ charId: "jay", hp: 9 }]; state.turn = "B";
+    applyDamageToToken(tokenById("Akoga"), 4, tokenById("Bbraut")); return [plain, localStorage.getItem(STORAGE_KEY), bots.B];`);
+  assert.equal(saved[0], false, "Sans partie commencée, rien à reprendre.");
+  assert.ok(JSON.parse(saved[1]).waiting.grave && JSON.parse(saved[1]).waiting.replace);
+  const again = on(make());
+  assert.deepEqual(again(`localStorage.setItem(STORAGE_KEY, ${JSON.stringify(saved[1])}); state = load(); var can = canResumeGame(); resumeGame();
+    return [can, aiMode, aiTeams, aiDifficulty, botNumbers.B, !!pendingDeathTile, pendingReplaceChoice && pendingReplaceChoice.charId, state.winner, state.waiting === undefined];`),
+  [true, true, ["B"], "confirme", saved[2], true, "koga", null, true]);
+  assert.equal(again(`state.winner = "A"; return canResumeGame();`), false);
+  assert.ok(read("index.html").includes('id="home-resume"'));
+});
+
+test("le menu Terrains présente les cartes officielles et des champions de la V0.1", () => {
+  const source = read("terrains.js"), html = read("index.html"), app = read("app.js");
+  const lieux = vm.runInNewContext("(" + source.match(/var LIEUX = (\[[\s\S]*?\n  \]);/)[1] + ")");
+  const roster = JSON.parse(app.match(/VERSION_V01_CHAMPIONS = (\[.*?\]);/)[1]);
+  const maps = read("data.js") + read("maps.js");
+  assert.deepEqual(Array.from(lieux, (l) => l.id), ["map1", "map2", "user-1790786227257", "map4"]);
+  lieux.forEach((l) => {
+    assert.ok(maps.includes(l.id), `Terrain inconnu : ${l.id}`);
+    assert.ok(l.phrase && l.conseils.length === 3, `Fiche incomplète : ${l.id}`);
+    l.conseils.forEach(([id, why]) => assert.ok(roster.includes(id) && why, `Conseil hors V0.1 : ${id}`));
+  });
+  ["monde.webp", "monde-portrait.webp", "monde-nuages.webp"].forEach((f) => assert.ok(fs.existsSync(file(f)), `Image absente : ${f}`));
+  Array.from(source.matchAll(/\bel\("([a-z-]+)"\)/g), (m) => m[1]).forEach((id) => assert.ok(html.includes(`id="${id}"`), `Élément absent : #${id}`));
 });

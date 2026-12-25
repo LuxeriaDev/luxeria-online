@@ -1,8 +1,9 @@
 /* Chargement + allegement des GLB Tripo. Repere de sortie : pieds a y=0,
    hauteur 1, regard vers +Z, main gauche vers +X. */
-import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
+import { Document, NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization } from '@gltf-transform/extensions';
+import { reorder, quantize } from '@gltf-transform/functions';
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import { existsSync, readFileSync } from 'node:fs';
 
@@ -72,6 +73,8 @@ export async function loadPainted(dir, id, targetTex = 2048) {
     mr: await png('masque').webp({ quality: 74, smartSubsample: true, effort: 6 }).toBuffer(),
   };
   if (existsSync(`${dir}/${id}-yeux.webp`)) { tex.eyes = readFileSync(`${dir}/${id}-yeux.webp`); tex.eyesInfo = JSON.parse(readFileSync(`${dir}/${id}-yeux.json`)); }
+  /* visages interchangeables (SE7EN) : même emplacement que les yeux */
+  if (existsSync(`${dir}/${id}-visages.webp`)) { tex.faces = readFileSync(`${dir}/${id}-visages.webp`); tex.facesInfo = JSON.parse(readFileSync(`${dir}/${id}-visages.json`)); }
   const extra = (k) => existsSync(`${dir}/${id}-${k}.bin`) ? raw(k, Float32Array) : null;
   /* éclats tournés vers l'intérieur : remis dans le sens de leurs normales, sinon le jeu ne les dessine pas */
   const pos = raw('npos', Float32Array), nor = raw('nnor', Float32Array);
@@ -81,4 +84,36 @@ export async function loadPainted(dir, id, targetTex = 2048) {
     if (d < 0) { idx[i + 1] = c / 3; idx[i + 2] = b / 3; }
   }
   return { pos, nor, uv: raw('nuv', Float32Array), arm: extra('nbras'), free: extra('nlibre'), idx, tex, srcTris: idx.length / 3, mat: { metal: 0, rough: 1 } };
+}
+
+/* Ecrit le GLB articule. bones : { n nom, p parent, t place, r rotation au repos, s echelle, ibm matrice de liaison }. */
+export async function writeHero({ id, m, J, W, bones, out }) {
+  await MeshoptEncoder.ready;
+  const doc = new Document(), buf = doc.createBuffer(), ix = Object.fromEntries(bones.map((b, i) => [b.n, i]));
+  const acc = (type, a) => doc.createAccessor().setType(type).setArray(a).setBuffer(buf);
+  const mat = doc.createMaterial(id).setMetallicFactor(m.mat.metal).setRoughnessFactor(m.mat.rough);
+  const tex = (name, b) => b && doc.createTexture(name).setImage(new Uint8Array(b)).setMimeType('image/webp');
+  mat.setBaseColorTexture(tex('base', m.tex.base));
+  if (m.tex.normal) mat.setNormalTexture(tex('normal', m.tex.normal));
+  if (m.tex.mr) mat.setMetallicRoughnessTexture(tex('mr', m.tex.mr));
+  if (m.sculpte) mat.setExtras({ sculpte: 1 });
+  /* yeux mobiles : planche de yeux.mjs, rangee dans l'emplacement « emission » que le jeu n'utilise pas */
+  if (m.tex.eyes) mat.setEmissiveTexture(tex('yeux', m.tex.eyes)).setExtras({ ...mat.getExtras(), yeux: m.tex.eyesInfo });
+  if (m.tex.faces) mat.setEmissiveTexture(tex('visages', m.tex.faces)).setExtras({ ...mat.getExtras(), visages: m.tex.facesInfo });
+  const prim = doc.createPrimitive().setMaterial(mat).setIndices(acc('SCALAR', m.idx))
+    .setAttribute('POSITION', acc('VEC3', m.pos)).setAttribute('NORMAL', acc('VEC3', m.nor)).setAttribute('TEXCOORD_0', acc('VEC2', m.uv))
+    .setAttribute('JOINTS_0', acc('VEC4', J)).setAttribute('WEIGHTS_0', acc('VEC4', W));
+  const nodes = bones.map((b) => doc.createNode(b.n).setTranslation(b.t).setRotation(b.r || [0, 0, 0, 1]).setScale([b.s || 1, b.s || 1, b.s || 1]));
+  bones.forEach((b, i) => b.p && nodes[ix[b.p]].addChild(nodes[i]));
+  const ibm = new Float32Array(bones.length * 16);
+  bones.forEach((b, i) => ibm.set(b.ibm, i * 16));
+  const skin = doc.createSkin(id).setSkeleton(nodes[0]).setInverseBindMatrices(acc('MAT4', ibm));
+  nodes.forEach((x) => skin.addJoint(x));
+  const body = doc.createNode(id + '-body').setMesh(doc.createMesh(id).addPrimitive(prim)).setSkin(skin);
+  doc.createScene(id).addChild(nodes[0]).addChild(body);
+  await doc.transform(reorder({ encoder: MeshoptEncoder }), quantize({ pattern: /^(NORMAL|TEXCOORD|WEIGHTS)/, quantizeTexcoord: 14 }));
+  doc.createExtension(KHRMeshQuantization).setRequired(true); doc.createExtension(EXTTextureWebP).setRequired(true);
+  doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
+  const io = (await makeIO()).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+  await io.write(out, doc);
 }

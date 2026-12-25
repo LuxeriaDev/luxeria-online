@@ -322,6 +322,25 @@
   box-shadow: inset 0 max(2px, calc(4 * var(--u))) 0 var(--line);
 }
 
+/* ---- Reprendre la partie en cours ---- */
+.home-resume[hidden] { display: none; }
+.home-resume, .home-resume:hover {
+  position: absolute; z-index: 5; box-sizing: border-box;
+  left: calc(64 * var(--u)); top: calc(var(--mid) + 158 * var(--u)); width: calc(408 * var(--u)); height: calc(86 * var(--u));
+  padding: 0 calc(12 * var(--u)); border: 0; border-radius: 0; box-shadow: none; transform: none; cursor: pointer;
+  background: linear-gradient(var(--gold), var(--gold)) 0 0 / max(3px, calc(6 * var(--u))) 100% no-repeat, linear-gradient(#287797, #174d6e);
+  color: #fff; font: 700 max(12px, calc(28 * var(--u)))/1.1 var(--font); white-space: nowrap;
+  clip-path: polygon(0 0, calc(100% - 18 * var(--u)) 0, 100% calc(18 * var(--u)), 100% 100%, calc(18 * var(--u)) 100%, 0 calc(100% - 18 * var(--u)));
+}
+.home-stats-panel.no-game ~ .home-center .home-resume { top: calc(var(--mid) + 424 * var(--u)); }
+.home-resume:hover { filter: brightness(1.14); }
+.home-layout .home-resume:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+
+@media (max-height: 520px) and (min-aspect-ratio: 5/4) {
+  .home-layout .home-center .home-resume { left: auto; right: calc(64 * var(--u)); top: calc(236 * var(--u)); width: calc(386 * var(--u)); height: max(36px, calc(88 * var(--u))); }
+  .home-layout.gaucher .home-center .home-resume { right: auto; left: calc(64 * var(--u)); }
+}
+
 /* ---- JOUER ---- */
 .home-play-main, .home-play-main:hover {
   position: absolute;
@@ -557,7 +576,7 @@
    podium à l'autre (menu3d.js). */
 .home-layout[data-go="1"] { --go: 1; }
 .home-layout[data-go="-1"] { --go: -1; }
-#home-screen.open .home-layout[data-go].on-main :is(.home-stats-panel, .home-mode-select, .home-play-main, .home-hero) { animation-name: menu-come; }
+#home-screen.open .home-layout[data-go].on-main :is(.home-stats-panel, .home-resume, .home-mode-select, .home-play-main, .home-hero) { animation-name: menu-come; }
 .home-layout .home-center, .home-stats-panel { transition: opacity 0.4s ease, transform 0.5s var(--soft), visibility 0s; }
 .home-layout .home-center.hidden, .home-stats-panel.hidden {
   opacity: 0;
@@ -566,8 +585,6 @@
   transform: translateX(calc(-130 * var(--u) * var(--go, 1)));
   transition: opacity 0.25s ease, transform 0.45s ease-in, visibility 0s 0.45s;
 }
-.home-layout .side-panel { transition: opacity 0.35s ease, transform 0.55s var(--soft); }
-.home-layout .side-panel:not(.active) { transform: translateX(calc(-130 * var(--u) * var(--side, 1))); transition: opacity 0.25s ease, transform 0.45s ease-in; }
 @keyframes menu-come { from { opacity: 0; transform: translateX(calc(130 * var(--u) * var(--go, 1))); } }
 .home-layout.gaucher { --side: -1; }
 @keyframes menu-drop { from { opacity: 0; transform: translateY(calc(-40 * var(--u))); } }
@@ -577,6 +594,7 @@
 .home-layout.gaucher .home-logo { left: auto; right: calc(60 * var(--u)); text-align: right; }
 .home-layout.gaucher .home-profile { right: auto; left: calc(158 * var(--u)); }
 .home-layout.gaucher .home-stats-panel,
+.home-layout.gaucher .home-resume,
 .home-layout.gaucher .home-mode-select,
 .home-layout.gaucher .home-play-main { left: auto; right: calc(64 * var(--u)); }
 .home-layout.gaucher .home-hero { right: auto; left: calc(64 * var(--u)); }
@@ -603,39 +621,22 @@
 /* ==========================================================
    Terrains, Champions, Réglages : mêmes matières que l'accueil
    ========================================================== */
-.home-layout .side-panel, .home-layout .home-detail-space, .settings-panel, .version-confirm-box {
+.settings-panel, .version-confirm-box {
   border: 0;
   border-top: 3px solid var(--line);
   border-radius: 0;
   background: linear-gradient(110deg, rgba(255, 255, 255, 0.07), transparent 34%), linear-gradient(var(--panel-top), var(--panel-low));
   box-shadow: 0 18px 44px rgba(4, 18, 34, 0.55);
 }
-.home-layout .side-panel { top: 14%; height: 77%; }
-.home-layout .home-detail-space { top: 23%; height: 68%; }          /* sous le logo de l'illustration */
-.home-layout .terrain-back-btn { display: none; }
-.home-layout .home-panel-heading, .settings-title, .home-layout .terrain-preview-title, .version-confirm-box h3 { color: #fff; text-shadow: none; letter-spacing: 0.02em; }
-.home-layout .home-panel-sub { color: var(--mist); text-shadow: none; }
-.home-layout .terrain-card {
-  border: 0;
-  border-radius: 0;
-  background: rgba(8, 32, 54, 0.78);
-  color: #fff;
-  transition: background 0.15s ease;
-}
-.home-layout .terrain-card { align-items: flex-start; padding: 12px 20px; border-left: 5px solid var(--line); text-align: left; }
-.home-layout .terrain-card strong { font-size: 1.15rem; }
-.home-layout .terrain-card strong::first-letter { text-transform: uppercase; }
-.home-layout .terrain-card small { color: var(--mist); }
-.home-layout .terrain-card:hover { background: #246687; transform: none; }
-.home-layout .terrain-edit-btn, .settings-back {
+.settings-title, .version-confirm-box h3 { color: #fff; text-shadow: none; letter-spacing: 0.02em; }
+.settings-back {
   border: 0;
   border-radius: 0;
   background: #246687;
   color: #fff;
   font-weight: 700;
 }
-.home-layout .terrain-edit-btn:hover, .settings-back:hover { background: #328bb3; transform: none; }
-.home-layout .terrain-map-board { border: 1px solid var(--line-dim); border-radius: 0; }
+.settings-back:hover { background: #328bb3; transform: none; }
 
 .game-settings-screen { background: linear-gradient(rgba(6, 24, 44, 0.45), rgba(6, 24, 44, 0.7)), url("menu-bg.webp") center / cover no-repeat; }
 .settings-title { margin-top: 34px; }
@@ -687,7 +688,6 @@
   .home-hero { padding-left: calc(20 * var(--u)); padding-right: calc(16 * var(--u)); }
   .home-stats-panel.no-game { top: auto; bottom: calc(50% - 139 * var(--u)); height: auto; }
   .home-hero .hero-actions button { height: calc(92 * var(--u)); }
-  .home-layout .side-panel, .home-layout .home-detail-space { top: 17%; height: 80%; padding: 10px 14px; }
   .settings-panel { max-height: 96vh; padding: 14px 22px; }
   .settings-back { left: 22px; top: 14px; }
   .settings-title { margin: 0 0 8px; font-size: 1.4rem; }
@@ -757,6 +757,8 @@
 
   .home-mode-select, .home-mode-select:hover { left: calc(50% - 376 * var(--u)); top: auto; bottom: calc(190 * var(--u)); width: calc(752 * var(--u)); height: calc(100 * var(--u)); }
   .home-mode-select button { font-size: calc(24 * var(--u)); }
+  .home-resume, .home-resume:hover { left: calc(50% + 24 * var(--u)); top: calc(490 * var(--u)); width: calc(352 * var(--u)); height: max(44px, calc(92 * var(--u))); padding: 0 calc(40 * var(--u)); white-space: normal; }
+  .home-stats-panel.no-game ~ .home-center .home-resume { top: calc(446 * var(--u)); }
   .home-play-main, .home-play-main:hover { left: calc(50% - 376 * var(--u)); top: auto; bottom: calc(36 * var(--u)); width: calc(752 * var(--u)); height: calc(142 * var(--u)); }
   .play-sub { font-size: calc(24 * var(--u)); }
   .home-foot, .home-keys { display: none; }
@@ -768,21 +770,8 @@
   .home-layout.gaucher .home-stats-panel,
   .home-layout.gaucher .home-mode-select,
   .home-layout.gaucher .home-play-main { right: calc(50% - 376 * var(--u)); }
-  .home-layout.gaucher .home-hero { left: calc(50% - 376 * var(--u)); }
+  .home-layout.gaucher .home-hero, .home-layout.gaucher .home-resume { left: calc(50% - 376 * var(--u)); right: auto; }
 
-  /* Terrains et Champions : pleine largeur ; l'aperçu recouvre la liste. */
-  .home-layout .side-panel, .home-layout .home-detail-space,
-  .home-layout.gaucher .side-panel, .home-layout.gaucher .home-detail-space {
-    left: 4%;
-    right: 4%;
-    width: auto;
-    top: calc(250 * var(--u));
-    bottom: 3%;
-    height: auto;
-    padding: 18px;
-  }
-  .home-layout .terrain-back-btn { display: inline-block; }
-  .home-layout .home-detail-space.open { z-index: 7; background: linear-gradient(#1d5272, #0b243c); }
 }
 
 /* Téléphones : aucun texte de l'accueil sous 12 px, flèches faciles à toucher. */

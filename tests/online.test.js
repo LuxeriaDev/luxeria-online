@@ -52,7 +52,7 @@ const engineOf = (lobby, p) => lobby.rooms.get(p.code).engine;
 const look = (lobby, p, code) => JSON.parse(vm.runInContext("JSON.stringify(" + code + ")", engineOf(lobby, p).context));
 
 async function open(lobby, players, mode, more) {
-  players[0].send(Object.assign({ type: "create", mode, profile: { name: players[0].name, avatar: "bleu" }, version: "v1x" }, more));
+  players[0].send(Object.assign({ type: "create", mode, profile: { name: players[0].name, avatar: "bleu" }, version: "v1x", versionCode: "4322" }, more));
   for (const p of players.slice(1)) p.send({ type: "join", code: players[0].code, profile: { name: p.name, avatar: "magie" } });
 }
 async function place(lobby, players) {
@@ -286,6 +286,32 @@ test("l'ordinateur renonce aussitôt à une capacité refusée par la règle", a
   assert.ok(Date.now() - t0 < 3000 && run("pendingAbility === null"), "aucune attente de sécurité");
 });
 
+test("changement : le remplaçant entre par la zone de départ, joueur comme ordinateur", (t) => {
+  const { createEngine } = require("../server/engine");
+  const game = createEngine({ mode: "classic", version: "v0.1", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  const run = (code) => vm.runInContext(code, game.context);
+  run('setActiveMap("map1"); 0;');
+  const scene = (hp) => run(`state = Object.assign(defaultState(), { mode: "classic", phase: "playing", turn: "A" }); pendingSpawn = null;
+    [["A", "koga", 7, 4, ${hp}], ["A", "braut", 6, 6, 11], ["B", "abyss", 8, 4, 13]].forEach(([player, charId, x, y, hp]) =>
+      state.tokens.push({ id: player + charId, player, charId, x, y, hp, buffs: {}, cd: 0, poison: 0, stunned: 0 }));
+    state.reserve.A = [{ charId: "xixz", hp: 12 }, { charId: "ad", hp: 9 }];`);
+  const entered = () => JSON.parse(run('JSON.stringify(state.tokens.filter((t) => t.player === "A" && !["koga", "braut"].includes(t.charId)).map((t) => [t.x, t.y, inSpawnZone("A", t.x, t.y)]))'));
+  scene(10);
+  assert.equal(run('inSpawnZone("A", 7, 4)'), false, "le sortant est au milieu du plateau");
+  run('swapChampion("A", "Akoga", 0); commitSpawnPlacement(7, 4);');
+  assert.deepEqual(entered(), [], "la case du sortant est refusée");
+  run('(([x, y]) => commitSpawnPlacement(x, y))(freeSpawnCells("A")[0]);');
+  assert.ok(entered().length === 1 && entered()[0][2], "posé dans la zone de départ");
+  scene(1);
+  const swap = JSON.parse(run('JSON.stringify([aiPickSpawnCell("A", "Akoga"), aiChooseSwap("A")])'));
+  assert.ok(run(`inSpawnZone("A", ${swap[0]})`), "case choisie par l'ordinateur");
+  if (swap[1]) assert.ok(run(`inSpawnZone("A", ${swap[1].cell})`), "changement de l'ordinateur");
+  scene(10);
+  run('GAME.startZones.A.forEach(([x, y], i) => state.tokens.push({ id: "Z" + i, player: "B", charId: "jay", x, y, hp: 9, buffs: {}, cd: 0, poison: 0, stunned: 0 }));');
+  assert.equal(run('swapStatus(tokenById("Akoga")).ready'), false, "zone pleine : changement impossible");
+});
+
 test("4 équipes avec des places tenues par l'ordinateur", async (t) => {
   const lobby = lobbyFor(t), a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
   await open(lobby, [a, b], "quad");
@@ -320,6 +346,25 @@ test("salons : recherche, liste publique, codes et meneur", (t) => {
   assert.strictEqual(P[3].room.leader, "B");
   P[4].send({ type: "join", code: "ZZZZZ" });
   assert.match(P[4].error, /aucun salon/);
+});
+
+test("V1 et V1.X sont verrouillées par le code", (t) => {
+  const lobby = lobbyFor(t), enter = (name, more) => { const p = new Player(lobby, name); p.ws.version = "v0.1"; p.send(Object.assign({ profile: { name, avatar: "bleu" }, version: "v1x" }, more)); return p; };
+  const version = (p) => lobby.rooms.get(p.code).version;
+  assert.strictEqual(version(enter("Sans", { type: "create", mode: "classic" })), "v0.1");
+  assert.strictEqual(version(enter("Faux", { type: "create", mode: "classic", versionCode: "0000" })), "v0.1");
+  const ok = enter("Avec", { type: "create", mode: "classic", versionCode: "4322" });
+  assert.strictEqual(version(ok), "v1x");
+  assert.match(enter("Ami", { type: "join", code: ok.code }).error, /verrouillée/);
+  const vm = require("node:vm"), { createEngine } = require("../server/engine");
+  const game = createEngine({ mode: "classic", version: "v0.1", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  const run = (code) => vm.runInContext(code, game.context);
+  assert.strictEqual(run("GAME.characters.length"), 10);
+  run('localStorage.setItem("luxeriaVersion", "v1x"); localStorage.removeItem("luxeriaVersionCode")');
+  assert.strictEqual(run("getGameVersion()"), "v0.1");
+  run('localStorage.setItem("luxeriaVersionCode", VERSION_CODE)');
+  assert.strictEqual(run("getGameVersion()"), "v1x");
 });
 
 test("une carte envoyée par un navigateur est nettoyée", () => {

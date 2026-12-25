@@ -28,13 +28,22 @@ const VERSION_CHAMPIONS = {
   "v1": VERSION_V1_CHAMPIONS,
   "v1x": VERSION_V1X_CHAMPIONS
 };
+/* V1 et V1.X sont mises de côté : la V0.1 est le jeu, les autres demandent ce code
+   (le même dans server/rooms.js). Revenir à la V0.1 les verrouille de nouveau. */
+const VERSION_CODE = "4322";
+function versionUnlocked() {
+  try { return localStorage.getItem("luxeriaVersionCode") === VERSION_CODE; } catch (e) { return false; }
+}
 function getGameVersion() {
-  try { return localStorage.getItem("luxeriaVersion") || "v1x"; } catch (e) { return "v1x"; }
+  try {
+    const v = localStorage.getItem("luxeriaVersion");
+    return VERSION_CHAMPIONS[v] && versionUnlocked() ? v : "v0.1";
+  } catch (e) { return "v0.1"; }
 }
 function applyVersionRoster() {
   const all = GAME.allCharacters || GAME.characters.slice();
   GAME.allCharacters = all;
-  const ids = VERSION_CHAMPIONS[getGameVersion()] || VERSION_V1X_CHAMPIONS;
+  const ids = VERSION_CHAMPIONS[getGameVersion()];
   const byId = new Map(all.map((c) => [c.id, c]));
   GAME.characters = ids.map((id) => byId.get(id)).filter(Boolean);
   return GAME.characters;
@@ -135,7 +144,7 @@ function numberBots(teams, numbers) {
 function isAiTeam(player) {
   return aiMode && aiTeams.indexOf(player) >= 0;
 }
-let aiDifficulty = "normal";
+let aiDifficulty = "intermediaire";      // ou "confirme" ; "facile" ne sert qu'au didacticiel
 let aiRunning = false;
 let aiAutoChoice = undefined;
 
@@ -574,10 +583,19 @@ function rampageFloor(hp) {
 function save() {
   if (tutorial || lanMode && lanRole === "client") return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.assign({}, state, { waiting: waitingChoice() })));
   } catch (e) {}
 }
 
+/* Choix en suspens (case de KOGA, remplaçant, cible d'une capacité) : gardé dans
+   la sauvegarde pour être redemandé par resumeGame() si la page est rechargée. */
+function waitingChoice() {
+  const ps = pendingSpawn && pendingSpawn.mode === "replace" ? pendingSpawn : null;
+  const dead = pendingReplaceChoice || (ps && { player: ps.player, deadTokenId: ps.tokenId, charId: ps.charId });
+  const refund = pendingAbility && pendingAbility.refund;
+  if (!dead && !pendingDeathTile && !refund) return state.waiting;
+  return { replace: dead || undefined, grave: pendingDeathTile || undefined, refund: refund || undefined };
+}
 function pushUndo() {
   if (busy) return;
   undoStack.push(JSON.stringify(state));
@@ -809,7 +827,8 @@ function deckSize(mode) { return mode === "quad" ? 4 : mode === "rampage" ? 3 : 
 const DECKS_KEY = "luxeriaDecks";
 const DECK_MODES = ["classic", "rampage", "quad"];
 /* Pour l'instant, seuls les champions qui ont un modèle 3D entrent dans un deck. */
-const DECK_CHAMPIONS = ["scrab", "koga", "abyss", "xixz", "cazou", "prince", "braut", "vini", "jay", "ad"];
+const DECK_CHAMPIONS = ["scrab", "koga", "abyss", "xixz", "cazou", "prince", "braut", "vini", "jay", "ad",
+  "ark", "betta", "calix", "dicrum", "fakie", "guard", "ranium", "rapido", "se7en"];
 
 function loadDecks() {
   let raw = null;
@@ -2225,8 +2244,40 @@ function quitVersus() {
   });
 }
 
+/* ---------- Reprendre la partie en cours ----------
+   startGame() note dans state.session qui joue ; l'accueil propose alors de
+   revenir à la partie, même après un rechargement de la page. */
+function canResumeGame() {
+  return !!state.session && !state.winner && !onlineMode && !lanMode && !tutorial;
+}
+function resumeGame() {
+  if (!canResumeGame()) return;
+  const s = state.session;
+  Object.assign(botNumbers, s.bots || {});
+  setAiTeams(s.ai);
+  humanTeams = (s.humans || ["A", "B"]).slice();
+  aiDifficulty = s.difficulty || "intermediaire";
+  buildMode = null;
+  renderBuildBanner();
+  hideHome();
+  document.querySelector('[data-tab="board"]').click();
+  const w = state.waiting;
+  delete state.waiting;
+  if (w) {
+    if (w.refund) giveBack(w.refund);
+    if (w.grave) kogaDeathZone(w.grave.x, w.grave.y, w.grave.player);
+    if (w.replace) handleReserveReplacementOnDeath({ id: w.replace.deadTokenId, charId: w.replace.charId, player: w.replace.player });
+  }
+  save();
+  renderBoard();
+  if (state.phase === "placement") aiOnGameStart(); else aiScheduleTurn();
+  startTurnTimer();
+}
+
 function startGame() {
   resetGameStats();
+  state.session = { ai: aiTeams.slice(), humans: humanTeams.slice(), difficulty: aiDifficulty, bots: Object.assign({}, botNumbers) };
+  delete state.waiting;
   state.tokens = [];
   state.walls = [];
   state.arkWalls = [];
@@ -2966,7 +3017,7 @@ function kogaDeathZone(x, y, player) {
   /* IA : l'ordinateur choisit tout seul la case laissée par KOGA (feu pour
      punir les adversaires proches, sinon obstacle). Aucune fenêtre bloquante. */
   if (aiMode && isAiTeam(player)) {
-    const enemy = aiOther(player);
+    if (aiDifficulty === "confirme") { leaveKogaTile(x, y, aiKogaTile(x, y, player)); return; }
     const nearEnemy = state.tokens.some((t) =>
       !t.dead && isAiTeam(t.player) === false && t.player !== player
         && Math.abs(t.x - x) <= 1 && Math.abs(t.y - y) <= 1);
@@ -3133,6 +3184,8 @@ function abilityStatus(tok) {
   if (tok.charId === "rapido" && tok.flurry) return no("Déferlement en cours.");
   if (tok.charId === "rapido" && tok.hasMoved) return no("À lancer avant de se déplacer.");
   if (tok.charId === "betta" && !(state.bettaCharges > 0)) return no("Plus aucun enchantement en stock.");
+  const obstacle = abilityObstacle(tok);
+  if (obstacle) return no(obstacle);
   return { ready: true, auto: false, reason: "" };
 }
 
@@ -3146,6 +3199,7 @@ function swapStatus(tok) {
   if (inGuardDome(tok)) return no("Enfermé dans un Dôme de Verre.");
   if (championAlreadyActed(tok)) return no(activationLimitMessage());
   if (pendingAbility || pendingSpawn) return no("Terminez d'abord l'action en cours.");
+  if (!freeSpawnCells(tok.player, tok.id).length) return no("Aucune case libre dans votre zone de départ.");
   return { ready: true, reason: "" };
 }
 
@@ -3439,12 +3493,8 @@ function findFreeSpawnCell(player) {
 
 function spawnChoiceAt(x, y) {
   if (!pendingSpawn) return false;
-  /* Échange : la case du champion sortant est toujours autorisée, même hors de
-     la zone de départ, pour que l'entrant puisse « prendre sa place ». */
-  if (pendingSpawn.mode === "swap" && pendingSpawn.tokenId) {
-    const outTok = tokenById(pendingSpawn.tokenId);
-    if (outTok && outTok.x === x && outTok.y === y) return true;
-  }
+  /* Tout champion venu de la réserve entre par sa zone de départ, échange compris :
+     jamais sur la case du sortant si elle est ailleurs (demande de l'utilisateur). */
   const player = pendingSpawn.player;
   const excludeId = pendingSpawn.tokenId;
   if (!GAME.startZones[player].some(([sx, sy]) => sx === x && sy === y)) return false;
@@ -3499,7 +3549,8 @@ async function handleReserveReplacementOnDeath(deadToken) {
   if (!reserve.length) return;
   /* Le choix appartient TOUJOURS au propriétaire du champion éliminé, même si
      c'est l'adversaire qui est en train de jouer. */
-  pendingReplaceChoice = { player, deadTokenId: deadToken.id };
+  pendingReplaceChoice = { player, deadTokenId: deadToken.id, charId: deadToken.charId };
+  save();
   await deathTileDone;
   if (!pendingReplaceChoice) return;
   const opts = {
@@ -3534,7 +3585,7 @@ async function handleReserveReplacementOnDeath(deadToken) {
     renderBoard();
     return;
   }
-  pendingSpawn = { mode: "replace", player, reserveIdx: idx, tokenId: deadToken.id };
+  pendingSpawn = { mode: "replace", player, reserveIdx: idx, tokenId: deadToken.id, charId: deadToken.charId };
   const placeHint = `équipe ${player}, choisissez une case libre de votre zone de départ`;
   log(`${charById(entry.charId).name} va remplacer ${charById(deadToken.charId).name} : ${placeHint}. (Échap pour annuler)`);
   save();
@@ -3668,7 +3719,7 @@ function attackAt(x, y) {
   if (wall) {
     pushUndo();
     markActivated(tok);
-    luxAnim("attack", { id: tok.id, charId: tok.charId, tx: x, ty: y });
+    luxAnim("attack", { id: tok.id, charId: tok.charId, tx: x, ty: y, flurry: tok.flurry ? (tok.flurrySecond ? 2 : 1) : 0 });
     const idx = (state.arkWalls || []).indexOf(wall);
     if (idx >= 0) state.arkWalls.splice(idx, 1);
     tok.hasAttacked = true;
@@ -3686,7 +3737,7 @@ function attackAt(x, y) {
   }
   pushUndo();
   markActivated(tok);
-  luxAnim("attack", { id: tok.id, charId: tok.charId, tx: x, ty: y });
+  luxAnim("attack", { id: tok.id, charId: tok.charId, tx: x, ty: y, flurry: tok.flurry ? (tok.flurrySecond ? 2 : 1) : 0 });
 
   const dw = state.walls.find((w) => w.x === x && w.y === y);
   if (dw) {
@@ -3832,6 +3883,48 @@ function showAbilityBanner(charId) {
   setTimeout(() => bn.remove(), 1000);
 }
 
+/* Capacités à cible de la V0.1 : renoncer avant d'avoir visé rend le tour, les PV
+   et la recharge. Les autres (dé de SE7EN…) restent dépensées. */
+const REFUNDED = ["ad", "cazou", "scrab"];
+
+function giveBack(r) {
+  const tok = tokenById(r.id);
+  if (!tok) return;
+  tok.hp = r.hp;
+  tok.cd = r.cd;
+  tok.abilityUsed = false;
+  state.activatedTokenIds = r.ids.slice();
+  state.activatedTokenId = r.last;
+  state.actionsLeft = r.left;
+}
+function dropAbility() {
+  const r = pendingAbility && pendingAbility.refund;
+  pendingAbility = null;
+  if (r) giveBack(r);
+  return r || null;
+}
+
+function adTargets(tok) {
+  return state.tokens.filter((t) => !t.dead && t.player === tok.player && t.hp < charById(t.charId).hp &&
+    inStraightLine(tok.x, tok.y, t.x, t.y, 4) && hasClearLoS(tok.x, tok.y, t.x, t.y));
+}
+/* Pourquoi la capacité ne servirait à rien d'ici ("" = elle peut être lancée). */
+function abilityObstacle(tok) {
+  const foes = state.tokens.filter((t) => !t.dead && t.player !== tok.player);
+  if (tok.charId === "scrab" && !foes.some((t) => inScrabGelZone(tok.x, tok.y, t.x, t.y))) {
+    return "Gel : aucun adversaire à 3 cases ou moins de SCRAB.";
+  }
+  if (tok.charId === "cazou") {
+    if (tok.hp <= 3) return "Manipulation coûte 3 PV : CAZOU n'en a plus assez.";
+    if (!foes.some((t) => cazouInRange5(tok, t) && !inGuardDome(t))) return "Manipulation : aucun adversaire à 2 cases ou moins de CAZOU.";
+  }
+  if (tok.charId === "ad") {
+    if (state.healingBlocked) return "Soin impossible : la Purple Rain de PRINCE bloque tous les soins.";
+    if (!adTargets(tok).length) return "Soin : aucun allié blessé à portée de A.D.";
+  }
+  return "";
+}
+
 async function useAbility(tokenId) {
   if (busy) return;
   const tok = tokenById(tokenId);
@@ -3862,10 +3955,21 @@ async function useAbility(tokenId) {
     renderBoard();
     return;
   }
+  /* Rien à viser : on refuse avant de dépenser le tour, les PV ou la recharge. */
+  const obstacle = abilityObstacle(tok);
+  if (obstacle) {
+    alert(obstacle);
+    renderBoard();
+    return;
+  }
   pendingAbility = null;
+  const refund = REFUNDED.includes(c.id) ? {
+    id: tok.id, hp: tok.hp, cd: tok.cd, undo: undoStack.length,
+    ids: (state.activatedTokenIds || []).slice(), last: state.activatedTokenId, left: state.actionsLeft
+  } : null;
   pushUndo();
   markActivated(tok);
-  if (typeof trackAbility === "function") trackAbility(tok.charId, tok.player);
+  if (!refund) trackAbility(tok.charId, tok.player);
   if (c.id !== "rapido") tok.abilityUsed = true;
 
   if (c.id !== "koga" && c.id !== "betta" && c.id !== "guard") {
@@ -3874,6 +3978,7 @@ async function useAbility(tokenId) {
 
   switch (c.id) {
     case "ark": {
+      luxAnim("special", { id: tokenId, charId: c.id });
       pendingAbility = { tokenId, type: "ark" };
       log("Choisissez une case directement adjacente à ARK (haut, bas, gauche, droite) : un mur de bordure sera érigé sur ce côté.");
       renderBoard();
@@ -3883,6 +3988,7 @@ async function useAbility(tokenId) {
       const existing = state.guardZones.find((z) => z.ownerId === tokenId);
       if (!existing) {
         showAbilityBanner(c.id);
+        luxAnim("special", { id: tokenId, charId: c.id });
         state.guardZones.push({ player: tok.player, x: tok.x, y: tok.y, turnsLeft: 3, ownerId: tokenId });
         tok.cd = 5;
         fxCell(tok.x, tok.y, "guard");
@@ -3913,36 +4019,31 @@ async function useAbility(tokenId) {
       applyDamageToToken(tok, 2, null, { self: true });
       log("FAKIE sacrifie 2 PV pour utiliser Permutation.");
       if (tok.dead || tok.hp <= 0) break;
+      luxAnim("special", { id: tokenId, charId: c.id });
       pendingAbility = { tokenId, type: "fakie" };
       log("Choisissez un champion ennemi à échanger, n'importe où sur le terrain (les murs sont ignorés).");
       renderBoard();
       break;
     }
     case "dicrum": {
+      luxAnim("special", { id: tokenId, charId: c.id });
       pendingAbility = { tokenId, type: "dicrum" };
       log("Choisissez un ennemi à exactement 5 cases, en ligne horizontale ou verticale uniquement (aucune diagonale), avec ligne de vue dégagée.");
       renderBoard();
       break;
     }
     case "ad": {
-      pendingAbility = { tokenId, type: "ad", targets: [] };
+      pendingAbility = { tokenId, type: "ad", targets: adTargets(tok).map((t) => t.id), refund };
       luxAnim("special", { id: tokenId, charId: c.id });
-      log("Choisissez un allié à 4 cases max, en ligne horizontale ou verticale uniquement (aucune diagonale), avec ligne de vue dégagée.");
-      computeAllyTargets(tok, 4, tok.player);
+      log("Choisissez un allié blessé à 4 cases max, en ligne horizontale ou verticale uniquement (aucune diagonale), avec ligne de vue dégagée.");
       renderBoard();
       break;
     }
     case "cazou": {
-      const enemies = state.tokens.filter((t) => !t.dead && t.player !== tok.player);
-      if (!enemies.length) {
-        alert("Aucun champion adverse à manipuler.");
-        renderBoard();
-        return;
-      }
       luxAnim("special", { id: tokenId, charId: c.id });
       log("Cliquez d'abord le champion adverse à manipuler, puis la case libre où le déposer.");
       tok.cd = 6;
-      pendingAbility = { tokenId, type: "cazou", selected: null };
+      pendingAbility = { tokenId, type: "cazou", selected: null, refund };
       log("CAZOU sacrifie 3 PV et manipule un champion adverse dans une zone 5×5 autour de lui, puis le dépose dans une zone 9×9 autour de lui.");
       applyDamageToToken(tok, 3, null, { self: true });
       break;
@@ -3961,13 +4062,8 @@ async function useAbility(tokenId) {
       const targets = state.tokens.filter(
         (t) => !t.dead && t.player !== tok.player && inScrabGelZone(tok.x, tok.y, t.x, t.y)
       );
-      if (!targets.length) {
-        alert("Gel : aucun champion adverse dans la zone carrée 7×7 centrée sur SCRAB.");
-        renderBoard();
-        return;
-      }
       luxAnim("special", { id: tokenId, charId: c.id });
-      pendingAbility = { tokenId, type: "scrab", targets: targets.map((t) => t.id) };
+      pendingAbility = { tokenId, type: "scrab", targets: targets.map((t) => t.id), refund };
       log("SCRAB déclenche Gel : cliquez le champion adverse à geler (zone carrée 7×7 centrée sur SCRAB). Il subira 1 dégât et sera gelé au prochain tour adverse.");
       renderBoard();
       break;
@@ -3990,6 +4086,7 @@ async function useAbility(tokenId) {
         renderBoard();
         return;
       }
+      luxAnim("special", { id: tokenId, charId: c.id });
       showAbilityBanner(c.id);
       log(`Choisissez un allié à 2 cases max, en ligne horizontale ou verticale uniquement (aucune diagonale), avec ligne de vue dégagée : il récupérera 1 PV au début de chacun de ses tours pendant 8 manches. ${state.bettaCharges} enchantement(s) en stock.`);
       renderBoard();
@@ -4020,6 +4117,7 @@ async function useAbility(tokenId) {
         renderBoard();
         return;
       }
+      luxAnim("special", { id: tokenId, charId: c.id });
       pendingAbility = { tokenId, type: "calix" };
       log("CALIX choisit le type de case qu'il va poser.");
       renderBoard();
@@ -4027,6 +4125,7 @@ async function useAbility(tokenId) {
       break;
     }
     case "ranium": {
+      luxAnim("special", { id: tokenId, charId: c.id });
       pendingAbility = { tokenId, type: "ranium" };
       log("Choisissez un champion adverse adjacent (portée 1, sans mur entre vous) : il sera empoisonné (1 dégât par tour, les poisons s'additionnent).");
       renderBoard();
@@ -4044,6 +4143,7 @@ async function useAbility(tokenId) {
     case "se7en": {
       const roll = Math.random() < (SE7EN_DEBUG_7 ? 1 : 0.01) ? 7 : Math.floor(Math.random() * 6) + 1;
       tok.cd = 4;
+      luxAnim("special", { id: tokenId, charId: c.id, roll });
       showSe7enDie(tok, roll);
       if (roll === 1 || roll === 2) {
         const loss = roll === 1 ? 2 : 1;
@@ -4067,7 +4167,7 @@ async function useAbility(tokenId) {
         renderBoard();
         break;
       }
-      pendingAbility = { tokenId, type: "se7en", dmg: roll === 7 ? 30 : roll === 5 ? 6 : roll === 6 ? 7 : 4 };
+      pendingAbility = { tokenId, type: "se7en", roll, dmg: roll === 7 ? 30 : roll === 5 ? 6 : roll === 6 ? 7 : 4 };
       log(
         roll === 7
           ? "SE7EN : un 7 écrase le dé ! Choisissez une cible à portée 2 pour 30 dégâts."
@@ -4084,6 +4184,7 @@ async function useAbility(tokenId) {
         renderBoard();
         return;
       }
+      luxAnim("special", { id: tokenId, charId: c.id });
       tok.flurry = true;
       tok.flurrySecond = false;
       tok.cd = 6;
@@ -4160,7 +4261,7 @@ function cazouDestInRange9(cazou, x, y) {
 async function resolvePendingOnCell(x, y) {
   const pa = pendingAbility;
   const tok = tokenById(pa.tokenId);
-  if (!tok) return;
+  if (!tok) { pendingAbility = null; renderBoard(); return; }
 
   /* Manipulation de CAZOU — 1er clic : saisir le champion adverse concerné.
      Traite AVANT pushUndo() pour ne pas empiler un snapshot identique. */
@@ -4208,6 +4309,7 @@ async function resolvePendingOnCell(x, y) {
       alert("Un mur existe déjà sur ce côté.");
       return;
     }
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: x, ty: y });
     state.arkWalls.push({ key, hp: 1 });
     tok.cd = 5;
     fxCell(x, y, "earth");
@@ -4233,6 +4335,7 @@ async function resolvePendingOnCell(x, y) {
       alert("Case non libre (occupée, objectif ou obstacle).");
       return;
     }
+    trackAbility(tok.charId, tok.player);
     fxCell(enemy.x, enemy.y, "teleport");
     enemy.x = x;
     enemy.y = y;
@@ -4261,6 +4364,7 @@ async function resolvePendingOnCell(x, y) {
       alert(`${charById(target.charId).name} est déjà enchanté.`);
       return;
     }
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: target.x, ty: target.y });
     target.bettaRegen = 5;
     target.bettaOwnerId = tok.id;
     target.bettaRoundsLeft = 8;
@@ -4339,6 +4443,7 @@ async function resolvePendingOnCell(x, y) {
       return;
     }
     state.specialCells = state.specialCells || [];
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: x, ty: y });
     state.specialCells.push({ x, y, type: kind, ownerId: tok.id, ownerName: "CALIX" });
     tok.cd = 4;
     pendingAbility = null;
@@ -4377,6 +4482,7 @@ async function resolvePendingOnCell(x, y) {
       alert("RANIUM ne peut pas empoisonner à travers un mur : la cible doit être adjacente (pas en diagonale), sans obstacle entre vous.");
       return;
     }
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: x, ty: y });
     target.poison = (target.poison || 0) + 1;
     target.poisonBy = tok.player;
     tok.cd = 4;
@@ -4401,9 +4507,11 @@ async function resolvePendingOnCell(x, y) {
     }
     const target = state.tokens.find((t) => t.x === x && t.y === y && pa.targets.includes(t.id));
     if (!target) {
-      alert("Cible invalide.");
+      const full = state.tokens.some((t) => t.x === x && t.y === y && t.player === tok.player && t.hp >= charById(t.charId).hp);
+      alert(full ? "Ce champion a déjà tous ses PV." : "Cible invalide.");
       return;
     }
+    trackAbility(tok.charId, tok.player);
     tok.cd = 5;
     pendingAbility = null;
     busy = true;
@@ -4431,6 +4539,7 @@ async function resolvePendingOnCell(x, y) {
     tok.cd = 6;
     pendingAbility = null;
     busy = true;
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: target.x, ty: target.y });
     fxCell(tok.x, tok.y, "portal");
     fxCell(target.x, target.y, "portal");
     save();
@@ -4456,6 +4565,7 @@ async function resolvePendingOnCell(x, y) {
       alert("Choisissez un champion adverse présent dans la zone de Gel de SCRAB.");
       return;
     }
+    trackAbility(tok.charId, tok.player);
     tok.cd = 3;
     pendingAbility = null;
     target.stunned = 1;
@@ -4497,6 +4607,7 @@ async function resolvePendingOnCell(x, y) {
     pendingAbility = null;
     tok.hasAttacked = true;
     busy = true;
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: x, ty: y, roll: pa.roll });
     fxCell(x, y, isSeven ? "seven-burst" : "slash");
     if (isSeven) {
       fxCell(tok.x, tok.y, "flare");
@@ -4548,6 +4659,7 @@ async function resolvePendingOnCell(x, y) {
     tok.cd = 6;
     pendingAbility = null;
     busy = true;
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: x, ty: y });
     fxCell(tok.x, tok.y, "muzzle");
     fxCell(x, y, "shot");
     save();
@@ -4667,7 +4779,8 @@ function cancelPending() {
       if (lanIsActingPlayer()) onlineAct({ kind: "cancel" });
       return true;
     }
-    pendingAbility = null;
+    const refund = dropAbility();
+    if (refund) undoStack.length = Math.min(undoStack.length, refund.undo);
     log("Sélection de cible annulée.");
     save();
     renderBoard();
@@ -4693,6 +4806,7 @@ document.getElementById("undo-btn").addEventListener("click", undoLast);
 
 function endPlayerTurn() {
   const current = state.turn;
+  dropAbility();
   if (typeof trackTurn === "function") trackTurn();
   turnTimerHeld = false;
   state.rapidoBuff = null;
@@ -4882,6 +4996,8 @@ document.getElementById("reset-board").addEventListener("click", () => {
   if (!confirm("Réinitialiser la partie ? Toutes les positions, PV et états seront perdus.")) return;
   setAiTeams([]);
   const keep = confirm("Conserver les decks actuels ? (Non = tout vider)");
+  delete state.session;
+  delete state.waiting;
   if (keep) {
     state.starters = teamMap([]);
     state.reserve = teamMap([]);
@@ -4978,6 +5094,10 @@ function fieldFromReserve(player, reserveEntry) {
   if (noReserveMode()) return;
   const idx = state.reserve[player].indexOf(reserveEntry);
   if (idx < 0) return;
+  if (state.tokens.filter((t) => t.player === player && !t.dead).length >= (state.starters[player] || []).length) {
+    alert("Votre équipe est déjà complète sur le terrain.");
+    return;
+  }
   if (!freeSpawnCells(player).length) {
     alert("Aucune case libre dans la zone de départ du remplaçant.");
     return;
@@ -5003,8 +5123,12 @@ function swapChampion(player, tokenId, reserveIdx) {
   }
   const incoming = state.reserve[player][reserveIdx];
   if (!incoming) return;
+  if (!freeSpawnCells(player, token.id).length) {
+    alert("Aucune case libre dans la zone de départ du remplaçant.");
+    return;
+  }
   pendingSpawn = { mode: "swap", player, reserveIdx, tokenId: token.id };
-  log(`${charById(token.charId).name} va quitter sa case : il sort d'abord, puis vous poserez ${charById(incoming.charId).name} sur sa case ou une autre case libre de la zone de départ. (Échap pour annuler)`);
+  log(`${charById(token.charId).name} va quitter sa case : il sort d'abord, puis vous poserez ${charById(incoming.charId).name} sur une case libre de la zone de départ. (Échap pour annuler)`);
   renderBoard();
 }
 
@@ -5036,7 +5160,7 @@ function commitSpawnPlacement(x, y) {
     pushUndo();
     pendingSpawn = null;
     /* Le champion sortant quitte le plateau EN PREMIER : sa case se libère et
-       l'entrant peut alors être posé dessus (ou ailleurs dans la zone). */
+       l'entrant est posé dans la zone de départ. */
     state.tokens = state.tokens.filter((t) => t.id !== token.id);
     reserveEntries.splice(ps.reserveIdx, 1);
     reserveEntries.push({ charId: outgoingChar.id, hp: outgoingHp });
@@ -5554,7 +5678,9 @@ function onlineSend(obj) {
 function onlineHello() {
   let difficulty = "expert";
   try { difficulty = localStorage.getItem("luxeriaDifficulty") || "expert"; } catch (e) {}
-  return { profile: loadProfile(), version: getGameVersion(), difficulty };
+  const hello = { profile: loadProfile(), version: getGameVersion(), difficulty };
+  if (versionUnlocked()) hello.versionCode = VERSION_CODE;
+  return hello;
 }
 
 /* Envoie maintenant, ou dès que la connexion est établie. */
@@ -5981,7 +6107,7 @@ function onlineOpenTab(name, force) {
 /* La version du créateur du salon fixe les champions disponibles pour tous. */
 function onlineUseRoster(version) {
   if (!onlineSavedRoster) onlineSavedRoster = GAME.characters;
-  const ids = VERSION_CHAMPIONS[version] || VERSION_V1X_CHAMPIONS;
+  const ids = VERSION_CHAMPIONS[version] || VERSION_V01_CHAMPIONS;
   const byId = new Map(GAME.allCharacters.map((c) => [c.id, c]));
   GAME.characters = ids.map((id) => byId.get(id)).filter(Boolean);
 }
@@ -6387,10 +6513,9 @@ renderBoard();
    publiquement affichée : positions, PV, cooldowns, objectifs. */
 
 const AI_DIFF = {
-  facile:    { depth: 1, reply: 0,   noise: 3.2, maxMoves: 6,  abilityChance: 0.3,  aggro: 0.55 },
-  normal:    { depth: 1, reply: 0,   noise: 0.7, maxMoves: 12, abilityChance: 0.85, aggro: 0.85 },
-  difficile: { depth: 1, reply: 0,   noise: 0.12,maxMoves: 20, abilityChance: 1,    aggro: 1.05 },
-  expert:    { depth: 2, reply: 0.9, noise: 0,   maxMoves: 24, abilityChance: 1,    aggro: 1.2 }
+  /* Le niveau « confirme » a son propre jugement (aiBestPlan). « facile » : dernière leçon seulement. */
+  facile:        { noise: 3.2, maxMoves: 6,  abilityChance: 0.3,  aggro: 0.55 },
+  intermediaire: { noise: 0.7, maxMoves: 12, abilityChance: 0.85, aggro: 0.85, hurt: 3, guard: 2.5 }
 };
 
 const AI_PASSIVE = ["koga", "xixz"]; // passifs : aucune capacité manuelle
@@ -6466,6 +6591,7 @@ function aiPacifActive(s, target) {
    remplacement par la réserve volontairement non simulés : approximation.) */
 function aiOnDeath(s, target) {
   s.guardZones = (s.guardZones || []).filter((z) => z.ownerId !== target.id);
+  s.healingBlocked = false;                 // une élimination arrête la pluie de PRINCE
   if ((target.bettaRegen || 0) > 0) {
     target.bettaRegen = 0;
     target.bettaRoundsLeft = 0;
@@ -6474,19 +6600,19 @@ function aiOnDeath(s, target) {
   if (s.mode === "rampage") {
     (s.tokens || []).forEach((t) => {
       if (t.dead || t.player !== target.player) return;
-      t.hp = Math.max(t.hp, rampageFloor(charById(t.charId).hp));
+      t.hp = Math.min(charById(t.charId).hp, t.hp + 3);
     });
   }
 }
 
-function aiApplyDamage(s, target, amount, source) {
+function aiApplyDamage(s, target, amount, source, terrain) {
   if (!target || target.dead || amount <= 0) return 0;
   let dmg = amount;
   if (target.buffs && target.buffs.abyss) {
     dmg = Math.floor(dmg / 2);
     target.buffs.abyss = false;
   }
-  if (aiPacifActive(s, target)) dmg = Math.max(0, dmg - 1);
+  if (!terrain && aiPacifActive(s, target)) dmg = Math.max(0, dmg - 1);
   const before = target.hp;
   target.hp = Math.max(0, target.hp - dmg);
   const dealt = before - target.hp;
@@ -6495,7 +6621,7 @@ function aiApplyDamage(s, target, amount, source) {
     aiApplyDamage(s, source, dealt, null);
   }
   /* Passif KOGA : récupère 1 PV à chaque attaque qui inflige des dégâts. */
-  if (source && source.charId === "koga" && dealt > 0 && source.id !== target.id && !source.dead) {
+  if (source && source.charId === "koga" && dealt > 0 && source.id !== target.id && !source.dead && !s.healingBlocked) {
     const kMax = charById(source.charId).hp;
     source.hp = Math.min(kMax, source.hp + 1);
   }
@@ -6543,43 +6669,9 @@ function aiTerminalScore(s, me) {
   return null;
 }
 
-/* Menaces tactiques : dégâts que l'adversaire peut m'infliger au prochain tour
-   depuis sa position, moins ceux que j'exerce sur lui. Favorise la mise à
-   distance et la couverture de l'ennemi. Coûteux : réservé à l'éval principale. */
-function aiThreats(s, me) {
-  const mine = (s.tokens || []).filter((t) => !t.dead && t.player === me);
-  /* En 4J on surveille TOUS les voisins, pas seulement l'adversaire "principal". */
-  const foes = s.mode === "quad"
-    ? teamsForMode(s).filter((t) => t !== me && (s.tokens || []).some((tk) => !tk.dead && tk.player === t))
-    : [aiOther(me)];
-  let sc = 0;
-  for (const foe of foes) {
-    const theirs = (s.tokens || []).filter((t) => !t.dead && t.player === foe);
-    for (const t of theirs) {
-      const ac = aiAttackCellsAt(s, t, t.x, t.y);
-      if (!ac.length) continue;
-      const dmg = charById(t.charId).atk;
-      for (const m of mine) {
-        if (!ac.some(([x, y]) => x === m.x && y === m.y)) continue;
-        sc -= (dmg >= m.hp ? 2.4 : 0.7 + 0.15 * Math.min(dmg, m.hp));
-      }
-    }
-    for (const m of mine) {
-      const ac = aiAttackCellsAt(s, m, m.x, m.y);
-      if (!ac.length) continue;
-      const dmg = charById(m.charId).atk;
-      for (const t of theirs) {
-        if (!ac.some(([x, y]) => x === t.x && y === t.y)) continue;
-        sc += 0.5 * (dmg >= t.hp ? 2.2 : 0.6 + 0.15 * Math.min(dmg, t.hp));
-      }
-    }
-  }
-  return sc;
-}
-
 /* ---------- Évaluation heuristique (du point de vue de « me ») ---------- */
 
-function aiEvaluate(s, me, aggro, withThreats) {
+function aiEvaluate(s, me, aggro, cfg) {
   const foe = aiOther(me);
   if (aggro == null) aggro = 1;
   const term = aiTerminalScore(s, me);
@@ -6611,7 +6703,7 @@ function aiEvaluate(s, me, aggro, withThreats) {
   const champVal = (t) => {
     const c = charById(t.charId);
     const frac = c.hp ? t.hp / c.hp : 0;
-    return 1.8 + 0.18 * c.atk + 0.95 * frac;
+    return 1.8 + 0.18 * c.atk + (cfg && cfg.hurt || 0.95) * frac;
   };
     myAlive.forEach((t) => (v += champVal(t)));
     foeAlive.forEach((t) => (v -= champVal(t) * 1.04));
@@ -6634,7 +6726,14 @@ function aiEvaluate(s, me, aggro, withThreats) {
       foeAlive.forEach((t) => {
         const d = distanceCheb(t.x, t.y, myNexus.x, myNexus.y);
         v -= 0.55 * aggro * Math.max(0, 7 - d);
+        /* un adversaire qui peut frapper notre objectif : l'affaiblir passe avant le reste */
+        if (cfg && cfg.guard && d <= charById(t.charId).range + 1) v -= cfg.guard * (0.4 + t.hp / charById(t.charId).hp);
       });
+      /* et quelqu'un doit revenir le défendre */
+      if (cfg && cfg.guard) {
+        const raider = foeAlive.find((t) => distanceCheb(t.x, t.y, myNexus.x, myNexus.y) <= 3);
+        if (raider && myAlive.length) v -= 0.5 * cfg.guard * Math.max(0, Math.min.apply(null, myAlive.map((t) => aiGap(t, raider))) - 2);
+      }
     }
   }
 
@@ -6776,9 +6875,6 @@ function aiEvaluate(s, me, aggro, withThreats) {
   v -= 0.5 * ((s.reserve && s.reserve[foe] && s.reserve[foe].length) || 0);
   if ((s.bettaCharges || 0) > 0 && myAlive.some((t) => t.charId === "betta")) v += 0.4;
 
-  /* Menaces tactiques : uniquement dans l'évaluation principale (coût CPU). */
-  if (withThreats) v += aggro * aiThreats(s, me);
-
   return v;
 }
 
@@ -6835,7 +6931,8 @@ function aiAbilityReady(s, tk) {
   if (tk.charId === "braut" && tk.buffs && tk.buffs.braut) return false;
   if (tk.charId === "vini" && tk.buffs && tk.buffs.vini) return false;
   if (tk.charId === "moms" && tk.hp <= 1) return false;
-  if (tk.charId === "cazou" && tk.hp <= 5) return false;
+  if (tk.charId === "cazou" && tk.hp <= 3) return false;
+  if (tk.charId === "fakie" && tk.hp <= 2) return false;
   if (tk.charId === "guard" && (s.guardZones || []).some((z) => z.ownerId === tk.id)) return false;
   if (tk.charId === "prince" && s.healingBlocked) return false;
   return true;
@@ -7014,8 +7111,8 @@ function aiAbilityOptionsAt(s, me, tk, x, y) {
 /* Choisit la meilleure cible/type pour une capacité donnée (sur clone). */
 function aiBestAbilityOption(s, me, tk, x, y, opts, cfg) {
   if (!opts.length) return null;
-  const diff = (typeof aiDifficulty === "string") ? aiDifficulty : "normal";
-  const jaySpam = tk.charId === "jay" && (diff === "facile" || diff === "normal");
+  const diff = aiDifficulty;
+  const jaySpam = tk.charId === "jay" && (diff === "facile" || diff === "intermediaire");
   if (!jaySpam && cfg.abilityChance < 1 && Math.random() > cfg.abilityChance) return null;
   let best = null, bestScore = -Infinity;
   for (const o of opts) {
@@ -7023,9 +7120,9 @@ function aiBestAbilityOption(s, me, tk, x, y, opts, cfg) {
     const t2 = aiTok(s2, tk.id);
     if (!t2) continue;
     t2.x = x; t2.y = y;
-    const before = aiEvaluate(s2, me, cfg.aggro);
+    const before = aiEvaluate(s2, me, cfg.aggro, cfg);
     const bonus = aiApplyAbility(s2, t2, me, o.ability);
-    const after = aiEvaluate(s2, me, cfg.aggro);
+    const after = aiEvaluate(s2, me, cfg.aggro, cfg);
     const sc = after - before + (bonus || 0);
     if (sc > bestScore) { bestScore = sc; best = o.ability; }
   }
@@ -7079,8 +7176,8 @@ function aiApplyAbility(s, tk, me, ab) {
       const enemies = (s.tokens || []).filter((t) => !t.dead && t.player === foe);
       let near = 99;
       enemies.forEach((e) => { near = Math.min(near, distanceCheb(tk.x, tk.y, e.x, e.y)); });
-      const diff = (typeof aiDifficulty === "string") ? aiDifficulty : "normal";
-      if (diff === "facile" || diff === "normal") bonus += 0.8;
+      const diff = aiDifficulty;
+      if (diff === "facile" || diff === "intermediaire") bonus += 0.8;
       else if (near <= 4 || hurt > 0) bonus += 1.2;
       return bonus;
     }
@@ -7109,19 +7206,20 @@ function aiApplyAbility(s, tk, me, ab) {
         target.x = ox; target.y = oy;
         aiApplyDamage(s, target, 2, tk);
       }
-      tk.cd = 5;
+      tk.hp -= 2;
+      tk.cd = 6;
       return 0;
     }
     case "dicrum": {
       const target = (s.tokens || []).find((t) => !t.dead && t.x === cell[0] && t.y === cell[1]);
       if (target) aiApplyDamage(s, target, 8, tk);
-      tk.cd = 5;
+      tk.cd = 6;
       return 0;
     }
     case "ad": {
       const target = (s.tokens || []).find((t) => !t.dead && t.x === cell[0] && t.y === cell[1]);
-      if (target) target.hp = Math.min(charById(target.charId).hp, target.hp + 4);
-      tk.cd = 4;
+      if (target && !s.healingBlocked) target.hp = Math.min(charById(target.charId).hp, target.hp + 4);
+      tk.cd = 5;
       return 0;
     }
     case "cazou": {
@@ -7129,12 +7227,13 @@ function aiApplyAbility(s, tk, me, ab) {
       const target = (s.tokens || []).find(
         (t) => !t.dead && ab.targetCell && t.x === ab.targetCell[0] && t.y === ab.targetCell[1]
       );
-      tk.hp = Math.max(1, tk.hp - 4);
+      tk.hp -= 3;
+      tk.cd = 6;
       let bonus = 0;
       if (target && cell) {
         if (cazouT && !cazouDestInRange9(cazouT, cell[0], cell[1])) return -9999;
         target.x = cell[0]; target.y = cell[1];
-        if (aiWithState(s, () => isFire(cell[0], cell[1]))) bonus += 2.2;   // poussé dans le feu
+        if (aiWithState(s, () => isFire(cell[0], cell[1]))) { bonus += 2.2; aiApplyDamage(s, target, 1, null, true); }   // poussé dans le feu
         const myObj = s.objectivePos && s.objectivePos[me];
         if (myObj && s.mode !== "rampage" && distanceCheb(cell[0], cell[1], myObj.x, myObj.y) >= 4) {
           bonus += 0.8;   // éloigné de notre objectif (défense)
@@ -7145,7 +7244,7 @@ function aiApplyAbility(s, tk, me, ab) {
     case "scrab": {
       const target = (s.tokens || []).find((t) => !t.dead && t.x === cell[0] && t.y === cell[1]);
       if (target) { target.stunned = 1; aiApplyDamage(s, target, 1, tk); }
-      tk.cd = 5;
+      tk.cd = 3;
       /* Le gel sert à achever une cible entamée, ou à se protéger quand on est
          encerclé (un adversaire qui fuit avec peu de PV). */
       let bonus = 0.4;
@@ -7397,24 +7496,6 @@ function aiResolveAttack(s, tok, x, y) {
   if (target) aiApplyDamage(s, target, aiAttackValue(s, tok, target), tok);
 }
 
-function aiBestReply(s, foe, cfg) {
-  const base = aiEvaluate(s, foe, cfg.aggro);
-  const cfg2 = {
-    depth: 1, reply: 0, noise: 0,
-    maxMoves: Math.min(10, cfg.maxMoves),
-    abilityChance: cfg.abilityChance, aggro: cfg.aggro
-  };
-  const plans = aiGeneratePlans(s, foe, cfg2);
-  let bestGain = 0;
-  for (const p of plans) {
-    const s3 = aiCloneState(s);
-    aiApplyPlan(s3, foe, p);
-    const g = aiEvaluate(s3, foe, cfg.aggro) - base;
-    if (g > bestGain) bestGain = g;
-  }
-  return bestGain;
-}
-
 /* Les ravageurs et assassins frappent plus fort : on bonifie leurs plans
    d'attaque pour que l'IA les préfère aux rôles moins offensifs. */
 function aiRoleAttackBonus(charId) {
@@ -7427,7 +7508,7 @@ function aiRoleAttackBonus(charId) {
 function aiScorePlan(s, me, p, cfg) {
   const s2 = aiCloneState(s);
   aiApplyPlan(s2, me, p);
-  let sc = aiEvaluate(s2, me, cfg.aggro, cfg.depth >= 2);
+  let sc = aiEvaluate(s2, me, cfg.aggro, cfg);
   if (p.type === "attack" || p.type === "move_attack") {
     const tok = (s.tokens || []).find((t) => t.id === p.tokenId);
     if (tok) sc += aiRoleAttackBonus(tok.charId) * (s.mode === "rampage" ? 1.35 : 1);
@@ -7449,15 +7530,15 @@ function aiScorePlan(s, me, p, cfg) {
       }
     }
   }
-  if (cfg.depth >= 2 && cfg.reply > 0) {
-    const foe = aiOther(me);
-    sc -= cfg.reply * aiBestReply(s2, foe, cfg);
-  }
   return sc;
 }
 
 function aiChoosePlan(me, diff) {
-  const cfg = AI_DIFF[diff] || AI_DIFF.normal;
+  if (diff === "confirme") {
+    aiReadTempo();
+    return aiBestPlan(aiLightClone(state), me).plan;
+  }
+  const cfg = AI_DIFF[diff] || AI_DIFF.intermediaire;
   const s = aiCloneState(state);
   const plans = aiGeneratePlans(s, me, cfg);
   if (!plans.length) return null;
@@ -7470,6 +7551,449 @@ function aiChoosePlan(me, diff) {
     return scored[Math.floor(Math.random() * scored.length)].p;
   }
   return scored[0].p;
+}
+
+/* ---------- Niveau Confirmé ----------
+   Conseils de l'utilisateur, champion par champion. Pour chaque coup possible, on
+   simule le résultat puis on regarde la meilleure réponse adverse : une
+   équipe ne joue qu'un champion par tour, seul le pire coup compte vraiment. */
+
+const AI_TRAITS = {
+  abyss: ["protecteur"],
+  xixz: ["protecteur", "chasseur"],
+  vini: ["protecteur", "chasseur"],
+  braut: ["chasseur"],
+  jay: ["soutien"],
+  ad: ["soutien"],
+  koga: [],
+  scrab: ["farceur", "chasseur"],
+  cazou: ["farceur"],
+  prince: ["farceur"]
+};
+const AI_TRAIT_BY_ROLE = { colosse: "protecteur", ravageur: "chasseur", assassin: "chasseur", soutien: "soutien", expert: "farceur" };
+function aiHasTrait(charId, trait) {
+  return (AI_TRAITS[charId] || [AI_TRAIT_BY_ROLE[charById(charId).role]]).indexOf(trait) >= 0;
+}
+
+/* Poids du jugement, réglés en faisant jouer l'IA contre elle-même. */
+/* graze : un chasseur accepte un coup, pas un coup fatal. */
+const AI_W = { life: 7, objMine: 1, objFoe: 1.5, danger: 0.8, spread: 0.15, graze: 0.5, chance: 0.35, near: 0.25, advice: 1, fire: 5, deep: 3.5, soon: 3, later: 0.25, push: 0.35, guard: 2.5, raid: 1.4, brink: 0.5, walk: 1, need: 1, pack: 1 };
+
+/* Manches sans aucun coup porté : l'IA prend alors de plus en plus de risques,
+   sinon deux équipes prudentes s'attendent sans fin. */
+let aiTempo = { hits: 0, since: 1, wait: 0 };
+function aiReadTempo() {
+  const hits = Object.values(state.score || {}).reduce((sum, c) => sum + c.d, 0);
+  if (hits !== aiTempo.hits || state.turnCount < aiTempo.since) aiTempo = { hits, since: state.turnCount, wait: 0 };
+  aiTempo.wait = Math.min(8, Math.max(0, state.turnCount - aiTempo.since - 2));
+}
+
+function aiLightClone(s) {
+  const c = Object.assign({}, s);
+  c.log = [];
+  c.score = {};
+  c.tokens = s.tokens.map((t) => Object.assign({}, t, { buffs: Object.assign({}, t.buffs) }));
+  c.objectives = Object.assign({}, s.objectives);
+  ["guardZones", "arkWalls", "specialCells"].forEach((k) => { c[k] = (s[k] || []).map((o) => Object.assign({}, o)); });
+  return c;
+}
+
+/* Tout ce qui suit travaille sur « state », remplacé par une copie (aiWithState). */
+function aiCanHit(t, x, y) {
+  const r = charById(t.charId).range;
+  if (!inStraightLine(t.x, t.y, x, y, r)) return false;
+  return hasClearLoS(t.x, t.y, x, y) && !inGuardZone(t.x, t.y) && !inGuardZone(x, y) && !lineCrossesGuardZone(t.x, t.y, x, y);
+}
+function aiCells(t) {
+  return [[t.x, t.y]].concat(inGuardZone(t.x, t.y) ? [] : reachableFrom(t.x, t.y, movementOf(t), t.player));
+}
+function aiHitPower(t, target) {
+  const c = charById(t.charId);
+  if (!target) return c.atk;
+  let dmg = t.buffs.braut ? (charById(target.charId).role === "colosse" ? 7 : 6) : c.atk;
+  if (target.buffs.abyss) dmg = Math.floor(dmg / 2);
+  if (aiPacifActive(state, target)) dmg = Math.max(0, dmg - 1);
+  return Math.min(dmg, target.hp);
+}
+
+/* Meilleur coup que « team » pourrait porter à son prochain tour. */
+function aiBestStrike(team, targets, objective, graze) {
+  const worst = {};
+  state.tokens.forEach((t) => {
+    if (t.dead || t.player !== team || t.stunned > 0) return;
+    const reach = charById(t.charId).range;
+    const ox = t.x, oy = t.y, cells = aiCells(t);
+    const reaches = (x, y) => cells.some(([cx, cy]) => {
+      if (!(cx === x && Math.abs(cy - y) <= reach || cy === y && Math.abs(cx - x) <= reach)) return false;
+      t.x = cx; t.y = cy;
+      const ok = aiCanHit(t, x, y);
+      t.x = ox; t.y = oy;
+      return ok;
+    });
+    targets.forEach((m) => {
+      const dmg = aiHitPower(t, m);
+      let loss = dmg >= m.hp ? dmg + AI_W.life + charById(m.charId).atk : dmg * (aiHasTrait(m.charId, "chasseur") ? graze : 1);
+      if (m.buffs.vini) loss -= dmg >= t.hp ? dmg + AI_W.life : dmg;      // reflet : l'attaquant le paie
+      if (loss > (worst[m.id] || 0) && reaches(m.x, m.y)) worst[m.id] = loss;
+    });
+    if (objective) {
+      const hp = state.objectives[objective.team];
+      const loss = charById(t.charId).atk >= hp ? 500 : charById(t.charId).atk;
+      if (loss > (worst.objective || 0) && reaches(objective.x, objective.y)) worst.objective = loss;
+    }
+  });
+  const list = Object.values(worst).sort((a, b) => b - a);
+  return (list[0] || 0) + AI_W.spread * list.slice(1).reduce((a, b) => a + b, 0);
+}
+
+function aiGap(a, b) { return Math.abs(a.x - b.x) + Math.abs(a.y - b.y); }
+
+/* Le prochain palier de feu, s'il est proche : on quitte ces cases à temps.
+   Un seul champion bouge par tour, il faut donc s'y prendre plusieurs manches avant. */
+function aiSoonBurned() {
+  const next = nextShrinkInfo();
+  const out = new Map();
+  const left = next ? next.round - state.turnCount : 99;
+  const after = activeShrinkSchedule()[state.shrinkStep + 1];
+  if (after && AI_W.later) shrinkCellsFor(after).forEach(([x, y]) => out.set(x + "," + y, AI_W.later));
+  if (next && (AI_W.later || left <= AI_W.soon)) {
+    shrinkCellsFor(next).forEach(([x, y]) => out.set(x + "," + y, left <= 1 ? 1.5 : left <= AI_W.soon ? 0.8 : AI_W.later * 2));
+  }
+  return out;
+}
+
+function aiJudge(me, soon) {
+  const end = aiTerminalScore(state, me);
+  if (end !== null) return end;
+  const alive = state.tokens.filter((t) => !t.dead);
+  const mine = alive.filter((t) => t.player === me), foes = alive.filter((t) => t.player !== me);
+  const objective = !noReserveMode();
+  const foe = aiOther(me);
+  const nexus = objective ? Object.assign({ team: foe }, state.objectivePos[foe]) : null;
+  const home = objective ? Object.assign({ team: me }, state.objectivePos[me]) : null;
+  const bold = 1 + AI_W.push * aiTempo.wait;
+  const worth = (t) => AI_W.life + charById(t.charId).atk + t.hp;
+  const bench = (p) => (state.reserve[p] || []).reduce((sum, r) => sum + AI_W.life + charById(r.charId).atk + r.hp * 0.9, 0);
+  let v = 0;
+  mine.forEach((t) => { v += worth(t); });
+  foes.forEach((t) => { v -= worth(t); });
+  if (objective) {
+    v += bench(me) - bench(foe);
+    v += AI_W.objMine * state.objectives[me] - AI_W.objFoe * state.objectives[foe];
+    /* les derniers PV d'un objectif valent plus cher */
+    v += AI_W.brink * (Math.max(0, 8 - state.objectives[foe]) - Math.max(0, 8 - state.objectives[me]));
+    v += AI_W.raid * aiPressure(mine, foes, nexus) - AI_W.guard * aiPressure(foes, mine, home);
+  }
+  /* un adversaire tué par ce coup compte encore ici : sinon l'éliminer passerait pour s'éloigner du combat */
+  const marks = AI_W.walk ? state.tokens.filter((t) => t.player !== me && (!t.dead || aiFoesAlive.has(t.id))) : foes;
+  const walk = AI_W.walk ? aiWalk(marks.map((t) => [t.x, t.y])) : null;
+
+  mine.forEach((t) => {
+    const near = foes.reduce((d, f) => Math.min(d, aiGap(t, f)), 99);
+    const far = walk ? Math.min(30, walk[t.y * GAME.map.cols + t.x]) : near;      // pas réels, murs compris
+    const goal = nexus ? Math.min(far, aiGap(t, nexus)) : far;
+    const friends = mine.filter((a) => a !== t);
+    const mate = friends.reduce((d, a) => Math.min(d, aiGap(t, a)), 99);
+    const guard = aiHasTrait(t.charId, "protecteur");
+    if (aiHasTrait(t.charId, "soutien")) {
+      /* fragile : derrière l'équipe, mais assez près pour soigner */
+      if (near < 5) v -= 0.4 * (5 - near);
+      if (friends.length) v -= 0.3 * Math.max(0, mate - 2);
+      v -= 0.05 * goal;
+    } else {
+      v -= AI_W.near * bold * (guard ? 1.3 : 1) * goal;
+      if (friends.length) v -= 0.1 * Math.max(0, mate - 4);
+    }
+    if (guard) friends.forEach((a) => {
+      /* protecteur : se tenir entre l'allié et l'adversaire qui le menace */
+      if (aiHasTrait(a.charId, "protecteur")) return;
+      const danger = foes.reduce((b, f) => (!b || aiGap(a, f) < aiGap(a, b) ? f : b), null);
+      if (danger && aiGap(t, a) <= 4 && aiGap(t, danger) < aiGap(a, danger)) v += 0.4;
+    });
+    /* ne pas partir seul contre plusieurs : attendre que l'équipe suive */
+    const crowd = foes.filter((f) => aiGap(t, f) <= 5).length - 1 - friends.filter((a) => aiGap(t, a) <= 5).length;
+    if (crowd > 0) v -= AI_W.pack * crowd;
+    if (t.charId === "xixz") {
+      v += 0.45 * friends.filter((a) => distanceCheb(t.x, t.y, a.x, a.y) <= 1).length;
+      if (near === 2) v += 0.5; else if (near < 2) v -= 0.5;
+    }
+    if (t.charId === "koga" && friends.some((a) => aiGap(t, a) <= 2 && (aiHasTrait(a.charId, "protecteur") || charById(a.charId).hp > 10))) v += 0.6;
+    if (t.charId === "scrab") v += near >= 3 ? 0.4 : near <= 1 ? -0.6 : 0;
+    if (t.charId === "jay" && t.jayAura && !state.healingBlocked) mine.forEach((a) => {
+      if (distanceCheb(t.x, t.y, a.x, a.y) <= 2) v += a.hp < charById(a.charId).hp ? 0.7 : 0.1;
+    });
+    /* rester dans le feu coûte 1 PV par tour, et plus la sortie est loin, plus on y reste */
+    if (isFire(t.x, t.y)) v -= Math.min(worth(t), AI_W.fire + AI_W.deep * aiFireDepth(t.x, t.y) + (t.hp <= 1 ? AI_W.life : 0));
+    else if (soon.has(t.x + "," + t.y)) v -= soon.get(t.x + "," + t.y);
+    else if (healCellKindAt(t.x, t.y) && t.hp < charById(t.charId).hp && !state.healingBlocked) v += 0.8;
+    if (t.poison > 0) v -= t.poison * 2;
+  });
+  foes.forEach((t) => {
+    if (isFire(t.x, t.y)) v += 1.5;
+    if (t.poison > 0) v += t.poison * 2;
+    if (t.jayAura && !state.healingBlocked) v -= 1;
+  });
+
+  teamsForMode(state).forEach((p) => {
+    if (p !== me) v -= AI_W.danger / bold * aiBestStrike(p, mine, home, AI_W.graze) * (p === foe ? 1 : 0.5);
+  });
+  return v + AI_W.chance * Math.min(30, aiBestStrike(me, foes, nexus, 1));
+}
+
+/* Nombre de pas pour sortir du feu, murs et vides compris (8 : aucune sortie
+   proche). Plus c'est long, plus y être posé coûte cher. Calculé une fois par décision. */
+let aiFireSteps = new Map();
+let aiRoads = [];
+let aiFoesAlive = new Set();
+/* Passages entre cases voisines, murs et vides compris : lus une fois par décision. */
+function aiReadRoads() {
+  const { cols, rows } = GAME.map;
+  aiRoads = [];
+  aiFoesAlive = new Set(state.tokens.filter((t) => !t.dead).map((t) => t.id));
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const next = [];
+    if (isPassable(x, y) && !objectiveCellAt(x, y)) [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].forEach(([nx, ny]) => {
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || !isPassable(nx, ny) || edgeWalled(x, y, nx, ny)) return;
+      next.push([ny * cols + nx, isFire(x, y) ? 3 : 1]);      // entrer ici depuis la voisine
+    });
+    aiRoads.push(next);
+  }
+}
+/* Pas à faire depuis chaque case pour rejoindre l'une des cases « goals ». Traverser
+   le feu compte triple ; les champions de « wall » bouchent le passage. */
+function aiWalk(goals, wall) {
+  const cols = GAME.map.cols, steps = new Array(aiRoads.length).fill(99), queue = [];
+  const shut = new Set((wall || []).map((t) => t.y * cols + t.x));
+  goals.forEach(([x, y]) => { const c = y * cols + x; steps[c] = 0; queue.push(c); });
+  for (let i = 0; i < queue.length; i++) {
+    const c = queue[i];
+    aiRoads[c].forEach(([n, cost]) => {
+      if (steps[c] + cost >= steps[n] || shut.has(n)) return;
+      steps[n] = steps[c] + cost;
+      queue.push(n);
+    });
+  }
+  return steps;
+}
+/* Menace d'une équipe sur un objectif : plus ses champions sont à peu de tours d'une
+   case d'où le frapper, plus elle est forte. Un accès bouché par un défenseur la
+   fait tomber : c'est ainsi que l'IA tient les passages. */
+function aiPressure(attackers, defenders, objective) {
+  if (objective.x === undefined) return 0;                     // aucun objectif posé
+  const { cols, rows } = GAME.map, byRange = {};
+  const hp = state.objectives[objective.team];
+  let sum = 0;
+  attackers.forEach((t) => {
+    const c = charById(t.charId);
+    const steps = byRange[c.range] || (byRange[c.range] = (() => {
+      const goals = [];
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+        for (let i = 1; i <= c.range; i++) {
+          const x = objective.x + dx * i, y = objective.y + dy * i;
+          if (x < 0 || y < 0 || x >= cols || y >= rows || edgeWalled(x - dx, y - dy, x, y)) return;
+          if (defenders.some((d) => d.x === x && d.y === y)) return;
+          if (isPassable(x, y)) goals.push([x, y]);
+        }
+      });
+      return aiWalk(goals, defenders);
+    })());
+    const far = steps[t.y * cols + t.x];
+    if (far >= 99) return;
+    sum += c.atk * (0.5 + 0.5 * t.hp / c.hp) / (1 + far / c.mouvement);
+  });
+  return sum * (1 + AI_W.need * Math.pow(Math.max(0, 20 - hp) / 10, 2));
+}
+function aiReadFire() {
+  aiReadRoads();
+  const key = (c) => c[0] + "," + c[1];
+  let edge = [];
+  aiFireSteps = new Map();
+  for (let y = 0; y < GAME.map.rows; y++) {
+    for (let x = 0; x < GAME.map.cols; x++) if (isPassable(x, y) && !isFire(x, y) && !objectiveCellAt(x, y)) edge.push([x, y]);
+  }
+  edge.forEach((c) => aiFireSteps.set(key(c), 0));
+  for (let d = 1; d < 8 && edge.length; d++) {
+    const next = [];
+    edge.forEach(([cx, cy]) => [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]].forEach((c) => {
+      if (aiFireSteps.has(key(c)) || !isPassable(c[0], c[1]) || edgeWalled(cx, cy, c[0], c[1]) || objectiveCellAt(c[0], c[1])) return;
+      aiFireSteps.set(key(c), d);
+      next.push(c);
+    }));
+    edge = next;
+  }
+}
+function aiFireDepth(x, y) { return aiFireSteps.get(x + "," + y) || 8; }
+
+/* CAZOU : les cases utiles seulement — le feu, au plus loin de nous, ou sous nos coups. */
+function aiCazouDrops(tk, enemy) {
+  const mine = state.tokens.filter((t) => !t.dead && t.player === tk.player);
+  const home = !noReserveMode() && state.objectivePos[tk.player];
+  let fire = null, far = null, close = null, fs = 0, ds = -1, cs = 1e9;
+  for (let y = Math.max(0, tk.y - 4); y <= Math.min(GAME.map.rows - 1, tk.y + 4); y++) {
+    for (let x = Math.max(0, tk.x - 4); x <= Math.min(GAME.map.cols - 1, tk.x + 4); x++) {
+      if (!cazouCellFree(x, y, tk.player)) continue;
+      const p = { x, y }, gap = mine.reduce((d, t) => Math.min(d, aiGap(t, p)), 99) + (home ? aiGap(home, p) * 0.5 : 0);
+      if (isFire(x, y)) { const depth = aiFireDepth(x, y) + gap * 0.01; if (depth > fs) { fs = depth; fire = [x, y]; } continue; }
+      if (gap > ds) { ds = gap; far = [x, y]; }
+      const sum = mine.reduce((d, t) => d + aiGap(t, p), 0);
+      if (sum < cs) { cs = sum; close = [x, y]; }
+    }
+  }
+  return [fire, far, close].filter(Boolean).map((cell) => ({ targetCell: [enemy.x, enemy.y], cell }));
+}
+
+/* Ce que l'utilisateur conseille pour chaque capacité, une fois le champion sur sa case. */
+function aiAdvice(tk, ab, me) {
+  const max = (t) => charById(t.charId).hp;
+  const alive = state.tokens.filter((t) => !t.dead);
+  const mine = alive.filter((t) => t.player === me), foes = alive.filter((t) => t.player !== me);
+  const near = foes.reduce((d, f) => Math.min(d, aiGap(tk, f)), 99);
+  const target = ab.cell && alive.find((t) => t.x === ab.cell[0] && t.y === ab.cell[1]);
+  const foeObj = !noReserveMode() && state.objectivePos[aiOther(me)];
+  switch (tk.charId) {
+    case "abyss": return near <= 2 ? -3 : 2;
+    case "braut": return near <= 3 || foeObj && aiGap(tk, foeObj) <= 3 ? -2 : 2.2;
+    case "vini": return near <= 5 ? 2.2 : 1;
+    case "jay": {
+      const hurt = mine.reduce((sum, a) => sum + (distanceCheb(tk.x, tk.y, a.x, a.y) <= 2 ? Math.min(4, max(a) - a.hp) : 0), 0);
+      return state.healingBlocked || hurt < 1 ? -4 : 0.8 + 0.5 * Math.min(8, hurt);
+    }
+    case "ad": {
+      if (!target || state.healingBlocked) return -9;
+      const healed = Math.min(4, max(target) - target.hp);
+      return healed < 3 ? -2 : target === tk ? 0 : 1 + (target.hp <= 4 ? 1 : 0);
+    }
+    case "scrab": return target ? 0.3 + 0.25 * charById(target.charId).atk : 0;
+    case "cazou": {
+      if (!isFire(ab.cell[0], ab.cell[1])) return 0;
+      const victim = alive.find((t) => t.x === ab.targetCell[0] && t.y === ab.targetCell[1]);
+      const slow = victim && charById(victim.charId).mouvement <= 2;
+      return Math.min(5, aiFireDepth(ab.cell[0], ab.cell[1])) + (slow ? 2 : 0);
+    }
+    case "prince": {
+      /* seulement contre un adversaire affaibli qui pourrait se soigner */
+      const healer = foes.some((f) => f.charId === "jay" || f.charId === "ad" && f.cd <= 1);
+      const weak = foes.some((f) => f.hp <= max(f) * 0.4 && (healer || f.charId === "koga"));
+      const need = mine.some((a) => a.charId === "jay" || a.charId === "ad")
+        ? mine.filter((a) => a.hp <= max(a) * 0.5).length : 0;
+      return weak ? 3.5 - 1.5 * need : -6;
+    }
+    default: return null;
+  }
+}
+
+/* Tous les coups d'une équipe, avec le feu traversé pour atteindre chaque case. */
+function aiAllPlans(me) {
+  const plans = [];
+  const foe = aiOther(me);
+  const nexus = !noReserveMode() && state.objectivePos[foe];
+  const marks = state.tokens.filter((t) => !t.dead && t.player !== me).map((t) => [t.x, t.y]);
+  if (nexus) marks.push([nexus.x, nexus.y]);
+  state.tokens.filter((t) => !t.dead && t.player === me).forEach((tk) => {
+    if ((state.activatedTokenIds || []).indexOf(tk.id) >= 0 || tk.stunned > 0 || inGuardZone(tk.x, tk.y)) return;
+    const ox = tk.x, oy = tk.y, cells = aiCells(tk);
+    const burnt = {};
+    if (cells.some(([x, y]) => isFire(x, y))) cells.slice(1).forEach(([x, y]) => {
+      burnt[x + "," + y] = (pathTo(tk, x, y) || []).slice(1).filter(([px, py]) => isFire(px, py)).length;
+    });
+    const ready = aiAbilityReady(state, tk);
+    cells.forEach(([x, y], i) => {
+      const base = { tokenId: tk.id, burn: burnt[x + "," + y] || 0 };
+      if (base.burn >= tk.hp) return;
+      if (i) { base.to = [x, y]; plans.push(Object.assign({ type: "move" }, base)); }
+      tk.x = x; tk.y = y;
+      marks.forEach((m) => {
+        if (!aiCanHit(tk, m[0], m[1])) return;
+        plans.push(Object.assign({ type: i ? "move_attack" : "attack", target: m }, base));
+        /* frapper puis se replier */
+        if (!i) cells.slice(1).forEach(([rx, ry]) => {
+          const burn = burnt[rx + "," + ry] || 0;
+          if (burn < tk.hp) plans.push({ type: "attack_move", tokenId: tk.id, target: m, retreat: [rx, ry], burn });
+        });
+      });
+      if (ready && !(i && tk.charId === "rapido")) {
+        const options = tk.charId === "cazou"
+          ? [].concat(...state.tokens.filter((t) => !t.dead && t.player !== me && cazouInRange5(tk, t) && !inGuardZone(t.x, t.y)).map((t) => aiCazouDrops(tk, t)))
+          : aiAbilityOptions(state, me, tk).map((o) => o.ability);
+        options.forEach((ability) => plans.push(Object.assign({ type: i ? "move_ability" : "ability", ability }, base)));
+      }
+      tk.x = ox; tk.y = oy;
+    });
+  });
+  return plans;
+}
+
+function aiRatePlan(s, me, p, soon) {
+  const s2 = aiLightClone(s);
+  return aiWithState(s2, () => {
+    const tk = aiTok(s2, p.tokenId);
+    let extra = 0;
+    if (p.burn) tk.hp -= p.burn;
+    if (p.to) {
+      tk.x = p.to[0]; tk.y = p.to[1];
+      if (healCellKindAt(tk.x, tk.y) && !s2.healingBlocked) tk.hp = Math.min(charById(tk.charId).hp, tk.hp + 1);
+    }
+    if (p.target) {
+      aiResolveAttack(s2, tk, p.target[0], p.target[1]);
+      if (aiHasTrait(tk.charId, "chasseur")) extra += 0.5;
+      if (p.retreat && !tk.dead) { tk.x = p.retreat[0]; tk.y = p.retreat[1]; }
+    } else if (p.ability) {
+      const advice = aiAdvice(tk, p.ability, me);
+      const usual = aiApplyAbility(s2, tk, me, p.ability);
+      extra += advice === null ? usual * 0.5 : advice * AI_W.advice;
+    }
+    return aiJudge(me, soon) + extra;
+  });
+}
+
+function aiBestPlan(s, me) {
+  return aiWithState(s, () => {
+    const soon = aiSoonBurned();
+    aiReadFire();
+    let best = { plan: null, score: aiJudge(me, soon) };      // passer son tour reste possible
+    aiAllPlans(me).forEach((p) => {
+      const score = aiRatePlan(s, me, p, soon) + Math.random() * 0.05;
+      if (score > best.score) best = { plan: p, score };
+    });
+    return best;
+  });
+}
+
+/* Changer un blessé menacé ne coûte pas l'action du tour : on compare avec et sans. */
+function aiChooseSwap(me) {
+  if (noReserveMode() || swapCooldown(me) > 0 || !(state.reserve[me] || []).length) return null;
+  const hurt = state.tokens.filter((t) => !t.dead && t.player === me && t.hp <= charById(t.charId).hp * 0.45 && swapStatus(t).ready);
+  if (!hurt.length) return null;
+  aiReadTempo();
+  const tk = hurt.sort((a, b) => a.hp - b.hp)[0];
+  const s = aiLightClone(state);
+  const stay = aiBestPlan(s, me).score;
+  const cell = aiPickSpawnCell(me, tk.id);
+  if (!cell) return null;
+  let best = null;
+  state.reserve[me].forEach((r, idx) => {
+    if (r.hp <= tk.hp + 2) return;
+    const s2 = aiLightClone(state);
+    s2.reserve = Object.assign({}, state.reserve, { [me]: state.reserve[me].filter((_, i) => i !== idx).concat({ charId: tk.charId, hp: tk.hp }) });
+    const t2 = aiTok(s2, tk.id);
+    Object.assign(t2, { charId: r.charId, x: cell[0], y: cell[1], hp: r.hp, cd: 0, poison: 0, jayAura: false, rainActive: false, buffs: {} });
+    const score = aiBestPlan(s2, me).score;
+    if (score > stay + 1.5 && (!best || score > best.score)) best = { score, idx, tokenId: tk.id, cell };
+  });
+  return best;
+}
+
+/* Dernière volonté de KOGA, selon les conseils de l'utilisateur. */
+function aiKogaTile(x, y, player) {
+  const here = { x, y };
+  const mine = state.tokens.filter((t) => !t.dead && t.player === player);
+  const foes = state.tokens.filter((t) => !t.dead && t.player !== player);
+  const missing = mine.reduce((sum, t) => sum + (aiGap(t, here) <= 5 ? charById(t.charId).hp - t.hp : 0), 0);
+  const near = foes.reduce((d, f) => Math.min(d, aiGap(f, here)), 99);
+  if (near > 2 && missing >= 5 && !isBurned(x, y)) return "heal";
+  if (near > 2 && mine.some((t) => charById(t.charId).mouvement <= 2 && aiGap(t, here) <= 4)) return "speed";
+  const home = !noReserveMode() && state.objectivePos[player];
+  return home && aiGap(home, here) <= 4 ? "block" : near <= 2 ? "fire" : "block";
 }
 
 /* ---------- Exécution (uniquement via les fonctions du jeu) ---------- */
@@ -7603,8 +8127,20 @@ async function aiExecutePlan(plan) {
     return;
   }
 
-  /* Simple déplacement : si une attaque vient de s'ouvrir, on en profite. */
-  if (plan.type === "move") {
+  if (plan.type === "attack_move") {
+    await aiPerformAttack(plan.tokenId, plan.target[0], plan.target[1]);
+    await aiWaitIdle();
+    await aiPause(AI_ACTION_PAUSE_MS);
+    const t = tokenById(plan.tokenId);
+    if (state.winner || !t || t.dead || !pathTo(t, plan.retreat[0], plan.retreat[1])) return;
+    moveToken(plan.tokenId, plan.retreat[0], plan.retreat[1]);
+    await aiWaitIdle();
+    return;
+  }
+
+  /* Simple déplacement : si une attaque vient de s'ouvrir, on en profite.
+     Le Confirmé l'a déjà comparée : s'il ne frappe pas, c'est voulu. */
+  if (plan.type === "move" && aiDifficulty !== "confirme") {
     const t = tokenById(plan.tokenId);
     if (t && !t.dead && !t.hasAttacked && !t.abilityUsed) {
       const ac = attackCellsOf(t).filter(([ax, ay]) => aiIsTargetCellReal(t.player, ax, ay));
@@ -7646,6 +8182,15 @@ async function aiTurnLoop() {
            state.phase === "playing" && currentActionsLeft() > 0) {
       await aiPause(AI_PLAN_START_MS);
       if (state.winner || state.turn !== me || state.phase !== "playing") break;
+      if (aiDifficulty === "confirme") {
+        const swap = aiChooseSwap(me);
+        if (swap) {
+          pendingSpawn = { mode: "swap", player: me, reserveIdx: swap.idx, tokenId: swap.tokenId };
+          commitSpawnPlacement(swap.cell[0], swap.cell[1]);
+          await aiPause(AI_MOVE_PAUSE_MS);
+          if (state.winner) break;
+        }
+      }
       const before = currentActionsLeft();
       const plan = aiChoosePlan(me, aiDifficulty);
       if (!plan) break;
@@ -7715,7 +8260,7 @@ function aiChoosePlacementCell() {
   const front = ([x]) => (player === "A" ? x : cols - 1 - x);
   const minFront = Math.min.apply(null, cells.map(front));
   if (state.placingStage === "objective") {
-    const diff = (typeof aiDifficulty === "string") ? aiDifficulty : "normal";
+    const diff = aiDifficulty;
     const mapCx = (cols - 1) / 2;
     if (diff === "facile") {
       /* Facile : objectif au centre de la zone (facile à atteindre). */
@@ -7727,8 +8272,13 @@ function aiChoosePlacementCell() {
       });
       return cells[0];
     }
-    if (diff === "normal") {
-      /* Normal : au fond de la zone, le plus opposé au camp adverse. */
+    if (diff === "intermediaire") {
+      /* Intermédiaire : au fond de la zone, mais jamais là où le feu arrive
+         dans les premiers paliers (il y perdait l'essentiel de ses PV). */
+      const early = new Set([].concat(...activeShrinkSchedule().slice(0, 4).map(shrinkCellsFor)).map(String));
+      const safe = cells.filter((c) => !early.has(String(c)));
+      if (safe.length) cells.splice(0, cells.length, ...safe);
+      const minFront = Math.min.apply(null, cells.map(front));
       cells.sort((a, b) => {
         const da = Math.abs(front(a) - minFront);
         const db = Math.abs(front(b) - minFront);
@@ -7736,10 +8286,10 @@ function aiChoosePlacementCell() {
       });
       return cells[0];
     }
-      /* Difficile : case de la zone la plus proche du centre de la map (colonne
+      /* Confirmé : case de la zone la plus proche du centre de la map (colonne
          avant, ligne centrale) -> le feu gagne depuis les bords, l'objectif est
          donc brûlé le plus tard possible.
-         Expert : idem, mais on privilégie les cases « cachées » par les murs.
+         On privilégie aussi les cases « cachées » par les murs.
          Un mur adjacent coupe une ligne de tir : moins l'objectif est exposé,
          moins il est attaquable. */
       const wallAt = (x, y) => {
@@ -7750,7 +8300,7 @@ function aiChoosePlacementCell() {
         (wallAt(x - 1, y) ? 1 : 0) + (wallAt(x + 1, y) ? 1 : 0) +
         (wallAt(x, y - 1) ? 1 : 0) + (wallAt(x, y + 1) ? 1 : 0);
       const distCenter = (c) => Math.abs(c[0] - mapCx) + Math.abs(c[1] - centerY);
-      if (diff === "expert") {
+      if (diff === "confirme") {
         cells.sort((a, b) => {
           const da = distCenter(a) - 1.0 * cover(a);
           const db = distCenter(b) - 1.0 * cover(b);
@@ -7808,10 +8358,17 @@ function aiPlacementStep() {
 
 /* ---------- Remplacement automatique (mort d'un champion IA) ---------- */
 
-function aiPickSpawnCell(player) {
+function aiPickSpawnCell(player, excludeTokenId) {
   const me = player || aiPlayer;
-  const cells = freeSpawnCells(me);
+  let cells = freeSpawnCells(me, excludeTokenId);
   if (!cells.length) return null;
+  const cool = cells.filter(([x, y]) => !isFire(x, y));      // un remplaçant n'entre pas dans le feu
+  if (cool.length) cells = cool;
+  else {                                                       // tout brûle : la case la plus proche d'une sortie
+    aiReadFire();
+    const least = Math.min.apply(null, cells.map(([x, y]) => aiFireDepth(x, y)));
+    cells = cells.filter(([x, y]) => aiFireDepth(x, y) === least);
+  }
   const foe = aiOther(me);
   const nexus = state.objectivePos && state.objectivePos[foe];
   if (nexus) {
@@ -7922,6 +8479,11 @@ function aiPickStartersInDialog() {
       const j = Math.floor(Math.random() * (i + 1));
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
+    /* Confirmé : toujours un protecteur devant et un soutien derrière. */
+    if (aiDifficulty === "confirme") {
+      const rank = (chip) => (["colosse", "soutien"].indexOf(charRole(chip.dataset.id)) >= 0 ? 0 : 1);
+      shuffled.sort((a, b) => rank(a) - rank(b));
+    }
     const n = Math.min(3, chips.length);
     for (let i = 0; i < n; i++) shuffled[i].classList.add("picked");
   });
@@ -7937,13 +8499,11 @@ function aiOpenMode() {
     icon: "🤖",
     title: "Jouer contre l'IA",
     text: "Choisissez la difficulté de l'ordinateur.",
-    hint: "Facile : impulsif · Normal : solide · Difficile : tactique · Expert : anticipe vos ripostes.",
+    hint: "Intermédiaire : solide, fait des erreurs. Confirmé : chaque champion tient son rôle et anticipe vos coups.",
     cancel: "Annuler",
     options: [
-      { label: "😌 Facile", value: "facile" },
-      { label: "🙂 Normal", value: "normal" },
-      { label: "😈 Difficile", value: "difficile" },
-      { label: "🔥 Expert", value: "expert" }
+      { label: "🙂 Intermédiaire", value: "intermediaire" },
+      { label: "🔥 Confirmé", value: "confirme" }
     ]
   }).then((d) => {
     if (!d) { showHome(); return; }
@@ -8431,6 +8991,8 @@ function trackWin(winner) {
   finalizeGameStats();
 }
 function renderHomeStats() {
+  const back = document.getElementById("home-resume");
+  if (back) back.hidden = !canResumeGame();
   const s = loadGameStats();
   const g = s.lastGame || s;
   const el = (id) => document.getElementById(id);
@@ -8495,14 +9057,15 @@ function getTurnDuration() {
 
 /* Synchronise l'état des boutons du menu Style de jeu */
 function refreshGameSettings() {
-  let version = "v1x", difficulty = "expert", mode = "droitier";
+  const version = getGameVersion();
+  let difficulty = "expert", mode = "droitier";
   try {
-    version = localStorage.getItem("luxeriaVersion") || "v1x";
     difficulty = localStorage.getItem("luxeriaDifficulty") || "expert";
     mode = localStorage.getItem("luxeriaMode") || "droitier";
   } catch (e) {}
   document.querySelectorAll("[data-version]").forEach((b) => {
     b.classList.toggle("active", b.getAttribute("data-version") === version);
+    b.classList.toggle("locked", b.getAttribute("data-version") !== "v0.1" && !versionUnlocked());
   });
   document.querySelectorAll("[data-difficulty]").forEach((b) => {
     b.classList.toggle("active", b.getAttribute("data-difficulty") === difficulty);
@@ -8547,10 +9110,8 @@ function setHomeMenu(idx) {
   const from = currentMenu;
   currentMenu = next;
   const center = document.getElementById("home-center");
-  const left = document.getElementById("panel-terrains");
   const right = document.getElementById("panel-champions");
   const stats = document.getElementById("home-stats");
-  const detailSpace = document.getElementById("home-detail-space");
   if (center) center.classList.toggle("hidden", next !== 1);
   const layout = document.getElementById("home-layout");
   /* Pour l'animation (menu.css) : onglet choisi et sens du mouvement à l'écran. */
@@ -8560,20 +9121,14 @@ function setHomeMenu(idx) {
   }
   if (layout) layout.classList.toggle("on-main", next === 1);
   if (layout) layout.classList.toggle("on-champs", next === 2);
-  if (left) left.classList.toggle("active", next === 0);
   if (right) right.classList.toggle("active", next === 2);
   if (window.LuxShowcase) { if (next === 2) LuxShowcase.enter(); else LuxShowcase.close(); }
+  if (window.LuxTerrains) { if (next === 0) LuxTerrains.enter(); else LuxTerrains.close(); }
   if (stats) stats.classList.toggle("hidden", next !== 1);
   const prevBtn = document.getElementById("menu-prev");
   const nextBtn = document.getElementById("menu-next");
   if (prevBtn) prevBtn.classList.toggle("hidden", next === 0);
   if (nextBtn) nextBtn.classList.toggle("hidden", next === 2);
-  /* L'aperçu appartient à son menu : il se ferme dès qu'on en change. */
-  if (detailSpace) {
-    detailSpace.classList.remove("open");
-    const tp = document.getElementById("terrain-preview");
-    if (tp) tp.style.display = "none";
-  }
   document.querySelectorAll(".menu-dot").forEach((d) => {
     const on = parseInt(d.getAttribute("data-menu"), 10) === next;
     d.classList.toggle("active", on);
@@ -8581,142 +9136,6 @@ function setHomeMenu(idx) {
   });
 }
 function switchMenu(dir) { setHomeMenu(currentMenu + dir); }
-
-/* Aperçu d'un terrain dans l'espace libre de gauche (murs, cases spéciales, quadrillage) */
-function showTerrainPreview(key) {
-  const m = GAME.maps[key];
-  const host = document.getElementById("terrain-preview");
-  const space = document.getElementById("home-detail-space");
-  if (!m || !host || !space) return;
-  host.innerHTML = "";
-  const head = document.createElement("div");
-  head.className = "terrain-preview-head";
-  /* Sur écran vertical, l'aperçu recouvre la liste : ce bouton y ramène. */
-  const backBtn = document.createElement("button");
-  backBtn.type = "button";
-  backBtn.className = "terrain-edit-btn terrain-back-btn";
-  backBtn.textContent = "← Terrains";
-  backBtn.addEventListener("click", () => setHomeMenu(0));
-  head.appendChild(backBtn);
-  const title = document.createElement("h3");
-  title.className = "terrain-preview-title";
-  title.textContent = m.name || key;
-  head.appendChild(title);
-  /* Accès direct à l'éditeur depuis le menu des terrains : on peut ainsi
-     modifier un terrain sans devoir lancer une partie. */
-  const editBtn = document.createElement("button");
-  editBtn.type = "button";
-  editBtn.className = "terrain-edit-btn";
-  editBtn.textContent = "✎ Modifier";
-  editBtn.title = "Ouvrir ce terrain dans l'éditeur";
-  editBtn.addEventListener("click", () => enterEditorForMap(key));
-  head.appendChild(editBtn);
-  const exportBtn = document.createElement("button");
-  exportBtn.type = "button";
-  exportBtn.className = "terrain-edit-btn terrain-export-btn";
-  exportBtn.textContent = "⤓ Exporter JSON";
-  exportBtn.title = "Copier le JSON de ce terrain pour l'envoyer ou le réimporter";
-  exportBtn.addEventListener("click", () => exportMapJson(key, exportBtn));
-  head.appendChild(exportBtn);
-  host.appendChild(head);
-
-  const board = document.createElement("div");
-  board.className = "terrain-map-board";
-  /* L'arène 15x15 est carrée : son aperçu ne doit pas être étiré comme les
-     terrains 15x10. */
-  if (m.cols === m.rows) board.classList.add("terrain-square");
-  /* Rotation d'un quart de tour : la zone A (x faible) passe en bas, la B en haut. */
-  const viewCols = m.rows;
-  const viewRows = m.cols;
-  board.style.gridTemplateColumns = "repeat(" + viewCols + ", 1fr)";
-  board.style.gridTemplateRows = "repeat(" + viewRows + ", 1fr)";
-  const toView = (x, y) => [y, viewRows - 1 - x];
-  const viewEdges = new Set();
-  (m.edgesWalls || []).forEach((edge) => {
-    const ends = String(edge).split("-");
-    if (ends.length !== 2) return;
-    const a = ends[0].split(",").map(Number);
-    const b = ends[1].split(",").map(Number);
-    const va = toView(a[0], a[1]);
-    const vb = toView(b[0], b[1]);
-    viewEdges.add(va[0] + "," + va[1] + "-" + vb[0] + "," + vb[1]);
-  });
-  const hasView = (list, vx, vy) => (list || []).some((p) => {
-    const v = toView(p[0], p[1]);
-    return v[0] === vx && v[1] === vy;
-  });
-  const walled = (x1, y1, x2, y2) =>
-    viewEdges.has(x1 + "," + y1 + "-" + x2 + "," + y2) ||
-    viewEdges.has(x2 + "," + y2 + "-" + x1 + "," + y1);
-
-  for (let vy = 0; vy < viewRows; vy++) {
-    for (let vx = 0; vx < viewCols; vx++) {
-      const x = viewRows - 1 - vy;
-      const y = vx;
-      const c = document.createElement("div");
-      c.className = "cell";
-      const tile = m.tiles && m.tiles[y] ? m.tiles[y][x] : 0;
-      if (tile === 1) {
-        c.classList.add("wall");
-      } else {
-        if (hasView((m.startZones || {}).A, vx, vy)) c.classList.add("spawn-a");
-        if (hasView((m.startZones || {}).B, vx, vy)) c.classList.add("spawn-b");
-        if (hasView((m.startZones || {}).C, vx, vy)) c.classList.add("spawn-c");
-        if (hasView((m.startZones || {}).D, vx, vy)) c.classList.add("spawn-d");
-        if (hasView(m.fireCells, vx, vy)) {
-          const f = document.createElement("div");
-          f.className = "fire";
-          c.appendChild(f);
-        } else if (hasView(m.healCells, vx, vy)) {
-          const h = document.createElement("div");
-          h.className = "special-heal";
-          h.textContent = "✚";
-          c.appendChild(h);
-        } else if (hasView(m.speedCells, vx, vy)) {
-          const s = document.createElement("div");
-          s.className = "special-speed";
-          s.textContent = "⚡";
-          c.appendChild(s);
-        } else if (hasView(m.voidCells, vx, vy)) {
-          const v = document.createElement("div");
-          v.className = "special-void";
-          c.appendChild(v);
-        }
-      }
-      if (walled(vx, vy, vx, vy - 1)) {
-        const b = document.createElement("div");
-        b.className = "ewall ewall-h";
-        c.appendChild(b);
-      }
-      if (walled(vx, vy, vx - 1, vy)) {
-        const b = document.createElement("div");
-        b.className = "ewall ewall-v";
-        c.appendChild(b);
-      }
-      board.appendChild(c);
-    }
-  }
-  host.appendChild(board);
-  host.style.display = "flex";
-  space.classList.add("open");
-}
-
-/* Cartes des terrains et des champions */
-function renderHomeCards() {
-  const tc = document.getElementById("home-terrain-cards");
-  if (tc) {
-    tc.innerHTML = "";
-    Object.keys(GAME.maps).forEach((key) => {
-      const m = GAME.maps[key];
-      const b = document.createElement("button");
-      b.className = "terrain-card";
-      b.innerHTML = "<strong>" + (m.name || key) + "</strong><small>" + (m.cols || "?") + "×" + (m.rows || "?") + " · " +
-        (mapFitsMode(m, "quad") ? "4 équipes" : "Objectif et Rampage") + "</small>";
-      b.addEventListener("click", () => showTerrainPreview(key));
-      tc.appendChild(b);
-    });
-  }
-}
 
 /* Le menu Champions est affiché par showcase.js, avec le champion en 3D (menu3d.js). */
 var CHAMPION_ROLE_COLORS = {
@@ -8811,7 +9230,6 @@ function initHomeMenu() {
 
   initProfile();
   renderHomeStats();
-  renderHomeCards();
   try {
     if (localStorage.getItem("luxeriaMode") === "gaucher") setHomeMode(true);
   } catch (e) {}
@@ -8855,24 +9273,42 @@ function initHomeMenu() {
     if (settingsScreen) settingsScreen.classList.remove("open");
   });
 
-  /* Changer de version demande confirmation puis recharge le jeu. */
+  /* Changer de version demande confirmation (et le code hors V0.1) puis recharge le jeu. */
   const versionConfirm = document.getElementById("version-confirm");
   const versionCancel = document.getElementById("version-confirm-cancel");
-  const versionOk = document.getElementById("version-confirm-ok");
+  const versionLock = document.getElementById("version-lock");
+  const versionInput = document.getElementById("version-code");
+  const versionError = document.getElementById("version-code-error");
   let pendingVersion = null;
   document.querySelectorAll("[data-version]").forEach((btn) => {
     btn.addEventListener("click", () => {
       pendingVersion = btn.getAttribute("data-version");
+      const locked = pendingVersion !== "v0.1" && !versionUnlocked();
+      versionLock.hidden = !locked;
+      versionInput.value = "";
+      versionError.textContent = "";
       if (versionConfirm) versionConfirm.style.display = "flex";
+      if (locked) versionInput.focus();
     });
   });
   if (versionCancel) versionCancel.addEventListener("click", () => {
     pendingVersion = null;
     if (versionConfirm) versionConfirm.style.display = "none";
   });
-  if (versionOk) versionOk.addEventListener("click", () => {
+  /* Un formulaire : Entrée valide aussi, malgré la capture du clavier du menu. */
+  const versionForm = document.getElementById("version-form");
+  if (versionForm) versionForm.addEventListener("submit", (e) => {
+    e.preventDefault();
     if (!pendingVersion) return;
+    if (!versionLock.hidden && versionInput.value.trim() !== VERSION_CODE) {
+      versionInput.value = "";
+      versionError.textContent = "Code incorrect.";
+      versionInput.focus();
+      return;
+    }
     try {
+      if (pendingVersion === "v0.1") localStorage.removeItem("luxeriaVersionCode");
+      else localStorage.setItem("luxeriaVersionCode", VERSION_CODE);
       localStorage.setItem("luxeriaVersion", pendingVersion);
       localStorage.removeItem(STORAGE_KEY);
     } catch (e) {}
@@ -8908,7 +9344,7 @@ function initHomeMenu() {
   const versionLabel = document.getElementById("home-version");
   if (versionLabel) {
     const active = document.querySelector("[data-version].active");
-    versionLabel.textContent = "Version " + (active ? active.textContent.trim().replace(/^V/, "") : "1.X");
+    versionLabel.textContent = "Version " + (active ? active.textContent.trim().replace(/^V/, "") : "0.1");
   }
 
   /* Plein écran : absent sur les appareils qui ne le permettent pas (iPhone). */
@@ -8932,7 +9368,8 @@ function initHomeMenu() {
     if (home.classList.contains("booting")) { e.stopPropagation(); return; }   // chargement en cours
     const above = document.querySelector("#game-settings-screen.open");
     const inMode = e.target && e.target.closest && e.target.closest("[data-game-mode]");
-    /* menu Champions : flèches et Échap appartiennent au carrousel */
+    /* menus Terrains et Champions : ils gardent les touches qui leur servent */
+    if (!above && window.LuxTerrains && LuxTerrains.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
     if (!above && window.LuxShowcase && LuxShowcase.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === "Escape") {
       if (modeMenu) modeMenu.style.display = "none";
@@ -8952,6 +9389,8 @@ function initHomeMenu() {
   }, true);
 
   /* JOUER ne configure plus que la composition et le terrain du mode choisi. */
+  const resume = document.getElementById("home-resume");
+  if (resume) resume.addEventListener("click", (e) => { e.stopPropagation(); resumeGame(); });
   const playMain = document.getElementById("home-play-main");
   if (playMain) playMain.addEventListener("click", (e) => {
     e.stopPropagation();

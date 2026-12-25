@@ -122,7 +122,7 @@ class Visage:
         import json; from scipy.spatial import cKDTree
         f = c['dir'] / f"{c['id']}-visage.json"; s.i = np.zeros(0, int); X, N = c['X'], c['N']
         if not f.exists(): return
-        J = json.loads(f.read_text()); s.x0, y0, x1, s.y1 = np.array(J['box']) / 1000; e = s.CELL; s.dir, s.id, s.X = c['dir'], c['id'], X; s.W, s.H = int(round((x1 - s.x0) / e)), int(round((s.y1 - y0) / e))
+        J = json.loads(f.read_text()); s.clair = J.get('clair', 0); s.x0, y0, x1, s.y1 = np.array(J['box']) / 1000; e = s.CELL; s.dir, s.id, s.X = c['dir'], c['id'], X; s.W, s.H = int(round((x1 - s.x0) / e)), int(round((s.y1 - y0) / e))
         Z = c['depth'](s.x0 + e * (np.arange(s.W) + .5), s.y1 - e * (np.arange(s.H) + .5)); cell = lambda P: (np.clip((s.y1 - P[:, 1]) / e, 0, s.H - 1).astype(int), np.clip((P[:, 0] - s.x0) / e, 0, s.W - 1).astype(int)); seeds = np.array(J['vu']) / 1000
         box = (X[:, 0] > s.x0) & (X[:, 0] < x1) & (X[:, 1] > y0) & (X[:, 1] < s.y1); i = np.nonzero(box & (N[:, 2] > .04))[0]; v, u = cell(X[i]); q = X[i, 2] - Z[v, u]; near = np.abs(q) < .0004 + .0003 / np.maximum(N[i, 2], .1)
         def pick(R):
@@ -154,7 +154,9 @@ class Visage:
         E = s.image('efface', 'L', .4)[..., 0]
         if E.max() < .1: return C
         h, w = E.shape; v, u = np.clip(s.uv(s.i) * h / s.H, 0, [[h - 1], [w - 1]]).astype(int); k = v * w + u; n = np.bincount(k, minlength=E.size); I = np.stack([np.bincount(k, C[s.i, j], E.size) for j in range(3)], 1) / np.maximum(n, 1)[:, None]
-        I = regarnir(I.reshape(h, w, 3).astype('f4'), ((n.reshape(h, w) > 0) & (E < .02)).astype('f4')); a = s.at(E[..., None], s.i); C = C.copy(); C[s.i] = C[s.i] * (1 - a) + s.at(I, s.i) * a; return C
+        m = (n.reshape(h, w) > 0) & (E < .02)
+        if s.clair: m &= I[:, 0].reshape(h, w) > s.clair; E = E * s.image('champ', 'L', .4)[..., 0]              # monture de lunettes : ni effacee, ni prise pour de la peau
+        I = regarnir(I.reshape(h, w, 3).astype('f4'), m.astype('f4')); a = s.at(E[..., None], s.i); C = C.copy(); C[s.i] = C[s.i] * (1 - a) + s.at(I, s.i) * a; return C
 
     def pose(s, rgb, mask):
         """Dessin des yeux, de la bouche et des sourcils, avec sa part de couleur d'equipe."""
@@ -202,8 +204,16 @@ def etiquette(c, C, E):
     C = C.copy(); C[k] = C[k] * (1 - z) + new * z; C[k] = C[k] * (1 - a) + oklab(hx(E['teinte'])) * a; return C
 
 
+def taches(X, C, pas, tons, graine=4):
+    """Camouflage : plaques anguleuses de `pas` ; tons = [(part des plaques, clarte, (a, b))]."""
+    from scipy.spatial import cKDTree
+    r = np.random.default_rng(graine); lo, hi = X.min(0) - pas, X.max(0) + pas; n = int(np.prod((hi - lo) / pas)); e = np.array([1, .62, 1]); G = r.uniform(lo, hi, (n, 3)); u = r.random(n)[cKDTree(G * e).query(X * e, workers=-1)[1]]; C = C.copy(); s = 0
+    for part, dl, ab in tons: k = (u >= s) & (u < s + part); C[k] += np.array([dl, *ab]); s += part
+    return C
+
+
 def paint(c):
-    H, X, N, sk, st, say = c['H'], c['X'], c['N'], c['skin'], c['step'], c['say']; p = Pts(X); p.n = N; n = len(X)
+    H, X, N, sk, st, say = c['H'], c['X'], c['N'], c['skin'], c['step'], c['say']; p = Pts(X); p.n = N; n = len(X); p.lab = c['lab'] if c.get('lab') is not None else np.zeros(n)
     # 1. bavures du visage effacees, puis bords francs : chaque texel glisse vers la couleur voisine dominante
     face = Visage(c); raw = gommer(c, face.efface(c['C']), H.get('gomme', [])); raw = etiquette(c, raw, H['mot']) if 'mot' in H else raw; say(f'visage : {len(face.i)} points')
     C = sk.shift(raw, np.minimum(st * 2.1, .0007), .045, 2); C = np.where(c['onface'][:, None], raw * .5 + C * .5, C); say('bords')
@@ -216,6 +226,11 @@ def paint(c):
     dark = a * .13 + np.clip(v - .25, 0, 1.2) * .075 * k * calm; lite = np.clip(-v - .25, 0, 1.4) * .05 * k * calm
     C[:, 0] = np.clip(C[:, 0] * (1 - dark) + lite * (.35 + .65 * C[:, 0]), 0, 1); C[:, 1:] *= (1 + dark * .35 - lite * .4)[:, None]
     t = get('ton', (0, 1, 0)).reshape(n, 3); w = np.deg2rad(t[:, 2]); C[:, 0] += t[:, 0]; C[:, 1:] = np.c_[C[:, 1] * np.cos(w) - C[:, 2] * np.sin(w), C[:, 1] * np.sin(w) + C[:, 2] * np.cos(w)] * t[:, 1:2]
+    for q, m in enumerate(mats):                                              # ecart : contraste autour du ton median ; nuance : teinte ajoutee (oklab)
+        if 'ecart' in m and (j := lb == q).any(): C[j, 0] = (C[j, 0] - np.median(C[j, 0])) * m['ecart'] + np.median(C[j, 0])
+    for q, m in enumerate(mats):
+        if 'taches' in m and (j := np.nonzero(lb == q)[0]).size: C[j] = taches(X[j], C[j], **m['taches'])
+    C[:, 1:] += get('nuance', (0, 0)).reshape(n, 2)
     rough = get('rough', .85); eq = get('eq', (0, 0, 1)).reshape(n, 3)
 
     # 3. ton d'equipe : la clarte peinte de chaque matiere, etalee entre ses deux tons
