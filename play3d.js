@@ -191,7 +191,7 @@
       var A = actionable(h.x, h.y) && attackTarget(sel, h.x, h.y);
       if (A) {
         var d = previewDamage(sel, A.token || null);
-        if (A.token) return { token: A.token, hit: d, left: Math.max(0, A.token.hp - d), reflect: !!(A.token.buffs && A.token.buffs.vini && d > 0) };
+        if (A.token) return { token: A.token, hit: d, left: Math.max(0, A.token.hp - d), reflect: !!(A.token.buffs && A.token.buffs.vini && d > 0), awake: canAwake(Object.assign({}, A.token, { hp: A.token.hp - d })) };
         if (A.objective) return { objective: A.objective, hit: d, left: Math.max(0, state.objectives[A.objective] - d) };
         if (!has(moves(), h.x, h.y) || focus === "attack") return { wall: true };
       }

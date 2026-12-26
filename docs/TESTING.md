@@ -188,8 +188,14 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Grimoire : la carte reprend ses couleurs après chaque victoire ; toucher un combat gagné montre Avant, Le combat et Après ; les pages à venir sont scellées ; « Le roi disparu » gagne un indice par victoire.
 - « Rejouer ce combat » : gagné ou perdu, la progression ne change pas et on revient au grimoire.
 - Tourner les pages, préparer l'équipe : deux champions de même classe ne vont jamais ensemble ; en Objectif, trois titulaires.
-- Combat 3 : pluie de feu, grand échange et murs mouvants sont annoncés une manche avant, puis visibles sur le plateau.
+- Combat 5 : pluie de feu, grand échange et murs mouvants sont annoncés une manche avant, puis visibles sur le plateau.
 - Victoire : « Continuer l'histoire » ouvre la suite ou le choix d'une recrue. Défaite : « Recommencer le combat ». Pas de « Rejouer » ici.
+- Combat 3 : la porte (14 PV) est posée, le compte des manches descend, les gardiens jouent deux champions par tour ; tenir 7 manches gagne, porte détruite perd.
+- Combats 7 à 9 : nom et couleur du cristal adverse, soin des gardiens, feu annoncé autour du cristal, coup réduit près d'un gardien.
+- Combat 12 : l'aperçu annonce la transformation ; le chef se relève une fois (cinématique, flammes, « Transformé »), puis peut être éliminé. Recharger la page après la transformation.
+- Répliques : début, première élimination, chef presque battu ; un appui les passe, le chronomètre attend pendant le gros plan ; sans cinématiques, seule la bande s'affiche.
+- Défi : étoile sur la carte et dans le chapitre, gagnée aussi en rejouant. Cadres : gagnés aux combats 3, 6 et 9, visibles à l'accueil, au versus, à la victoire et en ligne.
+- Avant la finale : choisir sa réponse sur le roi ; la page secrète la vérifie.
 - Recharger la page pendant un combat : il reprend au même point.
 - Finale : adversaires à +1 PV, dans leurs barres aussi. Puis film de fin, récompenses, photo et titre dans « Mon profil ».
 - Lancer ensuite une partie normale : aucun mod, aucun PV en plus, noms habituels.

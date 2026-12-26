@@ -11,11 +11,12 @@ const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /* Pseudo et photo affichés dans le salon : jamais relayés sans contrôle. */
 const PROFILE_AVATARS = ["bleu", "techno", "magie", "guide", "artiste", "bestial"];
+const PROFILE_FRAMES = ["aucun", "feuilles", "or", "cristal"];
 function cleanProfile(p) {
   if (!p || typeof p !== "object" || typeof p.name !== "string") return null;
   const name = p.name.slice(0, 60).replace(/[\p{C}\s]+/gu, " ").trim().slice(0, 14).trim();
   if (!name) return null;
-  return { name, avatar: PROFILE_AVATARS.includes(p.avatar) ? p.avatar : PROFILE_AVATARS[0] };
+  return { name, avatar: PROFILE_AVATARS.includes(p.avatar) ? p.avatar : PROFILE_AVATARS[0], frame: PROFILE_FRAMES.includes(p.frame) ? p.frame : PROFILE_FRAMES[0] };
 }
 const cleanMode = (m) => (m === "quad" || m === "rampage" ? m : "classic");
 /* V1 et V1.X : réservées à ceux qui ont le code (le même que VERSION_CODE dans app.js). */
@@ -64,7 +65,7 @@ function createLobby(options) {
       playing: !!room.engine, bots: room.bots.slice(), botNumbers: botNumbers(room), rematch: list(room).filter((t) => room.seats[t].again),
       players: list(room).map((t) => {
         const s = room.seats[t];
-        return { team: t, name: s.profile ? s.profile.name : null, avatar: s.profile ? s.profile.avatar : null, status: s.status };
+        return { team: t, name: s.profile ? s.profile.name : null, avatar: s.profile ? s.profile.avatar : null, frame: s.profile ? s.profile.frame : null, status: s.status };
       })
     };
   }
@@ -265,7 +266,7 @@ function createLobby(options) {
   function openRooms(ws) {
     return [...rooms.values()].filter((r) => r.open && !r.engine && list(r).length < r.size && r.version === ws.version).slice(0, 20).map((r) => {
       const host = r.seats[r.leader];
-      return { code: r.code, mode: r.mode, size: r.size, count: list(r).length, host: host.profile ? host.profile.name : "Joueur", avatar: host.profile ? host.profile.avatar : null };
+      return { code: r.code, mode: r.mode, size: r.size, count: list(r).length, host: host.profile ? host.profile.name : "Joueur", avatar: host.profile ? host.profile.avatar : null, frame: host.profile ? host.profile.frame : null };
     });
   }
 

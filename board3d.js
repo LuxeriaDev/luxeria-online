@@ -430,10 +430,31 @@
       [m, l].forEach(function (o) { o.position.set(X, 0.1, Z); o.raycast = function () {}; group.add(o); });
     });
 
+    /* siège de l'histoire : deux tours, une arche et une porte de bois ferrée, tournée vers les assiégeants */
+    function gate(X, Z, c, st, go) {
+      var wood = lin(0x8a5a30), dark = shade(wood, 0.62), iron = lin(0x3a4250);
+      K.box(X, 0, Z, 0.8, 1.9, 0.95, kc);
+      B.box(X, 0.09, Z, 0.7, 0.1, 0.96, shade(st, 0.8));
+      [-1, 1].forEach(function (s) {
+        var z = Z + s * 0.36;
+        B.prism(X, 0.14, z, 8, 0.2, 0.17, 1.2, st, { bot: shade(st, 0.7) });
+        B.prism(X, 1.34, z, 8, 0.22, 0.22, 0.12, shade(st, 1.15));
+        for (var i = 0; i < 4; i++) { var a = i * 1.571 + 0.785; B.box(X + Math.sin(a) * 0.17, 1.46, z + Math.cos(a) * 0.17, 0.1, 0.1, 0.1, st, { ry: a }); }
+        B.prism(X, 1.46, z, 4, 0.09, 0, 0.34, go);
+        G.box(X + 0.19, 0.95, z, 0.03, 0.16, 0.07, c);
+      });
+      B.box(X, 1.06, Z, 0.26, 0.24, 0.5, shade(st, 1.08));
+      B.box(X, 0.14, Z, 0.12, 0.94, 0.42, wood);
+      [-0.105, 0.105].forEach(function (d) { B.box(X, 0.14, Z + d, 0.135, 0.9, 0.016, dark); });
+      [0.32, 0.8].forEach(function (y) { B.box(X, y, Z, 0.15, 0.07, 0.42, iron); });
+      ringFlat(G, X, Z, 0.445, 0.475, 0.108, c);
+    }
+
     /* objectifs : socle, cristal flottant et éclats en orbite */
     var gems = [];
     ctx.objectives.forEach(function (o) {
       var X = o.x + ox, Z = o.y + oz, c = lin(o.color), st = shade(lin(T.w), 0.9), go = lin(0xf0c25a);
+      if (o.gate) { gate(X, Z, c, st, go); glows.push([X, Z, o.color, 0.22, 2]); lights.push({ x: X, y: 1.5, z: Z, c: o.color, i: 1.8, d: 4, p: 0 }); var gl = ctx.label("LA PORTE", o.css, o.hp + " PV"); gl.position.set(X, 2.3, Z); group.add(gl); return; }
       K.box(X, 0, Z, 0.7, 1.7, 0.7, kc);
       B.prism(X, 0.09, Z, 8, 0.46, 0.44, 0.12, st, { bot: shade(st, 0.6) }); B.prism(X, 0.21, Z, 8, 0.36, 0.33, 0.12, shade(st, 1.12)); B.prism(X, 0.33, Z, 8, 0.2, 0.15, 0.3, st); B.prism(X, 0.63, Z, 8, 0.17, 0.3, 0.12, go, { bot: shade(go, 0.7) });
       for (var i = 0; i < 4; i++) { var a = i * 1.571 + 0.785; B.prism(X + Math.sin(a) * 0.27, 0.72, Z + Math.cos(a) * 0.27, 4, 0.05, 0, 0.26, go, { tx: Math.sin(a) * 0.05, tz: Math.cos(a) * 0.05 }); G.box(X + Math.sin(a) * 0.345, 0.23, Z + Math.cos(a) * 0.345, 0.09, 0.07, 0.02, c, { ry: a }); }
@@ -442,7 +463,7 @@
       var orb = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.06), mt.clone(), 4); orb.frustumCulled = false;
       gem.raycast = orb.raycast = function () {}; group.add(gem, orb); gems.push({ g: gem, o: orb, x: X, z: Z, p: gems.length * 2 });
       glows.push([X, Z, o.color, 0.26, 2.2]); lights.push({ x: X, y: 1.5, z: Z, c: o.color, i: 2.2, d: 4, p: 0 });
-      var lb = ctx.label("OBJECTIF " + o.team, o.css, o.hp + " PV"); lb.position.set(X, 2.12, Z); group.add(lb);
+      var lb = ctx.label(o.name || "OBJECTIF " + o.team, o.css, o.hp + " PV"); lb.position.set(X, 2.12, Z); group.add(lb);
     });
 
     group.add(B.mesh(solidMat(), true, true), G.mesh(glowMat()));

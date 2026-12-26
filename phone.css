@@ -916,12 +916,18 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .st-say b, .phone .st-fights small, .phone .st-clues b, .phone .st-mate b, .phone .st-mate small { font-size: 12px; }
 .phone .story-dialog .st-parts button { flex: 1 1 auto; padding: 0 .4em; white-space: nowrap; }
 .phone .st-hall > h2 { top: calc(2.6cqh + var(--sat)); }
+.phone .st-talk { bottom: calc(12px + var(--sab)); gap: 10px; padding: 8px 14px 8px 8px; max-width: calc(100% - 20px - var(--sal) - var(--sar)); }
+.phone .st-talk:not(.cam) { bottom: calc(212px + var(--sab)); }
+.phone .st-talk .st-mug { width: 48px; }
+.phone .st-talk p { font-size: 16px; }
+.phone .st-talk b { font-size: 13px; }
 .phone .story-dialog .st-skip { top: calc(max(4.5%, 22px) - 22px + var(--sat)); right: calc(2% + var(--sar)); }
 
 @media (orientation: portrait) {
   .phone .st-foot { bottom: calc(1.4cqh + var(--sab)); }
 }
 @media (orientation: portrait) and (max-width: 350px) {
+  .phone .st-right.long > .st-act:last-child > button { padding: .4em .55em; }
   .phone .story-dialog .st-tab, .phone .story-dialog .st-tab.out { flex: 1 1 auto; min-width: 34px; }
 }
 /* petit écran debout : les boutons de l'équipe passent au-dessus de ceux du bas */
@@ -933,11 +939,12 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .st-pool { bottom: 43cqh; }
 }
 @media (orientation: landscape) {
+  .phone .st-talk:not(.cam) { bottom: calc(68px + var(--sab)); max-width: 46%; }
   .phone .st-camp.art { left: var(--sal); }
   .phone .st-camp.bete { right: var(--sar); }
   .phone .st-foot { top: calc(4px + var(--sat)); right: calc(6px + var(--sar)); }
   .phone .story-dialog .st-camp :is(.st-go, .st-alt) { padding: .3em .45em; }
-  .phone .st-mine { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
+  .phone .st-mine { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 6px; }
   .phone .st-mate img { width: 76%; }
   .phone .st-tabs { gap: 2px; }
   .phone .story-dialog .st-tab { min-height: min(44px, calc((100cqh - 3cqh - 12px) / 7)); }

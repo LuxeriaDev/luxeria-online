@@ -614,7 +614,9 @@
       domes: (state.guardZones || []).filter(function (z) { return z && !veiled("dome", z.x, z.y); }).map(function (z) { return { x: z.x, y: z.y, color: teamColor3d(z.player) }; }),
       /* objectifs : aucun en mode sans réserve ; ailleurs, seulement une fois posés */
       objectives: typeof noReserveMode === "function" && noReserveMode() ? [] : activeTeams3d().filter(function (p) { return state.objectivePos && state.objectivePos[p] && !(finale && finale.boom === p); }).map(function (p) {
-        return { team: p, x: state.objectivePos[p].x, y: state.objectivePos[p].y, color: teamColor3d(p), css: p === "A" ? "#ffe39a" : "#d9b8ff", hp: state.objectives && typeof state.objectives[p] === "number" ? state.objectives[p] : 20 };
+        /* histoire : la porte à tenir, ou un cristal qui a la couleur de son pouvoir */
+        var gate = p === "A" && !!storySiege(), power = p === "B" && state.story && state.story.crystal;
+        return { team: p, gate: gate, name: power ? CRYSTAL_NAMES[power].toUpperCase() : "", x: state.objectivePos[p].x, y: state.objectivePos[p].y, color: power ? { vie: 0x45e08a, feu: 0xff6a2a, pierre: 0xb9c7dc }[power] : teamColor3d(p), css: p === "A" ? "#ffe39a" : "#d9b8ff", hp: state.objectives && typeof state.objectives[p] === "number" ? state.objectives[p] : 20 };
       })
     };
     var key = state.mapName + "," + cur.cols + "x" + cur.rows;
@@ -895,6 +897,7 @@
       mapSignature(),
       state.objectives ? state.objectives.A + "/" + state.objectives.B : "",
       typeof noReserveMode === "function" && noReserveMode() ? "R" : "",
+      storySiege() ? "S" : state.story && state.story.crystal || "",
       activeTeams3d().map(function (p) {
         var o = state.objectivePos && state.objectivePos[p];
         return p + ":" + (o ? o.x + "," + o.y : "n");
@@ -1719,6 +1722,12 @@
       if (waiting(m)) m.wait.then.unshift(show); else show();
       return;
     }
+    if (d.kind === "awake") {
+      /* le chef se transforme : après le coup qui l'a presque battu */
+      var rise = function () { if (m.actor) m.queue.push({ kind: "awake", x: m.g.position.x, z: m.g.position.z }); else fxAwake(m, true); };
+      if (waiting(m)) m.wait.then.push(rise); else rise();
+      return;
+    }
     if (d.kind === "heal") {
       m.healedAt = performance.now();
       if (d.by && !d.late) { m.healBy = m.healBy || []; if (m.healBy.indexOf(d.by) < 0) m.healBy.push(d.by); }
@@ -1940,6 +1949,11 @@
       a.lunge = Math.max(0, ch.lunge || 0);
       if (ch.cine) startCine(m, a, ch.cine, A.clips[ch.clip].dur);
       A.play(ch.clip, { fade: ch.fade || 0.09, onMark: function (k) { if (ch.marks[k]) ch.marks[k](); } });
+    } else if (a.kind === "awake") {
+      startCine(m, a, { title: "Transformation", color: AWAKE_CSS[m.charId] || "#ffb03a", at: 0.9, tall: BIG[m.charId] || 0.4 }, 3);
+      A.play("victory", { fade: 0.2, restart: true });
+      a.until = performance.now() + 2600;
+      fxAwake(m, true);
     } else if (a.kind === "hit") {
       A.play(a.clip || hitClip(m), { fade: 0.05, restart: true });
     }
@@ -2027,7 +2041,8 @@
       A.u.uHeat.value = Math.max(A.u.uHeat.value, 0.5 * bw);
       if (br.t >= br.dur || m.iced) m.breath = null;
     }
-    if (a && a.kind !== "move" && A.done) { if (a.wait) land(a); KIT.absorb(m); m.act = null; }
+    if (a && a.kind === "awake") { if (now > a.until) { m.act = a = null; } }
+    else if (a && a.kind !== "move" && A.done) { if (a.wait) land(a); KIT.absorb(m); m.act = null; }
 
     /* orientation : toujours par le plus court chemin */
     var pv = m.body, dy = m.yaw - pv.rotation.y;
@@ -2042,6 +2057,7 @@
 
     /* aura : chaque héros dit quand elle brille, d'après l'état du jeu */
     var tok = tokenById(id), aura = A.def.aura ? A.def.aura(tok, m, a) : 0;
+    if (tok && tok.awake) { aura = Math.max(aura, 0.55 + 0.15 * Math.sin(now * 0.004)); if (now > (m.flameAt || 0) && effects.length < 40) { m.flameAt = now + 420; fxAwake(m, false); } }
     A.u.uHeat.value = decayTo(A.u.uHeat.value, aura, 7, dt);
     A.u.uFlash.value = Math.max(0, A.u.uFlash.value - dt * 5);
     m.hitFlash = 0;
@@ -2056,6 +2072,39 @@
   }
 
   /* ---------------- effets propres aux héros ---------------- */
+
+  /* Chef transformé (finale de l'histoire) : éclat au départ, puis une aura qui dure. */
+  var AWAKE_TINT = { braut: [0xff5a14, 0xffc23a], prince: [0xb04dff, 0xf0b8ff], vini: [0x2fe0b0, 0xc9fff0] }, AWAKE_CSS = { braut: "#ff7a2a", prince: "#c98aff", vini: "#5ff0c6" };
+  function fxAwake(m, burst) {
+    var P = m.g.position, x = P.x, z = P.z, C = AWAKE_TINT[m.charId] || AWAKE_TINT.braut, n = calmMotion ? 2 : burst ? 34 : 4, l = [];
+    if (burst) {
+      [0, 0.35, 0.8].forEach(function (d, i) { fxRingPulse(x, 0.15 + i * 0.1, z, C[i % 2], 1.6 + i * 0.7, 0.8, 0.05, d); });
+      fxParticles(x, 0.6, z, C[1], 26, 1.6, 2.4, 1.1, 0.06, 0.5);
+      shake(0.12);
+      if (m.actor) m.actor.u.uFlash.value = 0.9;
+    }
+    for (var i = 0; i < n; i++) {
+      var an = Math.random() * 6.28, r = 0.2 + Math.random() * 0.28, s = soft(C[Math.random() < 0.6 ? 0 : 1], true, 0.2);
+      s.position.set(x + Math.cos(an) * r, 0.15 + Math.random() * 0.5, z + Math.sin(an) * r);
+      l.push({ s: s, an: an, r: r, v: 0.7 + Math.random() * 1.2, d: Math.random() * (burst ? 0.5 : 0.2), k: 0.7 + Math.random() });
+    }
+    spriteCloud(l, burst ? 2.2 : 1.1, function (p, u, dt) {
+      var q = clamp01((u - p.d) / (1 - p.d));
+      p.an += dt * 2.4; p.s.position.y += p.v * dt * (q > 0 ? 1 : 0);
+      p.s.position.x = P.x + Math.cos(p.an) * p.r; p.s.position.z = P.z + Math.sin(p.an) * p.r;
+      p.s.scale.set(0.15 * p.k * (1 - q * 0.5), 0.34 * p.k * (1 - q * 0.3), 1);
+      p.s.material.opacity = q > 0 ? 0.8 * Math.sin(q * Math.PI) : 0;
+    });
+  }
+
+  /* Un champion prend la parole (story.js) : gros plan sur lui. Rend false si la caméra est prise. */
+  var BIG = { braut: 0.9, xixz: 0.9, abyss: 0.9, koga: 0.7, ad: 0.4 };
+  function speak(id, dur) {
+    var m = tokenMeshes[id];
+    if (!m || m.dying || cine || finale || calmMotion || !opts.cine || !visible() || rig.mode === "first") return false;
+    startCine(m, { x: m.g.position.x, z: m.g.position.z }, { title: "", color: "#fff", at: 9, tall: BIG[m.charId] || 0 }, dur);
+    return !!cine;
+  }
 
   function shake(v) { if (!calmMotion) shakeAmp = Math.max(shakeAmp, v); }
 
@@ -4393,6 +4442,8 @@
     get subject() { return follow; },
     get play() { return play; },
     get cine() { return !!cine; },
+    speak: speak, hush: cineSkip,
+    get acting() { return Object.keys(tokenMeshes).some(function (k) { var m = tokenMeshes[k]; return !!m.act || m.queue.length > 0 || !!m.wait && !m.wait.done; }); },
     spot: spot,
     warm: function (ids) { ids.forEach(loadModel); },   // charge d'avance (leçons)
     loading: function () { var ids = neededModels(); return { total: ids.length, done: ids.filter(function (id) { return loadedModels[id] || failedModels[id]; }).length }; },

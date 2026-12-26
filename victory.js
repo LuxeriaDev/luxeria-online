@@ -18,7 +18,7 @@
   function plural(n, word) { return "<b>" + n + "</b> " + word + (n > 1 ? "s" : ""); }
   function numbers(f) { return "<li>" + plural(f.d, "dégât") + "</li><li>" + plural(f.h, "soin") + "</li><li>" + plural(f.k, "élimination") + "</li>"; }
   function photo(t) {
-    return '<span class="win-pic">' + (t.avatar ? '<svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-' + esc(t.avatar) + '"/></svg>' : t.bot && (t.number || !t.of) ? t.number || "?" : esc(t.name.charAt(0))) + "</span>";
+    return '<span class="win-pic">' + (t.avatar ? profilePic(t.avatar, t.frame) : t.bot && (t.number || !t.of) ? t.number || "?" : esc(t.name.charAt(0))) + "</span>";
   }
   function color(p) { return "--team:var(--team-" + p.toLowerCase() + ")"; }
 
