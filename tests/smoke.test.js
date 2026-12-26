@@ -126,13 +126,32 @@ test("la vitrine des champions a sa fiche, ses figurines et ses mondes", () => {
 });
 
 test("sur téléphone, la fiche et le deck partagent la même place", () => {
-  const html = read("index.html"), phone = "@media (max-height: 520px) and (min-aspect-ratio: 5/4), (max-aspect-ratio: 5/4) and (max-width: 600px) {";
+  const html = read("index.html"), phone = "@media (max-height: 520px) and (min-aspect-ratio: 5/4), (max-aspect-ratio: 5/4) {";
   ["sheet", "deck"].forEach((side) => assert.ok(html.includes(`data-side="${side}"`), `Onglet absent : ${side}`));
   ["showcase.css", "decks.css"].forEach((css) => {
     const block = read(css).split(phone)[1];
     assert.ok(block && block.includes("grid-area: panel"), `Réglage téléphone absent : ${css}`);
   });
   assert.ok(read("decks.js").includes('LuxShowcase.side("deck")'));
+});
+
+test("zones, conseils et places vides du menu Champions suivent les règles", () => {
+  const context = vm.createContext({ console, Set, Array, Object, Math });
+  const app = read("app.js"), fn = (name) => { const at = app.indexOf("function " + name + "("); return app.slice(at, app.indexOf("\n}\n", at) + 3); };
+  vm.runInContext(read("data.js") + ";globalThis.GAME = GAME;function charById(id) { return GAME.characters.find((c) => c.id === id); }" +
+    ["inStraightLine", "inScrabGelZone", "cazouInRange5", "championZones"].map(fn).join(""), context);
+  const count = (id, key) => vm.runInContext(`(() => { const z = championZones("${id}")["${key}"]; let n = 0; for (let x = -9; x <= 9; x++) for (let y = -9; y <= 9; y++) if (z && z(x, y)) n++; return n; })()`, context);
+  assert.deepEqual(["scrab", "cazou", "jay", "xixz", "ad"].map((id) => count(id, "ability")), [49, 25, 25, 9, 17]);
+  assert.deepEqual([count("braut", "attack"), count("ad", "attack"), count("abyss", "move"), count("braut", "ability")], [4, 12, 13, 0]);
+  context.GAME.characters.forEach((c) => assert.ok(vm.runInContext(`championZones("${c.id}").text`, context), `Zone sans texte : ${c.id}`));
+  const role = (id) => context.GAME.characters.find((c) => c.id === id).role;
+  const v01 = JSON.parse(app.match(/VERSION_V01_CHAMPIONS = (\[.*?\])/)[1]);
+  assert.deepEqual(Object.keys(context.GAME.tips).sort(), v01.slice().sort());
+  v01.forEach((id) => {
+    const t = context.GAME.tips[id];
+    assert.ok(t.plus && t.moins && t.avec.length === 2);
+    t.avec.forEach((o) => assert.ok(v01.includes(o) && role(o) !== role(id), `Partenaire impossible : ${id} et ${o}`));
+  });
 });
 
 test("les versions de couleur du menu existent dans la matière des héros", () => {
@@ -377,7 +396,7 @@ test("les statistiques du joueur comptent chaque partie une seule fois", () => {
   const context = vm.createContext({
     localStorage: { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } },
     onlineMode: false, lanMode: false, aiMode: true, activeTeams: () => ["A", "B"], isAiTeam: (p) => context.aiMode && p === "B",
-    lanLocalTeam: () => "B", state: { turnCount: 5, decks: { A: ["braut"], B: ["jay"] } }
+    lanLocalTeam: () => "B", state: { turnCount: 5, decks: { A: ["braut"], B: ["jay"] }, score: { "A:braut": { d: 7, h: 0, k: 2 } } }
   });
   vm.runInContext(code, context);
   const play = (winner, times = 1) => {
@@ -390,6 +409,7 @@ test("les statistiques du joueur comptent chaque partie une seule fois", () => {
   const c = context.loadCareer();
   assert.deepEqual([c.played, c.win, c.loss, c.draw, c.streak, c.best], [6, 3, 1, 1, 1, 2]);
   assert.deepEqual([c.versus.ai.played, c.versus.online.win, c.versus.local.played, c.versus.local.win], [4, 1, 1, 0]);
+  assert.deepEqual([c.heroes.braut.played, c.heroes.braut.win, c.heroes.braut.k, c.heroes.braut.d, c.heroes.jay.win, c.heroes.jay.k], [4, 2, 8, 28, 1, 0]);
   assert.deepEqual([c.champions.braut, c.champions.jay, c.recent[0].result], [4, 1, ""]);
   /* une partie locale en attente survit à une partie en ligne, finie ou quittée */
   context.aiMode = true; context.careerStart();

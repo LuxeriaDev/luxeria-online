@@ -108,7 +108,6 @@
 .champ-sheet .hero-stats dt { font-size: max(12px, calc(18 * var(--u))); }
 .champ-power { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .champ-power strong { color: var(--gold); font-size: max(15px, calc(27 * var(--u))); line-height: 1.1; }
-.champ-power button { flex: none; min-height: 44px; padding: 0 4px; border: 0; background: none; color: #bff0ff; font-size: max(13px, calc(20 * var(--u))); text-decoration: underline; cursor: pointer; }
 .champ-text { max-height: 24vh; overflow-y: auto; font-size: max(13px, calc(20 * var(--u))); line-height: 1.35; scrollbar-width: thin; }
 .champ-text p { margin: 0 0 8px; }
 .champ-text strong { color: var(--gold); }
@@ -146,6 +145,60 @@
 
 .home-layout.on-champs .menu-arrow { display: none; }
 
+/* ---- Fiche : capacité, zones ou conseils ---- */
+.sheet-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: max(6px, calc(12 * var(--u))) 0; }
+.home-layout .sheet-tabs button, .home-layout .sheet-tabs button:hover { min-height: max(38px, calc(58 * var(--u))); padding: 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: rgba(255, 255, 255, 0.08); box-shadow: none; color: var(--ice); font-size: max(12px, calc(21 * var(--u))); font-weight: 700; cursor: pointer; transform: none; }
+.home-layout .sheet-tabs button:hover { filter: brightness(1.25); }
+.home-layout .sheet-tabs button[aria-pressed="true"] { border-color: var(--tint, var(--gold)); background: rgba(255, 255, 255, 0.17); color: #fff; }
+.champ-zones, .champ-tips,
+.showcase[data-view="zones"] .champ-power, .showcase[data-view="zones"] .champ-text,
+.showcase[data-view="tips"] .champ-power, .showcase[data-view="tips"] .champ-text { display: none; }
+.showcase[data-view="zones"] .champ-zones, .showcase[data-view="tips"] .champ-tips { display: block; }
+
+/* écart avec le champion remplacé */
+.champ-sheet .hero-stats dd { position: relative; }
+.hero-stats dd i { position: absolute; left: calc(100% + 3px); top: 0; font-size: max(12px, 0.5em); font-style: normal; line-height: 1.3; }
+.hero-stats dd .up { color: #7df0a5; }
+.hero-stats dd .down { color: #ff9a8c; }
+.champ-versus { margin: 0; color: var(--mist); font-size: max(12px, calc(18 * var(--u))); text-align: center; }
+
+.zone-grid { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 1px; width: min(100%, 21vh); aspect-ratio: 1; margin: 0 auto 10px; padding: 1px; background: rgba(181, 220, 234, 0.22); }
+.zone-grid i { position: relative; background-color: #0b2740; }
+.zone-grid .z-move, .k-move::before { background-color: #2b7fc4; }
+.zone-grid .z-hit::after, .k-hit::after { content: ""; position: absolute; inset: 27%; border-radius: 50%; background: #ff6a55; box-shadow: 0 0 0 1px #3a0f0a; }
+.zone-grid .z-power::before { content: ""; position: absolute; inset: 0; border: max(1.5px, 0.14em) solid #ffd36b; }
+.zone-grid .z-me { background-color: #dff8ff; }
+.champ-zones ul { margin: 0; padding: 0; list-style: none; font-size: max(13px, calc(20 * var(--u))); line-height: 1.3; }
+.champ-zones li { position: relative; margin: 0 0 5px; padding-left: 24px; }
+.champ-zones li b { color: #fff; }
+.champ-zones li::before { content: ""; position: absolute; left: 0; top: 1px; width: 15px; height: 15px; box-sizing: border-box; background: #0b2740; }
+.champ-zones .k-move::before { background: #2b7fc4; }
+.champ-zones .k-hit::after { inset: 4px auto auto 3px; width: 9px; height: 9px; }
+.champ-zones .k-power::before { border: 2px solid #ffd36b; }
+.champ-zones .k-none::before { background: none; border: 2px dashed #ffd36b; }
+
+.champ-tips { font-size: max(13px, calc(20 * var(--u))); line-height: 1.35; }
+.champ-tips p { margin: 0 0 7px; }
+.t-plus { color: #7df0a5; }
+.t-minus { color: #ffb08a; }
+.tip-pals { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.tip-pals b { flex: 1 0 100%; color: var(--gold); }
+.home-layout .tip-pals button, .home-layout .tip-pals button:hover { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px 0 0; border: 0; border-radius: 0; background: rgba(255, 255, 255, 0.1); box-shadow: none; color: #fff; font-size: inherit; font-weight: 700; cursor: pointer; transform: none; }
+.home-layout .tip-pals button:hover { background: rgba(255, 255, 255, 0.2); }
+.tip-pals i { width: 44px; height: 44px; background-repeat: no-repeat; }
+.champ-tips h3 { margin: 4px 0 5px; color: var(--gold); font-size: inherit; }
+.champ-tips dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin: 0; text-align: center; }
+.champ-tips dl div { display: flex; flex-direction: column; }
+.champ-tips dd { margin: 0; color: #fff; font-size: 1.5em; font-weight: 700; line-height: 1.1; }
+.champ-tips dt { font-size: 12px; letter-spacing: -0.03em; }
+
+/* bande limitée à une classe */
+.show-strip [hidden] { display: none; }
+.home-layout .show-strip .strip-all, .home-layout .show-strip .strip-all:hover { border-color: #fff; background: #246687; color: #fff; font-size: max(12px, calc(20 * var(--u))); font-weight: 700; }
+
+/* au doigt, toute la largeur du héros sert à glisser */
+html:not([data-device="pc"]) .show-open .menu-stage-hit { left: 0; right: 0; }
+
 /* ---- Écran vertical : héros, fiche courte, puis le deck en bande ---- */
 @media (max-aspect-ratio: 5/4) {
   .showcase, .home-layout.gaucher .showcase {
@@ -162,15 +215,15 @@
   .champ-sheet .hero-role { margin: 0; vertical-align: 5px; }
   .champ-sheet .hero-stats { margin: 2px 0 0; }
   .champ-text { max-height: 12vh; }
-  /* couleurs et préféré : avec « Plus d'infos », pour laisser la place au héros */
-  .champ-sheet:not(.more) .champ-line { display: none; }
-  .champ-sheet.more ~ .deck-column { display: none; }
+  .showcase[data-view="zones"] .champ-zones { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; align-items: center; }
+  .zone-grid { width: 150px; margin: 0; }
+  .champ-tips { max-height: 160px; overflow-y: auto; }
 }
 
-/* ---- Téléphone : héros et visages d'un côté, un seul panneau de l'autre ----
+/* ---- Téléphone et écran vertical : héros et visages d'un côté, un seul panneau de l'autre ----
    (même condition dans decks.css) */
-@media (max-height: 520px) and (min-aspect-ratio: 5/4), (max-aspect-ratio: 5/4) and (max-width: 600px) {
-  .show-tabs { grid-area: tabs; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+@media (max-height: 520px) and (min-aspect-ratio: 5/4), (max-aspect-ratio: 5/4) {
+  .show-tabs { grid-area: tabs; display: grid; grid-template-columns: 1fr 1fr 1.2fr 1.35fr; gap: 4px; }
   .home-layout .show-tabs button, .home-layout .show-tabs button:hover {
     min-height: 44px;
     padding: 0 6px;
@@ -224,20 +277,21 @@
   .champ-sheet .hero-stats { flex: 1 0 100%; margin: 6px 0 0; }
   .champ-power, .champ-text { flex: 1 0 100%; }
   .champ-text { max-height: none; font-size: 14px; }
-  .champ-sheet .champ-line, .champ-sheet:not(.more) .champ-line { display: flex; gap: 8px; margin-top: 4px; padding: 3px; }
+  .champ-sheet .champ-line { display: flex; gap: 8px; margin-top: 4px; padding: 3px; }
   .champ-line:last-child { flex: 1; }
   .home-layout .champ-dot, .home-layout .champ-dot:hover { width: 44px; }
   .home-layout .champ-fav, .home-layout .champ-act { min-height: 44px; }
-  .champ-sheet:not(.more) .champ-act { display: none; }   /* toucher le héros l'anime aussi */
-  .champ-sheet.more .champ-line:last-child { flex-basis: 100%; }
+  .champ-sheet .champ-act { display: none; }   /* toucher le héros l'anime aussi */
+  .sheet-tabs { display: none; }                          /* leurs boutons sont dans .show-tabs */
+  .champ-versus, .champ-zones, .champ-tips { flex: 1 0 100%; }
 }
 @media (max-height: 520px) and (min-aspect-ratio: 5/4) {
   .showcase { inset: calc(112 * var(--u)) 10px 6px; grid-template: "mid tabs" auto "mid panel" minmax(0, 1fr) / minmax(0, 1fr) clamp(290px, 40%, 340px); gap: 4px 10px; }
   .home-layout.gaucher .showcase { grid-template: "tabs mid" auto "panel mid" minmax(0, 1fr) / clamp(290px, 40%, 340px) minmax(0, 1fr); }
   .home-layout .show-strip button, .home-layout .show-strip button:hover { flex-basis: 46px; }
 }
-@media (max-aspect-ratio: 5/4) and (max-width: 600px) {
-  .showcase, .home-layout.gaucher .showcase { inset: calc(236 * var(--u)) 8px 8px; grid-template: "mid" minmax(200px, 1fr) "tabs" auto "panel" minmax(0, max-content) / minmax(0, 1fr); gap: 4px; }   /* le héros garde sa place, la fiche défile */
+@media (max-aspect-ratio: 5/4) {
+  .showcase, .home-layout.gaucher .showcase { inset: calc(236 * var(--u)) max(8px, 50% - 330px) 8px; grid-template: "mid" minmax(200px, 1fr) "tabs" auto "panel" minmax(0, max-content) / minmax(0, 1fr); gap: 4px; }   /* le héros garde sa place, la fiche défile */
 }
 /* petit écran vertical : la place va au héros */
 @media (max-aspect-ratio: 5/4) and (max-width: 600px) and (max-height: 620px) {

@@ -119,13 +119,17 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 ## Menu Champions : le carrousel et les decks
 
 - Le menu s'ouvre sur le préféré, en 3D dans son monde, entre deux figurines ; il joue son attaque. Les figurines, la bande de visages et les flèches du clavier changent de champion ; Échap revient à l'accueil.
-- « Plus d'infos » déplie la capacité et le passif sans sortir de l'écran (sur écran vertical, avec les couleurs et « Préférer ») ; « Son attaque » et un clic sur le héros le font attaquer ; glisser le tourne.
+- La fiche a trois parties : « Capacité », « Zones » (cases atteintes depuis le centre d'un terrain vide) et « Conseils » (V0.1 : fort, attention, partenaires ; puis vos parties avec ce champion). « Son attaque » et un clic sur le héros le font attaquer.
+- À la souris, glisser tourne le héros. Au doigt, glisser change de champion ; rester appuyé puis glisser le tourne.
+- Champion de même classe que l'un du deck : l'écart (+1, −2) s'affiche à côté de chaque valeur.
+- Toucher une place vide du deck ne montre que les champions qui peuvent la prendre ; « Tous », un ajout ou un changement de mode les remontre tous. Quatre barres résument l'équipe.
+- Finir une partie contre l'IA : parties, victoires, éliminations et soins (ou dégâts) de chaque champion de l'équipe augmentent dans « Conseils ».
 - Les trois pastilles changent la couleur ; elle reste jusqu'au rechargement. Pour le préféré, elle vaut aussi à l'accueil et reste enregistrée.
 - Le bouton doré dit « Ajouter au deck », « Remplacer … » (même classe) ou « Retirer du deck » ; la colonne, la coche de la bande et le compte de l'onglet suivent aussitôt.
 - Seuls les champions de la version choisie entrent dans un deck, même au hasard ; un ancien deck qui en contient d'autres les perd sans erreur.
 - MOM'S (V1 et V1.X) : la main sur la hanche au repos, « Rappel à l'ordre » en attaque, puis Transfusion : trois battements, et l'allié n'est soigné qu'à l'arrivée du souffle.
 - V0.1, V1 et V1.X montrent dix, quinze et vingt champions, dans le carrousel, les decks, la draft et l'accueil.
-- Téléphone, vertical ou horizontal : « Fiche » et « Mon deck » se partagent la place, sans déplacer le héros ; la bande de visages défile au doigt et ramène au milieu le champion choisi ; compléter un deck pour jouer ouvre directement « Mon deck ».
+- Téléphone, vertical ou horizontal : « Fiche », « Zones », « Conseils » et « Mon deck » se partagent la place ; la bande de visages défile au doigt et ramène au milieu le champion choisi ; compléter un deck pour jouer ouvre directement « Mon deck ».
 - Contrôler PC, téléphone horizontal, vertical et Gaucher : le héros reste au-dessus du bouton, sans être coupé.
 
 ## Draft

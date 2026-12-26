@@ -887,6 +887,44 @@ function changeDeck(mode, charId) {
   writeDeck(mode, d);
 }
 
+/* Classes encore absentes d'une équipe : ce que les places vides peuvent accueillir. */
+function missingClasses(mode) {
+  const team = loadDecks()[mode].team;
+  return team.length >= deckSize(mode) ? [] : CLASS_ORDER.filter((role) => !team.some((id) => charRole(id) === role));
+}
+
+/* Cases qu'un champion peut atteindre depuis le centre d'un terrain vide, pour le menu
+   Champions : trois tests (x, y) relatifs à sa case, et une phrase pour la capacité.
+   À tenir à jour avec useAbility et resolvePendingOnCell. */
+function championZones(charId) {
+  const c = charById(charId), me = { x: 0, y: 0 };
+  const line = (a, b) => (x, y) => inStraightLine(0, 0, x, y, b) && Math.max(Math.abs(x), Math.abs(y)) >= a;
+  const square = (r) => (x, y) => Math.max(Math.abs(x), Math.abs(y)) <= r;
+  const [ability, text] = {
+    ark: [line(1, 1), "un mur sur un côté de sa case"],
+    fakie: [null, "un adversaire, où qu'il soit"],
+    koga: [null, "à chaque attaque, sans rien faire"],
+    jay: [square(2), "soigne lui et ses alliés dans ce carré"],
+    braut: [null, "renforce sa prochaine attaque"],
+    scrab: [(x, y) => inScrabGelZone(0, 0, x, y), "gèle un adversaire dans ce carré"],
+    ad: [line(0, 4), "soigne lui-même ou un allié en ligne"],
+    betta: [line(0, 2), "enchante un allié en ligne"],
+    abyss: [null, "protège de la prochaine attaque"],
+    cazou: [(x, y) => cazouInRange5(me, { x, y }), "prend un adversaire ici, le dépose à 4 cases au plus"],
+    prince: [null, "tout le plateau"],
+    dicrum: [line(5, 5), "un tir à 5 cases exactement"],
+    vini: [null, "renvoie la prochaine attaque reçue"],
+    guard: [square(1), "un dôme sur ce carré"],
+    rapido: [null, "deux attaques de suite"],
+    calix: [line(1, c.range), "pose une case ici"],
+    ranium: [line(1, 1), "empoisonne un voisin"],
+    moms: [square(2), "soigne un allié blessé"],
+    se7en: [line(1, 2), "lance le dé contre un adversaire"],
+    xixz: [square(1), "protège ses alliés dans ce carré"]
+  }[charId] || [null, ""];
+  return { move: (x, y) => Math.abs(x) + Math.abs(y) <= c.mouvement, attack: line(1, c.range), ability, text };
+}
+
 function toggleDeckStarter(mode, charId) {
   const d = loadDecks()[mode];
   if (mode !== "classic" || !d.team.includes(charId)) return;
@@ -9060,12 +9098,12 @@ const CAREER_KEY = "luxeriaCareer";
 const CAREER_VERSUS = { online: "En ligne", ai: "Contre l'IA", local: "Même écran" };
 const CAREER_MODES = { classic: "Objectif", rampage: "Rampage", quad: "4 Joueurs" };
 function loadCareer() {
-  const empty = { played: 0, win: 0, loss: 0, draw: 0, streak: 0, best: 0, turns: 0, versus: {}, modes: {}, champions: {}, recent: [], open: null };
+  const empty = { played: 0, win: 0, loss: 0, draw: 0, streak: 0, best: 0, turns: 0, versus: {}, modes: {}, champions: {}, heroes: {}, recent: [], open: null };
   try {
     const raw = JSON.parse(localStorage.getItem(CAREER_KEY));
     if (raw && typeof raw === "object") Object.assign(empty, raw);
   } catch (e) {}
-  ["versus", "modes", "champions"].forEach((k) => { if (!empty[k] || typeof empty[k] !== "object") empty[k] = {}; });
+  ["versus", "modes", "champions", "heroes"].forEach((k) => { if (!empty[k] || typeof empty[k] !== "object") empty[k] = {}; });
   if (!Array.isArray(empty.recent)) empty.recent = [];
   return empty;
 }
@@ -9106,6 +9144,12 @@ function careerFinish(game) {
   bump(c.versus, open.versus);
   bump(c.modes, game.mode);
   if (open.team) (state.decks[open.team] || []).forEach((id) => { c.champions[id] = (c.champions[id] || 0) + 1; });
+  /* bilan de chaque champion du joueur, montré dans le menu Champions */
+  if (open.team) (state.decks[open.team] || []).forEach((id) => {
+    bump(c.heroes, id);
+    const did = (state.score || {})[open.team + ":" + id] || {}, line = c.heroes[id];
+    ["d", "h", "k"].forEach((key) => { line[key] = (line[key] || 0) + (did[key] || 0); });
+  });
   c.recent.unshift({ result, versus: open.versus, mode: game.mode, rounds: state.turnCount || 0, at: game.finishedAt });
   c.recent.length = Math.min(c.recent.length, 10);
   saveCareer(c);

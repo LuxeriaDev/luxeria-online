@@ -26,6 +26,7 @@
 .phone, .phone body { overscroll-behavior: none; }
 .phone body { overflow-x: clip; background-color: #0d3a5a; -webkit-tap-highlight-color: transparent; }
 .phone button, .phone label, .phone select { touch-action: manipulation; }
+.phone .menu-stage-hit { touch-action: pan-y; }        /* le héros se fait glisser de côté */
 .phone input[type="text"], .phone input[type="password"], .phone select { font-size: 16px !important; }   /* sinon Safari zoome */
 
 /* icônes dessinées par phone.js */
@@ -210,13 +211,13 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   grid-template: "mid" minmax(0, 1fr) "tabs" 46px "panel" var(--sheet) "add" 54px / minmax(0, 1fr);
   gap: 6px;
 }
-.phone .showcase.on-deck { --sheet: 238px; }
+.phone .showcase.on-deck { --sheet: 246px; }
 .phone .showcase.on-deck .champ-line:not(:last-child) { display: none; }                      /* les couleurs restent avec la fiche */
 .phone .show-mid { gap: 4px; }
 .phone .home-layout .show-strip button, .phone .home-layout .show-strip button:hover { flex: 0 0 56px; }
 .phone .home-layout .show-side { display: none; }                         /* un visage de la bande suffit */
-.phone .home-layout .show-tabs button, .phone .home-layout .show-tabs button:hover { font-size: 16px; }
-.phone .show-tabs small { font-size: 14px; }
+.phone .home-layout .show-tabs button, .phone .home-layout .show-tabs button:hover { padding: 0 2px; font-size: 14.5px; }
+.phone .show-tabs small { font-size: 12.5px; }
 .phone .showcase > .deck-add { grid-area: add; min-width: 0; min-height: 0; width: 100%; height: 100%; padding: 0 12px 5px; box-shadow: inset 0 -5px 0 var(--gold-low); font-size: 19px; }
 .phone .home-layout .showcase > .deck-add.remove, .phone .home-layout .showcase > .deck-add:disabled { padding-bottom: 0; box-shadow: none; }
 /* nom, couleurs et préféré flottent autour du héros, quel que soit l'onglet */
@@ -236,7 +237,12 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 /* le texte de la capacité se lit sans rien ouvrir */
 .phone .champ-power { margin-top: 4px; }
 .phone .champ-power strong { font-size: 16px; }
-.phone .champ-power button { display: none; }
+/* zones et conseils prennent toute la place de la fiche */
+.phone .showcase:is([data-view="zones"], [data-view="tips"]) :is(.hero-stats, .champ-versus) { display: none; }
+.phone .showcase[data-view="zones"] .champ-zones { display: grid; grid-template-columns: 122px minmax(0, 1fr); gap: 14px; align-items: center; }
+.phone .zone-grid { width: 122px; margin: 0; }
+.phone .champ-zones ul { font-size: 13.5px; }
+.phone .champ-tips { max-height: none; overflow: visible; font-size: 14.5px; }
 .phone .champ-text, .phone .champ-text[hidden] { display: block; font-size: 14.5px; line-height: 1.32; }
 .phone .champ-text p { margin: 2px 0 6px; }
 
@@ -250,8 +256,8 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .deck-slot { height: 80px; }
 .phone .deck-who b { font-size: 12px; }
 .phone .deck-slot:not(.full) .dr-face { font-size: 26px; }
-.phone .deck-slot:not(.full) .deck-who { display: none; }
 .phone #decks-help { font-size: 13px; }
+@media (orientation: portrait) and (max-height: 620px) { .phone .showcase.on-deck { --sheet: 222px; } .phone #decks-help { display: none; } }
 .phone .home-layout .decks-foot button { font-size: 15px; }
 .phone .home-layout .deck-column .deck-add { min-height: 46px; padding: 0 10px 4px; box-shadow: inset 0 -4px 0 var(--gold-low); font-size: 17px; }
 .phone .deck-column:has(#decks-play:not([hidden])) #decks-help { display: none; }

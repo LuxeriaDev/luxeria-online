@@ -192,6 +192,8 @@
       <!-- Téléphone : un seul panneau à la fois -->
       <div class="show-tabs" id="show-tabs" role="group" aria-label="Panneau affiché">
         <button type="button" data-side="sheet" aria-pressed="true">Fiche</button>
+        <button type="button" data-side="zones" aria-pressed="false">Zones</button>
+        <button type="button" data-side="tips" aria-pressed="false">Conseils</button>
         <button type="button" data-side="deck" aria-pressed="false">Mon deck <small id="show-count"></small></button>
       </div>
       <article class="champ-sheet" id="champ-sheet" aria-live="polite">
@@ -203,11 +205,19 @@
           <div><dt>Mobilité</dt><dd id="champ-mvt"></dd></div>
           <div><dt>Portée</dt><dd id="champ-range"></dd></div>
         </dl>
-        <div class="champ-power"><strong id="champ-ability"></strong><button type="button" id="champ-more" aria-expanded="false" aria-controls="champ-text">Plus d'infos</button></div>
-        <div class="champ-text" id="champ-text" tabindex="0" hidden>
+        <p class="champ-versus" id="champ-versus" hidden></p>
+        <div class="sheet-tabs" id="sheet-tabs" role="group" aria-label="Contenu de la fiche">
+          <button type="button" data-side="sheet" aria-pressed="true">Capacité</button>
+          <button type="button" data-side="zones" aria-pressed="false">Zones</button>
+          <button type="button" data-side="tips" aria-pressed="false">Conseils</button>
+        </div>
+        <div class="champ-power"><strong id="champ-ability"></strong></div>
+        <div class="champ-text" id="champ-text" tabindex="0">
           <p id="champ-desc"></p>
           <div id="champ-passive-box"><strong id="champ-passive"></strong><p id="champ-passive-desc"></p></div>
         </div>
+        <div class="champ-zones" id="champ-zones"></div>
+        <div class="champ-tips" id="champ-tips" tabindex="0"></div>
         <div class="champ-line" id="champ-colors" role="group" aria-label="Couleur du champion"></div>
         <div class="champ-line"><button type="button" class="champ-fav" id="champ-fav"></button><button type="button" class="champ-act" id="champ-act">Son attaque</button></div>
       </article>
@@ -220,6 +230,7 @@
       <aside class="deck-column" aria-label="Mes decks">
         <div class="decks-tabs" id="decks-tabs" role="group" aria-label="Mode de jeu"></div>
         <div class="decks-team" id="decks-team"></div>
+        <div class="decks-profile" id="decks-profile"></div>
         <p id="decks-help" role="status"></p>
         <div class="decks-foot"><button type="button" id="decks-fill">Au hasard</button><button type="button" id="decks-clear">Vider</button></div>
         <button type="button" class="deck-add" id="decks-play" hidden>Jouer avec ce deck</button>

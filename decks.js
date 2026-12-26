@@ -23,10 +23,15 @@
   }
 
   function team(deck) {
-    var html = "", size = deckSize(mode);
+    var html = "", size = deckSize(mode), need = missingClasses(mode), exact = need.length === size - deck.team.length;
     for (var i = 0; i < size; i++) {
       var c = deck.team[i] && charById(deck.team[i]);
-      if (!c) { html += '<div class="deck-slot"><span class="dr-face none">+</span><span class="deck-who"><small>À choisir</small></span></div>'; continue; }
+      if (!c) {
+        /* en Objectif, chaque place vide attend une classe précise ; ailleurs, l'une de celles qui manquent */
+        var roles = exact ? [need[i - deck.team.length]] : need, label = exact ? roleLabel(roles[0]) : "Au choix";
+        html += '<div class="deck-slot' + (exact ? " wants" : "") + '" style="--role:' + (exact ? CHAMPION_ROLE_COLORS[roles[0]] : "#64e1ee") + '"><button type="button" class="deck-look" data-roles="' + roles.join(" ") + '" aria-label="Place libre : ' + label + '"><span class="dr-face none">+</span><span class="deck-who"><small>' + label + "</small></span></button></div>";
+        continue;
+      }
       var on = deck.starters.indexOf(c.id) >= 0;
       html += '<div class="deck-slot full' + (c.id === LuxMenu.viewed.id ? " seen" : "") + '" style="--role:' + CHAMPION_ROLE_COLORS[c.role] + '"><button type="button" class="deck-look" data-look="' + c.id + '" aria-label="Voir ' + esc(c.name) + '">' + LuxDraft.face(c.id) +
         '<span class="deck-who"><b>' + esc(c.name) + "</b><small>" + roleLabel(c.role) + "</small></span></button>" +
@@ -36,10 +41,40 @@
     put(el("decks-team"), html);
   }
 
+  /* Écart avec le champion qui serait remplacé, à côté de chaque valeur de la fiche. */
+  function compare(st) {
+    var now = charById(LuxMenu.viewed.id), out = st.act === "swap" ? charById(st.out) : null, note = el("champ-versus"), same = true;
+    [["hp", "hp"], ["atk", "atk"], ["mvt", "mouvement"], ["range", "range"]].forEach(function (k) {
+      var n = el("champ-" + k[0]), gap = out ? now[k[1]] - out[k[1]] : 0;
+      n.textContent = now[k[1]];
+      if (!gap) return;
+      same = false;
+      n.insertAdjacentHTML("beforeend", '<i class="' + (gap > 0 ? "up" : "down") + '">' + (gap > 0 ? "+" : "−") + Math.abs(gap) + "</i>");
+    });
+    note.hidden = !out;
+    note.textContent = out ? (same ? "Mêmes valeurs que " : "Comparé à ") + out.name : "";
+  }
+
+  /* Équilibre de l'équipe, de 0 à 5 : moyennes situées entre le plus faible et le plus fort
+     champion du jeu ; pour les soins, un seul soigneur suffit presque. */
+  var HEAL = { jay: 4, ad: 4, betta: 4, moms: 4, koga: 1 };
+  function profile(team) {
+    var all = team.map(charById);
+    function level(key) {
+      var v = GAME.characters.map(function (c) { return c[key]; }), lo = Math.min.apply(null, v), hi = Math.max.apply(null, v);
+      return Math.max(1, Math.min(5, Math.round(1 + 4 * (all.reduce(function (s, c) { return s + c[key]; }, 0) / all.length - lo) / (hi - lo || 1))));
+    }
+    return [["Résistance", level("hp")], ["Attaque", level("atk")], ["Mobilité", level("mouvement")],
+      ["Soins", Math.min(5, team.reduce(function (s, id) { return s + (HEAL[id] || 0); }, 0))]];
+  }
+
   function render() {
     var all = loadDecks(), deck = all[mode], size = deckSize(mode), full = deck.team.length === size;
     var st = deckStatus(mode, LuxMenu.viewed.id), ok = el("decks-ok");
-    tabs(all); team(deck);
+    tabs(all); team(deck); compare(st);
+    put(el("decks-profile"), deck.team.length ? profile(deck.team).map(function (p) {
+      return '<div class="' + (p[1] < 2 ? "low" : "") + '" role="img" aria-label="' + p[0] + " : " + p[1] + ' sur 5"><span>' + p[0] + '</span><i style="--v:' + p[1] + '"></i></div>';
+    }).join("") : "");
     ok.disabled = !st.ok;
     ok.textContent = st.act === "add" ? "Ajouter au deck" : st.act === "remove" ? "Retirer du deck" : st.label;
     ok.classList.toggle("remove", st.act === "remove");
@@ -73,19 +108,20 @@
 
   function wire() {
     if (!el("decks-team")) return;
-    el("decks-ok").addEventListener("click", function () { changeDeck(mode, LuxMenu.viewed.id); render(); });
-    el("decks-fill").addEventListener("click", function () { fillDeck(mode); render(); });
+    el("decks-ok").addEventListener("click", function () { changeDeck(mode, LuxMenu.viewed.id); LuxShowcase.filter([]); });
+    el("decks-fill").addEventListener("click", function () { fillDeck(mode); LuxShowcase.filter([]); });
     el("decks-play").addEventListener("click", function () { var go = play; setHomeMenu(1); if (go) go(); });
     el("decks-clear").addEventListener("click", function () {
       askConfirm({ icon: "🗑️", title: "Vider le deck", text: "Retirer tous les champions du deck " + MODES[mode] + " ?", yes: "Vider", no: "Annuler" })
         .then(function (yes) { if (yes) { clearDeck(mode); render(); } });
     });
     el("decks-team").parentNode.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-look], [data-star], [data-mode]");
+      var b = e.target.closest("[data-look], [data-star], [data-mode], [data-roles]");
       if (!b) return;
-      if (b.dataset.look) keep('[data-look="' + b.dataset.look + '"]', function () { LuxShowcase.show(b.dataset.look); });
+      if (b.dataset.roles) LuxShowcase.filter(b.dataset.roles.split(" "));
+      else if (b.dataset.look) keep('[data-look="' + b.dataset.look + '"]', function () { LuxShowcase.show(b.dataset.look); });
       else if (b.dataset.star) keep('[data-star="' + b.dataset.star + '"]', function () { toggleDeckStarter(mode, b.dataset.star); });
-      else keep('[data-mode="' + b.dataset.mode + '"]', function () { mode = b.dataset.mode; });
+      else keep('[data-mode="' + b.dataset.mode + '"]', function () { mode = b.dataset.mode; LuxShowcase.filter([]); });
     });
   }
 
