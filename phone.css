@@ -903,3 +903,42 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .dr-tile b { font-size: 11.5px; letter-spacing: -0.03em; }
 }
 @media (prefers-reduced-motion: reduce) { .phone #ask-dialog, .phone #char-dialog, .phone .version-confirm-box, .phone .drawer.on { animation: none; } }
+
+/* ==========================================================
+   Mode Histoire : salle du trône, films et grimoire
+   ========================================================== */
+.phone .story-dialog:not([data-view="hub"], [data-view="film"]) #story-body {
+  position: absolute;
+  inset: var(--sat) var(--sar) var(--sab) var(--sal);
+  height: auto;
+}
+.phone .story-dialog :is(.st-go, .st-alt, .st-foot .st-alt, .st-parts button, .st-turns button) { min-height: 44px; }
+.phone .st-say b, .phone .st-fights small, .phone .st-clues b, .phone .st-mate b, .phone .st-mate small { font-size: 12px; }
+.phone .story-dialog .st-parts button { flex: 1 1 auto; padding: 0 .4em; white-space: nowrap; }
+.phone .st-hall > h2 { top: calc(2.6cqh + var(--sat)); }
+.phone .story-dialog .st-skip { top: calc(max(4.5%, 22px) - 22px + var(--sat)); right: calc(2% + var(--sar)); }
+
+@media (orientation: portrait) {
+  .phone .st-foot { bottom: calc(1.4cqh + var(--sab)); }
+}
+@media (orientation: portrait) and (max-width: 350px) {
+  .phone .story-dialog .st-tab, .phone .story-dialog .st-tab.out { flex: 1 1 auto; min-width: 34px; }
+}
+/* petit écran debout : les boutons de l'équipe passent au-dessus de ceux du bas */
+@media (orientation: portrait) and (max-height: 700px) {
+  .phone .st-name { bottom: calc(58px + var(--sab)); height: 200px; gap: 5px; }
+  .phone .story-dialog .st-who { font-size: 17px; }
+  .phone .st-trio { bottom: 47cqh; }
+  .phone .st-beam { bottom: 44cqh; }
+  .phone .st-pool { bottom: 43cqh; }
+}
+@media (orientation: landscape) {
+  .phone .st-camp.art { left: var(--sal); }
+  .phone .st-camp.bete { right: var(--sar); }
+  .phone .st-foot { top: calc(4px + var(--sat)); right: calc(6px + var(--sar)); }
+  .phone .story-dialog .st-camp :is(.st-go, .st-alt) { padding: .3em .45em; }
+  .phone .st-mine { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
+  .phone .st-mate img { width: 76%; }
+  .phone .st-tabs { gap: 2px; }
+  .phone .story-dialog .st-tab { min-height: min(44px, calc((100cqh - 3cqh - 12px) / 7)); }
+}
