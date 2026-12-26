@@ -98,7 +98,7 @@
     });
     el("draft-roster").querySelectorAll(".dr-tile").forEach(function (b) {
       var id = b.dataset.look, by = activeTeams().filter(function (p) { return state.decks[p].indexOf(id) >= 0; });
-      b.classList.toggle("off", !canAddToTeam(team, id));
+      b.classList.toggle("off", by.indexOf(team) < 0 && !canAddToTeam(team, id));
       b.setAttribute("aria-pressed", id === view ? "true" : "false");
       b.setAttribute("aria-label", charById(id).name + (by.length ? ", déjà dans : équipe " + by.join(", ") : ""));
       put(b.querySelector(".dr-marks"), by.map(function (p) { return '<i style="--team:var(--team-' + p.toLowerCase() + ')">' + p + "</i>"; }).join(""));

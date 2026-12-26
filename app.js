@@ -760,18 +760,16 @@ function charRole(id) {
 
 /* Règle des doublons : un champion peut apparaître dans plusieurs équipes,
    mais chaque équipe ne peut comporter qu'UN SEUL champion par classe/rôle
-   (impossible d'avoir deux Soutiens, par exemple). */
-function roleAlreadyPicked(player, role, exceptCharId) {
-  return (state.decks[player] || []).some((id) =>
-    id !== exceptCharId && charRole(id) === role
-  );
+   (impossible d'avoir deux Soutiens, ni deux fois le même champion). */
+function roleAlreadyPicked(player, role) {
+  return (state.decks[player] || []).some((id) => charRole(id) === role);
 }
 function canAddToTeam(player, charId) {
   const c = charById(charId);
   if (!c) return false;
   const deck = state.decks[player] || [];
   if (deck.length >= teamSizeTarget()) return false;
-  return !roleAlreadyPicked(player, c.role, charId);
+  return !roleAlreadyPicked(player, c.role);
 }
 
 /* Filet de sécurité unique : quelle que soit la source du tirage (aléatoire,

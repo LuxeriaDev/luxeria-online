@@ -162,6 +162,31 @@ test("composition libre, draft et titulaires, avec un joueur qui laisse filer le
   }
 });
 
+test("équipes en ligne : un seul champion par classe, jamais deux fois le même", async (t) => {
+  const lobby = lobbyFor(t, { speed: 20 }), sound = (deck) => JSON.parse(vm.runInContext("JSON.stringify(teamRolesUnique(" + JSON.stringify(deck) + "))", engine.context));
+  let engine;
+  for (let i = 0; i < 8; i += 1) {
+    const a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
+    await open(lobby, [a, b], "classic", { version: "v0.1" });
+    a.send({ type: "start", mapName: "map1", method: "random" });
+    await until(() => a.versus, "versus");
+    engine = engineOf(lobby, a);
+    ["A", "B"].forEach((p) => { assert.strictEqual(a.versus.decks[p].length, 5); assert.ok(sound(a.versus.decks[p]), a.versus.decks[p].join()); });
+    a.send({ type: "leave" }); b.send({ type: "leave" });
+  }
+  /* composition libre : un deck trafiqué est nettoyé, puis complété */
+  const c = new Player(lobby, "Cid"), d = new Player(lobby, "Dan");
+  await open(lobby, [c, d], "classic", { version: "v0.1" });
+  c.send({ type: "start", mapName: "map1", method: "free" });
+  await until(() => c.setup && d.setup, "composition");
+  c.send({ type: "deck", deck: ["jay", "jay", "jay", "jay", "jay"] });
+  await until(() => c.startersRequest, "titulaires");
+  engine = engineOf(lobby, c);
+  assert.strictEqual(c.startersRequest.decks.A.length, 5);
+  assert.ok(sound(c.startersRequest.decks.A), c.startersRequest.decks.A.join());
+  assert.deepStrictEqual(lobby.errors, []);
+});
+
 test("versus : la partie attend que chacun soit prêt, sinon elle part seule", async (t) => {
   const lobby = lobbyFor(t, { speed: 20 }), a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
   await open(lobby, [a, b], "classic");
