@@ -122,7 +122,8 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - « Plus d'infos » déplie la capacité et le passif sans sortir de l'écran (sur écran vertical, avec les couleurs et « Préférer ») ; « Son attaque » et un clic sur le héros le font attaquer ; glisser le tourne.
 - Les trois pastilles changent la couleur ; elle reste jusqu'au rechargement. Pour le préféré, elle vaut aussi à l'accueil et reste enregistrée.
 - Le bouton doré dit « Ajouter au deck », « Remplacer … » (même classe) ou « Retirer du deck » ; la colonne, la coche de la bande et le compte de l'onglet suivent aussitôt.
-- Aucun champion sans modèle 3D (MOM'S) ne peut entrer dans un deck, même au hasard ; un ancien deck qui en contient les perd sans erreur.
+- Seuls les champions de la version choisie entrent dans un deck, même au hasard ; un ancien deck qui en contient d'autres les perd sans erreur.
+- MOM'S (V1 et V1.X) : la main sur la hanche au repos, « Rappel à l'ordre » en attaque, puis Transfusion : trois battements, et l'allié n'est soigné qu'à l'arrivée du souffle.
 - V0.1, V1 et V1.X montrent dix, quinze et vingt champions, dans le carrousel, les decks, la draft et l'accueil.
 - Téléphone, vertical ou horizontal : « Fiche » et « Mon deck » se partagent la place, sans déplacer le héros ; la bande de visages défile au doigt et ramène au milieu le champion choisi ; compléter un deck pour jouer ouvre directement « Mon deck ».
 - Contrôler PC, téléphone horizontal, vertical et Gaucher : le héros reste au-dessus du bouton, sans être coupé.
@@ -207,3 +208,16 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Changer d'onglet pendant la plongée, puis revenir : aucun nuage ne reste, le champion de l'accueil est à sa place.
 - Navigateur sans accélération graphique : la photo du terrain remplace la 3D, sans déformation ; la fiche éclaire les bonnes cases et toucher une case l'explique.
 - « Mes créations » ouvre la galerie (créer, modifier, importer, exporter).
+
+## Téléphone
+
+Vérifier sur un vrai téléphone, debout puis couché, et avec l'émulation tactile du navigateur (390×664, 320×568, 750×342) :
+
+- L'interface téléphone apparaît seule, sans option. Une petite fenêtre sur ordinateur, un ordinateur tactile et une tablette gardent l'interface d'ordinateur ; « version pour ordinateur » dans le navigateur aussi. Un téléphone pliant change d'interface en s'ouvrant.
+- Tourner le téléphone sur chaque écran, partie en cours comprise : rien ne se perd, rien ne dépasse, aucune page ne glisse sur le côté.
+- Accueil, Terrains et analyse, Champions (fiche et deck), Réglages, profil et statistiques, en ligne (accueil et salon), Mes créations et éditeur, Histoire : tout s'atteint au pouce, chaque page a son retour.
+- Partie : choisir un champion par sa vignette ou en le touchant, même collé à un autre ; toucher une case verte, une cible ; appui long pour voir trajet et dégâts sans jouer ; glisser, pincer, puis revenir par le bouton caméra ; annuler ; finir le tour ; faire entrer un remplaçant ; ☰ → Partie, Journal, Aide.
+- Aucune case de déplacement ou d'attaque n'est cachée par l'interface, à deux comme à quatre équipes.
+- Placement en ligne : les vignettes montrent sa propre équipe, même quand l'adversaire pose en même temps.
+- Les six leçons se jouent entièrement au doigt. Mode gaucher : actions à gauche une fois couché.
+- Encoche, barre d'accueil et clavier virtuel ne couvrent aucun bouton.

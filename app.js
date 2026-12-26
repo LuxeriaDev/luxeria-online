@@ -831,7 +831,7 @@ const DECKS_KEY = "luxeriaDecks";
 const DECK_MODES = ["classic", "rampage", "quad"];
 /* Pour l'instant, seuls les champions qui ont un modèle 3D entrent dans un deck. */
 const DECK_CHAMPIONS = ["scrab", "koga", "abyss", "xixz", "cazou", "prince", "braut", "vini", "jay", "ad",
-  "ark", "betta", "calix", "dicrum", "fakie", "guard", "ranium", "rapido", "se7en"];
+  "ark", "betta", "calix", "dicrum", "fakie", "guard", "moms", "ranium", "rapido", "se7en"];
 
 function loadDecks() {
   let raw = null;
@@ -4248,6 +4248,7 @@ async function useAbility(tokenId) {
         renderBoard();
         return;
       }
+      luxAnim("special", { id: tokenId, charId: c.id });
       log("Choisissez l'allié blessé à qui MOM'S va céder des PV : une fenêtre vous permettra d'en donner 1 à 8.");
       renderBoard();
       break;
@@ -4550,6 +4551,7 @@ async function resolvePendingOnCell(x, y) {
       renderBoard();
       return;
     }
+    luxAnim("special", { id: tok.id, charId: tok.charId, phase: "release", tx: target.x, ty: target.y });
     tok.hp -= amount;
     healToken(target, amount, "transfusion de MOM'S", "moms");
     tok.cd = 4;

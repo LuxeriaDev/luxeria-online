@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var FIGURES = ["abyss", "ad", "ark", "betta", "braut", "calix", "cazou", "dicrum", "fakie", "guard", "jay", "koga", "prince", "ranium", "rapido", "scrab", "se7en", "vini", "xixz"];
+  var FIGURES = ["abyss", "ad", "ark", "betta", "braut", "calix", "cazou", "dicrum", "fakie", "guard", "jay", "koga", "moms", "prince", "ranium", "rapido", "scrab", "se7en", "vini", "xixz"];
   var SKIN = { A: "-or", B: "-violet" };              // comme TEAM_SKIN en partie
   /* Champions filmés (tools/figurines/film.html) : « repos » en boucle, « joie » quand l'équipe est prête. */
   var FILMED = ["abyss", "ad", "braut", "cazou", "jay", "koga", "prince", "scrab", "vini", "xixz"];

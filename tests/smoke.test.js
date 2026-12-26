@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "phone.js", "device.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "phone.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -413,9 +413,9 @@ test("le chargement mène directement à l'accueil, sans écran d'introduction",
   assert.match(read("menu3d.js"), /get ready\(\)/);
 });
 
-test("les dix-neuf modèles 3D ont la peinture et le masque d'équipe attendus par anim3d.js", () => {
+test("les vingt modèles 3D ont la peinture et le masque d'équipe attendus par anim3d.js", () => {
   const ids = [...read("game3d.js").matchAll(/^    (\w+): "(\w+-rig\.glb)"/gm)].map((m) => m[2]);
-  assert.equal(ids.length, 19);
+  assert.equal(ids.length, 20);
   ids.forEach((file) => {
     const glb = fs.readFileSync(path.join(ROOT, "models", file)), j = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
     const m = j.materials[0], pbr = m.pbrMetallicRoughness;
@@ -453,6 +453,42 @@ test("chaque squelette porte les os que sa définition anime, et chaque héros a
       seen[key] = id;
     });
   });
+});
+
+test("chaque capacité lancée prévient la vue 3D, et l'effet attend la cinématique", async (t) => {
+  /* Sans ce signal la règle s'applique, mais le champion ne joue ni son geste ni sa cinématique :
+     c'est arrivé à MOM'S. On lance donc chaque capacité avec les vraies règles. */
+  const context = vm.createContext({ window: {}, Math, Object }), aimed = {};
+  vm.runInContext(read("anim3d.js"), context);
+  context.LuxAnim = { ease: context.window.LuxAnim.ease, define: (id, def) => { aimed[id] = !!def.aimed; } };
+  vm.runInContext(read("heroes3d.js"), context);
+  const game = require("../server/engine").createEngine({ mode: "classic", version: "v1x", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  const run = (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${SCENE} ${code} })() || null)`, game.context));
+  const ids = run(`luxAnim = function (kind, d) { globalThis.seen.push([kind, d.phase || "", d.id]); }; afterStrike = function (f) { f(); };
+    askChoicePrompt = function (o) { return Promise.resolve(o.options[0].value); }; askCalixType = function (id, types) { applyCalixTypeChoice(types[0]); }; return GAME.characters.map(function (c) { return c.id; });`);
+  assert.equal(ids.length, 20);
+  let cast = 0;
+  for (const id of ids) {
+    const foe = id === "braut" ? "vini" : "braut", ally = id === "ad" ? "jay" : "ad", x = id === "dicrum" ? 3 : 5, y = id === "dicrum" ? 2 : 5;
+    const list = [["A", id, x, y], ["A", ally, id === "dicrum" ? 2 : 5, id === "dicrum" ? 2 : 4, 4], ["B", foe, id === "dicrum" ? 8 : 6, y]];
+    const passive = run(`sc(${JSON.stringify(list)}); setActiveMap("map1"); globalThis.seen = []; var auto = abilityStatus(tokenById("A${id}")).auto; if (!auto) useAbility("A${id}"); return auto;`);
+    if (passive) continue;
+    cast++;
+    for (const [cx, cy] of [[8, 2], [6, 5], [5, 4], [5, 6], [4, 5], [7, 6]]) {
+      if (!run(`return !!pendingAbility;`)) break;
+      run(`resolvePendingOnCell(${cx}, ${cy}); return 0;`);
+      await new Promise((r) => setImmediate(r));
+    }
+    const seen = run(`return seen;`), own = seen.filter((e) => e[0] === "special" && e[2] === "A" + id);
+    assert.ok(!run(`return !!pendingAbility;`), `${id} : capacité restée en attente`);
+    assert.ok(own.length && own[0][1] === "", `${id} : la vue 3D ne sait pas que la capacité est lancée`);
+    if (!aimed[id]) continue;
+    const release = seen.findIndex((e) => e[0] === "special" && e[1] === "release"), effect = seen.findIndex((e) => (e[0] === "heal" || e[0] === "hit") && e[2] !== "A" + id);
+    assert.ok(release > 0, `${id} : la vue 3D ne sait pas sur qui la capacité part`);
+    assert.ok(effect < 0 || release < effect, `${id} : l'effet s'affiche avant la cinématique`);
+  }
+  assert.equal(cast, 18, "KOGA et XIXZ sont les seuls passifs.");
 });
 
 test("les vingt champions ne sont réunis que dans la version V1.X", () => {
@@ -754,4 +790,88 @@ test("Histoire : un combat gagné reste à relire, et le rejouer ne change rien 
     localStorage.setItem("luxeriaStory", JSON.stringify({ runs: {}, done: { art: 1 }, log: { art: "abîmé" } }));
     return [first.log.art[0], first.runs.art.fight, after.runs.art.fight, after.log.art[1], LuxStory.data.groupAt("art", 11).length, LuxStory.data.groupAt("bete", 4).length];`),
     [{ t: 9, team: ["prince", "koga", "vini"], group: ["prince", "koga", "vini"], hard: false }, 1, 1, null, 6, 4]);
+});
+
+/* Joue device.js dans un faux navigateur : e = { ua, w, h, coarse, fine, points, mobile, view }. */
+function deviceOf(e) {
+  const root = { attrs: {}, classes: new Set() }, asks = {};
+  root.setAttribute = (k, v) => { root.attrs[k] = v; };
+  root.classList = { toggle: (k, on) => (on ? root.classes.add(k) : root.classes.delete(k)) };
+  const listen = (k, f) => { (asks[k] = asks[k] || []).push(f); };
+  const window = {
+    innerWidth: e.view || e.w, innerHeight: e.h, addEventListener: listen,
+    matchMedia: (q) => ({ matches: q === "(pointer: coarse)" ? !!e.coarse : q === "(any-pointer: fine)" ? !!e.fine : false })
+  };
+  const document = { documentElement: root, readyState: "loading", addEventListener: listen, dispatchEvent() {} };
+  const context = vm.createContext({
+    window, document, screen: { width: e.w, height: e.h }, matchMedia: window.matchMedia, CustomEvent: function () {},
+    navigator: { userAgent: e.ua, maxTouchPoints: e.points || 0, userAgentData: e.mobile === undefined ? undefined : { mobile: e.mobile } }
+  });
+  vm.runInContext(read("device.js"), context, { filename: "device.js" });
+  document.readyState = "complete";
+  asks.DOMContentLoaded.forEach((f) => f());
+  assert.equal(root.attrs["data-device"], window.LuxDevice.kind);
+  assert.equal(root.classes.has("phone"), window.LuxDevice.kind === "phone", "La classe « phone » suit l'appareil reconnu.");
+  return { kind: window.LuxDevice.kind, resize(w, h, view) { context.screen.width = w; context.screen.height = h; window.innerWidth = view || w; window.innerHeight = h; asks.resize.forEach((f) => f()); return window.LuxDevice.kind; } };
+}
+
+test("l'appareil est reconnu tout seul, et seul le téléphone change d'interface", () => {
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1";
+  const android = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36";
+  const pixelTablet = "Mozilla/5.0 (Linux; Android 14; Pixel Tablet) AppleWebKit/537.36 Chrome/126.0 Safari/537.36";
+  const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.5 Safari/605.1.15";
+  const windows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36";
+  [
+    ["iPhone debout", "phone", { ua: iphone, w: 390, h: 844, coarse: true, points: 5 }],
+    ["iPhone couché", "phone", { ua: iphone, w: 844, h: 390, coarse: true, points: 5 }],
+    ["petit Android", "phone", { ua: android, w: 360, h: 640, coarse: true, points: 5, mobile: true }],
+    ["téléphone relié à une souris", "phone", { ua: android, w: 412, h: 915, fine: true, points: 5, mobile: true }],
+    ["iPad, qui se présente comme un Mac", "tablet", { ua: mac, w: 820, h: 1180, coarse: true, points: 5 }],
+    ["tablette Android", "tablet", { ua: pixelTablet, w: 800, h: 1280, coarse: true, points: 5, mobile: false }],
+    ["ordinateur", "pc", { ua: windows, w: 1920, h: 1080, fine: true, mobile: false }],
+    ["ordinateur, petite fenêtre", "pc", { ua: windows, w: 1920, h: 1080, fine: true, view: 420, mobile: false }],
+    ["ordinateur à écran tactile", "pc", { ua: windows, w: 1536, h: 864, fine: true, points: 10, mobile: false }],
+    ["Mac", "pc", { ua: mac, w: 1440, h: 900, fine: true }],
+    ["téléphone, version pour ordinateur demandée", "pc", { ua: windows, w: 412, h: 915, coarse: true, points: 5, view: 1080 }]
+  ].forEach(([name, kind, e]) => assert.equal(deviceOf(e).kind, kind, name));
+
+  /* un téléphone pliant : fermé puis ouvert, sans recharger la page */
+  const fold = deviceOf({ ua: android, w: 373, h: 841, coarse: true, points: 5, mobile: true });
+  assert.equal(fold.kind, "phone");
+  assert.equal(fold.resize(673, 841), "tablet");
+  assert.equal(fold.resize(373, 841), "phone");
+
+  /* aucun réglage : rien n'est enregistré, rien n'est demandé */
+  assert.ok(!/localStorage|sessionStorage|confirm\(|prompt\(/.test(read("device.js")), "La détection ne se règle pas.");
+});
+
+test("l'interface téléphone ne touche jamais celle de l'ordinateur", () => {
+  const html = read("index.html"), css = read("phone.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  /* décidé avant tout affichage, appliqué en dernier */
+  assert.ok(html.indexOf("device.js") > 0 && html.indexOf("device.js") < html.indexOf("</head>"), "device.js se charge dans <head>.");
+  assert.ok(html.indexOf("device.js") < html.search(/<link[^>]+stylesheet/), "device.js passe avant les feuilles de style.");
+  assert.ok(!/<script[^>]*(defer|async)[^>]*device\.js/.test(html), "device.js bloque l'affichage le temps de décider.");
+  assert.match([...html.matchAll(/<link[^>]+stylesheet[^>]+>/g)].pop()[0], /phone\.css/, "phone.css est la dernière feuille de style.");
+
+  /* chaque règle de phone.css commence par .phone */
+  const free = [/^html:not\(\.phone\) \.p-only$/, /^html\[data-device="pc"\] \.t-only$/, /^html:not\(\[data-device="pc"\]\) \.m-only$/, /^\.p-ic(\.full)?$/];
+  const split = (list) => { const out = [""]; let deep = 0; for (const c of list) { if (c === "(") deep += 1; if (c === ")") deep -= 1; if (c === "," && !deep) out.push(""); else out[out.length - 1] += c; } return out.map((k) => k.trim().replace(/\s+/g, " ")); };
+  let rules = 0;
+  (function walk(text) {
+    for (let i = 0; i < text.length;) {
+      const open = text.indexOf("{", i);
+      if (open < 0) { assert.equal(text.slice(i).trim(), "", "Texte perdu dans phone.css."); return; }
+      let end = open + 1;
+      for (let deep = 1; deep; end += 1) { assert.ok(end < text.length, "Accolade manquante dans phone.css."); if (text[end] === "{") deep += 1; else if (text[end] === "}") deep -= 1; }
+      const head = text.slice(i, open).trim(), body = text.slice(open + 1, end - 1);
+      i = end;
+      if (/^@keyframes p-/.test(head)) continue;
+      if (/^@(media|supports)/.test(head)) { walk(body); continue; }
+      split(head).forEach((selector) => { rules += 1; assert.ok(/^\.phone(?![\w-])/.test(selector) || free.some((k) => k.test(selector)), `Règle visible hors du téléphone : ${selector}`); });
+    }
+  })(css);
+  assert.ok(rules > 300);
+
+  /* ce qui n'existe que sur téléphone est marqué dans la page */
+  ["hud-shade", "hud-tabs", "hud-call", "hud-say", "hud-squad", "hud-round"].forEach((id) => assert.match(html, new RegExp(`id="${id}"[^>]*class="[^"]*p-only`), `#${id} doit rester propre au téléphone.`));
 });

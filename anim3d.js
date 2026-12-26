@@ -347,7 +347,7 @@
   /* ---- acteur : une copie animable d'un héros ---- */
   /* Téléphone : textures ramenées à 1024 points. La mémoire graphique y est comptée et
      son écran ne montrerait pas la différence. Une seule fois par modèle chargé. */
-  var PHONE = !!window.matchMedia && matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) <= 600;
+  var PHONE = !!window.LuxDevice && LuxDevice.phone;
   function fit(source) {
     if (!PHONE || source.userData.fit) return;
     source.userData.fit = true;
@@ -460,6 +460,7 @@
     if (b > 0.24) s.blink = Math.random() < 0.16 ? 0.08 : 2 + Math.random() * 4;
     var rest = LIDS[n] === undefined ? 0.2 : LIDS[n];
     if (n === "hit" && a.t > 0.28) rest = 0.15;
+    if (a.def.clips[n] && a.def.clips[n].lids) rest = a.def.clips[n].lids(a.t);      // paupières jouées par le geste (MOM'S)
     s.lid += (rest - s.lid) * (1 - Math.exp(-dt * 16));
     var lid = Math.max(s.lid, shut), act = !calm && n !== "walk" && n !== "run", now = a.u.uTime.value;
     /* œil lumineux : il respire, s'avive en action, s'éteint à la chute ; pupille fendue : elle se resserre */

@@ -32,6 +32,7 @@ class Vues:
     vues : [(sens, cx, bas, h)] en points de la planche d'origine ; sens : d'ou l'on regarde ('z+' face, 'x-' il regarde a droite,
     'z-' dos, 'zm' dos retourne quand la planche s'y contredit, 'x+' il regarde a gauche, 'xm' le profil droit relu pour son cote gauche) ; cx : axe du corps, bas : sol, h : hauteur du heros.
     sens peut aussi etre un angle : 0 face, 90 de sa gauche, 180 dos (une planche dont les profils sont vus de trois quarts)."""
+    oeil = None      # (hauteur, recul) de l'oeil, en hauteurs de heros, pour une planche dessinee en perspective
     DIR = {'z+': (0, 0, 1), 'z-': (0, 0, -1), 'zm': (0, 0, -1), 'x+': (1, 0, 0), 'x-': (-1, 0, 0), 'xm': (1, 0, 0)}
 
     def __init__(s, f, vues, k=4, marge=2, chaud=None):
@@ -45,11 +46,23 @@ class Vues:
 
     def droite(s, v): return A(*((1, 0, 0) if v[0][0] == 'z' else (0, 0, 1))) if isinstance(v[0], str) else A(np.cos(rad(v[0])), 0, -np.sin(rad(v[0])))
 
-    def pix(s, v, X): sens, cx, bas, h = v; u = X @ s.droite(v) if not isinstance(sens, str) else dict([('z+', X[:, 0]), ('z-', -X[:, 0]), ('zm', X[:, 0]), ('x-', X[:, 2]), ('xm', X[:, 2]), ('x+', -X[:, 2])])[sens]; return cx + u * h, bas - X[:, 1] * h
+    def vers(s, v, X):
+        """Direction de chaque point vers l'oeil."""
+        d = s.dir(v)
+        if not s.oeil: return np.broadcast_to(d, X.shape)
+        q = d * s.oeil[1] + A(0, s.oeil[0], 0) - X; return q / np.linalg.norm(q, axis=1)[:, None]
+
+    def pix(s, v, X):
+        sens, cx, bas, h = v; u = X @ s.droite(v) if not isinstance(sens, str) else dict([('z+', X[:, 0]), ('z-', -X[:, 0]), ('zm', X[:, 0]), ('x-', X[:, 2]), ('xm', X[:, 2]), ('x+', -X[:, 2])])[sens]; y = X[:, 1]
+        if s.oeil: k = s.oeil[1] / (s.oeil[1] - X @ s.dir(v)); u, y = u * k, s.oeil[0] + (y - s.oeil[0]) * k
+        return cx + u * h, bas - y * h
 
     def lit(s, v, X, niveau=1):
         """Couleurs (0..255) et presence de la figure ; niveau : 0 pleine finesse, 2 planche d'origine."""
-        x, y = s.pix(v, X); e = s.k / 2 ** niveau; q = np.stack([y * e - .5, x * e - .5]); I = s.N[niveau]
+        return s.lis(*s.pix(v, X), niveau)
+
+    def lis(s, x, y, niveau=1):
+        e = s.k / 2 ** niveau; q = np.stack([y * e - .5, x * e - .5]); I = s.N[niveau]
         return np.stack([map_coordinates(I[..., i], q, order=1, mode='nearest', output='f4') for i in range(3)], 1), map_coordinates(s.m, np.stack([y - .5, x - .5]), order=1, mode='constant')
 
     def classe(s, v, box, mat, contre=(), hors=None, pas=.001):
@@ -122,33 +135,52 @@ def meches(V, i, force=.0026, fin=.0034, gros=.014):
     v = V.v[i]; L = V.N[2].astype('f4') @ np.float32([.2126, .7152, .0722]); a, b = (cv2.GaussianBlur(L, (0, 0), s * v[3]) for s in (fin, gros)); D = np.clip((a - b) / 9, -1.4, 1.4) * force; return lambda x, y: map_coordinates(D, np.stack([v[2] - y * v[3] - .5, v[1] + x * v[3] - .5]), order=1, mode='nearest')
 
 
-def projection(V, C, garde, libre=None, sauf=(), force=5., decale={}, priorite={}, filtre=None):
+def projection(V, C, garde, libre=None, sauf=(), force=5., decale={}, priorite={}, filtre=None, champ=None, reflet=None, egalise=None, montre=False):
     """Fonction pour Atelier.projette : chaque texel prend la couleur de la planche dans la vue qui le voit le mieux, si elle y montre
-    bien sa matiere ; ailleurs la peinture a facettes reste, ramenee au ton de la planche. libre(X, os, mat) : 1, toute couleur admise de
-    face (visage) ; 2, dans toutes les vues (chaussures). sauf : matieres laissees a la taille ; decale : {(vue, os): (dx, dy)}, ou une fonction des points ;
-    filtre(vue, X, os, mat) : part (0..1) laissee a cette vue ; force : nettete du choix entre deux vues, un nombre ou une fonction (os, mat) ; matiere pur : part
+    bien sa matiere ; ailleurs la peinture a facettes reste, ramenee au ton de la planche. garde : une pose, ou une liste (une par vue).
+    libre(X, os, mat) : 1, toute couleur admise de face (visage) ; 2, dans toutes les vues (chaussures). sauf : matieres laissees a la taille ;
+    decale : {(vue, os): (dx, dy)}, ou une fonction des points ; filtre(vue, X, os, mat) : part (0..1) laissee a cette vue ; force : nettete du choix
+    entre deux vues, un nombre ou une fonction (os, mat) ; champ(i, Q, F, matieres, os des triangles) : fonction (x, y, os, mat) qui rend le decalage a lire dans la vue i (reperes du visage de MOM'S) ;
+    egalise(X, G, a, os, mat) : retouche des couleurs lues, avant de les poser ; montre : chaque vue en aplat, pour voir qui peint quoi ;
+    reflet(X, os, mat) : part (0..1) ou un point mal vu reprend la peinture de l'autre cote du corps ; matiere pur : part
     de la teinte rendue a sa propre rampe (des cheveux noirs ne gardent aucun reflet de peau)."""
     def f(c, rgb):
-        W = pose(C.J, garde); noms = C.os; P, J, w = c['P'], c['J'], c['W']; Q = np.zeros_like(P); R = np.array([W[b][0] for b in noms]); p = np.array([W[b][1] for b in noms]); o = A(*[C.J[b][1] for b in noms])
-        for k in range(4): j = J[:, k].astype(int); Q += w[:, k:k + 1] * (np.einsum('nij,nj->ni', R[j], P - o[j]) + p[j])
-        F, T = c['F'], c['T']; X = lerp(Q, F, T, c['B']).astype('f8'); n = np.cross(Q[F[:, 1]] - Q[F[:, 0]], Q[F[:, 2]] - Q[F[:, 0]]); ar = np.linalg.norm(n, axis=1); n /= np.maximum(ar, 1e-12)[:, None]; N = n[T]; ray = rays(Q, F); mats = C.mats; m = c['mat']; G = np.zeros((len(X), 3)); S = np.zeros(len(X)); H = np.zeros(len(X)); K = cartes(V, mats); vise = np.isin(m, [q for q in K if q not in sauf])
-        U = c['uv'][F] * c['size']; au = np.abs((U[:, 1, 0] - U[:, 0, 0]) * (U[:, 2, 1] - U[:, 0, 1]) - (U[:, 2, 0] - U[:, 0, 0]) * (U[:, 1, 1] - U[:, 0, 1])); pas = np.sqrt(ar / np.maximum(au, 1e-9))[T]; niv = np.clip(np.round(np.log2(np.maximum(pas * V.v[0][3] * V.k, .5))), 0, 2).astype(int); lib = np.asarray(libre(c['X'], c['os'], m)).astype(int) if libre else np.zeros(len(X), int)
-        N2 = N.copy(); j = c['os'] == 'head'      # la vue se choisit sur le volume adouci de la tete, pas sur chaque facette
-        if hasattr(C, 'adoucit'): N2[j] = C.adoucit(c['X'][j], N[j], c['os'][j], m[j])
-        mur = np.zeros(len(X)); j = j & (m == 'cheveux'); mur[j] = (1 - lisse(.30, .62, (N[j] * N2[j]).sum(1))) * (1 - lisse(.945, .955, c['X'][j][:, 1])) * mats.get('cheveux', {}).get('mur', 1.)      # tranches et dessous d'une chevelure taillee : dans l'ombre
-        for i, v in enumerate(V.v):
-            d = V.dir(v); f_ = N2 @ d; k = np.nonzero((f_ > .12) & (N @ d > .03) & vise & (filtre(i, c['X'], c['os'], m) > 0 if filtre else True))[0]; r = ray.run(np.float32(X[k] + N[k] * .0014 + d * .001), np.float32(np.broadcast_to(d, (len(k), 3))), dists=np.full(len(k), 3, 'f4'), query='DISTANCE'); k = k[r > 2.9]; Y = X[k].copy()
-            for (vi, g), dx in decale.items():
-                if vi == i: j = np.isin(c['os'][k], g); q = dx(X[k][j]) if callable(dx) else dx; q = np.stack(np.broadcast_arrays(q[0], q[1], np.zeros(j.sum())), 1); Y[j] += q[:, :1] * V.droite(v) + q[:, 1:2] * A(0, 1, 0)
-            q = np.zeros((len(k), 3)); ga = np.zeros(len(k)); a = np.zeros(len(k)); x, y = V.pix(v, Y); xy = np.stack([y - .5, x - .5])
-            for z in range(3):
-                j = niv[k] == z
-                if j.any(): q[j], a[j] = V.lit(v, Y[j], z)
-            for nm in np.unique(m[k]): j = m[k] == nm; ga[j] = map_coordinates(K[nm], xy[:, j], order=1, mode='constant')
-            for nm in np.unique(m[k]):      # clair = (mini, maxi) : ni le noir d'une ouverture, ni le halo de la planche ne passent pour la matiere
-                if 'clair' in mats[nm]: j = m[k] == nm; l = q[j] @ [.2126, .7152, .0722]; lo, hi = mats[nm]['clair']; ga[j] *= lisse(lo - 14, lo, l) * (1 - lisse(hi, hi + 14, l))
-            ga = np.where((lib[k] == 2) | ((lib[k] == 1) & (i == 0)), lisse(.3, .8, a), ga); ga = ga * (1 - mur[k]) * (filtre(i, c['X'][k], c['os'][k], m[k]) if filtre else 1); u = ga * np.clip(f_[k], 0, 1) ** (force(c['os'][k], m[k]) if callable(force) else force) * priorite.get(i, 1.); S[k] += u; G[k] += u[:, None] * q; H[k] = np.maximum(H[k], ga * lisse(.12, .42, f_[k]))
-        a = lisse(.15, .75, H); ok = S > 1e-6; a[~ok] = 0; G[ok] /= S[ok][:, None] * 255; out = rgb.copy()
+        gs = garde if isinstance(garde, (list, tuple)) else [garde] * len(V.v); noms = C.os; P, J, w = c['P'], c['J'], c['W']; F, T = c['F'], c['T']; o = A(*[C.J[b][1] for b in noms]); mats = C.mats; m = c['mat']; K = cartes(V, mats); vise = np.isin(m, [q for q in K if q not in sauf])
+        sw = np.array([noms.index(b[:-1] + dict(L='R', R='L').get(b[-1], '?')) if b[:-1] + dict(L='R', R='L').get(b[-1], '?') in noms else k for k, b in enumerate(noms)]); nb = np.array(noms); qui = np.searchsorted(np.sort(nb), c['os']); qui = np.argsort(nb)[qui]
+        def scene(g, mir):
+            W = pose(C.J, g); R = np.array([W[b][0] for b in noms]); p = np.array([W[b][1] for b in noms]); P_ = P * (-1, 1, 1) if mir else P; Q = np.zeros_like(P)
+            for k in range(4): j = J[:, k].astype(int); j = sw[j] if mir else j; Q += w[:, k:k + 1] * (np.einsum('nij,nj->ni', R[j], P_ - o[j]) + p[j])
+            n = np.cross(Q[F[:, 1]] - Q[F[:, 0]], Q[F[:, 2]] - Q[F[:, 0]]); ar = np.linalg.norm(n, axis=1); n /= np.maximum(ar, 1e-12)[:, None]; return Q, lerp(Q, F, T, c['B']).astype('f8'), (-n if mir else n)[T], ar, R
+        S0 = {id(g): scene(g, False) for g in gs}; rais = {k: rays(q[0], F) for k, q in S0.items()}; ar = S0[id(gs[0])][3]
+        U = c['uv'][F] * c['size']; au = np.abs((U[:, 1, 0] - U[:, 0, 0]) * (U[:, 2, 1] - U[:, 0, 1]) - (U[:, 2, 0] - U[:, 0, 0]) * (U[:, 1, 1] - U[:, 0, 1])); pas = np.sqrt(ar / np.maximum(au, 1e-9))[T]; niv = np.clip(np.round(np.log2(np.maximum(pas * V.v[0][3] * V.k, .5))), 0, 2).astype(int); lib = np.asarray(libre(c['X'], c['os'], m)).astype(int) if libre else np.zeros(len(T), int)
+        Nr = c['N']; Na = Nr.copy(); tet = c['os'] == 'head'; j = tet      # la vue se choisit sur le volume adouci de la tete, pas sur chaque facette
+        if hasattr(C, 'adoucit'): Na[j] = C.adoucit(c['X'][j], Nr[j], c['os'][j], m[j])
+        mur = np.zeros(len(T)); j = j & (m == 'cheveux'); mur[j] = (1 - lisse(.30, .62, (Nr[j] * Na[j]).sum(1))) * (1 - lisse(.945, .955, c['X'][j][:, 1])) * mats.get('cheveux', {}).get('mur', 1.)      # tranches et dessous d'une chevelure taillee : dans l'ombre
+        mf, of = np.full(len(F), '', dtype=object), np.full(len(F), '', dtype=object); mf[T] = m; of[T] = c['os']; Ch = [champ(i, S0[id(gs[i])][0], F, mf, of) if champ else None for i in range(len(V.v))]
+        def passe(mir, part):
+            G = np.zeros((len(T), 3)); S = np.zeros(len(T)); H = np.zeros(len(T)); Xr = c['X'] * (-1, 1, 1) if mir else c['X']; os_ = nb[sw[qui]] if mir else c['os']; Sm = {id(g): scene(g, True) for g in gs} if mir else S0; ht = noms.index('head')
+            for i, v in enumerate(V.v):
+                Q, X, N, _, R = Sm[id(gs[i])]; ray = rais[id(gs[i])]; N2 = N.copy(); N2[tet] = (Na[tet] * (-1, 1, 1) if mir else Na[tet]) @ R[ht].T; d = V.vers(v, X); f_ = (N2 * d).sum(1); k = np.nonzero((f_ > .12) & ((N * d).sum(1) > .03) & vise & (part > 0) & (filtre(i, Xr, os_, m) > 0 if filtre else True))[0]
+                if not len(k): continue
+                r = ray.run(np.float32(X[k] + N[k] * .0014 + d[k] * .001), np.float32(d[k]), dists=np.full(len(k), 3, 'f4'), query='DISTANCE'); k = k[r > 2.9]; Y = X[k].copy()
+                for (vi, g), dx in decale.items():
+                    if vi == i: j = np.isin(os_[k], g); q = dx(Xr[k][j]) if callable(dx) else dx; q = np.stack(np.broadcast_arrays(q[0], q[1], np.zeros(j.sum())), 1); Y[j] += q[:, :1] * V.droite(v) + q[:, 1:2] * A(0, 1, 0)
+                q = np.zeros((len(k), 3)); ga = np.zeros(len(k)); a = np.zeros(len(k)); x, y = V.pix(v, Y)
+                if Ch[i] is not None: e = Ch[i](x, y, os_[k], m[k]); x, y = x + e[:, 0], y + e[:, 1]
+                xy = np.stack([y - .5, x - .5])
+                for z in range(3):
+                    j = niv[k] == z
+                    if j.any(): q[j], a[j] = V.lis(x[j], y[j], z)
+                for nm in np.unique(m[k]): j = m[k] == nm; ga[j] = map_coordinates(K[nm], xy[:, j], order=1, mode='constant')
+                for nm in np.unique(m[k]):      # clair = (mini, maxi) : ni le noir d'une ouverture, ni le halo de la planche ne passent pour la matiere
+                    if 'clair' in mats[nm]: j = m[k] == nm; l = q[j] @ [.2126, .7152, .0722]; lo, hi = mats[nm]['clair']; ga[j] *= lisse(lo - 14, lo, l) * (1 - lisse(hi, hi + 14, l))
+                ga = np.where((lib[k] == 2) | ((lib[k] == 1) & (i == 0)), lisse(.3, .8, a), ga); ga = ga * (1 - mur[k]) * (filtre(i, Xr[k], os_[k], m[k]) if filtre else 1); u = ga * np.clip(f_[k], 0, 1) ** (force(os_[k], m[k]) if callable(force) else force) * priorite.get(i, 1.); S[k] += u; G[k] += u[:, None] * (np.array([(255, 60, 60), (60, 220, 60), (70, 110, 255), (255, 220, 40)][i % 4]) * (.6 if mir else 1.) if montre else q); H[k] = np.maximum(H[k], ga * lisse(.12, .42, f_[k]))
+            a = lisse(.15, .75, H); ok = S > 1e-6; a[~ok] = 0; G[ok] /= S[ok][:, None] * 255; return G, a * part
+        G, a = passe(False, np.ones(len(T)))
+        if reflet: G2, b = passe(True, np.asarray(reflet(c['X'], c['os'], m), float) * (a < .95)); b = b * (1 - a); G = (G * a[:, None] + G2 * b[:, None]) / np.maximum(a + b, 1e-6)[:, None]; a = a + b
+        if montre: print('  part vue par matiere', {str(nm): round(float(np.mean(a[m == nm] > .5)), 2) for nm in np.unique(m)}); return np.where(a[:, None] > .02, G * a[:, None] + .5 * (1 - a[:, None]), .5)
+        if egalise: G = egalise(c['X'], G, a, c['os'], m)
+        out = rgb.copy()
         for nm in np.unique(m[vise]):
             j = m == nm; q = j & (a > .9) & (lib == 0)
             if q.sum() > 800 and mats[nm].get('cale', 1): out[j] = ecran(lineaire(out[j]) * np.clip(lineaire(G[q]).mean(0) / np.maximum(lineaire(rgb[q]).mean(0), 1e-4), .45, 2.2))
