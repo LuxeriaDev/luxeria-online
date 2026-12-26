@@ -75,7 +75,7 @@
   ];
   /* Recrues de fin de chapitre 1 et 3. Au chapitre 2 : les deux champions de la classe manquante. */
   var RECRUITS = { art: { 2: ["xixz", "ad"], 8: ["cazou", "scrab"] }, bete: { 2: ["cazou", "scrab"], 8: ["xixz", "ad"] } };
-  var TITLES = [{ id: "merci", name: "Merci Luxeria", need: 1 }, { id: "facile", name: "Trop facile", need: 2 }];
+  var TITLES = [{ id: "merci", name: "Merci !", need: 1 }, { id: "facile", name: "Trop facile !", need: 2 }];
 
   /* ---------- progression ---------- */
 
@@ -104,13 +104,16 @@
   function title() { var id = load().title; return titles().filter(function (t) { return t.id === id; })[0] || null; }
   function setTitle(id) { var p = load(); p.title = id; keep(p); }
   function photoWon(photo) { var p = load(); return photo === "artiste" ? p.done.art > 0 : photo === "bestial" ? p.done.bete > 0 : true; }
-  /* Titre du joueur, sous son nom à l'accueil. */
-  function badge() {
-    var el = document.getElementById("home-profile-title"), t = title();
-    if (!el) return;
-    el.textContent = t ? t.name : "";
-    document.getElementById("home-profile").classList.toggle("titled", !!t);
+  /* Chapitres finis au moins une fois, avec l'équipe la plus avancée : les cadres de la bannière. */
+  function chapters() {
+    var p = load();
+    return Math.max.apply(null, ["art", "bete"].map(function (s) {
+      var r = p.runs[s], n = r ? (r.fight / 3 | 0) + (r.pick ? 1 : 0) : 0;
+      return p.done[s] ? 4 : Math.max(n, p.log[s][8] ? 3 : p.log[s][5] ? 2 : p.log[s][2] ? 1 : 0);
+    }));
   }
+  /* La bannière du joueur montre son titre et ce qu'il a gagné. */
+  function badge() { if (window.LuxBanner) LuxBanner.refresh(); }
 
   /* ---------- combat du moment ---------- */
 
@@ -325,7 +328,7 @@
     gifts: function () {
       var p = load(), S = SIDES[side], n = wins(p), t = TITLES.filter(function (x) { return x.need === Math.min(2, n); })[0], both = p.done.art && p.done.bete;
       return book('<div class="st-pg st-left st-gift"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-' + S.photo + '"/></svg><b>' + (t ? t.name : "") + "</b></div>",
-        '<p class="st-kick">' + S.name + "</p>" + head("Tes récompenses") + '<ul class="st-list"><li><b>Photo de profil</b> aux couleurs de ton équipe.</li>' + (t ? "<li><b>Titre « " + t.name + " »</b>, affiché sous ton nom.</li>" : "") +
+        '<p class="st-kick">' + S.name + "</p>" + head("Tes récompenses") + '<ul class="st-list"><li><b>Photo de profil</b> aux couleurs de ton équipe.</li>' + (n >= 2 ? "<li><b>Photo « Couronne d'or »</b> pour ta bannière.</li>" : "") + (t ? "<li><b>Titre « " + t.name + " »</b>, affiché sous ton nom.</li>" : "") +
         "<li><b>Mode difficile</b> : adversaires au niveau de la finale (Confirmé à 4 équipes), avec 1 PV de plus.</li><li>" + (both ? "<b>Page secrète</b> : elle est ouverte." : "<b>Page secrète</b> : termine l'histoire avec l'autre équipe pour la lire.") + "</li></ul>" +
         '<div class="st-act">' + (both ? button("secret", "Lire la page secrète") : button("hub", "Terminer")) + button("photo", "Utiliser la photo", "st-alt") + "</div>");
     },
@@ -589,7 +592,7 @@
     DO.intro();
   }
 
-  window.LuxStory = { open: open, start: start, ended: ended, titles: titles, title: title, setTitle: setTitle, photoWon: photoWon,
+  window.LuxStory = { open: open, start: start, ended: ended, titles: titles, title: title, setTitle: setTitle, photoWon: photoWon, chapters: chapters, wins: function () { return wins(load()); },
     data: { SIDES: SIDES, FIGHTS: FIGHTS, RECRUITS: RECRUITS, CAST: CAST, fightOf: fightOf, choices: choices, face: face, told: told, groupAt: function (s, i) { return groupAt(load(), s, i); } } };
   badge();
 })();

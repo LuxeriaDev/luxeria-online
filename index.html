@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="tuto.css?v=1">
   <link rel="stylesheet" href="story.css?v=1">
   <!-- Interface téléphone : n'agit que sous html.phone, toujours en dernier -->
+  <link rel="stylesheet" href="banner.css?v=1">
   <link rel="stylesheet" href="phone.css?v=1">
   <!-- Chargeur de modèles demandé tout de suite : le champion de l'accueil en dépend -->
   <link rel="modulepreload" href="vendor/three.js">
@@ -100,12 +101,7 @@
           <h1>Luxeria</h1>
           <svg viewBox="0 0 400 24" aria-hidden="true"><path d="M0 12 180 10.800v2.400zM400 12 220 10.800v2.400z"/><path d="M200 0l3.500 8.500L212 12l-8.500 3.500L200 24l-3.500-8.500L188 12l8.500-3.500z"/></svg>
         </div>
-        <button type="button" id="home-profile" class="home-profile" title="Modifier mon profil">
-          <svg class="home-profile-avatar" viewBox="0 0 68 68" aria-hidden="true"><use id="home-profile-avatar" href="#avatar-bleu"/></svg>
-          <span class="home-profile-name" id="home-profile-name">Nox</span>
-          <span class="home-profile-title" id="home-profile-title"></span>
-          <span class="home-profile-line" aria-hidden="true"></span>
-        </button>
+        <button type="button" id="home-profile" class="home-profile" title="Mon profil : bannière et statistiques"></button>
         <button type="button" id="home-learn" class="home-learn"><svg viewBox="0 0 120 155" aria-hidden="true"><use href="#guide-bottle"/></svg><span>Apprendre à&nbsp;jouer</span></button>
         <div id="home-mode-select" class="home-mode-select" role="radiogroup" aria-label="Mode de jeu">
           <button type="button" role="radio" data-game-mode="local">
@@ -270,6 +266,12 @@
       <path d="M20 27C8 25 6 14 9 7c4 7 9 9 17 11zM48 27c12-2 14-13 11-20-4 7-9 9-17 11z" fill="#fff0d8"/>
       <path d="M34 11l6 7 9 2-1 9 6 8-8 5-3 10-9 6-9-6-3-10-8-5 6-8-1-9 9-2z" fill="#e0682a"/>
       <path d="M20 32l11 5-8 4zM48 32l-11 5 8 4z" fill="#ffe27a"/><path d="M26 47h16l-3 6H29z" fill="#fff0d8"/>
+    </symbol>
+    <symbol id="avatar-or" viewBox="0 0 68 68">
+      <rect width="68" height="68" fill="#8a5208"/><path d="M34 0h34v68z" fill="#a86a10"/><path d="M34 34 0 12V0h12zM34 34 26 0h16zM34 34 56 0h12v12zM34 34 68 26v16zM34 34 0 26v16zM34 34 68 56v12H56zM34 34 42 68H26zM34 34 12 68H0V56z" fill="#ffd65c" opacity=".28"/>
+      <path d="M11 24l12 10 11-20 11 20 12-10-5 27H16z" fill="#ffd65c"/><path d="M34 14l11 20 12-10-5 27H34z" fill="#eda927"/><path d="M15 49h38l-1 8H16z" fill="#fff0b0"/><path d="M34 49h19l-1 8H34z" fill="#ffd65c"/>
+      <circle cx="11" cy="22" r="3.500" fill="#fff0b0"/><circle cx="34" cy="12" r="4" fill="#fff0b0"/><circle cx="57" cy="22" r="3.500" fill="#fff0b0"/>
+      <path d="M34 31l6 8-6 8-6-8z" fill="#64e1ee"/><path d="M34 31l6 8-6 8z" fill="#2597c4"/><path d="M21 40l2.500 3-2.500 3-2.500-3zM47 40l2.500 3-2.500 3-2.500-3z" fill="#9b55ff"/>
     </symbol>
     <symbol id="avatar-magie" viewBox="0 0 68 68">
       <rect width="68" height="68" fill="#b87a14"/>
@@ -558,7 +560,7 @@
   <!-- Versus : les équipes face à face, juste avant la partie -->
   <dialog id="versus-dialog" aria-label="Les équipes s'affrontent">
     <div id="versus-stage"></div>
-    <div class="vs-top"><button type="button" id="versus-quit">← Quitter</button><span id="versus-time" role="timer"></span></div>
+    <div class="vs-top"><button type="button" id="versus-quit">← Quitter</button><b id="versus-place"></b><span id="versus-time" role="timer"></span></div>
   </dialog>
 
   <dialog id="online-dialog" aria-labelledby="online-title">
@@ -644,40 +646,31 @@
   </dialog>
 
   <dialog id="profile-dialog" class="profile-dialog" aria-labelledby="profile-title">
-    <form id="profile-form" method="dialog">
+    <!-- Bannière et statistiques du joueur -->
+    <section id="career" class="career">
       <h2 id="profile-title">Mon profil</h2>
+      <div class="bn-top">
+        <div id="profile-banner"></div>
+        <button type="button" id="profile-edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.500V21h3.500L17 10.500 13.500 7zM20.700 6.800a1 1 0 0 0 0-1.400l-2.100-2.100a1 1 0 0 0-1.400 0L15 5.500 18.500 9z"/></svg>Changer ma bannière</button>
+      </div>
+      <h3 class="bn-stats">Mes statistiques</h3>
+      <div id="career-body"></div>
+      <div class="profile-actions">
+        <button type="button" id="career-close">Fermer</button>
+      </div>
+    </section>
+    <form id="profile-form" method="dialog" hidden>
+      <h2 id="banner-title">Ma bannière</h2>
+      <div id="banner-preview" aria-live="polite"></div>
       <label class="profile-label" for="profile-pseudo">Pseudo</label>
       <input id="profile-pseudo" type="text" maxlength="14" autocomplete="off" spellcheck="false">
-      <fieldset class="profile-avatars">
-        <legend class="profile-label">Photo de profil</legend>
-        <div class="profile-avatar-list">
-          <label class="profile-avatar"><input type="radio" name="avatar" value="bleu" checked><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-bleu"/></svg><span>Cristal</span></label>
-          <label class="profile-avatar"><input type="radio" name="avatar" value="techno"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-techno"/></svg><span>Techno</span></label>
-          <label class="profile-avatar"><input type="radio" name="avatar" value="magie"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-magie"/></svg><span>Magie</span></label>
-          <label class="profile-avatar" title="À gagner dans « Apprendre à jouer »"><input type="radio" name="avatar" value="guide"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-guide"/></svg><span class="profile-name">Guide</span><span class="profile-lock">À gagner</span></label>
-          <label class="profile-avatar" title="À gagner en terminant l'histoire avec l'équipe Artiste"><input type="radio" name="avatar" value="artiste"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-artiste"/></svg><span class="profile-name">Artiste</span><span class="profile-lock">À gagner</span></label>
-          <label class="profile-avatar" title="À gagner en terminant l'histoire avec l'équipe Bestiale"><input type="radio" name="avatar" value="bestial"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-bestial"/></svg><span class="profile-name">Bestial</span><span class="profile-lock">À gagner</span></label>
-        </div>
-      </fieldset>
-      <fieldset id="profile-titles" class="profile-titles" hidden>
-        <legend class="profile-label">Titre sous mon nom</legend>
-        <div id="profile-title-list"></div>
-      </fieldset>
-      <button type="button" id="profile-stats" class="profile-stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z"/></svg>Voir mes statistiques</button>
+      <div id="banner-tabs" role="tablist" aria-label="Partie de la bannière à changer"></div>
+      <div id="banner-choices" role="tabpanel"></div>
       <div class="profile-actions">
         <button type="button" id="profile-cancel">Annuler</button>
         <button type="submit" id="profile-save">Enregistrer</button>
       </div>
     </form>
-    <!-- Statistiques du joueur : rempli par renderCareer() -->
-    <section id="career" class="career" hidden>
-      <h2 id="career-title">Mes statistiques</h2>
-      <div id="career-body"></div>
-      <div class="profile-actions">
-        <button type="button" id="career-back">← Mon profil</button>
-        <button type="button" id="career-close">Fermer</button>
-      </div>
-    </section>
   </dialog>
 
   <!-- Apprendre à jouer : fenêtres, guide et repère -->
@@ -723,6 +716,7 @@
   <script src="tuto.js?v=1"></script>
   <script src="recit.js?v=1"></script>
   <script src="story.js?v=1"></script>
+  <script src="banner.js?v=1"></script>
   <script src="phone.js?v=1"></script>
   <!-- Moteur 3D et chargeur de modèles, servis avec le jeu : un seul exemplaire, aucun site tiers. -->
   <script src="three.min.js?v=1" defer></script>

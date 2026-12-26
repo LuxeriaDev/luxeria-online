@@ -239,7 +239,7 @@ var LuxHost = (function () {
   /* Écran de versus : départ quand tous les joueurs présents sont prêts, ou à la fin du délai. */
   function versusMessage() {
     return {
-      type: "versus", decks: snapshotDecks(), starters: teamMap(function (p) { return (state.starters[p] || []).slice(); }),
+      type: "versus", mapName: mapName, decks: snapshotDecks(), starters: teamMap(function (p) { return (state.starters[p] || []).slice(); }),
       ready: activeTeams().filter(function (p) { return ready[p] || isAiTeam(p); }), left: secondsLeft()
     };
   }

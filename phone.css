@@ -92,17 +92,12 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   display: flex;
   align-items: center;
   gap: 8px;
-  width: auto;
-  max-width: 42vw;
-  height: 46px;
-  padding: 0 14px 0 6px;
+  width: 40vw;
+  max-width: 190px;
+  height: 48px;
+  padding: 0;
   transform: none;
 }
-.phone .home-profile-avatar { position: static; flex: none; width: 34px; height: 34px; }
-.phone .home-profile-name, .phone .home-profile-name.long { position: static; transform: none; display: block; font-size: 16px; line-height: 1.15; white-space: nowrap; }
-.phone .home-profile.titled { flex-wrap: wrap; align-content: center; row-gap: 0; }
-.phone .home-profile.titled .home-profile-title { position: absolute; left: 48px; right: 8px; bottom: 5px; font-size: 11px; }
-.phone .home-profile.titled .home-profile-name { margin-bottom: 13px; max-width: calc(42vw - 64px); }
 .phone .home-logo, .phone .home-layout.gaucher .home-logo { left: auto; right: calc(68px + var(--sar)); top: calc(8px + var(--sat)); width: max-content; height: 46px; display: grid; align-items: center; animation: none !important; }
 .phone .home-logo h1 { font-size: min(27px, 7vw); padding: 0; }
 .phone .home-logo svg { display: none; }
@@ -326,10 +321,6 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   background: linear-gradient(rgba(7, 28, 48, 0), #071c30 22%);
 }
 .phone .profile-actions button { flex: 1; min-height: 50px; padding: 0 8px; }
-.phone .profile-avatar-list { grid-template-columns: repeat(3, 1fr); gap: 14px 10px; }
-.phone .profile-avatar svg { max-width: 76px; }
-.phone .profile-avatar span { font-size: 13px; line-height: 1.15; }
-.phone .profile-stats { min-height: 50px; }
 .phone .p-last { margin: 18px 0 8px; }
 .phone .p-last .home-stats-panel { display: block !important; position: static; width: auto; height: auto; padding: 0; filter: none; opacity: 1; visibility: visible; transform: none; }
 .phone .p-last .home-stats-panel::before { content: none; }
@@ -775,8 +766,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 
   .phone .home-profile, .phone .home-profile:hover, .phone .home-learn, .phone .home-learn:hover, .phone .home-stats-panel.no-game ~ .home-center .home-learn { left: calc(var(--rail) + var(--sal) + 10px); }
   .phone .home-learn, .phone .home-learn:hover { padding: 0 13px 0 6px; gap: 5px; font-size: 12.5px; }
-  .phone .home-profile, .phone .home-profile:hover { max-width: 190px; }
-  .phone .home-profile.titled .home-profile-name { max-width: 126px; }
+  .phone .home-profile, .phone .home-profile:hover { width: 190px; }
   .phone .home-logo { width: calc(var(--col) - 58px); }
   .phone .home-logo h1 { font-size: 27px; }
   .phone .home-hero, .phone .home-mode-select, .phone .home-mode-select:hover, .phone .home-play-main, .phone .home-play-main:hover { left: auto; right: calc(10px + var(--sar)); width: var(--col); }
@@ -888,8 +878,6 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .online-box .online-main { min-height: 54px; }
   .phone #online-room:not([hidden]) { grid-template: "a c" auto "b c" 1fr "d d" auto / minmax(0, 1fr) minmax(0, 1fr); gap: 10px 16px; }
   .phone #online-room .online-share { grid-area: a; } .phone #online-room .online-seats { grid-area: b; align-content: start; } .phone #online-room .online-options { grid-area: c; align-content: start; } .phone #online-room #online-start { grid-area: d; }
-  .phone .profile-avatar-list { grid-template-columns: repeat(6, 1fr); }
-  .phone .profile-avatar svg { max-width: 60px; }
   .phone .profile-actions, .phone .career .profile-actions { padding-top: 10px; padding-bottom: calc(10px + var(--sab)); }
   .phone #career-body { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 3.4fr); gap: 0 16px; align-items: start; }
   .phone #career-body > * { order: 2; grid-column: 1 / -1; }
@@ -948,3 +936,27 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .st-tabs { gap: 2px; }
   .phone .story-dialog .st-tab { min-height: min(44px, calc((100cqh - 3cqh - 12px) / 7)); }
 }
+
+/* ---- Bannière du joueur ---- */
+.phone .home-profile .bn { --bn: 48px; gap: 10px; padding: 0 8px 0 9px; }
+.phone .bn-top { gap: 10px; }
+.phone .bn-top .bn { --bn: 92px; }
+.phone .profile-dialog #profile-edit { width: 92px; min-height: 92px; padding: 6px; font-size: 14px; }
+.phone #banner-preview { position: static; margin: 0 0 14px; padding: 0; background: none; }
+.phone #banner-preview .bn { --bn: 92px; }
+.phone .profile-dialog #banner-tabs button { font-size: 16px; }
+.phone #banner-choices { min-height: 0; }
+.phone #banner-choices > div { grid-template-columns: 1fr 1fr; }
+.phone #banner-choices[data-kind="back"] > div { grid-template-columns: 1fr; }
+.phone .bn-art .bn-pic { --bn: 104px; }
+@media (min-aspect-ratio: 1/1) {
+  /* couché : aperçu et pseudo à gauche, choix à droite */
+  .phone #profile-form:not([hidden]) { display: grid; grid-template: "t t" auto "p o" auto "l c" auto "i c" auto ". c" 1fr "a a" auto / minmax(0, 5fr) minmax(0, 7fr); column-gap: 16px; }
+  .phone #banner-title { grid-area: t; } .phone #banner-preview { grid-area: p; } .phone #banner-tabs { grid-area: o; align-self: start; }
+  .phone #profile-form .profile-label { grid-area: l; } .phone #profile-pseudo { grid-area: i; align-self: start; } .phone #banner-choices { grid-area: c; } .phone #profile-form .profile-actions { grid-area: a; }
+  .phone #banner-preview .bn { --bn: 72px; }
+  .phone #banner-choices { margin: 0 0 14px; }
+  .phone #banner-choices > div { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .phone #banner-choices:is([data-kind="back"], [data-kind="title"]) > div { grid-template-columns: 1fr 1fr; }
+}
+.phone .online-seats li.has-banner { padding: 0; }

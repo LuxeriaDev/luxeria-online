@@ -57,6 +57,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Il s'affiche avant chaque partie, revanche comprise : local, IA, en ligne, Objectif, Rampage et 4 équipes ; titulaires devant, réserve derrière, à la couleur de l'équipe.
 - Même écran : un « Prêt » par équipe. Contre l'IA : l'ordinateur est prêt seul, le pseudo et la photo du joueur s'affichent. En ligne : chacun n'a que le sien, départ automatique après 20 s.
 - Les champions bougent (repos), puis font la fête quand leur équipe est prête et que son camp s'éclaire ; sans réseau rapide, la photo respire en attendant. Mouvement réduit : photos fixes.
+- Vedette (champion préféré s'il est titulaire) au milieu et plus grande ; classe sous chaque nom ; terrain du combat en fond, rien pour une carte de joueur.
 - « Quitter » et Échap demandent confirmation. Un rechargement en ligne pendant le versus y ramène.
 - Pseudo de 16 lettres, téléphone vertical et horizontal, animations réduites.
 
@@ -149,7 +150,8 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 ## Statistiques du joueur
 
-- Mon profil → « Voir mes statistiques » ; « ← Mon profil » revient sans perdre un pseudo en cours de saisie.
+- Bannière du menu → « Mon profil » : bannière, statistiques et « Changer ma bannière » ; l'aperçu suit chaque choix, un choix verrouillé dit comment le gagner, « Annuler » ne change rien.
+- La bannière choisie apparaît dans le salon en ligne et avant le combat, chez l'adversaire aussi.
 - Une partie finie contre l'IA ou en ligne compte une victoire, une défaite ou un nul, chez l'hôte comme chez l'invité ; sur le même écran, seulement un match joué.
 - Recharger la page sur une partie finie, ou annuler puis gagner de nouveau, ne la compte pas deux fois. Une partie quittée n'est pas comptée.
 

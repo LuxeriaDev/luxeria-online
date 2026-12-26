@@ -2254,7 +2254,7 @@ function versusTeams() {
     return {
       team: p, starters, me: mine,
       reserve: (state.decks[p] || []).filter((id) => !starters.includes(id)),
-      bot: who.bot, of: who.of, number: who.number, avatar: who.avatar, name: who.name,
+      look: who, bot: who.bot, name: who.name, star: starters.includes(who.star) ? who.star : starters[0],
       can: onlineMode ? mine : !isAiTeam(p)
     };
   });
@@ -2396,7 +2396,7 @@ function presentMatch(story) {
     LuxVersus.leave();
     setTimeout(startGame, 750);           // laisse l'équipe se réjouir d'être prête
   };
-  LuxVersus.show({ teams: versusTeams(), ready, onReady: check, onQuit: quitVersus });
+  LuxVersus.show({ teams: versusTeams(), map: GAME.activeMap, mode: currentMode(), ready, onReady: check, onQuit: quitVersus });
   setTimeout(() => activeTeams().filter(isAiTeam).forEach(check), 1700);
 }
 
@@ -5835,15 +5835,15 @@ function onlinePlayer(team) {
    profil de l'appareil) puis « Invité » ; « Bot 7 » pour une IA. Un pseudo vient
    d'un autre joueur : passer par esc() avant tout innerHTML. */
 function teamIdentity(team) {
-  const photo = (a) => PROFILE_AVATARS.includes(a) ? a : PROFILE_AVATARS[0];
+  const look = (p) => ({ name: p.name || "Joueur", avatar: PROFILE_AVATARS.includes(p.avatar) ? p.avatar : PROFILE_AVATARS[0], frame: p.frame, back: p.back, title: p.title, star: p.star, bot: false });
   const bot = (n) => ({ name: n ? "Bot " + n : "Bot", avatar: null, bot: true, number: n || null });
   if (onlineMode) {
     const p = onlinePlayer(team);
-    return p ? { name: p.name || "Joueur", avatar: photo(p.avatar), bot: false } : bot(onlineRoom && (onlineRoom.botNumbers || {})[team]);
+    return p ? look(p) : bot(onlineRoom && (onlineRoom.botNumbers || {})[team]);
   }
   if (isAiTeam(team)) return storyOn() && (state.story.names || {})[team] ? { name: state.story.names[team], of: "des", avatar: null, bot: true, number: null } : bot(botNumbers[team]);
   const humans = activeTeams().filter((p) => !isAiTeam(p)), rank = humans.indexOf(team);
-  if (rank === 0) { const own = loadProfile(); return { name: own.name || "Joueur", avatar: photo(own.avatar), bot: false }; }
+  if (rank === 0) return look(playerLook());
   return { name: humans.length > 2 ? "Invité " + rank : "Invité", avatar: null, bot: false };
 }
 function teamLabel(team) {
@@ -5862,7 +5862,7 @@ function onlineSend(obj) {
 function onlineHello() {
   let difficulty = "expert";
   try { difficulty = localStorage.getItem("luxeriaDifficulty") || "expert"; } catch (e) {}
-  const hello = { profile: loadProfile(), version: getGameVersion(), difficulty };
+  const hello = { profile: playerLook(), version: getGameVersion(), difficulty };
   if (versionUnlocked()) hello.versionCode = VERSION_CODE;
   return hello;
 }
@@ -6029,6 +6029,11 @@ function onlineSeat(team) {
   if (p && team === onlineRoom.leader) bits.push("hôte");
   if (p && p.status === "off") bits.push("reconnexion…");
   sub.textContent = bits.join(" · ");
+  if (p && window.LuxBanner) {
+    li.className = "has-banner";
+    li.innerHTML = LuxBanner.html(teamIdentity(team), bits.join(" · "));
+    return li;
+  }
   text.append(name, sub);
   li.append(pic, text);
   return li;
@@ -6388,7 +6393,7 @@ function onlineOnVersus(msg) {
   if (starterDialog.open) starterDialog.close();
   onlineHideWaiting();
   onlineRefreshBuild();
-  LuxVersus.show({ teams: versusTeams(), ready: msg.ready, left: msg.left, onReady: () => onlineSend({ type: "ready" }), onQuit: quitVersus });
+  LuxVersus.show({ teams: versusTeams(), map: msg.mapName, mode: currentMode(), ready: msg.ready, left: msg.left, onReady: () => onlineSend({ type: "ready" }), onQuit: quitVersus });
 }
 
 function onlineOnStart(msg) {
@@ -9382,90 +9387,41 @@ var CHAMPION_ROLE_COLORS = {
   ravageur: "#d97b25",
   soutien: "#2e9e72"
 };
-/* Profil du joueur (pseudo + photo), propre à chaque appareil. */
+/* Profil du joueur, propre à chaque appareil : pseudo et bannière. Mêmes listes dans
+   server/rooms.js ; dessins, noms et conditions pour les gagner dans banner.js. */
 const PROFILE_KEY = "luxeriaProfile";
-const PROFILE_AVATARS = ["bleu", "techno", "magie", "guide", "artiste", "bestial"];
-const PROFILE_DEFAULT = { name: "Nox", avatar: "bleu" };
+const PROFILE_AVATARS = ["bleu", "techno", "magie", "guide", "artiste", "bestial", "or"];
+const PROFILE_FRAMES = ["aucun", "feuille", "feu", "or"];
+const PROFILE_BACKS = ["cristal", "royaume"];
+const PROFILE_TITLES = ["aucun", "merci", "facile"];
+const PROFILE_DEFAULT = { name: "Nox" };
 function cleanProfile(p) {
   const name = String((p && p.name) || "").replace(/\s+/g, " ").trim().slice(0, 14).trim();
+  const pick = (list, v) => list.includes(v) ? v : list[0];
   return {
     name: name || PROFILE_DEFAULT.name,
-    avatar: p && PROFILE_AVATARS.includes(p.avatar) ? p.avatar : PROFILE_DEFAULT.avatar
+    avatar: pick(PROFILE_AVATARS, p && p.avatar),
+    frame: pick(PROFILE_FRAMES, p && p.frame),
+    back: pick(PROFILE_BACKS, p && p.back)
   };
 }
 function loadProfile() {
   try { return cleanProfile(JSON.parse(localStorage.getItem(PROFILE_KEY))); } catch (e) { return cleanProfile(null); }
 }
-function renderProfile(p) {
-  const name = document.getElementById("home-profile-name");
-  const avatar = document.getElementById("home-profile-avatar");
-  if (name) {
-    name.textContent = p.name;
-    name.classList.toggle("long", p.name.length > 8);
-  }
-  if (avatar) avatar.setAttribute("href", "#avatar-" + p.avatar);
+function saveProfile(p) {
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(cleanProfile(p))); } catch (e) {}
+  if (window.LuxBanner) LuxBanner.refresh();
+}
+/* La bannière complète : le titre vient de l'histoire, la vedette est le champion préféré. */
+function playerLook() {
+  const title = window.LuxStory && LuxStory.title(), star = window.LuxMenu && LuxMenu.favourite;
+  return Object.assign(loadProfile(), { title: title ? title.id : "aucun", star: star && star.id || null });
 }
 /* La photo du guide se gagne en terminant les six leçons (tuto.js). */
 function guidePhotoWon() {
   try { return (JSON.parse(localStorage.getItem("luxeriaTuto")) || {}).done >= 6; } catch (e) { return false; }
 }
-function setProfileAvatar(avatar) {
-  const profile = cleanProfile(Object.assign(loadProfile(), { avatar }));
-  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) {}
-  renderProfile(profile);
-}
-function initProfile() {
-  const button = document.getElementById("home-profile");
-  const dialog = document.getElementById("profile-dialog");
-  const form = document.getElementById("profile-form");
-  const input = document.getElementById("profile-pseudo");
-  let profile = loadProfile();
-  renderProfile(profile);
-  if (!button || !dialog || !form || !input) return;
-  const career = document.getElementById("career");
-  const showCareer = (on) => {
-    if (on) renderCareer();
-    form.hidden = on;
-    career.hidden = !on;
-    dialog.setAttribute("aria-labelledby", on ? "career-title" : "profile-title");
-    dialog.scrollTop = 0;
-  };
-  document.getElementById("profile-stats").addEventListener("click", () => {
-    showCareer(true);
-    document.getElementById("career-back").focus();
-  });
-  document.getElementById("career-back").addEventListener("click", () => {
-    showCareer(false);
-    document.getElementById("profile-stats").focus();
-  });
-  document.getElementById("career-close").addEventListener("click", () => dialog.close());
-  button.addEventListener("click", () => {
-    profile = loadProfile();
-    const lock = (id, won) => { const gift = form.querySelector('[name="avatar"][value="' + id + '"]'); if (gift) gift.disabled = !won; };
-    lock("guide", guidePhotoWon());
-    ["artiste", "bestial"].forEach((id) => lock(id, !!window.LuxStory && LuxStory.photoWon(id)));
-    /* Titres gagnés dans l'histoire. */
-    const own = window.LuxStory ? LuxStory.titles() : [], worn = own.length ? LuxStory.title() : null;
-    document.getElementById("profile-titles").hidden = !own.length;
-    document.getElementById("profile-title-list").innerHTML = !own.length ? "" : [{ id: "aucun", name: "Aucun" }].concat(own).map((t) =>
-      '<label><input type="radio" name="title" value="' + t.id + '"' + (t.id === (worn ? worn.id : "aucun") ? " checked" : "") + "> " + esc(t.name) + "</label>").join("");
-    input.value = profile.name;
-    form.elements.avatar.value = profile.avatar;
-    showCareer(false);
-    dialog.showModal();
-    input.select();
-  });
-  /* Les raccourcis de la partie (Espace, U, F…) ne doivent pas réagir ici. */
-  dialog.addEventListener("keydown", (e) => e.stopPropagation());
-  document.getElementById("profile-cancel").addEventListener("click", () => dialog.close());
-  form.addEventListener("submit", () => {
-    profile = cleanProfile({ name: input.value, avatar: form.elements.avatar.value });
-    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) {}
-    renderProfile(profile);
-    const worn = form.querySelector('[name="title"]:checked');
-    if (worn) LuxStory.setTitle(worn.value);
-  });
-}
+function setProfileAvatar(avatar) { saveProfile(Object.assign(loadProfile(), { avatar })); }
 
 /* Initialisation du menu */
 function initHomeMenu() {
@@ -9473,7 +9429,6 @@ function initHomeMenu() {
   if (!bound || bound.dataset.bound === "1") return;
   bound.dataset.bound = "1";
 
-  initProfile();
   renderHomeStats();
   try {
     if (localStorage.getItem("luxeriaMode") === "gaucher") setHomeMode(true);

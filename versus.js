@@ -11,30 +11,40 @@
   var SKIN = { A: "-or", B: "-violet" };              // comme TEAM_SKIN en partie
   /* Champions filmés (tools/figurines/film.html) : « repos » en boucle, « joie » quand l'équipe est prête. */
   var FILMED = ["abyss", "ad", "braut", "cazou", "jay", "koga", "prince", "scrab", "vini", "xixz"];
+  /* Le terrain du combat en fond (photos du menu Terrains) ; une carte de joueur n'en a pas. */
+  var LANDS = { map1: "vallee", map2: "royaume", "user-1790786227257": "foret", map4: "arene" };
+  var MODES = { classic: "Objectif", rampage: "Rampage", quad: "4 équipes" };
+  var ROLES = {                                       // petits signes des classes, sur 24
+    colosse: "M12 2l9 3v7c0 5-4 8-9 10-5-2-9-5-9-10V5z", expert: "M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z", assassin: "M21 2l-2 8-8 8-2-2-3 6-3-3 6-3-2-2 8-8z",
+    ravageur: "M13 1l7 8-2 13H7L3 13l4 1 1-7 3 4z", soutien: "M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"
+  };
   var CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var box = document.getElementById("versus-dialog"), stage = document.getElementById("versus-stage");
   var until = 0, clock = 0, closing = 0, opts = null, leaving = false;
 
   function figure(id, team, kind, i) {
-    var c = charById(id);
+    var c = charById(id), role = charRole(id);
     if (!c) return "";
     var art = FIGURES.indexOf(id) >= 0
       ? '<span class="vs-fig" data-film="' + (FILMED.indexOf(id) >= 0 ? id + (SKIN[team] || "") : "") + '"><img src="figurines/' + id + (SKIN[team] || "") + '.webp" alt="" draggable="false"></span>'
       : '<span class="vs-letter" style="--cast:' + (CAST_COLORS[id] || "#c5d3e8") + '">' + esc(c.name.charAt(0)) + "</span>";
-    return '<li class="' + kind + '" style="--i:' + i + '">' + art + "<b>" + esc(c.name) + "</b></li>";
+    return '<li class="' + kind + '" style="--i:' + i + ";--role:" + (CHAMPION_ROLE_COLORS[role] || "#c5d3e8") + '">' + art + "<b>" + esc(c.name) +
+      '<small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (ROLES[role] || "") + '"/></svg>' + esc(roleLabel(role)) + "</small></b></li>";
   }
 
-  function avatar(t) {
-    if (!t.avatar) return '<span class="vs-pic">' + (t.bot && (t.number || !t.of) ? t.number || "?" : esc(t.name.charAt(0))) + "</span>";
-    return '<span class="vs-pic"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-' + esc(t.avatar) + '"/></svg></span>';
+  /* La vedette au milieu de son équipe. */
+  function lineup(t) {
+    var list = t.starters.slice(), i = list.indexOf(t.star);
+    if (i >= 0) list.splice(1, 0, list.splice(i, 1)[0]);
+    return list;
   }
 
   function side(t) {
-    return '<section class="vs-side vs-' + t.team.toLowerCase() + '" data-team="' + t.team + '" style="--team:var(--team-' + t.team.toLowerCase() + ')"><div class="vs-in">' +
-      "<header>" + avatar(t) + "<h2" + (t.name.length > 9 ? ' class="long"' : "") + ">" + esc(t.name) + (t.name === "Équipe " + t.team ? "" : "<small>Équipe " + t.team + (t.me ? " · vous" : "") + "</small>") + "</h2></header>" +
+    return '<section class="vs-side vs-' + t.team.toLowerCase() + '" data-team="' + t.team + '" style="--team:var(--team-' + t.team.toLowerCase() + ')"><div class="vs-land" aria-hidden="true"><i class="vs-rush"></i></div><div class="vs-in">' +
+      "<h2>" + LuxBanner.html(t.look, "Équipe " + t.team + (t.me ? " · vous" : "")) + "</h2>" +
       '<ul class="vs-team">' + t.reserve.map(function (id, i) { return figure(id, t.team, "back", i); }).join("") +
-      t.starters.map(function (id, i) { return figure(id, t.team, "front", i); }).join("") + "</ul>" +
-      '<button type="button" class="vs-ready" data-ready="' + t.team + '"' + (t.can ? "" : " disabled") + "></button></div></section>";
+      lineup(t).map(function (id, i) { return figure(id, t.team, "front" + (id === t.star ? " star" : ""), i); }).join("") + "</ul>" +
+      '<button type="button" class="vs-ready" data-ready="' + t.team + '"' + (t.can ? "" : " disabled") + '></button></div></section>';
   }
 
   /* Éclair : une ligne brisée qui suit la séparation (verticale penchée, ou couchée en portrait). */
@@ -49,11 +59,11 @@
 
   function sparks() {
     var html = "";
-    for (var i = 0; i < 16; i++) {
-      var a = i / 16 * 6.283 + (i % 3) * 0.13, d = 260 + (i * 97) % 330;
+    for (var i = 0; i < 28; i++) {
+      var a = i / 28 * 6.283 + (i % 3) * 0.13, d = 300 + (i * 97) % 520;
       html += '<i style="--x:' + (Math.cos(a) * d).toFixed(0) + ";--y:" + (Math.sin(a) * d).toFixed(0) + ";--c:var(--team-" + (i % 2 ? "b" : "a") + ')"></i>';
     }
-    return '<div class="vs-sparks" aria-hidden="true">' + html + "</div>";
+    return '<div class="vs-sparks" aria-hidden="true"><em></em><em></em>' + html + "</div>";
   }
 
   /* Les images animées se décodent toutes seules, hors du jeu : aucun calcul 3D ici. Chaque champion
@@ -76,7 +86,7 @@
     for (var i = 0; i < 4; i++) next();
   }
 
-  /* o : { teams, ready, left, onReady(équipe), onQuit() } */
+  /* o : { teams, map, mode, ready, left, onReady(équipe), onQuit() } */
   function show(o) {
     opts = o;
     leaving = false;
@@ -84,6 +94,9 @@
     box.classList.remove("go");
     stage.className = o.teams.length > 2 ? "quad" : "duel";
     stage.style.setProperty("--n", o.teams[0].starters.length);
+    stage.style.setProperty("--land", LANDS[o.map] ? "url(terrain-" + LANDS[o.map] + ".webp)" : "none");
+    var map = GAME.maps[o.map];
+    document.getElementById("versus-place").textContent = [map && map.name, MODES[o.mode]].filter(Boolean).join(" · ");
     stage.innerHTML = o.teams.map(side).join("") + (o.teams.length > 2 ? "" : bolt("tall", false) + bolt("flat", true)) + sparks() + '<strong class="vs-mark">VS</strong><div class="vs-flash" aria-hidden="true"></div>';
     var home = document.getElementById("home-layout");
     box.querySelector(".vs-top").classList.toggle("gaucher", !!home && home.classList.contains("gaucher"));
