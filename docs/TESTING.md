@@ -182,11 +182,15 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 ## Mode Histoire
 
 - Accueil : quatre modes visibles (PC, téléphone couché, vertical, gaucher), avec ou sans « Dernière partie » et « Reprendre la partie ».
-- Choisir une équipe, tourner la page, préparer l'équipe : deux champions de même classe ne vont jamais ensemble ; en Objectif, trois titulaires.
+- Première ouverture : le film du début se joue une fois ; un appui passe à la phrase suivante, « Passer » mène au choix. « Revoir le début » le rejoue.
+- Salle du trône : survoler ou toucher une équipe l'éclaire et grise l'autre ; le choix la fait avancer, puis le chapitre commence. Fermer pendant l'animation ou un film ne lance rien ensuite.
+- Grimoire : la carte reprend ses couleurs après chaque victoire ; toucher un combat gagné montre Avant, Le combat et Après ; les pages à venir sont scellées ; « Le roi disparu » gagne un indice par victoire.
+- « Rejouer ce combat » : gagné ou perdu, la progression ne change pas et on revient au grimoire.
+- Tourner les pages, préparer l'équipe : deux champions de même classe ne vont jamais ensemble ; en Objectif, trois titulaires.
 - Combat 3 : pluie de feu, grand échange et murs mouvants sont annoncés une manche avant, puis visibles sur le plateau.
 - Victoire : « Continuer l'histoire » ouvre la suite ou le choix d'une recrue. Défaite : « Recommencer le combat ». Pas de « Rejouer » ici.
 - Recharger la page pendant un combat : il reprend au même point.
-- Finale : adversaires à +1 PV, dans leurs barres aussi. Puis récompenses, photo et titre dans « Mon profil ».
+- Finale : adversaires à +1 PV, dans leurs barres aussi. Puis film de fin, récompenses, photo et titre dans « Mon profil ».
 - Lancer ensuite une partie normale : aucun mod, aucun PV en plus, noms habituels.
 
 ## Niveaux de l'IA

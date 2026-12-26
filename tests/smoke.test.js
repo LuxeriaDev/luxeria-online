@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "story.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "story.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -623,7 +623,7 @@ function storyPage() {
     dispatchEvent: () => true, alert() {}, confirm: () => false }, require("../server/dom").createPage({ luxeriaVersion: "v0.1" }));
   box.window = box.self = box;
   const context = vm.createContext(box);
-  ["data.js", "maps.js", "app.js", "story.js"].forEach((f) => vm.runInContext(read(f), context));
+  ["data.js", "maps.js", "app.js", "recit.js", "story.js"].forEach((f) => vm.runInContext(read(f), context));
   return (code) => JSON.parse(vm.runInContext("JSON.stringify((() => {" + code + "})())", context));
 }
 
@@ -714,4 +714,44 @@ test("Histoire : rien ne reste après elle, et les mods respectent la case de KO
     setActiveMap("map1"); state = defaultState(); state.mode = "rampage"; state.phase = "playing"; state.turnCount = 3; state.story = { mods: true };
     state.specialCells = [{ x: 5, y: 5, type: "fire", ownerId: null, until: 5 }];
     leaveKogaTile(5, 5, "block"); return [state.specialCells.length, specialCellAt(5, 5).type, movedWalls().length === GAME.map.edgesWalls.length];`), [1, "block", true]);
+});
+
+test("Histoire : chaque combat a son récit, quel que soit le chemin de recrues", () => {
+  const run = storyPage();
+  assert.deepEqual(run(`
+    const D = LuxStory.data, bad = [], quote = /^([a-z]+|\\{\\w+\\}):/, all = [];
+    const walk = (side, group, i) => {
+      if (i > 11) return;
+      const T = LuxRecit.FIGHTS[side][i], where = side + " " + i + " " + group, rivals = D.fightOf({ fight: i, group }, side).foes.flat();
+      if (!T || T.before.length !== 2 || !T.after.length || !T.clue) { bad.push("récit absent " + where); return; }
+      T.before.flat().concat(T.after, T.clue).forEach((l) => {
+        const m = quote.exec(l), id = m && D.face(m[1], group), text = D.told(l, group);
+        all.push(text);
+        if (/undefined/.test(text) || /[{}]/.test(m ? D.told(l.slice(m[0].length), group) : text)) bad.push("nom inconnu " + where + " : " + l);
+        if (m && !D.CAST.includes(id)) bad.push("qui parle ? " + where + " : " + l);
+        if (m && m[1] === "{garde}" && group.includes(id)) bad.push("gardien déjà recruté " + where);
+        if (m && !group.includes(id) && m[1] !== "{garde}" && !rivals.includes(id)) bad.push("absent du combat " + where + " : " + id);
+      });
+      if (i % 3 !== 2 || i === 11) { walk(side, group, i + 1); return; }
+      D.choices({ fight: i, group }, side).forEach((id) => walk(side, group.concat(id), i + 1));
+    };
+    walk("art", D.SIDES.art.team, 0); walk("bete", D.SIDES.bete.team, 0);
+    const films = [LuxRecit.INTRO].concat(LuxRecit.CHAPTERS.art, LuxRecit.CHAPTERS.bete, LuxRecit.ENDS.art, LuxRecit.ENDS.bete).flat();
+    if (all.concat(films.map((s) => s.t)).some((t) => /jamais eu de roi|inventé/.test(t))) bad.push("secret dévoilé");
+    return bad;`), []);
+});
+
+test("Histoire : un combat gagné reste à relire, et le rejouer ne change rien à la progression", () => {
+  const run = storyPage();
+  assert.deepEqual(run(`
+    const get = () => JSON.parse(localStorage.getItem("luxeriaStory")), team = ["prince", "koga", "vini"];
+    const win = (story) => { state = defaultState(); state.winner = "A"; state.turnCount = 9; state.decks.A = team.slice(); state.story = story; LuxStory.ended(); };
+    localStorage.setItem("luxeriaStory", JSON.stringify({ runs: { art: { fight: 0, group: team } } }));
+    win({ side: "art", fight: 0, hard: false });
+    const first = get();
+    win({ side: "art", fight: 1, hard: false, replay: true });
+    const after = get();
+    localStorage.setItem("luxeriaStory", JSON.stringify({ runs: {}, done: { art: 1 }, log: { art: "abîmé" } }));
+    return [first.log.art[0], first.runs.art.fight, after.runs.art.fight, after.log.art[1], LuxStory.data.groupAt("art", 11).length, LuxStory.data.groupAt("bete", 4).length];`),
+    [{ t: 9, team: ["prince", "koga", "vini"], group: ["prince", "koga", "vini"], hard: false }, 1, 1, null, 6, 4]);
 });

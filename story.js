@@ -1,21 +1,23 @@
 /* =========================================================================
-   Luxeria — LuxStory : le mode Histoire, raconté dans un grimoire
+   Luxeria — LuxStory : le mode Histoire, raconté par des films et un grimoire
    -------------------------------------------------------------------------
-   Récit, choix de l'équipe, recrues, progression et récompenses. Les règles
+   Films, choix de l'équipe, grimoire à relire, recrues, progression et récompenses.
+   Les textes sont dans recit.js. Les règles
    (lancement, mods, PV en plus, IA) sont dans app.js : startStory, storyRound.
-   Progression : luxeriaStory = { runs: { art, bete }, done, title }.
+   Progression : luxeriaStory = { runs: { art, bete }, done, title, log, seen }.
    Un run : { fight, group, hard, pick (recrue à choisir), over (fini) }.
+   log[camp][combat] : { t (manches), team, group, hard }, gardé même si l'histoire recommence.
    ========================================================================= */
 (function () {
   "use strict";
 
   var KEY = "luxeriaStory", dialog = document.getElementById("story-dialog"), body = document.getElementById("story-body");
-  if (!dialog || !body || typeof startStory !== "function") return;
+  if (!dialog || !body || typeof startStory !== "function" || !window.LuxRecit) return;
 
   var FORET = "user-1790786227257";
   var SIDES = {
-    art: { name: "Équipe Artiste", team: ["prince", "koga", "vini"], world: "prince", idea: "Ils défendent la paix.", photo: "artiste", about: "Contrôle, attaques rapides et contre-attaque." },
-    bete: { name: "Équipe Bestiale", team: ["braut", "abyss", "jay"], world: "braut", idea: "Ils défendent la bagarre.", photo: "bestial", about: "Gros dégâts, grande résistance et soins." }
+    art: { name: "Équipe Artiste", team: ["prince", "koga", "vini"], world: "prince", idea: "Nous arrêterons les combats.", photo: "artiste", choose: "Je choisis la paix", cause: "La paix", leave: "PRINCE, KOGA et VINI partent pour le grand tournoi." },
+    bete: { name: "Équipe Bestiale", team: ["braut", "abyss", "jay"], world: "braut", idea: "Seul le plus fort peut régner.", photo: "bestial", choose: "Je choisis la guerre", cause: "La guerre", leave: "BRAUT, ABYSS et JAY partent pour le grand tournoi." }
   };
   /* Les dix champions de la V0.1 : personne d'autre dans cette histoire. */
   var CAST = SIDES.art.team.concat(SIDES.bete.team, ["xixz", "ad", "cazou", "scrab"]);
@@ -27,57 +29,52 @@
     classic: { size: 5, name: "Objectif", rule: "Détruis l'objectif adverse ou élimine l'équipe. 3 titulaires, 2 en réserve." }
   };
 
-  /* Les 12 combats. Mêmes lieux et mêmes règles pour tous ; adversaires et textes propres à
-     chaque camp. {koga} : nom du champion, ou de celui qui le remplace s'il a été recruté.
+  /* Les 12 combats. Mêmes lieux et mêmes règles pour tous ; adversaires propres à
+     chaque camp. {koga} : le champion, ou celui qui le remplace s'il a été recruté.
      En Objectif, les trois premiers adversaires sont titulaires. */
   var FIGHTS = [
     { map: "map1", mode: "rampage", level: "intermediaire", place: "vallee",
-      art: { foes: [["cazou", "ad", "scrab"]], names: ["Gardiens"], title: "La paix avant tout", cast: ["koga", "prince", "vini"], text: ["PRINCE, KOGA et VINI défendent la paix à Luxeria. BRAUT et son équipe veulent que tout se décide par la bagarre.", "Pour les arrêter, il faut traverser le pays. Mais les gardiens de la Vallée ne laissent passer personne."] },
-      bete: { foes: [["cazou", "ad", "xixz"]], names: ["Gardiens"], title: "La loi du combat", cast: ["jay", "braut", "abyss"], text: ["BRAUT, ABYSS et JAY défendent la bagarre. PRINCE et son équipe veulent interdire tous les combats.", "Pour les affronter, il faut traverser le pays. Mais les gardiens de la Vallée ne laissent passer personne."] } },
+      art: { foes: [["cazou", "ad", "scrab"]], names: ["Gardiens"], title: "La porte de la Vallée", cast: ["koga", "prince", "vini"] },
+      bete: { foes: [["cazou", "ad", "xixz"]], names: ["Gardiens"], title: "La porte de la Vallée", cast: ["jay", "braut", "abyss"] } },
     { map: "map1", mode: "rampage", level: "confirme",
-      art: { foes: [["jay", "xixz", "scrab"]], names: ["Gardiens"], title: "L'envoyé de BRAUT", world: "jay", cast: ["jay"], text: ["La nouvelle est arrivée jusqu'à BRAUT. Il envoie JAY dans la Vallée.", "JAY a convaincu deux gardiens de se battre à ses côtés. Ils sont mieux préparés que les premiers."] },
-      bete: { foes: [["koga", "xixz", "ad"]], names: ["Gardiens"], title: "L'envoyé de PRINCE", world: "koga", cast: ["koga"], text: ["La nouvelle est arrivée jusqu'à PRINCE. Il envoie KOGA dans la Vallée.", "KOGA a convaincu deux gardiens de se battre à ses côtés. Ils sont mieux préparés que les premiers."] } },
+      art: { foes: [["jay", "xixz", "scrab"]], names: ["Gardiens"], title: "L'envoyé de BRAUT", world: "jay", cast: ["jay"] },
+      bete: { foes: [["koga", "xixz", "ad"]], names: ["Gardiens"], title: "L'envoyé de PRINCE", world: "koga", cast: ["koga"] } },
     { map: "map1", mode: "rampage", level: "confirme", mods: true,
-      art: { foes: [["xixz", "ad", "scrab"]], names: ["Gardiens"], title: "La Vallée se réveille", world: "xixz", cast: ["ad", "xixz", "scrab"], text: ["XIXZ et A.D. réveillent la magie de la Vallée. Le terrain change pendant le combat.", "Il pleut du feu, les champions échangent leurs places et les murs se déplacent. Chaque changement est annoncé une manche avant."] },
-      bete: { foes: [["cazou", "scrab", "xixz"]], names: ["Gardiens"], title: "La Vallée se réveille", world: "cazou", cast: ["scrab", "cazou", "xixz"], text: ["CAZOU et SCRAB réveillent la magie de la Vallée. Le terrain change pendant le combat.", "Il pleut du feu, les champions échangent leurs places et les murs se déplacent. Chaque changement est annoncé une manche avant."] } },
+      art: { foes: [["xixz", "ad", "scrab"]], names: ["Gardiens"], title: "La Vallée se réveille", world: "xixz", cast: ["ad", "xixz", "scrab"] },
+      bete: { foes: [["cazou", "scrab", "xixz"]], names: ["Gardiens"], title: "La Vallée se réveille", world: "cazou", cast: ["scrab", "cazou", "xixz"] } },
 
     { map: "map4", mode: "quad", level: "intermediaire", place: "arene",
-      art: { foes: [["scrab", "xixz", "cazou", "ad"], ["braut", "abyss", "jay", "scrab"], ["vini", "cazou", "ad", "xixz"]], names: ["Gardiens", "Bestiaux", "Voyageurs"], title: "Quatre équipes, une porte", cast: ["prince", "vini"], text: ["Le Royaume n'ouvre ses portes qu'aux vainqueurs de l'Arène.", "Quatre équipes se présentent en même temps. Une seule entrera."] },
-      bete: { foes: [["scrab", "xixz", "cazou", "ad"], ["prince", "koga", "vini", "ad"], ["braut", "cazou", "ad", "scrab"]], names: ["Gardiens", "Artistes", "Voyageurs"], title: "Quatre équipes, une porte", cast: ["braut", "abyss"], text: ["Le Royaume n'ouvre ses portes qu'aux vainqueurs de l'Arène.", "Quatre équipes se présentent en même temps. Une seule entrera."] } },
+      art: { foes: [["scrab", "xixz", "cazou", "ad"], ["braut", "abyss", "jay", "scrab"], ["vini", "cazou", "ad", "xixz"]], names: ["Gardiens", "Bestiaux", "Voyageurs"], title: "Quatre équipes, une porte", cast: ["prince", "vini"] },
+      bete: { foes: [["scrab", "xixz", "cazou", "ad"], ["prince", "koga", "vini", "ad"], ["braut", "cazou", "ad", "scrab"]], names: ["Gardiens", "Artistes", "Voyageurs"], title: "Quatre équipes, une porte", cast: ["braut", "abyss"] } },
     { map: "map2", mode: "rampage", level: "intermediaire", place: "royaume",
-      art: { foes: [["abyss", "cazou", "scrab"]], names: ["Bestiaux"], title: "Le château assiégé", cast: ["abyss"], text: ["{abyss} est entré au Royaume avant toi. Son groupe bloque la route du château.", "Le Royaume demande ton aide. Libère le passage."] },
-      bete: { foes: [["vini", "cazou", "scrab"]], names: ["Artistes"], title: "Le château fermé", cast: ["vini"], text: ["VINI est entrée au Royaume avant toi. Son groupe bloque la route du château.", "Elle refuse de te laisser passer. Ouvre-toi un chemin."] } },
+      art: { foes: [["abyss", "cazou", "scrab"]], names: ["Bestiaux"], title: "Le château assiégé", cast: ["abyss"] },
+      bete: { foes: [["vini", "cazou", "scrab"]], names: ["Artistes"], title: "Le château fermé", cast: ["vini"] } },
     { map: "map4", mode: "quad", level: "confirme",
-      art: { foes: [["scrab", "xixz", "cazou", "ad"], ["braut", "abyss", "jay", "scrab"], ["vini", "cazou", "jay", "abyss"]], names: ["Gardiens", "Bestiaux", "Voyageurs"], title: "La revanche", world: "abyss", cast: ["braut", "abyss", "jay"], text: ["Les équipes battues dans l'Arène demandent une revanche. Elles sont beaucoup mieux préparées.", "Un de tes adversaires doute de son camp. Gagne, et il pourrait te suivre."] },
-      bete: { foes: [["scrab", "xixz", "cazou", "ad"], ["prince", "koga", "vini", "ad"], ["vini", "xixz", "cazou", "scrab"]], names: ["Gardiens", "Artistes", "Voyageurs"], title: "La revanche", world: "vini", cast: ["koga", "prince", "vini"], text: ["Les équipes battues dans l'Arène demandent une revanche. Elles sont beaucoup mieux préparées.", "Un de tes adversaires doute de son camp. Gagne, et il pourrait te suivre."] } },
+      art: { foes: [["scrab", "xixz", "cazou", "ad"], ["braut", "abyss", "jay", "scrab"], ["vini", "cazou", "jay", "abyss"]], names: ["Gardiens", "Bestiaux", "Voyageurs"], title: "La revanche", world: "abyss", cast: ["braut", "abyss", "jay"] },
+      bete: { foes: [["scrab", "xixz", "cazou", "ad"], ["prince", "koga", "vini", "ad"], ["vini", "xixz", "cazou", "scrab"]], names: ["Gardiens", "Artistes", "Voyageurs"], title: "La revanche", world: "vini", cast: ["koga", "prince", "vini"] } },
 
     { map: FORET, mode: "classic", level: "intermediaire", place: "foret",
-      art: { foes: [["xixz", "vini", "scrab", "cazou", "ad"]], names: ["Gardiens"], title: "Le cœur de la Forêt", cast: ["koga", "prince"], text: ["Ton équipe compte maintenant cinq champions. La Forêt cache le chemin du grand tournoi.", "Les gardiens y protègent un cristal. Détruis le leur et protège le tien."] },
-      bete: { foes: [["xixz", "vini", "scrab", "cazou", "ad"]], names: ["Gardiens"], title: "Le cœur de la Forêt", cast: ["braut", "jay"], text: ["Ton équipe compte maintenant cinq champions. La Forêt cache le chemin du grand tournoi.", "Les gardiens y protègent un cristal. Détruis le leur et protège le tien."] } },
+      art: { foes: [["xixz", "vini", "scrab", "cazou", "ad"]], names: ["Gardiens"], title: "Le cœur de la Forêt", cast: ["koga", "prince"] },
+      bete: { foes: [["xixz", "vini", "scrab", "cazou", "ad"]], names: ["Gardiens"], title: "Le cœur de la Forêt", cast: ["braut", "jay"] } },
     { map: FORET, mode: "classic", level: "confirme",
-      art: { foes: [["braut", "xixz", "scrab", "ad", "cazou"]], names: ["Bestiaux"], title: "BRAUT dans l'ombre", world: "braut", cast: ["braut"], text: ["BRAUT n'abandonne pas. Il a promis aux gardiens une place dans son armée.", "Leur nouveau cristal est mieux défendu."] },
-      bete: { foes: [["koga", "xixz", "vini", "ad", "cazou"]], names: ["Artistes"], title: "{koga} dans l'ombre", world: "{koga}", cast: ["{koga}"], text: ["{koga} n'abandonne pas. Il a promis aux gardiens un pays sans combats.", "Leur nouveau cristal est mieux défendu."] } },
+      art: { foes: [["braut", "xixz", "scrab", "ad", "cazou"]], names: ["Bestiaux"], title: "BRAUT dans l'ombre", world: "braut", cast: ["braut"] },
+      bete: { foes: [["koga", "xixz", "vini", "ad", "cazou"]], names: ["Artistes"], title: "VINI dans l'ombre", world: "vini", cast: ["vini"] } },
     { map: FORET, mode: "classic", level: "confirme",
-      art: { foes: [["braut", "abyss", "scrab", "jay", "cazou"]], names: ["Bestiaux"], title: "Le dernier cristal", world: "cazou", cast: ["scrab", "cazou"], text: ["CAZOU et SCRAB gardent le dernier cristal de la Forêt. BRAUT leur a envoyé ses meilleurs combattants.", "Derrière ce cristal commence la route du tournoi."] },
-      bete: { foes: [["prince", "vini", "xixz", "koga", "ad"]], names: ["Artistes"], title: "Le dernier cristal", world: "xixz", cast: ["ad", "xixz"], text: ["XIXZ et A.D. gardent le dernier cristal de la Forêt. {chef} leur a envoyé ses meilleurs combattants.", "Derrière ce cristal commence la route du tournoi."] } },
+      art: { foes: [["braut", "abyss", "scrab", "jay", "cazou"]], names: ["Bestiaux"], title: "Le dernier cristal", world: "cazou", cast: ["scrab", "cazou"] },
+      bete: { foes: [["prince", "vini", "xixz", "koga", "ad"]], names: ["Artistes"], title: "Le dernier cristal", world: "xixz", cast: ["ad", "xixz"] } },
 
     { map: "map4", mode: "quad", level: "confirme", place: "arene",
-      art: { foes: [["scrab", "xixz", "cazou", "ad"], ["vini", "abyss", "cazou", "jay"], ["braut", "scrab", "jay", "xixz"]], names: ["Gardiens", "Voyageurs", "Bestiaux"], title: "Le tournoi commence", cast: ["koga", "prince", "vini"], text: ["Le vainqueur du grand tournoi décidera de l'avenir de Luxeria : la paix ou la bagarre.", "Premier tour : quatre équipes dans l'Arène. Une seule continue."] },
-      bete: { foes: [["scrab", "xixz", "cazou", "ad"], ["braut", "koga", "prince", "ad"], ["vini", "cazou", "scrab", "xixz"]], names: ["Gardiens", "Voyageurs", "Artistes"], title: "Le tournoi commence", cast: ["jay", "braut", "abyss"], text: ["Le vainqueur du grand tournoi décidera de l'avenir de Luxeria : la bagarre ou la paix.", "Premier tour : quatre équipes dans l'Arène. Une seule continue."] } },
+      art: { foes: [["scrab", "xixz", "cazou", "ad"], ["vini", "abyss", "cazou", "jay"], ["braut", "scrab", "jay", "xixz"]], names: ["Gardiens", "Voyageurs", "Bestiaux"], title: "Le tournoi commence", cast: ["koga", "prince", "vini"] },
+      bete: { foes: [["scrab", "xixz", "cazou", "ad"], ["braut", "koga", "prince", "ad"], ["vini", "cazou", "scrab", "xixz"]], names: ["Gardiens", "Voyageurs", "Artistes"], title: "Le tournoi commence", cast: ["jay", "braut", "abyss"] } },
     { map: "map2", mode: "classic", level: "confirme", place: "royaume",
-      art: { foes: [["xixz", "vini", "scrab", "ad", "cazou"]], names: ["Champions"], title: "La demi-finale", cast: ["{xixz}", "{scrab}"], text: ["La demi-finale se joue au Royaume, devant tout le pays.", "Détruis l'objectif adverse. Le gagnant ira en finale."] },
-      bete: { foes: [["xixz", "braut", "scrab", "ad", "cazou"]], names: ["Champions"], title: "La demi-finale", cast: ["{xixz}", "{ad}"], text: ["La demi-finale se joue au Royaume, devant tout le pays.", "Détruis l'objectif adverse. Le gagnant ira en finale."] } },
+      art: { foes: [["xixz", "vini", "scrab", "ad", "cazou"]], names: ["Champions"], title: "La demi-finale", cast: ["{garde}"] },
+      bete: { foes: [["xixz", "braut", "scrab", "ad", "cazou"]], names: ["Champions"], title: "La demi-finale", cast: ["{garde}"] } },
     { map: "map1", mode: "rampage", level: "extreme", plus: 1, final: true,
-      art: { foes: [["braut", "abyss", "jay"]], names: ["Bestiaux"], title: "La finale", world: "braut", cast: ["{abyss}", "braut", "{jay}"], text: ["Tout se termine là où tout a commencé : dans la Vallée. BRAUT s'est entraîné comme jamais.", "Chaque rival a 1 PV de plus et joue mieux que jamais. Pour la paix, il faut gagner ce dernier combat."] },
-      bete: { foes: [["prince", "koga", "vini"]], names: ["Artistes"], title: "La finale", world: "prince", cast: ["{koga}", "{prince}", "vini"], text: ["Tout se termine là où tout a commencé : dans la Vallée. L'équipe de {chef} s'est entraînée comme jamais.", "Chaque rival a 1 PV de plus et joue mieux que jamais. Gagne ce dernier combat."] } }
+      art: { foes: [["braut", "abyss", "jay"]], names: ["Bestiaux"], title: "La finale", world: "braut", cast: ["{abyss}", "braut", "{jay}"] },
+      bete: { foes: [["prince", "koga", "vini"]], names: ["Artistes"], title: "La finale", world: "prince", cast: ["{koga}", "{prince}", "vini"] } }
   ];
   /* Recrues de fin de chapitre 1 et 3. Au chapitre 2 : les deux champions de la classe manquante. */
   var RECRUITS = { art: { 2: ["xixz", "ad"], 8: ["cazou", "scrab"] }, bete: { 2: ["cazou", "scrab"], 8: ["xixz", "ad"] } };
-  var ENDS = {
-    art: { title: "La paix retrouvée", text: ["BRAUT pose les armes. Il reconnaît que ton équipe s'est battue pour les autres, pas pour elle-même.", "À partir de ce jour, à Luxeria, on parle avant de se battre. L'Arène reste ouverte, mais seulement pour le jeu."] },
-    bete: { title: "Le pays des combattants", text: ["{chef} accepte la défaite et te tend la main. Ton équipe n'a jamais triché et n'a jamais fui.", "À partir de ce jour, l'Arène de Luxeria est ouverte à tous. Chacun peut y prouver sa valeur, dans le respect des règles."] }
-  };
-  var SECRET = { title: "La page arrachée", text: ["Il y a longtemps, PRINCE et BRAUT formaient une seule équipe. L'un voulait la paix, l'autre voulait se battre pour la protéger.", "Un jour, ils ont oublié qu'ils voulaient la même chose. Les gardiens ont écrit ce grimoire pour le leur rappeler.", "La force sans la paix détruit. La paix sans la force disparaît. Luxeria a besoin des deux."] };
   var TITLES = [{ id: "merci", name: "Merci Luxeria", need: 1 }, { id: "facile", name: "Trop facile", need: 2 }];
 
   /* ---------- progression ---------- */
@@ -90,11 +87,16 @@
     /* une recrue par chapitre fini : un groupe incomplet bloquerait le combat suivant */
     return group.length !== 3 + (fight / 3 | 0) ? null : { fight: fight, group: group, hard: !!r.hard, pick: !!r.pick && fight % 3 === 2 && fight < 11, over: !!r.over && fight === 11 };
   }
+  /* Combats gagnés, à relire : une page abîmée est oubliée sans bloquer le reste. */
+  function pages(log, side) {
+    var l = log && Array.isArray(log[side]) ? log[side] : [], known = function (ids) { return Array.isArray(ids) ? ids.filter(function (id) { return CAST.indexOf(id) >= 0; }) : []; };
+    return FIGHTS.map(function (f, i) { var e = l[i]; return e && typeof e === "object" ? { t: Math.max(1, e.t | 0), team: known(e.team), group: known(e.group), hard: !!e.hard } : null; });
+  }
   function load() {
     var p = {};
     try { p = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { p = {}; }
     var d = p.done || {}, r = p.runs || {};
-    return { runs: { art: clean(r.art, "art"), bete: clean(r.bete, "bete") }, done: { art: Math.max(0, d.art | 0), bete: Math.max(0, d.bete | 0) }, title: typeof p.title === "string" ? p.title : "" };
+    return { runs: { art: clean(r.art, "art"), bete: clean(r.bete, "bete") }, done: { art: Math.max(0, d.art | 0), bete: Math.max(0, d.bete | 0) }, title: typeof p.title === "string" ? p.title : "", log: { art: pages(p.log, "art"), bete: pages(p.log, "bete") }, seen: !!p.seen };
   }
   function keep(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} badge(); }
   function wins(p) { return p.done.art + p.done.bete; }
@@ -119,14 +121,22 @@
     var other = CAST.filter(function (o) { return o !== id && charRole(o) === charRole(id); })[0];
     return other && group.indexOf(other) < 0 ? other : id;
   }
-  /* {chef} : le chef des Artistes, ou VINI si PRINCE a rejoint les Bestiaux. */
-  function face(id, group) { return id.charAt(0) === "{" ? stand(id.slice(1, -1), group) : id; }
-  function told(text, group) { return text.replace("{chef}", charById(group.indexOf("prince") < 0 ? "prince" : "vini").name).replace(/\{(\w+)\}/g, function (m, id) { return charById(stand(id, group)).name; }); }
+  /* {chef} : le chef des Artistes, ou VINI si PRINCE a rejoint les Bestiaux. {ami} : la
+     dernière recrue. {garde} : un gardien qui n'a pas rejoint l'équipe. */
+  function face(id, group) {
+    if (id.charAt(0) !== "{") return id;
+    id = id.slice(1, -1);
+    if (id === "chef") return group.indexOf("prince") < 0 ? "prince" : "vini";
+    if (id === "ami") return group[group.length - 1];
+    if (id === "garde") return ["cazou", "xixz", "scrab", "ad"].filter(function (o) { return group.indexOf(o) < 0; })[0];
+    return stand(id, group);
+  }
+  function told(text, group) { return text.replace(/\{\w+\}/g, function (m) { return charById(face(m, group)).name; }); }
   function fightOf(run, side) {
     var f = FIGHTS[run.fight], s = f[side];
     return { mode: f.mode, map: f.map, mods: !!f.mods, final: !!f.final, place: f.place, level: !run.hard ? f.level : f.mode === "quad" ? "confirme" : "extreme", plus: run.hard ? 1 : f.plus || 0,
       foes: s.foes.map(function (t) { return t.map(function (id) { return stand(id, run.group); }); }), names: s.names, title: told(s.title, run.group), world: s.world && face(s.world, run.group),
-      cast: s.cast.map(function (id) { return face(id, run.group); }), text: s.text.map(function (t) { return told(t, run.group); }) };
+      cast: s.cast.map(function (id) { return face(id, run.group); }) };
   }
   function choices(run, side) {
     var fixed = RECRUITS[side][run.fight];
@@ -136,91 +146,218 @@
   }
   function rival(side, id) { return SIDES[side === "art" ? "bete" : "art"].team.indexOf(id) >= 0; }
 
-  /* ---------- pages ---------- */
+  /* ---------- ce qui est déjà vécu ---------- */
 
-  var side = "art", view = "side", team = [], first = [], lost = false, chosen = "", timer = 0;
+  var side = "art", view = "hub", team = [], first = [], lost = false, chosen = "", timer = 0;
+  var at = 0, step = 0, part = "before", chap = 0, again = null, fresh = -1, running = null, quiet = 0;
+  var CALM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var PLACES = ["vallee", "royaume", "foret", "arene"];
+  /* Où se trouve chaque combat sur le continent (monde.webp), en pour cent. */
+  var SPOTS = [[12, 60], [21, 46], [26, 70], [77, 30], [61, 50], [86, 45], [36, 55], [45, 38], [31, 34], [74, 52], [66, 71], [14, 77]];
+
+  function won(p, s, i) { var r = p.runs[s]; return !!p.log[s][i] || p.done[s] > 0 || !!r && (i < r.fight || i === r.fight && (r.pick || r.over)); }
+  function playing(p, s) { var r = p.runs[s]; return r && !r.over ? r : null; }
+  /* Groupe du joueur au moment d'un combat ; reconstitué pour une histoire finie avant le grimoire. */
+  function groupAt(p, s, i) {
+    var need = 3 + (i / 3 | 0), e = p.log[s][i], r = p.runs[s], g = e && e.group.length === need ? e.group.slice() : r ? r.group.slice(0, need) : SIDES[s].team.slice();
+    while (g.length < need) g.push(choices({ fight: g.length * 3 - 7, group: g }, s)[0]);
+    return g;
+  }
+  function past(i) { var p = load(), e = p.log[side][i]; return { fight: i, group: groupAt(p, side, i), hard: !!e && e.hard }; }
+  function now() { return again || load().runs[side]; }
+
+  /* ---------- morceaux de page ---------- */
+
   function name(id) { return esc(charById(id).name); }
   function fig(id, cls) { return '<img class="' + (cls || "") + '" src="figurines/' + id + '.webp" alt="' + name(id) + '" draggable="false">'; }
+  function mug(id) { return '<span class="st-mug" style="--at:' + CAST_FACES.indexOf(id) + '"></span>'; }
+  var CAST_FACES = ["abyss", "ad", "ark", "betta", "braut", "calix", "cazou", "dicrum", "fakie", "guard", "jay", "koga", "prince", "ranium", "rapido", "scrab", "se7en", "vini", "xixz"];   // ordre de portraits.png
   function button(act, label, cls, data) { return '<button type="button" class="' + (cls || "st-go") + '" data-do="' + act + '"' + (data || "") + ">" + label + "</button>"; }
-  function plate(o) {
-    return '<div class="st-pg st-left"><div class="st-plate">' + (o.place ? '<div class="st-land ' + o.place + '"></div>' : '<canvas data-world="' + o.world + '"></canvas>') +
-      '<div class="st-cast n' + o.cast.length + '">' + o.cast.map(function (id) { return fig(id); }).join("") + "</div></div></div>";
+  function on(key, v) { return " data-" + key + '="' + v + '"'; }
+  function picture(o, extra) {
+    return '<div class="st-plate">' + (o.place ? '<div class="st-land ' + o.place + '"></div>' : '<canvas data-world="' + o.world + '"></canvas>') +
+      '<div class="st-cast n' + o.cast.length + '">' + o.cast.map(function (id) { return fig(id); }).join("") + "</div>" + (extra || "") + "</div>";
   }
+  function plate(o, extra) { return '<div class="st-pg st-left">' + picture(o, extra) + "</div>"; }
   function book(left, right) { return '<div class="st-book">' + left + '<div class="st-pg st-right">' + right + "</div></div>"; }
   function para(list) { return list.map(function (t) { return "<p>" + esc(t) + "</p>"; }).join(""); }
+  function kick(i) { return '<p class="st-kick">' + CHAPTERS[i / 3 | 0] + " · Combat " + (i % 3 + 1) + " sur 3</p>"; }
+  function head(t) { return '<h2 id="story-title">' + esc(t) + "</h2>"; }
+
+  /* Lignes du récit : le livre raconte, les champions parlent avec leur visage. */
+  function speaker(line, group) { var m = /^([a-z]+|\{\w+\}):/.exec(line); return m ? { id: face(m[1], group), text: line.slice(m[0].length) } : null; }
+  function tale(lines, group) {
+    var turn = {}, n = 0;
+    return lines.map(function (l) {
+      var s = speaker(l, group);
+      if (!s) return "<p>" + esc(told(l, group)) + "</p>";
+      if (!(s.id in turn)) turn[s.id] = n++ % 2;
+      return '<div class="st-say' + (turn[s.id] ? " right" : "") + '">' + mug(s.id) + "<p><b>" + name(s.id) + "</b>«\u00a0" + esc(told(s.text, group)) + "\u00a0»</p></div>";
+    }).join("");
+  }
+  /* L'image suit ceux qui parlent. */
+  function scene(lines, f, group) {
+    var cast = [];
+    lines.forEach(function (l) { var s = speaker(l, group); if (s && cast.indexOf(s.id) < 0) cast.push(s.id); });
+    return cast.length ? { world: cast[0], cast: cast } : f;
+  }
+  function words(i) { return LuxRecit.FIGHTS[side][i]; }
+  function clue(i, group) { return '<p class="st-clue"><b>Indice ' + (i + 1) + " sur le roi.</b> " + esc(told(words(i).clue, group)) + "</p>"; }
+
+  /* Le livre et ses marque-pages. */
+  function ribbons(p, sel) {
+    var r = p.runs[side], reach = function (c) { return won(p, side, c * 3) || r && r.fight >= c * 3; };
+    var tab = function (key, long, short, act, data, off) { return '<button type="button" class="st-tab ' + key + (sel === key ? " on" : "") + '" data-do="' + act + '"' + data + (off ? " disabled" : "") + (sel === key ? ' aria-current="page"' : "") + "><span>" + long + "</span><i>" + short + "</i></button>"; };
+    return '<nav class="st-tabs" aria-label="Marque-pages">' + tab("map", "La carte", "Carte", "map", "") +
+      CHAPTERS.map(function (c, i) { return tab("c" + i, reach(i) ? c : "Page scellée", i + 1, "chapter", on("i", i), !reach(i)); }).join("") +
+      tab("king", "Le roi disparu", "Roi", "king", "") + tab("out", "Fermer", "Fermer", "hub", "") + "</nav>";
+  }
+
+  /* ---------- écrans ---------- */
+
+  function camp(p, s) {
+    var S = SIDES[s], r = playing(p, s), w = state.story, act;
+    var resume = r && canResumeGame() && w && w.side === s && w.fight === r.fight && !!w.hard === r.hard && !w.replay;
+    if (resume) act = button("resume", "Reprendre le combat") + button("go", "Ouvrir le grimoire", "st-alt", on("side", s));
+    else if (r) act = button("go", "Continuer", "", on("side", s)) + button("restart", "Recommencer", "st-alt", on("side", s));
+    else if (p.done[s]) act = button("go", "Grimoire", "", on("side", s)) + button("new", "Rejouer", "st-alt", on("side", s)) + button("hard", "Mode difficile", "st-alt", on("side", s));
+    else act = button("new", S.choose, "", on("side", s));
+    return '<section class="st-camp ' + s + '" data-side="' + s + '"><div class="st-beam"></div><div class="st-pool"></div><div class="st-trio">' + [1, 0, 2].map(function (i) { return "<i>" + fig(S.team[i], "still") + "</i>"; }).join("") +
+      '</div><div class="st-name">' + button("look", S.name, "st-who", on("side", s)) + '<p class="st-idea">' +
+      (r ? "Chapitre " + ((r.fight / 3 | 0) + 1) + ", combat " + (r.fight % 3 + 1) + " sur 3" + (r.hard ? " · Mode difficile" : "") : p.done[s] ? "Histoire terminée" + (p.done[s] > 1 ? " " + p.done[s] + " fois" : "") : "«\u00a0" + S.idea + "\u00a0»") +
+      '</p><div class="st-act">' + act + "</div></div></section>";
+  }
 
   var VIEWS = {
-    side: function () {
-      var p = load(), both = p.done.art && p.done.bete;
-      return '<div class="st-choose"><h2 id="story-title">Choisis ton équipe</h2><div class="st-sides">' + ["art", "bete"].map(function (s) {
-        var S = SIDES[s], r = p.runs[s], playing = r && !r.over, resume = playing && canResumeGame() && state.story && state.story.side === s && state.story.fight === r.fight && !!state.story.hard === r.hard;
-        return '<section class="st-side ' + s + '"><canvas data-world="' + S.world + '"></canvas><div class="st-cast n3">' + [1, 0, 2].map(function (i) { return fig(S.team[i]); }).join("") + "</div><div class=\"st-card\"><h3>" + S.name + "</h3><p>" + S.team.map(name).join(", ") + "</p><p><b>" + S.idea + "</b> " + S.about + "</p>" +
-          (playing ? '<p class="st-where">Chapitre ' + ((r.fight / 3 | 0) + 1) + ", combat " + (r.fight % 3 + 1) + " sur 3" + (r.hard ? " · Mode difficile" : "") + "</p>" : p.done[s] ? '<p class="st-where">Histoire terminée' + (p.done[s] > 1 ? " " + p.done[s] + " fois" : "") + "</p>" : "") +
-          '<div class="st-act">' + (resume ? button("resume", "Reprendre le combat") : playing ? button("go", "Continuer", "", ' data-side="' + s + '"') : button("new", p.done[s] ? "Rejouer" : "Choisir", "", ' data-side="' + s + '"')) +
-          (!playing && p.done[s] ? button("hard", "Mode difficile", "st-alt", ' data-side="' + s + '"') : "") + (playing ? button("restart", "Recommencer", "st-alt", ' data-side="' + s + '"') : "") + "</div></div></section>";
-      }).join("") + '</div><div class="st-foot">' + button("close", "Menu principal", "st-alt") + (both ? button("secret", "Lire la page secrète") : "") + "</div></div>";
+    /* La salle du trône : les deux équipes attendent, la lumière suit le choix. */
+    hub: function () {
+      var p = load();
+      return '<div class="st-hall"><picture><source media="(max-aspect-ratio: 1/1)" srcset="trone-portrait.webp"><img class="st-room" src="trone.webp" alt=""></picture><h2 id="story-title">Qui doit prendre le trône ?</h2>' + camp(p, "art") + camp(p, "bete") +
+        '<div class="st-foot">' + button("close", "Menu principal", "st-alt") + button("intro", "Revoir le début", "st-alt") + (p.done.art && p.done.bete ? button("secret", "Page secrète", "st-alt") : "") + '</div><div class="st-cause" aria-live="polite"></div></div>';
     },
+    /* La carte : le pays reprend ses couleurs là où l'équipe a gagné. */
+    map: function (run) {
+      var p = load(), next = playing(p, side), n = next ? next.fight : -1, done = SPOTS.map(function (s, i) { return won(p, side, i); });
+      var mask = SPOTS.map(function (s, i) { return done[i] ? "radial-gradient(circle at " + s[0] + "% " + s[1] + "%,#000 " + (i === fresh ? "calc(var(--r) * .5)" : "9%") + ",#0000 " + (i === fresh ? "var(--r)" : "19%") + ")" : ""; }).filter(Boolean).join(",") || "linear-gradient(#0000,#0000)";
+      var road = SPOTS.map(function (s, i) {
+        var a = SPOTS[i - 1];
+        return a && done[i - 1] && (done[i] || i === n) ? '<path class="' + (i === n ? "next" : "") + '" d="M' + a.join(" ") + " Q" + (a[0] + s[0]) / 2 + " " + ((a[1] + s[1]) / 2 - 8) + " " + s.join(" ") + '"/>' : "";
+      }).join("");
+      var spots = SPOTS.map(function (s, i) {
+        var f = fightOf({ fight: i, group: groupAt(p, side, i) }, side), where = ' style="left:' + s[0] + "%;top:" + s[1] + '%"';
+        if (i === n && !next.pick) return '<button type="button" class="st-spot now" data-do="page"' + where + ">" + (i + 1) + "<em>" + esc(f.title) + "</em></button>";
+        if (done[i]) return '<button type="button" class="st-spot' + (i === fresh ? " fresh" : "") + '" data-do="read" data-i="' + i + '"' + where + ' aria-label="Relire : ' + esc(f.title) + '">' + mug(f.cast[0]) + "<em>" + esc(f.title) + "</em></button>";
+        return '<span class="st-spot lock"' + where + ">" + (i + 1) + "</span>";
+      }).join("");
+      return ribbons(p, "map") + '<div class="st-book"><h2 id="story-title" class="st-hide">La carte de ton histoire</h2><div class="st-sheet"><div class="st-world" style="--mask:' + mask + '"><img class="old" src="monde.webp" alt=""><img class="new" src="monde.webp" alt=""><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + road + "</svg>" + spots + "</div></div>" +
+        '<div class="st-next">' + (next ? next.pick ? button("recruit", "Choisir une recrue") : button("page", (n ? "Combat " + (n + 1) : "Premier combat") + " : " + esc(fightOf(next, side).title)) : "<p>Touche un combat pour le relire.</p>") + "</div></div>";
+    },
+    chapter: function () {
+      var p = load(), r = playing(p, side), S = SIDES[side];
+      return ribbons(p, "c" + chap) + book(plate({ place: PLACES[chap], cast: [S.team[1], S.team[0], S.team[2]] }), '<p class="st-kick">Chapitre ' + (chap + 1) + "</p>" + head(CHAPTERS[chap]) + '<ul class="st-fights">' + [0, 1, 2].map(function (k) {
+        var i = chap * 3 + k, n = r && r.fight === i && !r.pick, w = !n && won(p, side, i), e = p.log[side][i];
+        return '<li><button type="button" data-do="' + (n ? "page" : "read") + '" data-i="' + i + '"' + (w || n ? "" : " disabled") + "><b>" + (i + 1) + "</b><span>" + (w || n ? esc(fightOf({ fight: i, group: groupAt(p, side, i) }, side).title) : "Page scellée") +
+          "<small>" + (w ? e ? "Gagné en " + e.t + " manche" + (e.t > 1 ? "s" : "") : "Gagné" : n ? "Prochain combat" : "Continue l'histoire pour l'ouvrir") + "</small></span></button></li>";
+      }).join("") + '</ul><div class="st-act">' + button("arrive", "Revoir l'arrivée", "st-alt") + (chap === 3 && p.done[side] ? button("ending", "Revoir la fin", "st-alt") + button("gifts", "Mes récompenses", "st-alt") : "") + "</div>");
+    },
+    /* L'enquête : un indice par victoire. */
+    king: function () {
+      var p = load(), found = 0, rows = SPOTS.map(function (s, i) {
+        var w = won(p, side, i);
+        found += w ? 1 : 0;
+        return '<li class="' + (w ? "" : "no") + '"><b>' + (i + 1) + "</b><span>" + (w ? esc(told(words(i).clue, groupAt(p, side, i))) : "Indice à trouver") + "</span></li>";
+      });
+      var end = found < 12 ? "Chaque victoire apporte un indice." : p.done.art && p.done.bete ? "La page secrète donne la réponse." : "Personne n'a retrouvé le roi. Termine l'histoire avec l'autre équipe pour ouvrir la page secrète.";
+      return ribbons(p, "king") + book('<div class="st-pg st-left st-case"><p class="st-kick">' + found + " indice" + (found > 1 ? "s" : "") + " sur 12</p>" + head("Le roi disparu") + "<p>" + end + '</p><ol class="st-clues">' + rows.slice(0, 6).join("") + "</ol></div>", '<ol class="st-clues">' + rows.slice(6).join("") + "</ol>" + (found === 12 && p.done.art && p.done.bete ? '<div class="st-act">' + button("secret", "Lire la page secrète") + "</div>" : ""));
+    },
+    /* Relire un combat gagné : avant, le combat, après. */
+    read: function () {
+      var p = load(), run = past(at), f = fightOf(run, side), w = words(at), e = p.log[side][at], body, pic = f;
+      if (part === "fight") {
+        var mine = e && e.team.length ? e.team : run.group;
+        body = '<div class="st-duel"><h3>Ton équipe</h3><div>' + mine.map(function (id) { return fig(id); }).join("") + "</div>" + f.foes.map(function (t, i) { return "<h3>" + esc(f.names[i]) + "</h3><div>" + t.map(function (id) { return fig(id); }).join("") + "</div>"; }).join("") + "</div>" +
+          '<ul class="st-facts"><li>' + MODES[f.mode].name + "</li><li>Niveau : <b>" + LEVELS[f.level] + "</b></li><li><b>" + (e ? "Gagné en " + e.t + " manche" + (e.t > 1 ? "s" : "") : "Gagné") + '</b></li></ul><div class="st-act">' + button("replay", "Rejouer ce combat") + "</div>";
+      } else if (part === "after") { body = tale(w.after, run.group) + clue(at, run.group); pic = scene(w.after, f, run.group); }
+      else { body = tale(w.before[0].concat(w.before[1]), run.group); pic = scene(w.before[1], f, run.group); }
+      var prev = at > 0 && won(p, side, at - 1), next = at < 11 && won(p, side, at + 1);
+      return ribbons(p, "c" + (at / 3 | 0)) + book(plate(pic, '<span class="st-stamp">Gagné</span>'), kick(at) + head(f.title) + '<div class="st-parts" role="group" aria-label="Pages du combat">' +
+        [["before", "Avant"], ["fight", "Le combat"], ["after", "Après"]].map(function (o) { return '<button type="button" data-do="part" data-part="' + o[0] + '" aria-pressed="' + (part === o[0]) + '">' + o[1] + "</button>"; }).join("") + '</div><div class="st-text">' + body +
+        '</div><div class="st-turns"><button type="button" data-do="read" data-i="' + (at - 1) + '"' + (prev ? "" : " disabled") + '>Combat précédent</button><button type="button" data-do="read" data-i="' + (at + 1) + '"' + (next ? "" : " disabled") + ">Combat suivant</button></div>");
+    },
+    /* Avant le combat : deux pages, puis la préparation. */
     page: function (run) {
-      var f = fightOf(run, side);
-      return book(plate(f), '<p class="st-kick">Chapitre ' + ((run.fight / 3 | 0) + 1) + " · " + CHAPTERS[run.fight / 3 | 0] + '</p><h2 id="story-title">' + esc(f.title) + "</h2>" + para(f.text) +
-        '<div class="st-act">' + button("team", "Tourner la page") + button("side", "Retour", "st-alt") + "</div>");
+      var f = fightOf(run, side), lines = words(run.fight).before[step];
+      return book(plate(step ? scene(lines, f, run.group) : f), kick(run.fight) + head(f.title) + '<div class="st-text">' + tale(lines, run.group) + '</div><div class="st-act">' + (step ? button("team", "Préparer l'équipe") + button("page", "Page précédente", "st-alt") : button("more", "Tourner la page") + button("map", "Grimoire", "st-alt")) + "</div>");
+    },
+    after: function () {
+      var p = load(), run = past(at), f = fightOf(run, side), w = words(at), r = p.runs[side];
+      return book(plate(scene(w.after, f, run.group), '<span class="st-stamp">Gagné</span>'), kick(at) + head("Après le combat") + '<div class="st-text">' + tale(w.after, run.group) + clue(at, run.group) + '</div><div class="st-act">' +
+        (r && r.pick ? button("recruit", "Tourner la page") : r && r.over ? button("ending", "Voir la fin") : button("map", "Continuer")) + "</div>");
     },
     team: function (run) {
       var f = fightOf(run, side), M = MODES[f.mode], classic = f.mode === "classic";
       var foes = f.foes.map(function (t, i) { return '<div class="st-foes"><h4>' + esc(f.names[i]) + "</h4><div>" + t.map(function (id) { return "<figure>" + fig(id) + "<figcaption>" + name(id) + "</figcaption></figure>"; }).join("") + "</div></div>"; }).join("");
       var missing = classic ? 3 - first.length : M.size - team.length;
       return book('<div class="st-pg st-left st-versus' + (f.foes.length > 1 ? " many" : "") + '"><h3>' + (f.foes.length > 1 ? "Tes adversaires" : "Ton adversaire") + "</h3>" + foes + "</div>",
-        '<p class="st-kick">Combat ' + (run.fight % 3 + 1) + " sur 3 · " + M.name + '</p><h2 id="story-title">' + (lost ? "On recommence" : "Prépare ton équipe") + "</h2><p>" + (lost ? "Le combat n'est pas encore gagné. Rien n'est perdu. " : "") + M.rule + "</p>" +
-        '<ul class="st-facts"><li>Niveau : <b>' + LEVELS[f.level] + "</b></li>" + (f.plus ? "<li>Adversaires : <b>+" + f.plus + " PV</b></li>" : "") + (f.mods ? "<li><b>Le terrain change</b></li>" : "") + "</ul>" +
+        kick(run.fight) + head(lost ? "On recommence" : "Prépare ton équipe") + "<p>" + (lost ? again ? "Ta première victoire compte toujours. " : "Le combat n'est pas encore gagné. Rien n'est perdu. " : "") + M.rule + "</p>" +
+        '<ul class="st-facts"><li>' + M.name + "</li><li>Niveau : <b>" + LEVELS[f.level] + "</b></li>" + (f.plus ? "<li>Adversaires : <b>+" + f.plus + " PV</b></li>" : "") + (f.mods ? "<li><b>Le terrain change</b></li>" : "") + (f.foes.some(function (t) { return t.some(function (id) { return run.group.indexOf(id) >= 0; }); }) ? "<li>Deux équipes peuvent avoir le même champion.</li>" : "") + "</ul>" +
         '<div class="st-mine" role="group" aria-label="Mon équipe">' + run.group.map(function (id) {
           var on = team.indexOf(id) >= 0, top = classic && first.indexOf(id) >= 0;
           return '<button type="button" class="st-mate' + (on ? " on" : "") + (classic && on && !top ? " back" : "") + '" data-do="mate" data-id="' + id + '" aria-pressed="' + (classic ? top : on) + '">' + fig(id) + "<b>" + name(id) + "</b><small>" + (!on ? "Au repos" : classic ? (top ? "Titulaire" : "Réserve") : roleLabel(charRole(id))) + "</small></button>";
         }).join("") + "</div>" +
-        '<div class="st-act">' + (missing ? '<button type="button" class="st-go" disabled>Encore ' + missing + (classic ? " titulaire" : " champion") + (missing > 1 ? "s" : "") + "</button>" : button("fight", "Au combat")) + button("page", "Relire la page", "st-alt") + "</div>");
+        '<div class="st-act">' + (missing ? '<button type="button" class="st-go" disabled>Encore ' + missing + (classic ? " titulaire" : " champion") + (missing > 1 ? "s" : "") + "</button>" : button("fight", "Au combat")) + (again ? button("read", "Retour", "st-alt", on("i", run.fight)) : button("page", "Relire l'histoire", "st-alt")) + "</div>");
     },
     recruit: function (run) {
       var list = choices(run, side), late = run.fight === 8;
       return book('<div class="st-pg st-left st-two">' + list.map(function (id) {
         var c = charById(id);
-        return '<section><div class="st-pic"><canvas data-world="' + id + '"></canvas>' + fig(id) + "</div><h3>" + name(id) + "<small>" + roleLabel(c.role) + " · " + c.hp + " PV · " + c.atk + " attaque</small></h3>" + button("recruit", "Choisir " + name(id), "", ' data-id="' + id + '"') + "</section>";
-      }).join("") + "</div>", '<p class="st-kick">Fin du chapitre ' + ((run.fight / 3 | 0) + 1) + '</p><h2 id="story-title">Qui rejoint ton équipe ?</h2>' +
+        return '<section><div class="st-pic"><canvas data-world="' + id + '"></canvas>' + fig(id) + "</div><h3>" + name(id) + "<small>" + roleLabel(c.role) + " · " + c.hp + " PV · " + c.atk + " attaque</small></h3>" + button("choose", "Choisir " + name(id), "", on("id", id)) + "</section>";
+      }).join("") + "</div>", '<p class="st-kick">Fin du chapitre ' + ((run.fight / 3 | 0) + 1) + "</p>" + head("Qui rejoint ton équipe ?") +
         para([late ? "Les deux gardiens de la Forêt veulent t'accompagner au tournoi. Tu ne peux en choisir qu'un." : "Deux adversaires battus veulent te suivre. Tu ne peux en choisir qu'un."]) +
         list.map(function (id) { var c = charById(id); return '<p class="st-abi"><b>' + name(id) + " · " + esc(c.ability.name) + "</b> " + esc(c.ability.desc.replace(/^Cd \d+ — /, "")) + (rival(side, id) ? " <i>Champion rival : ce choix est une trahison de son camp.</i>" : "") + "</p>"; }).join(""));
     },
     joined: function (run) {
       var id = run.group[run.group.length - 1], traitor = rival(side, id), other = traitor ? stand(id, run.group) : "";
-      return book(plate({ world: id, cast: [id] }), '<p class="st-kick">Nouvelle recrue</p><h2 id="story-title">' + name(id) + " te rejoint</h2>" +
+      return book(plate({ world: id, cast: [id] }), '<p class="st-kick">Nouvelle recrue</p>' + head(charById(id).name + " te rejoint") +
         para(traitor ? [charById(id).name + " quitte ses anciens amis. Ton combat lui semble plus juste que le leur.", charById(other).name + " prendra sa place dans l'équipe rivale."] : [charById(id).name + " était ton adversaire. Vous vous battrez maintenant côte à côte.", "Avant chaque combat, tu choisis qui joue. Une équipe ne prend qu'un champion par classe."]) +
-        '<div class="st-act">' + button("page", "Tourner la page") + "</div>");
-    },
-    end: function (run) {
-      var E = ENDS[side], S = SIDES[side];
-      return book(plate({ world: S.world, cast: [S.team[1], S.team[0], S.team[2]] }), '<p class="st-kick">Fin</p><h2 id="story-title">' + E.title + "</h2>" + para(E.text.map(function (t) { return told(t, run.group); })) + '<div class="st-act">' + button("gifts", "Voir mes récompenses") + "</div>");
+        '<div class="st-act">' + button("onward", "Chapitre suivant") + "</div>");
     },
     gifts: function () {
-      var p = load(), S = SIDES[side], n = wins(p), t = TITLES.filter(function (x) { return x.need === Math.min(2, n); })[0];
+      var p = load(), S = SIDES[side], n = wins(p), t = TITLES.filter(function (x) { return x.need === Math.min(2, n); })[0], both = p.done.art && p.done.bete;
       return book('<div class="st-pg st-left st-gift"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-' + S.photo + '"/></svg><b>' + (t ? t.name : "") + "</b></div>",
-        '<p class="st-kick">' + S.name + '</p><h2 id="story-title">Tes récompenses</h2><ul class="st-list"><li><b>Photo de profil</b> aux couleurs de ton équipe.</li>' + (t ? "<li><b>Titre « " + t.name + " »</b>, affiché sous ton nom.</li>" : "") +
-        "<li><b>Mode difficile</b> : adversaires au niveau de la finale (Confirmé à 4 équipes), avec 1 PV de plus.</li><li>" + (p.done.art && p.done.bete ? "<b>Page secrète</b> : elle est ouverte." : "<b>Page secrète</b> : termine l'histoire avec l'autre équipe pour la lire.") + "</li></ul>" +
-        '<div class="st-act">' + (p.done.art && p.done.bete ? button("secret", "Lire la page secrète") : button("side", "Terminer")) + button("photo", "Utiliser la photo", "st-alt") + "</div>");
+        '<p class="st-kick">' + S.name + "</p>" + head("Tes récompenses") + '<ul class="st-list"><li><b>Photo de profil</b> aux couleurs de ton équipe.</li>' + (t ? "<li><b>Titre « " + t.name + " »</b>, affiché sous ton nom.</li>" : "") +
+        "<li><b>Mode difficile</b> : adversaires au niveau de la finale (Confirmé à 4 équipes), avec 1 PV de plus.</li><li>" + (both ? "<b>Page secrète</b> : elle est ouverte." : "<b>Page secrète</b> : termine l'histoire avec l'autre équipe pour la lire.") + "</li></ul>" +
+        '<div class="st-act">' + (both ? button("secret", "Lire la page secrète") : button("hub", "Terminer")) + button("photo", "Utiliser la photo", "st-alt") + "</div>");
     },
     secret: function () {
-      return book(plate({ world: "xixz", cast: ["prince", "braut"] }), '<p class="st-kick">Page secrète</p><h2 id="story-title">' + SECRET.title + "</h2>" + para(SECRET.text) + '<div class="st-act">' + button("side", "Fermer le livre") + "</div>");
+      var S = LuxRecit.SECRET;
+      return book(plate({ world: "xixz", cast: ["scrab", "xixz", "cazou", "ad"] }), '<p class="st-kick">Page secrète</p>' + head(S.title) + '<div class="st-text">' + para(S.text) + '</div><div class="st-act">' + button("hub", "Fermer le livre") + "</div>");
     }
   };
 
+  var FREE = ["hub", "gifts", "secret"];          // les écrans qui ne demandent pas d'histoire commencée
   function render(next, turn) {
-    var p = load(), run = p.runs[side];
+    var p = load(), run = now();
+    stopFilm();
+    if (FREE.indexOf(next) < 0 && !run && !p.done[side]) next = "hub";
     view = next;
-    if (["side", "gifts", "secret"].indexOf(view) < 0 && !run) view = "side";
     body.innerHTML = VIEWS[view](run);
     dialog.dataset.view = view;
-    body.classList.toggle("turn", !!turn);
-    if (turn) { void body.offsetWidth; }
+    body.classList.toggle("turn", !!turn && !!body.querySelector(".st-right"));
     paint();
-    var focus = body.querySelector(".st-go:not(:disabled)") || body.querySelector("button");
-    if (focus) focus.focus({ preventScroll: true });
+    if (view === "hub") hub(p);
+    if (view === "map") {
+      var sheet = body.querySelector(".st-sheet"), spot = body.querySelector(".st-spot.now") || body.querySelector(".st-spot.fresh");
+      if (spot) sheet.scrollLeft = spot.offsetLeft - sheet.clientWidth / 2;
+      fresh = -1;
+    }
+    var focus = view === "hub" ? null : body.querySelector(".st-go:not(:disabled)") || body.querySelector(".st-parts [aria-pressed=true]") || body.querySelector("button:not(:disabled)");
+    /* Au trône, le livre garde les touches : sinon la partie cachée derrière les reçoit. */
+    (focus || dialog).focus({ preventScroll: true });
+    if (turn) hush(350);
   }
+  /* Un double appui ne doit pas toucher l'écran qui vient d'arriver. */
+  function hush(ms) { quiet = Date.now() + ms; }
   function paint() {
     if (!window.LuxWorlds) return;
     Array.prototype.forEach.call(body.querySelectorAll("canvas"), function (c) {
@@ -231,6 +368,83 @@
     });
   }
   window.addEventListener("resize", function () { clearTimeout(timer); timer = setTimeout(function () { if (dialog.open) paint(); }, 150); });
+
+  /* ---------- salle du trône ---------- */
+
+  /* Champions vivants : la photo laisse place à la boucle filmée quand elle est chargée. */
+  function alive(s, kind) {
+    if (CALM) return;
+    Array.prototype.forEach.call(body.querySelectorAll(".st-camp." + s + " .st-trio i"), function (box, i) {
+      if (box.querySelector("." + kind)) return;
+      var img = new Image();
+      img.className = kind; img.alt = ""; img.draggable = false;
+      img.onload = function () { box.classList.add("has-" + kind); };
+      box.appendChild(img);
+      img.src = "figurines/" + SIDES[s].team[[1, 0, 2][i]] + "-" + kind + ".webp";
+    });
+  }
+  function hub(p) {
+    alive("art", "repos"); alive("bete", "repos");
+    var w = state.story, r = ["art", "bete"].filter(function (s) { return playing(p, s); });
+    if (r.length) look(r.length > 1 && w && r.indexOf(w.side) >= 0 ? w.side : r[0]);
+  }
+  function look(s) {
+    var hall = body.querySelector(".st-hall");
+    if (!hall || hall.classList.contains("over") || hall.dataset.on === s) return;
+    hall.dataset.on = s;
+    if (!playing(load(), s)) alive(s, "joie");
+  }
+  body.addEventListener("pointerover", function (e) {
+    var c = e.pointerType !== "touch" && view === "hub" && e.target.closest(".st-camp");
+    if (c) look(c.dataset.side);
+  });
+  /* L'équipe choisie avance devant le trône, puis l'histoire commence. */
+  function pledge(s, hard) {
+    var hall = body.querySelector(".st-hall");
+    if (!hall || hall.classList.contains("over")) return;
+    look(s);
+    hall.classList.add("over");
+    hall.querySelector(".st-camp." + s).classList.add("chosen");
+    hall.querySelector(".st-cause").innerHTML = "<b>" + SIDES[s].cause + "</b><p>" + SIDES[s].leave + "</p>";
+    clearTimeout(running);
+    running = setTimeout(function () { begin(s, hard); }, CALM ? 1600 : 3600);
+  }
+
+  /* ---------- films ---------- */
+
+  function stopFilm() { clearTimeout(running); running = null; body.onclick = null; roll = null; }
+  var roll = null;
+  /* Une phrase à la fois ; un appui passe à la suivante, « Passer » va à la fin. */
+  function film(scenes, then) {
+    stopFilm();
+    view = dialog.dataset.view = "film";
+    body.classList.remove("turn");
+    body.innerHTML = '<div class="st-film">' + scenes.map(function (s) {
+      var o = "object-position:var(--o);transform-origin:var(--o)";
+      return '<div class="st-shot" style="--a:' + (s.a || 1) + ";--z:" + (s.z || 1.08) + ";--ol:" + (s.o || "50% 50%") + ";--op:" + (s.op || s.o || "50% 50%") + '">' +
+        (s.b === "trone" ? '<picture><source media="(max-aspect-ratio: 1/1)" srcset="trone-portrait.webp"><img class="st-back" src="trone.webp" alt="" style="' + o + '"></picture>' : s.b ? '<img class="st-back" src="' + s.b + '.webp" alt="" style="' + o + '">' : '<div class="st-back"><canvas data-world="' + s.w + '"></canvas></div>') + '<div class="st-shade"></div>' +
+        (s.c ? '<div class="st-crew' + (s.joy && !CALM ? " joy" : "") + '">' + s.c.map(function (id) { return '<img src="figurines/' + id + (s.joy && !CALM ? "-joie" : "") + '.webp" alt="">'; }).join("") + "</div>" : "") +
+        (s.face ? '<div class="st-facing">' + s.face.map(function (id) { return '<img src="figurines/' + id + '.webp" alt="">'; }).join("") + "</div>" : "") + "</div>";
+    }).join("") + '<h2 id="story-title" class="st-hide">Histoire</h2><p class="st-line" aria-live="polite"></p><div class="st-dots" aria-hidden="true">' + scenes.map(function () { return "<i></i>"; }).join("") + '</div><button type="button" class="st-skip">Passer</button></div>';
+    paint();
+    var n = -1, shots = body.querySelectorAll(".st-shot"), dots = body.querySelectorAll(".st-dots i"), line = body.querySelector(".st-line");
+    var end = function () { stopFilm(); then(); hush(600); };
+    roll = function () {
+      clearTimeout(running);
+      if (++n >= scenes.length) { end(); return; }
+      var s = scenes[n];
+      Array.prototype.forEach.call(shots, function (e, i) { e.classList.toggle("on", i === n); });
+      Array.prototype.forEach.call(dots, function (e, i) { e.classList.toggle("on", i <= n); });
+      line.innerHTML = "<span>" + (s.n ? "<b>" + name(s.n) + "</b>«\u00a0" + esc(s.t) + "\u00a0»" : esc(s.t)) + "</span>";
+      running = setTimeout(roll, 3200 + s.t.length * 48);
+    };
+    body.querySelector(".st-film").addEventListener("click", function (e) { if (e.target.closest(".st-skip")) end(); else if (roll) roll(); });
+    body.querySelector(".st-skip").focus({ preventScroll: true });
+    roll();
+  }
+  function arrive(c, then) { film(LuxRecit.CHAPTERS[side][c], then); }
+
+  /* ---------- préparation du combat ---------- */
 
   /* Équipe proposée : les premiers du groupe, un par classe. */
   function suggest(run) {
@@ -258,43 +472,52 @@
     var p = load();
     p.runs[s] = { fight: 0, group: SIDES[s].team.slice(), hard: !!hard, pick: false, over: false };
     keep(p);
-    side = s; lost = false;
-    suggest(p.runs[s]);
-    render("page", true);
+    side = s; lost = false; again = null;
+    if (state.story && state.winner) { delete state.story; save(); }     // l'ancienne victoire ne compte pas pour la nouvelle histoire
+    arrive(0, function () { render("map"); });
   }
-  /* Là où l'histoire en est pour ce camp. */
-  function here(turn) {
-    var run = load().runs[side];
-    if (!run) { render("side"); return; }
-    if (!run.pick && !run.over) suggest(run);
-    render(run.over ? "end" : run.pick ? "recruit" : lost ? "team" : "page", turn);
+
+  function launch() {
+    var run = now(), f = fightOf(run, side), names = {}, teams = { A: team.slice() };
+    f.foes.forEach(function (t, i) { var p = TEAMS[i + 1]; teams[p] = t; names[p] = f.names[i]; });
+    dialog.close();
+    startStory({ mode: f.mode, map: f.map, level: f.level, teams: teams, starters: first.slice(), story: { side: side, fight: run.fight, hard: run.hard, plus: f.plus, mods: f.mods, names: names, replay: !!again } });
   }
 
   var DO = {
     close: function () { dialog.close(); },
-    side: function () { lost = false; render("side"); },
-    "new": function (b) { begin(b.dataset.side); },
-    hard: function (b) { begin(b.dataset.side, true); },
+    hub: function () { lost = false; again = null; render("hub"); },
+    look: function (b) { look(b.dataset.side); },
+    intro: function () { film(LuxRecit.INTRO, function () { render("hub"); }); },
+    "new": function (b) { pledge(b.dataset.side); },
+    hard: function (b) { pledge(b.dataset.side, true); },
     restart: function (b) {
-      askConfirm({ icon: "📖", title: "Recommencer l'histoire", text: "Tu repartiras du premier combat avec cette équipe.", hint: "Tes récompenses sont gardées.", yes: "Recommencer", no: "Annuler" }).then(function (yes) { if (yes) begin(b.dataset.side); });
+      askConfirm({ icon: "📖", title: "Recommencer l'histoire", text: "Tu repartiras du premier combat avec cette équipe.", hint: "Tes récompenses et les pages déjà lues sont gardées.", yes: "Recommencer", no: "Annuler" }).then(function (yes) { if (yes) pledge(b.dataset.side); });
     },
-    go: function (b) { side = b.dataset.side; lost = false; here(true); },
+    go: function (b) { side = b.dataset.side; lost = false; again = null; render("map"); },
     resume: function () { dialog.close(); resumeGame(); },
-    page: function () { lost = false; suggest(load().runs[side]); render("page", true); },
+    map: function () { again = null; render("map"); },
+    chapter: function (b) { again = null; chap = +b.dataset.i; render("chapter", true); },
+    king: function () { again = null; render("king", true); },
+    arrive: function () { var c = chap; arrive(c, function () { render("chapter"); }); },
+    read: function (b) { again = null; at = +b.dataset.i; part = "before"; render("read", true); },
+    part: function (b) { part = b.dataset.part; render("read"); },
+    replay: function () { again = past(at); lost = false; suggest(again); render("team", true); },
+    page: function () { again = null; lost = false; step = 0; suggest(load().runs[side]); render("page", true); },
+    more: function () { step = 1; render("page", true); },
     team: function () { render("team", true); },
     mate: function (b) {
-      mate(b.dataset.id, load().runs[side]);
+      mate(b.dataset.id, now());
       render("team");
-      var again = body.querySelector('[data-id="' + b.dataset.id + '"]');
-      if (again) again.focus({ preventScroll: true });
+      var same = body.querySelector('[data-id="' + b.dataset.id + '"]');
+      if (same) same.focus({ preventScroll: true });
     },
     fight: function () {
-      var run = load().runs[side], f = fightOf(run, side), names = {}, teams = { A: team.slice() };
-      f.foes.forEach(function (t, i) { var p = TEAMS[i + 1]; teams[p] = t; names[p] = f.names[i]; });
-      dialog.close();
-      startStory({ mode: f.mode, map: f.map, level: f.level, teams: teams, starters: first.slice(), story: { side: side, fight: run.fight, hard: run.hard, plus: f.plus, mods: f.mods, names: names } });
+      if (!again || !canResumeGame()) { launch(); return; }
+      askConfirm({ icon: "📖", title: "Une partie est en cours", text: "Rejouer ce combat abandonne la partie en cours.", hint: "Ta progression dans l'histoire est gardée.", yes: "Rejouer", no: "Annuler" }).then(function (yes) { if (yes && again) launch(); });
     },
-    recruit: function (b) {
+    recruit: function () { render("recruit", true); },
+    choose: function (b) {
       var p = load(), run = p.runs[side];
       if (!run.pick || choices(run, side).indexOf(b.dataset.id) < 0) return;
       run.group.push(b.dataset.id);
@@ -303,24 +526,33 @@
       keep(p);
       render("joined", true);
     },
+    onward: function () { arrive(load().runs[side].fight / 3 | 0, function () { render("map"); }); },
+    ending: function () { var told = view === "chapter"; film(LuxRecit.ENDS[side], function () { render(told ? "chapter" : "gifts"); }); },
     gifts: function () { render("gifts", true); },
     secret: function () { render("secret", true); },
     photo: function (b) { setProfileAvatar(SIDES[side].photo); b.textContent = "Photo choisie"; b.disabled = true; }
   };
   body.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-do]");
+    var b = e.target.closest("[data-do]"), c = view === "hub" && e.target.closest(".st-camp");
+    if (Date.now() < quiet) return;
     if (b && DO[b.dataset.do]) DO[b.dataset.do](b);
+    else if (c) look(c.dataset.side);
   });
-  dialog.addEventListener("keydown", function (e) { e.stopPropagation(); });
+  dialog.addEventListener("keydown", function (e) {
+    e.stopPropagation();
+    if (roll && (e.key === "ArrowRight" || e.key === " ")) { e.preventDefault(); roll(); }
+  });
+  dialog.addEventListener("close", stopFilm);
 
   /* Partie finie : la progression avance une seule fois, même si l'écran se rafraîchit. */
   function ended() {
-    var s = !onlineMode && state.story, won = state.winner === "A", close = document.getElementById("win-close");
-    close.textContent = !s ? "Menu principal" : won ? "Continuer l'histoire" : "Recommencer le combat";
+    var s = !onlineMode && state.story, win = state.winner === "A", close = document.getElementById("win-close");
+    close.textContent = !s ? "Menu principal" : !win ? "Recommencer le combat" : s.replay ? "Revenir au grimoire" : "Continuer l'histoire";
     if (!s) return;
-    side = s.side; lost = !won;
+    side = s.side; lost = !win;
     var p = load(), run = p.runs[side];
-    if (!won || !run || run.fight !== s.fight || run.hard !== !!s.hard || run.pick || run.over) return;
+    if (s.replay || !win || !run || run.fight !== s.fight || run.hard !== !!s.hard || run.pick || run.over) return;
+    p.log[side][run.fight] = { t: state.turnCount || 1, team: (state.decks.A || []).slice(), group: run.group.slice(), hard: run.hard };
     if (run.fight === 11) {
       run.over = true;
       p.done[side]++;
@@ -330,11 +562,34 @@
     keep(p);
   }
 
+  /* Après une partie : la page qui suit la victoire, ou la préparation si c'est à refaire. */
   function open() {
+    var s = state.story;
+    if (!s || !state.winner) { start(); return; }
     if (!dialog.open) dialog.showModal();
-    if (state.story && state.winner) here(true); else { lost = false; render("side"); }
+    side = s.side; at = s.fight;
+    var win = state.winner === "A", run = load().runs[side];
+    lost = !win; again = null;
+    if (win && s.replay) { part = "after"; render("read"); }
+    else if (win) { fresh = at; render("after", true); }
+    else {
+      if (s.replay) again = past(at);
+      else if (!run || run.fight !== at) { render("map"); return; }
+      suggest(now());
+      render("team");
+    }
+  }
+  function start() {
+    var p = load();
+    if (!dialog.open) dialog.showModal();
+    lost = false; again = null;
+    if (p.seen) { render("hub"); return; }
+    p.seen = true;
+    keep(p);
+    DO.intro();
   }
 
-  window.LuxStory = { open: open, start: function () { if (!dialog.open) dialog.showModal(); lost = false; render("side"); }, ended: ended, titles: titles, title: title, setTitle: setTitle, photoWon: photoWon, data: { SIDES: SIDES, FIGHTS: FIGHTS, RECRUITS: RECRUITS, CAST: CAST, fightOf: fightOf, choices: choices } };
+  window.LuxStory = { open: open, start: start, ended: ended, titles: titles, title: title, setTitle: setTitle, photoWon: photoWon,
+    data: { SIDES: SIDES, FIGHTS: FIGHTS, RECRUITS: RECRUITS, CAST: CAST, fightOf: fightOf, choices: choices, face: face, told: told, groupAt: function (s, i) { return groupAt(load(), s, i); } } };
   badge();
 })();
