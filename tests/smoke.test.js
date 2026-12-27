@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "device.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "device.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -923,4 +923,30 @@ test("l'interface téléphone ne touche jamais celle de l'ordinateur", () => {
 
   /* ce qui n'existe que sur téléphone est marqué dans la page */
   ["hud-shade", "hud-tabs", "hud-call", "hud-say", "hud-squad", "hud-round"].forEach((id) => assert.match(html, new RegExp(`id="${id}"[^>]*class="[^"]*p-only`), `#${id} doit rester propre au téléphone.`));
+});
+
+test("les parties contre l'IA sont enregistrées image par image et relues à l'identique", () => {
+  const page = require("../server/dom").createPage({ luxeriaVersion: "v0.1" }), hear = {};
+  page.document.addEventListener = (type, fn) => { hear[type] = fn; };
+  const box = Object.assign({ console, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0,
+    addEventListener() {}, removeEventListener() {}, dispatchEvent: () => true, alert() {}, confirm: () => false }, page);
+  box.window = box.self = box;
+  const context = vm.createContext(box);
+  ["data.js", "maps.js", "app.js", "record.js"].forEach((f) => vm.runInContext(read(f), context));
+  const run = (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })()) || "null"`, context));
+  const see = () => hear["luxeria:state"]();
+  run(`setAiTeams([]); humanTeams = ["A", "B"]; startGame();`); see();
+  run(`state.winner = "A";`); see();
+  assert.equal(run("return LuxRecord.games.length;"), 0, "Deux humains sur le même écran : rien n'est gardé.");
+  run(`state = defaultState(); setAiTeams(["B"]); humanTeams = ["A"]; startGame();`); see();
+  run(`state.phase = "playing"; state.tokens = [{ id: "a", player: "A", charId: "braut", x: 1, y: 1, hp: 11 }, { id: "b", player: "B", charId: "jay", x: 5, y: 1, hp: 9 }];`); see();
+  see();
+  run(`state.tokens[1].hp = 5;`); see();
+  run(`state.tokens.pop(); state.winner = "A";`); see();
+  const game = run("return LuxRecord.games[0];");
+  assert.equal(game.winner, "A");
+  assert.equal(game.frames.length, 4, "Une image sans changement n'est pas gardée.");
+  assert.deepEqual(Object.keys(game.frames[2]), ["@b"], "Une image ne porte que ce qui a changé.");
+  const end = run(`var f = {}; LuxRecord.games[0].frames.forEach(function (x) { LuxRecord.apply(f, x); }); return [f["@a"], f["@b"] || null, f.winner];`);
+  assert.deepEqual([JSON.parse(end[0]).hp, end[1], JSON.parse(end[2])], [11, null, "A"]);
 });

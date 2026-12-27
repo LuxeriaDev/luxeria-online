@@ -7723,9 +7723,9 @@ function aiScorePlan(s, me, p, cfg) {
 }
 
 function aiChoosePlan(me, diff) {
-  if (diff === "extreme" && !isQuad()) {
+  if (AI_DEEP[diff] && !isQuad()) {
     aiReadTempo();
-    return aiDeepPlan(aiLightClone(state), me);
+    return aiDeepPlan(aiLightClone(state), me, AI_DEEP[diff]);
   }
   if (diff === "confirme" || diff === "extreme") {
     aiReadTempo();
@@ -7798,7 +7798,29 @@ function aiCanHit(t, x, y) {
   return hasClearLoS(t.x, t.y, x, y) && !inGuardZone(t.x, t.y) && !inGuardZone(x, y) && !lineCrossesGuardZone(t.x, t.y, x, y);
 }
 function aiCells(t) {
-  return [[t.x, t.y]].concat(inGuardZone(t.x, t.y) ? [] : reachableFrom(t.x, t.y, movementOf(t), t.player));
+  return [[t.x, t.y]].concat(inGuardZone(t.x, t.y) ? [] : aiReach(t));
+}
+/* reachableFrom(), mêmes cases dans le même ordre, sur les passages déjà lus (aiRoads) :
+   l'IA le demande des milliers de fois par décision. */
+function aiReach(t) {
+  const cols = GAME.map.cols, start = t.y * cols + t.x, max = movementOf(t);
+  if (!aiRoads.length || aiRoadsKey !== aiRoadsNow() || !aiRoads[start].length) return reachableFrom(t.x, t.y, max, t.player);
+  const seen = new Uint8Array(aiRoads.length), queue = [start], depth = [0], out = [];
+  state.tokens.forEach((o) => { if (!o.dead) seen[o.y * cols + o.x] = 1; });
+  seen[start] = 1;
+  for (let i = 0; i < queue.length; i++) {
+    const c = queue[i];
+    if (i) out.push([c % cols, (c / cols) | 0]);
+    if (depth[i] >= max) continue;
+    for (const road of aiRoads[c]) {
+      const n = road[0];
+      if (seen[n] || !aiRoads[n].length) continue;      // aucun passage : objectif
+      seen[n] = 1;
+      queue.push(n);
+      depth.push(depth[i] + 1);
+    }
+  }
+  return out;
 }
 function aiHitPower(t, target) {
   const c = charById(t.charId);
@@ -7938,11 +7960,17 @@ function aiJudge(me, soon) {
    proche). Plus c'est long, plus y être posé coûte cher. Calculé une fois par décision. */
 let aiFireSteps = new Map();
 let aiRoads = [];
+let aiRoadsKey = "";
+let aiSightLines = new Map();
 let aiFoesAlive = new Set();
+/* Ce qui peut changer les passages : lus de nouveau si l'un d'eux bouge. */
+function aiRoadsNow() { return GAME.activeMap + "/" + (state.arkWalls || []).length + "/" + (state.specialCells || []).length + "/" + (state.guardZones || []).length; }
 /* Passages entre cases voisines, murs et vides compris : lus une fois par décision. */
 function aiReadRoads() {
   const { cols, rows } = GAME.map;
   aiRoads = [];
+  aiRoadsKey = aiRoadsNow();
+  aiSightLines = new Map();
   aiFoesAlive = new Set(state.tokens.filter((t) => !t.dead).map((t) => t.id));
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const next = [];
@@ -7957,36 +7985,52 @@ function aiReadRoads() {
    le feu compte triple ; les champions de « wall » bouchent le passage. */
 function aiWalk(goals, wall) {
   const cols = GAME.map.cols, steps = new Array(aiRoads.length).fill(99), queue = [];
-  const shut = new Set((wall || []).map((t) => t.y * cols + t.x));
+  const shut = new Uint8Array(aiRoads.length);
+  if (wall) wall.forEach((t) => { shut[t.y * cols + t.x] = 1; });
   goals.forEach(([x, y]) => { const c = y * cols + x; steps[c] = 0; queue.push(c); });
   for (let i = 0; i < queue.length; i++) {
-    const c = queue[i];
-    aiRoads[c].forEach(([n, cost]) => {
-      if (steps[c] + cost >= steps[n] || shut.has(n)) return;
-      steps[n] = steps[c] + cost;
+    const c = queue[i], roads = aiRoads[c];
+    for (let k = 0; k < roads.length; k++) {
+      const n = roads[k][0], far = steps[c] + roads[k][1];
+      if (far >= steps[n] || shut[n]) continue;
+      steps[n] = far;
       queue.push(n);
-    });
+    }
   }
   return steps;
+}
+/* Cases d'où l'on frappe un objectif, dans les quatre directions : relues avec les passages. */
+function aiSights(objective, range) {
+  const key = objective.x + "," + objective.y + "," + range;
+  if (aiSightLines.has(key)) return aiSightLines.get(key);
+  const { cols, rows } = GAME.map, lines = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => {
+    const line = [];
+    for (let i = 1; i <= range; i++) {
+      const x = objective.x + dx * i, y = objective.y + dy * i;
+      if (x < 0 || y < 0 || x >= cols || y >= rows || edgeWalled(x - dx, y - dy, x, y)) break;
+      line.push([x, y, isPassable(x, y)]);
+    }
+    return line;
+  });
+  aiSightLines.set(key, lines);
+  return lines;
 }
 /* Menace d'une équipe sur un objectif : plus ses champions sont à peu de tours d'une
    case d'où le frapper, plus elle est forte. Un accès bouché par un défenseur la
    fait tomber : c'est ainsi que l'IA tient les passages. */
 function aiPressure(attackers, defenders, objective) {
   if (objective.x === undefined) return 0;                     // aucun objectif posé
-  const { cols, rows } = GAME.map, byRange = {};
+  const cols = GAME.map.cols, byRange = {};
   const hp = state.objectives[objective.team];
   let sum = 0;
   attackers.forEach((t) => {
     const c = charById(t.charId);
     const steps = byRange[c.range] || (byRange[c.range] = (() => {
       const goals = [];
-      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
-        for (let i = 1; i <= c.range; i++) {
-          const x = objective.x + dx * i, y = objective.y + dy * i;
-          if (x < 0 || y < 0 || x >= cols || y >= rows || edgeWalled(x - dx, y - dy, x, y)) return;
+      aiSights(objective, c.range).forEach((line) => {
+        for (const [x, y, free] of line) {
           if (defenders.some((d) => d.x === x && d.y === y)) return;
-          if (isPassable(x, y)) goals.push([x, y]);
+          if (free) goals.push([x, y]);
         }
       });
       return aiWalk(goals, defenders);
@@ -8155,39 +8199,63 @@ function aiBestPlan(s, me) {
   });
 }
 
-/* ---------- Niveau Extrême (finale de l'histoire) ----------
-   Le Confirmé suppose le pire coup adverse ; ici, les meilleurs coups sont joués
-   jusqu'au bout : la vraie réponse de l'adversaire, puis le jugement de la position. */
-/* Réglé en parties entre IA : 69 % de victoires contre le Confirmé (45 parties). Avec
-   8 coups et 0,6, il gagnait toujours : trop fort, et deux fois plus lent. */
-const AI_DEEP = { keep: 3, trust: 0.4 };
-function aiDeepPlan(s, me) {
+/* ---------- Anticipation (Confirmé et Extrême) ----------
+   Les « keep » meilleurs coups sont joués jusqu'au bout : la vraie réponse de
+   l'adversaire, puis notre meilleure riposte, puis le jugement de la position.
+   S'arrêter à la réponse adverse compterait le danger deux fois : l'IA devenait
+   craintive et perdait (41 % en Objectif). « trust » : part de cette anticipation
+   dans le choix. Contre l'ancien Confirmé (tools/ia/duel.js, 120 parties) : 80 %.
+   À 4 équipes, le Confirmé garde le jugement simple (aiBestPlan). */
+const AI_DEEP = { confirme: { keep: 3, trust: 0.85 }, extreme: { keep: 6, trust: 0.85 } };
+function aiDeepPlan(s, me, deep) {
   return aiWithState(s, () => {
-    const soon = aiSoonBurned();
+    const soon = aiSoonBurned(), foe = aiOther(me);
     aiReadFire();
     const list = aiAllPlans(me).map((plan) => ({ plan, score: aiRatePlan(s, me, plan, soon) + Math.random() * 0.05 }));
     list.push({ plan: null, score: aiJudge(me, soon) });
     list.sort((a, b) => b.score - a.score);
     let best = null;
-    list.slice(0, AI_DEEP.keep).forEach((c) => {
-      const s2 = aiLightClone(s), foe = aiOther(me);
+    list.slice(0, deep.keep).forEach((c) => {
+      const s2 = aiLightClone(s);
       const after = aiWithState(s2, () => {
         const extra = c.plan ? aiPlayPlan(s2, me, c.plan) : 0;
         if (aiTerminalScore(s2, me) !== null) return aiJudge(me, soon) + extra;
-        s2.activatedTokenIds = [];
-        s2.tokens.forEach((t) => { if (t.player === foe) { t.hasMoved = t.hasAttacked = t.abilityUsed = false; t.movLeft = null; t.cd = Math.max(0, t.cd - 1); } });
-        let reply = null, top = aiJudge(foe, soon);
-        aiAllPlans(foe).filter((p) => p.target || p.ability).forEach((p) => {
-          const v = aiRatePlan(s2, foe, p, soon);
-          if (v > top) { top = v; reply = p; }
-        });
-        if (reply) aiPlayPlan(s2, foe, reply);
-        return aiJudge(me, soon) + extra;
+        aiPassTurn(s2, me, foe);
+        const reply = aiTopPlan(s2, foe, soon);
+        if (reply.plan) aiPlayPlan(s2, foe, reply.plan);
+        if (aiTerminalScore(s2, me) !== null) return aiJudge(me, soon) + extra;
+        aiPassTurn(s2, foe, me);
+        return aiTopPlan(s2, me, soon).score + extra;
       });
-      const score = AI_DEEP.trust * after + (1 - AI_DEEP.trust) * c.score;
+      const score = deep.trust * after + (1 - deep.trust) * c.score;
       if (!best || score > best.score) best = { plan: c.plan, score };
     });
     return best.plan;
+  });
+}
+/* Meilleur coup d'une équipe dans la copie en cours, passer compris. */
+function aiTopPlan(s, team, soon) {
+  let best = { plan: null, score: aiJudge(team, soon) };
+  aiAllPlans(team).forEach((plan) => {
+    const score = aiRatePlan(s, team, plan, soon);
+    if (score > best.score) best = { plan, score };
+  });
+  return best;
+}
+/* Changement de tour dans une copie : ce que endPlayerTurn() fait aux champions. */
+function aiPassTurn(s, from, to) {
+  s.activatedTokenIds = [];
+  s.tokens.forEach((t) => {
+    if (t.player === from) t.stunned = 0;
+    if (t.player !== to || t.dead) return;
+    t.hasMoved = t.hasAttacked = t.abilityUsed = false;
+    t.movLeft = null;
+    if (!(t.rainActive && s.healingBlocked)) t.cd = Math.max(0, t.cd - 1);
+    if (t.jayAura && !s.healingBlocked) s.tokens.forEach((a) => {
+      if (!a.dead && a.player === to && distanceCheb(t.x, t.y, a.x, a.y) <= 2) a.hp = Math.min(hpMax(a), a.hp + 1);
+    });
+    const hurt = (t.poison || 0) + (isFire(t.x, t.y) ? 1 : 0);
+    if (hurt) aiApplyDamage(s, t, hurt, null, true);
   });
 }
 

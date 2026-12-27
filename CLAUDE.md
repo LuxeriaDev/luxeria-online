@@ -2,6 +2,8 @@
 
 ## But du dépôt
 
+Toujours tutoyer l'utilisateur dans les échanges (sa demande).
+
 Luxeria est un jeu de plateau tactique tour par tour, jouable localement, contre l'IA et en ligne. L'interface et les règles sont en français. Le client est une application navigateur sans étape de compilation ; le serveur Node sert les fichiers, tient les salons WebSocket et arbitre les parties en ligne.
 
 Base préparée : commit public `a69ada7` (branche `main` au moment de la préparation). Toute évolution doit préserver les règles de jeu existantes avant d'ajouter une fonction.
@@ -49,6 +51,8 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 | `style.css` / `style3d.css` | Accueil, bibliothèque, terrains, dialogues / plateau 3D, interface de jeu. |
 | `device.js` | `LuxDevice` : téléphone, tablette ou ordinateur, reconnu tout seul dans `<head>` ; pose `data-device` et `.phone` sur `<html>`. |
 | `phone.css` · `phone.js` | Interface téléphone de tout le jeu. N'agit que sous `.phone` ; toujours chargés en dernier. Affichage seulement. |
+| `record.js` | `LuxRecord` : garde sur l'appareil les parties jouées contre l'IA (`luxeriaParties`, 12 au plus) ; Réglages les enregistre en fichier. Observation seulement. |
+| `tools/ia/` | `duel.js` : la nouvelle IA contre celle d'une version git ; `lire.js` : relit les parties enregistrées et compare chaque tour à l'IA. |
 | `menu.css` · `menu3d.js` | Menu principal, Terrains, Champions et Réglages ; champion animé sur le podium. Visuel seulement. |
 | `showcase.js` · `showcase.css` | `LuxShowcase` : menu Champions, carrousel (héros 3D au centre, voisins en figurines, bande de visages, fiche). Affichage seulement. |
 | `terrains.js` · `terrains.css` | `LuxTerrains` : menu Terrains, continent animé et analyse d'un terrain en 3D. Affichage seulement. |
@@ -75,7 +79,7 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 
 ### Ordre d'exécution obligatoire
 
-`index.html` charge, dans cet ordre : `data.js` → `maps.js` → `app.js` → `anim3d.js` → `heroes3d.js` → `board3d.js` → `camera3d.js` → `flask3d.js` → `play3d.js` → `game3d.js` → `hud3d.js` → `menu3d.js` → `worlds.js` → `showcase.js` → `terrains.js` → `menufx.js` → `draft.js` → `decks.js` → `versus.js` → `victory.js` → `tuto.js` → `recit.js` → `story.js` → `banner.js` → `phone.js`. `device.js` passe avant tout, dans `<head>` ; `phone.css` est la dernière feuille de style.
+`index.html` charge, dans cet ordre : `data.js` → `maps.js` → `app.js` → `anim3d.js` → `heroes3d.js` → `board3d.js` → `camera3d.js` → `flask3d.js` → `play3d.js` → `game3d.js` → `hud3d.js` → `menu3d.js` → `worlds.js` → `showcase.js` → `terrains.js` → `menufx.js` → `draft.js` → `decks.js` → `versus.js` → `victory.js` → `tuto.js` → `recit.js` → `story.js` → `banner.js` → `phone.js` → `record.js`. `device.js` passe avant tout, dans `<head>` ; `phone.css` est la dernière feuille de style.
 
 Ces fichiers partagent volontairement des globals (`GAME`, `state`, `cellClick`, `useAbility`, `activeTeams`, etc.). Ne les convertir ni en modules ni en fichiers réordonnés dans une petite modification : cela casserait les vues et la synchronisation. Si une modularisation est souhaitée, elle doit être une migration dédiée, testée intégralement.
 
@@ -153,7 +157,9 @@ Les valeurs ci-dessous sont une carte de lecture ; `data.js` et les branches de 
 
 Versions de roster : V0.1 contient les 10 champions initiaux ; V1 ajoute SE7EN, MOM'S, ARK, CALIX et DICRUM ; V1.X ajoute RAPIDO, BETTA, FAKIE, GUARD et RANIUM. Le choix de version filtre `GAME.characters` au chargement ; une modification du roster doit mettre à jour les listes `VERSION_*_CHAMPIONS` et les tests si le nombre attendu change.
 
-IA (demandes de l'utilisateur) : deux niveaux, `intermediaire` (`aiGeneratePlans`, `aiEvaluate`, avec des erreurs) et `confirme` (`aiBestPlan` : tous les coups simulés, moins le pire coup adverse possible). Les conseils de l'utilisateur sont dans `AI_TRAITS` (protecteur, chasseur, soutien, farceur), `aiAdvice` (quand lancer chaque capacité), `aiJudge` (placement) et `aiKogaTile` ; `AI_W` a été réglé par parties entre IA : remesurer avant d'y toucher. `aiReadTempo` rend le Confirmé plus audacieux quand plus personne ne frappe ; `aiReadFire` compte les pas pour sortir du feu, murs compris. Le Confirmé se déplace d'après de vrais chemins (`aiWalk` : murs, feu, passages bouchés) ; `aiPressure` mesure la menace sur chaque objectif, ce qui lui fait tenir les accès au sien (demande de l'utilisateur). L'Intermédiaire défend son objectif (`guard`, `hurt` dans `AI_DIFF`). `facile` ne sert qu'à la leçon 6. En ligne et à 4 équipes sur le même écran, les bots jouent en Intermédiaire : le contexte isolé du serveur est bien plus lent.
+Améliorer l'IA (demande de l'utilisateur : en continu, et d'après ses propres parties) : jamais au jugé. `node tools/ia/duel.js --contre <commit> --parties 200` joue chaque tirage deux fois, camps inversés ; `--poids '{"danger":0.7}'` essaie un réglage d'`AI_W` sans toucher au code. Confirmer tout gain avec une autre `--graine` et dans les deux modes. L'utilisateur joue, enregistre ses parties (Réglages) et les joint : `node tools/ia/lire.js fichier.json` montre les tours où il a joué autrement que l'IA.
+
+IA (demandes de l'utilisateur) : deux niveaux, `intermediaire` (`aiGeneratePlans`, `aiEvaluate`, avec des erreurs) et `confirme` (`aiDeepPlan` : tous les coups simulés et jugés, puis les 3 meilleurs prolongés par la réponse adverse et notre riposte ; `extreme`, finale de l'histoire, en prolonge 6). Les conseils de l'utilisateur sont dans `AI_TRAITS` (protecteur, chasseur, soutien, farceur), `aiAdvice` (quand lancer chaque capacité), `aiJudge` (placement) et `aiKogaTile` ; `AI_W` a été réglé par parties entre IA : remesurer avant d'y toucher. `aiReadTempo` rend le Confirmé plus audacieux quand plus personne ne frappe ; `aiReadFire` compte les pas pour sortir du feu, murs compris. Le Confirmé se déplace d'après de vrais chemins (`aiWalk` : murs, feu, passages bouchés) ; `aiPressure` mesure la menace sur chaque objectif, ce qui lui fait tenir les accès au sien (demande de l'utilisateur). L'Intermédiaire défend son objectif (`guard`, `hurt` dans `AI_DIFF`). `facile` ne sert qu'à la leçon 6. En ligne et à 4 équipes sur le même écran, les bots jouent en Intermédiaire : le contexte isolé du serveur est bien plus lent.
 
 ## Interfaces et animations
 
