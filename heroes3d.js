@@ -81,19 +81,26 @@
         { t: 1.15, root: 0 }
       ] },
 
-      /* Frappe dévastatrice (attaque chargée) : saut, deux poings au sol */
-      slam: { dur: 1.75, marks: { swing: 0.62, contact: 0.74, land: 0.74 }, keys: [
+      /* Frappe dévastatrice (attaque chargée) : il s'écrase sur ses appuis et tremble, bondit
+         très haut, reste suspendu un instant, puis abat les deux poings */
+      slam: { dur: 2.6, marks: { gather: 0.04, r1: 0.26, r2: 0.44, r3: 0.6, leap: 0.74, swing: 1.1, contact: 1.24, burst: 1.27, land: 1.24 }, keys: [
         { t: 0 },
-        { t: 0.32, ease: "out", root: -0.15, hips: [26, 0, 0], spine: [24, 0, 0], chest: [16, 0, 0], neck: [-24, 0, 0], head: [-26, 0, 0],
-          ua: [38, 0, -58], fa: [0, -48, 0], th: [-72, 0, 10], sk: [94, 0, 0] },
-        { t: 0.58, ease: "out", root: 0.7, air: 0.46, hips: [-12, 0, 0], spine: [-16, 0, 0], chest: [-18, 0, 0], neck: [10, 0, 0], head: [8, 0, 0],
-          ua: [-172, 0, -76], fa: [0, -44, 0], th: [-30, 0, 8], sk: [78, 0, 0], ft: 38 },
-        { t: 0.74, ease: "in", root: 1, hips: [34, 0, 0], spine: [32, 0, 0], chest: [22, 0, 0], neck: [-28, 0, 0], head: [-30, 0, 0],
-          ua: [-66, 0, -74], fa: [0, -12, 0], th: [-86, 0, 14], sk: [84, 0, 0] },
-        { t: 1.05, ease: "out", root: 1, hips: [38, 0, 0], spine: [34, 0, 0], chest: [24, 0, 0], neck: [-26, 0, 0], head: [-34, 0, 0],
-          ua: [-60, 0, -74], fa: [0, -16, 0], th: [-92, 0, 14], sk: [90, 0, 0] },
-        { t: 1.42, root: 0.3, air: 0.05, hips: [10, 0, 0], ua: [-20, 0, -50], th: [-38, 0, 8], sk: [52, 0, 0] },
-        { t: 1.75, root: 0 }
+        { t: 0.24, ease: "out", root: -0.2, hips: [16, 0, 0], spine: [16, 0, 0], chest: [10, 0, 0], neck: [-20, 0, 0], head: [-20, 0, 0],
+          sh: [0, 0, 8], ua: [44, 0, -52], fa: [0, -62, 0], th: [-66, 0, 12], sk: [88, 0, 0] },
+        { t: 0.70, ease: "io", root: -0.42, hips: [22, 0, 0], spine: [20, 0, 0], chest: [12, 0, 0], neck: [-24, 0, 0], head: [-26, 0, 0],
+          sh: [0, 0, 12], ua: [66, 0, -44], fa: [0, -78, 0], th: [-88, 0, 16], sk: [112, 0, 0] },
+        { t: 0.96, ease: "out", root: 0.5, air: 0.82, hips: [-10, 0, 0], spine: [-16, 0, 0], chest: [-20, 0, 0], neck: [12, 0, 0], head: [10, 0, 0],
+          ua: [-176, 0, -78], fa: [0, -40, 0], thL: [-46, 0, 8], thR: [-12, 0, 8], sk: [84, 0, 0], ft: 40 },
+        { t: 1.12, ease: "lin", root: 0.72, air: 0.86, hips: [-18, 0, 0], spine: [-22, 0, 0], chest: [-26, 0, 0], neck: [20, 0, 0], head: [16, 0, 0],
+          ua: [-192, 0, -80], fa: [0, -64, 0], thL: [-52, 0, 8], thR: [-20, 0, 8], sk: [98, 0, 0], ft: 44 },
+        { t: 1.24, ease: "in", root: 1, hips: [30, 0, 0], spine: [28, 0, 0], chest: [20, 0, 0], neck: [-26, 0, 0], head: [-28, 0, 0],
+          ua: [-62, 0, -76], fa: [0, -8, 0], th: [-92, 0, 18], sk: [90, 0, 0] },
+        { t: 1.38, ease: "out", root: 1, hips: [34, 0, 0], spine: [32, 0, 0], chest: [24, 0, 0], neck: [-24, 0, 0], head: [-24, 0, 0],
+          ua: [-56, 0, -76], fa: [0, -20, 0], th: [-100, 0, 18], sk: [100, 0, 0] },
+        { t: 1.80, ease: "io", root: 1, hips: [28, 0, 0], spine: [26, 0, 0], chest: [16, 0, 0], neck: [-26, 0, 0], head: [-32, 0, 0],
+          ua: [-58, 0, -72], fa: [0, -18, 0], th: [-90, 0, 16], sk: [90, 0, 0] },
+        { t: 2.22, root: 0.3, air: 0.05, hips: [10, 0, 0], ua: [-20, 0, -50], th: [-38, 0, 8], sk: [52, 0, 0] },
+        { t: 2.60, root: 0 }
       ] },
 
       /* Capacité : se frappe le torse, se ramasse, puis rugit */
@@ -145,8 +152,20 @@
     /* ---- chorégraphies (visuel seulement) ---- */
     attack: function (k, m, a) {
       var L = Math.max(0, a.dist - 0.62), hx = a.px + a.dx * (L + 0.42), hz = a.pz + a.dz * (L + 0.42);
-      a.heavy = !!(a.tok && a.tok.buffs && a.tok.buffs.braut);
-      if (a.heavy) return { clip: "slam", lunge: L, marks: { contact: function () { k.land(a); k.slam(hx, hz); k.stop(0.11); k.shake(0.2); } } };
+      /* a.heavy vient de la règle : l'effet est déjà consommé quand le geste commence */
+      if (a.heavy) {
+        var cx = a.px + a.dx * (L + 0.3), cz = a.pz + a.dz * (L + 0.3);
+        return { clip: "slam", lunge: L, cine: { title: "", color: "#ff7a22", at: 9, dur: 2.75, follow: a.target, leap: true }, marks: {
+          gather: function () { k.gather(m, 0.68); k.dust(a.px, a.pz, 5, 0.4); },
+          r1: function () { k.shake(0.03); }, r2: function () { k.shake(0.05); }, r3: function () { k.shake(0.075); },
+          leap: function () {
+            a.aloft = true; k.streak(m, 0.56); k.shake(0.09); k.dust(a.px, a.pz, 12, 1.0); k.flames(m, 10, 0.6);
+            k.ring(a.px, 0.14, a.pz, 0xff7a22, 1.7, 0.4, 0.05);
+          },
+          contact: function () { k.land(a); k.crater(cx, cz); k.stop(0.2, a); k.shake(0.3); },
+          burst: function () { k.shake(0.36); k.ring(cx, 0.3, cz, 0xfff0c0, 3.2, 0.45, 0.03); }
+        } };
+      }
       return { clip: "attack", lunge: L, marks: {
         swing: function () { k.claws(hx, 0.86, hz); },
         contact: function () { k.land(a); k.ring(a.x, 0.7, a.z, 0xffd9a0, 0.7, 0.28, 0.03); k.dust(a.px + a.dx * L, a.pz + a.dz * L, 5, 0.4); k.stop(0.06); k.shake(0.05); }
@@ -165,10 +184,12 @@
     },
     aura: function (tok, m, a) {
       if (a && a.kind === "special") return a.lit ? 1.5 : 0;
-      if (a && a.heavy) return a.wait.done ? 0 : 0.8;
+      if (a && a.heavy) return a.wait.done ? 0 : Math.min(2, 0.8 + m.actor.t * 1.5);
       return tok && tok.buffs && tok.buffs.braut ? 0.8 : 0;
     },
     tick: function (k, m, a, aura, now) {
+      /* toute sa force retenue avant le bond : il tremble de plus en plus */
+      if (a && a.heavy && !a.aloft) { var q = 0.028 * Math.min(1, m.actor.t / 0.6); m.body.position.x += (Math.random() - 0.5) * q; m.body.position.z += (Math.random() - 0.5) * q; }
       if (aura && !(a && a.kind === "special") && now - (m.emberAt || 0) > 240 && !k.busy()) { m.emberAt = now; k.flames(m, 1, 0.7); }
     }
   });

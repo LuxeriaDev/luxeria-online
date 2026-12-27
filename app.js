@@ -2024,9 +2024,18 @@ function askChoiceNow(o) {
     return Promise.resolve(v);
   }
   askDialog.showModal();
+  veilAsk(40);
   return new Promise((resolve) => {
     askResolver = resolve;
   });
+}
+
+/* La question est posée tout de suite, mais reste invisible tant qu'une frappe dévastatrice
+   n'a pas porté à l'écran (4 s au plus). Affichage seulement. */
+function veilAsk(left) {
+  const on = left > 0 && askDialog.open && typeof LuxView !== "undefined" && LuxView.striking;
+  askDialog.classList.toggle("wait-strike", !!on);
+  if (on) setTimeout(() => veilAsk(left - 1), 100);
 }
 
 function closeAsk(value) {
@@ -3464,6 +3473,7 @@ function abilityStatus(tok) {
   if (championAlreadyActed(tok)) return no(activationLimitMessage());
   if (tok.cd > 0) return no(`En recharge : encore ${tok.cd} tour(s).`);
   if (tok.buffs && tok.buffs.braut && tok.charId === "braut") return no("Déjà prête : la prochaine attaque sera dévastatrice.");
+  if (tok.buffs && tok.buffs.vini && tok.charId === "vini") return no("Déjà prêt : la prochaine attaque reçue sera renvoyée.");
   if (tok.charId === "jay" && tok.jayAura) return no(`Aura active : encore ${tok.jayAuraTurns || 0} tour(s).`);
   if (tok.abilityUsed) return no("Capacité déjà utilisée ce tour.");
   if (tok.hasAttacked) return no("Impossible après une attaque.");
@@ -3676,6 +3686,9 @@ function strikeObjective(tok, dmg) {
   state.objectives[foe] -= dmg;
 }
 
+/* Reflet de VINI : la recharge ne commence qu'une fois une attaque renvoyée. */
+const VINI_CD = 5;
+
 function applyDamageToToken(target, amount, sourceToken, opts = {}) {
   if (target.dead || amount <= 0) return;
   let dmg = amount;
@@ -3711,9 +3724,10 @@ function applyDamageToToken(target, amount, sourceToken, opts = {}) {
 
   if (target.buffs.vini && dmg > 0 && sourceToken && !opts.reflected && sourceToken.id !== target.id) {
     target.buffs.vini = false;
+    target.cd = VINI_CD;
     fxCell(target.x, target.y, "flare");
     fxCell(sourceToken.x, sourceToken.y, "flare");
-    log(`${charById(target.charId).name} (VINI) réfléchit les ${dmg} dégâts vers ${charById(sourceToken.charId).name} (effet consommé).`);
+    log(`${charById(target.charId).name} (VINI) réfléchit les ${dmg} dégâts vers ${charById(sourceToken.charId).name} (effet consommé, recharge ${VINI_CD}).`);
     luxAnim("special", { id: target.id, charId: target.charId, phase: "release", tx: sourceToken.x, ty: sourceToken.y });
     applyDamageToToken(sourceToken, dmg, target, { reflected: true });
   }
@@ -4075,7 +4089,9 @@ function attackAt(x, y) {
   }
   pushUndo();
   markActivated(tok);
-  luxAnim("attack", { id: tok.id, charId: tok.charId, tx: x, ty: y, flurry: tok.flurry ? (tok.flurrySecond ? 2 : 1) : 0 });
+  /* heavy : Frappe dévastatrice. attackValue va consommer l'effet, la vue 3D ne peut donc pas le lire elle-même. */
+  const heavy = !!(targetTok && !dw && tok.buffs && tok.buffs.braut);
+  luxAnim("attack", { id: tok.id, charId: tok.charId, tx: x, ty: y, flurry: tok.flurry ? (tok.flurrySecond ? 2 : 1) : 0, heavy });
 
   if (dw) {
     dw.hp -= 1;
@@ -4267,6 +4283,11 @@ async function useAbility(tokenId) {
   const tok = tokenById(tokenId);
   if (tok && tok.charId === "braut" && tok.buffs && tok.buffs.braut) {
     alert("Frappe dévastatrice déjà préparée : elle sera consommée à la prochaine attaque.");
+    renderBoard();
+    return;
+  }
+  if (tok && tok.charId === "vini" && tok.buffs && tok.buffs.vini) {
+    alert("Reflet déjà prêt : la prochaine attaque reçue sera renvoyée.");
     renderBoard();
     return;
   }
@@ -4473,9 +4494,8 @@ async function useAbility(tokenId) {
     case "vini": {
       luxAnim("special", { id: tokenId, charId: c.id });
       tok.buffs.vini = true;
-      tok.cd = 5;
       fxCell(tok.x, tok.y, "shield");
-      log(`VINI se prépare à refléter la prochaine attaque reçue (dégâts identiques à l'attaquant).`);
+      log(`VINI se prépare à refléter la prochaine attaque reçue (dégâts identiques à l'attaquant). Le cooldown (${VINI_CD}) démarre quand l'attaque est renvoyée.`);
       renderBoard();
       break;
     }
@@ -6978,6 +6998,7 @@ function aiApplyDamage(s, target, amount, source, terrain) {
   const dealt = before - target.hp;
   if (target.buffs && target.buffs.vini && dealt > 0 && source && source.id !== target.id) {
     target.buffs.vini = false;
+    target.cd = VINI_CD;
     aiApplyDamage(s, source, dealt, null);
   }
   /* Passif KOGA : récupère 1 PV à chaque attaque qui inflige des dégâts. */
@@ -7525,7 +7546,7 @@ function aiApplyAbility(s, tk, me, ab) {
       return bonus;
     }
     case "braut": tk.buffs.braut = true; return 1.6;
-    case "vini": tk.buffs.vini = true; tk.cd = 5; return 1.3;
+    case "vini": tk.buffs.vini = true; return 1.3;
     case "jay": {
       tk.jayAura = true; tk.jayAuraTurns = 8;
       const hurt = (s.tokens || []).filter(

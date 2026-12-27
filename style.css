@@ -692,6 +692,8 @@ dialog::backdrop {
   transform-style: preserve-3d;
   animation: ask-flip 0.72s cubic-bezier(0.55, 0.06, 0.3, 1);
 }
+#ask-dialog.wait-strike { opacity: 0 !important; pointer-events: none; animation: none !important; }
+#ask-dialog.wait-strike::backdrop { opacity: 0; }
 @keyframes ask-flip {
   0% {
     opacity: 0;

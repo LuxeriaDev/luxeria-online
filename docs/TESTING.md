@@ -75,6 +75,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 ## Héros animés (vue 3D)
 
 - BRAUT : attente, marche avec virage, course (4 cases ou plus), griffe, frappe chargée, capacité, coup reçu, victoire, défaite.
+- BRAUT, frappe dévastatrice : elle se joue contre un champion (aussi après un déplacement, par l'IA et en ligne), pas contre un objectif. Il tremble et aspire des braises, bondit, laisse une traînée de feu, l'image se fige à l'impact, puis secousse, rochers et flammes. Vérifier une cible éliminée (pour KOGA, la question sur sa case n'apparaît qu'après l'impact), le Reflet de VINI, les cinématiques coupées et le mouvement réduit.
 - La barre de PV et la chute de la cible doivent coïncider avec l'impact visible.
 - Cinématique : un clic la passe ; elle est désactivée si le système demande moins d'animations.
 - Annuler pendant un déplacement : le héros revient sur sa case et reprend sa posture d'attente.

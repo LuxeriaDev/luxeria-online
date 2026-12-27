@@ -174,7 +174,7 @@ const GAME = {
       role: "assassin",
       hp: 8,
       atk: 3,
-      mouvement: 4,
+      mouvement: 3,
       range: 2,
       ability: {
         name: "Gel",
@@ -283,7 +283,7 @@ const GAME = {
       range: 1,
       ability: {
         name: "Reflet",
-        desc: "Cd 5 — La prochaine attaque reçue inflige ses dégâts normalement à Vini, puis inflige exactement les mêmes dégâts à l'attaquant."
+        desc: "Cd 5 — La prochaine attaque reçue inflige ses dégâts normalement à Vini, puis inflige exactement les mêmes dégâts à l'attaquant. La recharge commence une fois l'attaque renvoyée."
       },
       passive: { name: "", desc: "" }
     },

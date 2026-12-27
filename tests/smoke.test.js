@@ -653,6 +653,34 @@ const SCENE = `function sc(list) { setActiveMap("map2"); setAiTeams([]); busy = 
     state.tokens = list.map(function (t) { return { id: t[0] + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: t[4] || charById(t[1]).hp, cd: 0, poison: 0, stunned: 0, dead: false, buffs: {}, movLeft: null, hasMoved: false, hasAttacked: false, abilityUsed: false }; }); }
   function mark(id) { var t = tokenById(id); return [t.hp, t.cd, t.abilityUsed, state.activatedTokenIds.length, !!pendingAbility]; } `;
 
+test("VINI : la recharge du Reflet ne démarre qu'une fois l'attaque renvoyée", (t) => {
+  const game = require("../server/engine").createEngine({ mode: "classic", version: "v0.1", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  const run = (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${SCENE} ${code} })())`, game.context));
+  assert.deepEqual(run(`sc([["A","vini",3,3],["A","jay",1,1],["B","koga",4,3],["B","ad",12,3]]);
+    const v = tokenById("Avini"), k = tokenById("Bkoga"), seen = [];
+    useAbility("Avini"); seen.push(v.cd, v.buffs.vini);
+    for (let i = 0; i < 4; i++) endPlayerTurn();
+    seen.push(state.turn, v.cd, abilityStatus(v).ready, /Déjà prêt/.test(abilityStatus(v).reason));
+    useAbility("Avini"); seen.push(v.abilityUsed);
+    applyDamageToToken(v, 1, null, { terrain: true }); seen.push(v.cd, v.buffs.vini);        // le feu ne renvoie rien
+    const twin = aiLightClone(state), w = twin.tokens.find((x) => x.id === "Avini"); aiApplyDamage(twin, w, 2, twin.tokens.find((x) => x.id === "Bkoga")); seen.push(w.cd, w.buffs.vini);
+    applyDamageToToken(v, 2, k); seen.push(v.cd, v.buffs.vini, v.hp, k.hp);
+    endPlayerTurn(); endPlayerTurn(); seen.push(v.cd); return seen;`),
+  [0, true, "A", 0, false, true, false, 0, true, 5, false, 5, false, 7, 8, 4]);
+});
+
+test("BRAUT : la vue 3D sait que la frappe est chargée, contre un champion seulement", (t) => {
+  const game = require("../server/engine").createEngine({ mode: "classic", version: "v0.1", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  const heavy = (foe, charged) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${SCENE} sc([["A","braut",${foe ? 3 : 13},${foe ? 3 : 4}],["B","xixz",4,3]]);
+    const seen = [], old = luxAnim; luxAnim = (k, d) => { if (k === "attack") seen.push(d.heavy); };
+    const b = tokenById("Abraut"); b.buffs.braut = ${charged}; selectedTokenId = b.id; attackAt(${foe ? "4, 3" : "14, 4"}); luxAnim = old; busy = false;
+    return seen.concat(!!b.buffs.braut); })())`, game.context));
+  assert.deepEqual([heavy(true, true), heavy(true, false), heavy(false, true)], [[true, false], [false, false], [false, true]]);
+  assert.ok(!/a\.tok\.buffs\.braut/.test(read("heroes3d.js")), "L'effet est déjà consommé quand le geste commence.");
+});
+
 test("une capacité sans cible est refusée sans rien coûter, et renoncer à viser rend tout", async (t) => {
   const game = require("../server/engine").createEngine({ mode: "classic", version: "v0.1", turnSeconds: 15, send() {} });
   t.after(() => game.dispose());
