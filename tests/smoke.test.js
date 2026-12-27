@@ -208,8 +208,10 @@ test("en partie, ni barre du bas ni bouton « Commandes » : capacité et fin du
   assert.match(css, /#hud-bar \{ position: absolute; left: [^}]*bottom: calc\(var\(--views\)/);
   /* le téléphone garde ses propres commandes, sous les pouces */
   assert.match(read("phone.js"), /if \(phone\) \{ \$\("hud-foot"\)\.append\(\$\("hud-bar"\)\); \$\("hud-turnbtns"\)\.prepend\(\$\("undo-btn"\)\); \}/);
-  /* un remplacement possible garde un bouton : sans lui, une tablette ne pourrait plus remplacer */
-  assert.match(hud.match(/function card\(\) \{[\s\S]*?\n {2}\}/)[0], /if \(!phone\(\)\) \{[\s\S]*?S\.ready && acting\(\) \? slot\("swap"[\s\S]*?special\(t, c, A\)/);
+  /* un remplacement possible garde un bouton : sans lui, plus moyen de remplacer au doigt */
+  assert.match(hud.match(/function card\(\) \{[\s\S]*?\n {2}\}/)[0], /S\.ready && acting\(\) \? slot\("swap"[\s\S]*?special\(t, c, A\)/);
+  /* on se déplace et on attaque en touchant le plateau, sur tous les appareils */
+  assert.ok(!/slot\("(?:move|attack)"/.test(hud), "« Déplacer » et « Attaquer » ne reviennent pas.");
 });
 
 test("en partie, les actions ne montrent jamais le champion d'un adversaire", () => {

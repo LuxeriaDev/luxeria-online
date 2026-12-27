@@ -553,17 +553,16 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone #hud.bare #undo-btn { padding: 0 16px; }
 .phone #hud.bare #undo-btn b { font-size: 15px; }
 .phone #hud.bare #next-turn { flex: 1; }
-.phone #hud-slots { grid-area: slots; display: grid; grid-auto-flow: column; grid-template-columns: minmax(0, 76fr) minmax(0, 78fr) minmax(0, 112fr); grid-auto-columns: minmax(0, 90fr); gap: 5px; }
-.phone #hud .slot, .phone #hud .slot[data-act] { display: grid; justify-items: center; align-content: center; text-align: center; box-shadow: none; width: auto; min-width: 0; min-height: 0; height: 100%; padding: 4px 2px 3px; gap: 3px; }
+.phone #hud-slots { grid-area: slots; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.phone #hud .slot, .phone #hud .slot[data-act] { display: flex; gap: 9px; box-shadow: none; width: auto; min-width: 0; min-height: 0; height: 100%; padding: 4px 6px 3px 12px; }
 .phone #hud .slot .ic { width: 25px; height: 25px; }
-.phone #hud .slot b, .phone #hud .slot:not([data-act="ability"]) b { font-size: min(12.5px, 3.1vw); line-height: 1.05; max-width: 100%; }
-.phone #hud .slot:not([data-act="ability"]) b { white-space: nowrap; }
+.phone #hud .slot b { flex: 0 1 auto; font-size: 15px; line-height: 1.05; }
 .phone #hud #next-turn b { font-size: inherit; line-height: inherit; }
 .phone .slot .tag { position: absolute; right: 4px; top: 4px; }
 .phone #hud .slot.on { box-shadow: 0 0 0 2px #fff, 0 0 18px var(--line); }
 .phone #hud .slot.on { transform: none; }
-.phone .slot .tag, .phone .slot .wait { font-size: 13px; }
-.phone .slot .wait { inset: auto 5px auto auto; top: 5px; width: auto; display: block; font-size: 19px; }
+.phone .slot .tag { font-size: 13px; }
+.phone .slot .wait { width: 49px; font-size: 25px; }      /* sur l'icône : le nom reste lisible */
 
 /* ---- Choisir un champion ---- */
 .phone #hud-squad { grid-area: squad; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
@@ -724,9 +723,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone #hud-say > button { width: 42px; }
   .phone #hud-card { height: 54px; }
   .phone #hud-card .fx { bottom: calc(100% + 54px); }
-  .phone #hud-slots { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: row; grid-auto-rows: 60px; }
-  .phone #hud .slot .ic { width: 22px; height: 22px; }
-  .phone #hud .slot b, .phone #hud .slot:not([data-act="ability"]) b { font-size: 12px; }
+  .phone #hud-slots { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; grid-auto-rows: 54px; }      /* capacité juste au-dessus de « Fin du tour », à la même place avec ou sans « Remplacer » */
   .phone #hud:not(.bare) #undo-btn { flex: 0 0 56px; }
   .phone #hud #hud-turnbtns button, .phone #hud.bare #hud-turnbtns button { font-size: 14px; }
   .phone #hud #hud-turnbtns { width: 100%; height: 54px; }
@@ -734,7 +731,6 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone #hud.bare #undo-btn b { display: none; }
   .phone #hud.bare #hud-foot { grid-template-areas: "say . squad" ". . turn"; }
   .phone #hud.bare #hud-say { grid-row: 2; }
-  .phone #hud .slot[data-act="ability"]:last-child { grid-column: 1 / -1; }
   .phone #hud .slot[data-act="ability"] .tag { top: 4px; right: 4px; font-size: 11.5px; }
   .phone .tuto-on #hud-turn { display: none; }
   .phone .tuto-guide { width: var(--wing); }

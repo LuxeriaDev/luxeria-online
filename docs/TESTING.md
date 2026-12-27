@@ -114,6 +114,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Dégâts annoncés (étiquette rouge et info-bulle) identiques aux dégâts infligés : frappe de BRAUT, Solidification, Pacif, Reflet.
 - Pendant le tour de l'adversaire (ordinateur ou en ligne), sa capacité n'apparaît jamais dans les actions ; celle du joueur revient dès qu'il choisit un des siens. Sur le même écran, chaque joueur voit les siens.
 - Ordinateur et tablette : aucune barre en bas. À gauche, au-dessus des vues, « Fin du tour » et la capacité ne changent pas de place quand on choisit un champion ; « Remplacer » n'apparaît que s'il est possible. « Annuler » est en haut à droite. Rien ne se superpose à 4 équipes (1440×810, 1366×768, 1200×640, 1000×480) ni pendant les leçons.
+- Téléphone, champion choisi : à droite, la capacité au-dessus de « Fin du tour », « Remplacer » seulement s'il est possible ; ni « Déplacer » ni « Attaquer ». La ligne sous « À vous de jouer » suit ce qu'il peut encore faire.
 - Zones colorées d'une capacité : seules les cases réellement acceptées sont dorées, rouges ou vertes.
 - « Ses yeux » avec un grand et un petit champion, près d'un mur : aucun corps traversé, hauteur stable en marchant, retour immédiat à la vue tactique, retour automatique si le champion tombe.
 - Tourner ou zoomer pendant une action : la caméra obéit au joueur. Glisser ne joue jamais.
@@ -197,7 +198,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Quitter à la troisième leçon puis « Apprendre à jouer » : « Reprendre » rouvre la troisième, « Recommencer » la première. Les six terminées : la liste, dans les Réglages, rouvre la leçon voulue.
 - Avant la sixième leçon, « Apprendre à jouer » est à l’accueil ; après, seulement dans les Réglages.
 - Leçons 1 à 5 : seuls les boutons déjà expliqués sont affichés, sans feu ni case spéciale ; la leçon 6 montre tout. Quitter une leçon puis lancer une partie sur la Vallée : le feu et les cases sont revenus.
-- Leçons 2 et 3 : toucher le corps de XIXZ, et pas seulement ses pieds ; leçon 2 aussi après avoir choisi « Attaquer ».
+- Leçons 2 et 3 : toucher le corps de XIXZ, et pas seulement ses pieds ; leçon 2 aussi après la touche 2 sur ordinateur.
 - Refaire les leçons avec la version V0.1 (Réglages) : elles s’ouvrent toutes, et la version choisie est rendue en sortant.
 - Quitter pendant une leçon, y compris pendant le tour adverse : la partie commencée avant est intacte, les statistiques n’ont pas bougé.
 - À la fin : la photo « Guide » se choisit dans « Mon profil » ; avant, elle est verrouillée.

@@ -109,6 +109,12 @@
 
   /* ---------- bandeau de tour ---------- */
 
+  /* Téléphone : ce que le champion choisi peut encore faire. */
+  function todo() {
+    var P = LuxView.play, go = P && P.moves().length, hit = P && P.targets.length, left = isQuad() && currentActionsLeft();
+    if (go || hit) return !hit ? "Touchez une case verte" : go ? "Case verte ou cible" : "Touchez une cible";
+    return abilityStatus(selected()).ready ? "Capacité ou fin du tour" : left ? "Choisissez-en un autre" : "Finissez votre tour";
+  }
   function banner() {
     var placing = state.phase === "placement", team = placing && !lanMode ? state.placingPlayer : placing ? lanLocalTeam() : state.turn, me = localTeam(), sub;
     var name = me === team && (lanMode || aiMode) && !placing ? "À vous de jouer" : teamLabel(team);
@@ -121,7 +127,7 @@
       sub = "Manche " + (state.turnCount || 1);
       if (isQuad()) sub += " · " + currentActionsLeft() + " activation(s)";
       /* téléphone : la manche est en haut, cette ligne dit quoi faire */
-      if (phone() && acting() && !state.winner) sub = isQuad() && !selected() ? "Encore " + currentActionsLeft() + (currentActionsLeft() > 1 ? " champions" : " champion") + " à jouer" : selected() ? "Choisissez son action" : "Choisissez un champion";
+      if (phone() && acting() && !state.winner) sub = isQuad() && !selected() ? "Encore " + currentActionsLeft() + (currentActionsLeft() > 1 ? " champions" : " champion") + " à jouer" : selected() ? todo() : "Choisissez un champion";
       if (!acting()) sub += isAiTeam(state.turn) ? " · réfléchit…" : onlineClock && onlineClock.hold ? " · sa connexion revient…" : " · en attente de son coup";
     }
     /* hors tour, un joueur remplace un champion ou choisit une case */
@@ -191,34 +197,26 @@
     }).observe($(k[0]));
   });
 
-  function slot(act, ic, label, key, o) {
+  function slot(act, ic, label, o) {
     return '<button class="slot ' + (o.cls || "") + (o.on ? " on" : "") + '" data-act="' + act + '"' + (o.off ? ' aria-disabled="true"' : "") + ' title="' + esc(o.tip || label) + '"' + (o.on !== undefined ? ' aria-pressed="' + !!o.on + '"' : "") + ">" +
-      icon(ic) + "<b>" + esc(label) + "</b>" + (o.cd ? '<i class="wait">' + o.cd + "</i>" : o.tag ? '<i class="tag">' + esc(o.tag) + "</i>" : "") + (key ? "<kbd>" + key + "</kbd>" : "") + "</button>";
+      icon(ic) + "<b>" + esc(label) + "</b>" + (o.cd ? '<i class="wait">' + o.cd + "</i>" : o.tag ? '<i class="tag">' + esc(o.tag) + "</i>" : "") + "</button>";
   }
 
   function special(t, c, A) {
-    return slot("ability", t.charId, c.ability.name, phone() ? "3" : "", { cls: "gold" + (A.auto ? " auto" : ""), on: !!pendingAbility && pendingAbility.tokenId === t.id, off: !A.ready, cd: t.cd > 0 ? t.cd : 0, tag: A.auto ? "passif" : t.charId === "betta" ? "×" + (state.bettaCharges || 0) : "", tip: (A.ready ? "" : A.reason + " — ") + c.ability.desc });
+    return slot("ability", t.charId, c.ability.name, { cls: "gold" + (A.auto ? " auto" : ""), on: !!pendingAbility && pendingAbility.tokenId === t.id, off: !A.ready, cd: t.cd > 0 ? t.cd : 0, tag: A.auto ? "passif" : t.charId === "betta" ? "×" + (state.bettaCharges || 0) : "", tip: (A.ready ? "" : A.reason + " — ") + c.ability.desc });
   }
 
   function card() {
-    var t = selected(), play3 = LuxView.play, f = play3 && play3.focus, on = !!t && !rival(t) && state.phase === "playing";
+    var t = selected(), on = !!t && !rival(t) && state.phase === "playing";
     $("hud").classList.toggle("bare", !on);
     if (!on) { put("hud-card", ""); put("hud-slots", ""); return; }
-    var c = charById(t.charId), ok = acting() && isTurnOf(t.player), A = abilityStatus(t), S = swapStatus(t), hp = hpOf(t);
-    /* ordinateur, tablette : on se déplace et on attaque en cliquant le plateau ; seules restent la capacité et, quand il est possible, le remplacement */
-    if (!phone()) {
-      put("hud-card", "");
-      put("hud-slots", (S.ready && acting() ? slot("swap", "swap", "Remplacer", "", { tip: "Échanger avec un champion de la réserve (R)" }) : "") + special(t, c, A));
-      return;
-    }
-    var steps = ok && !busy ? movementBudget(t) : 0, M = play3 ? play3.moves() : [], K = play3 ? play3.strikes() : [], canMove = ok && M.length > 0, foes = play3 ? play3.targets.length : 0, canHit = ok && K.length > 0;
+    var c = charById(t.charId), A = abilityStatus(t), S = swapStatus(t), hp = hpOf(t);
+    /* on se déplace et on attaque en touchant le plateau ; seules restent la capacité et, quand il est possible, le remplacement */
+    put("hud-slots", (S.ready && acting() ? slot("swap", "swap", "Remplacer", { tip: "Échanger avec un champion de la réserve (R)" }) : "") + special(t, c, A));
+    /* fiche courte : téléphone seulement */
+    if (!phone()) { put("hud-card", ""); return; }
     put("hud-card", '<button class="big" data-act="card" data-c="' + t.charId + '" title="Ouvrir la fiche">' + face(t.charId, t.player) + "</button><div><h3 style=\"--c:" + (CAST_COLORS[t.charId] || "#fff") + '">' + esc(c.name) + "<small>" + esc(roleLabel(c.role)) + "</small></h3>" +
-      hpBar(hp, hpMax(t)) + '<p class="num"><b>' + hp + "</b>" + (phone() ? "/" + hpMax(t) : " / " + hpMax(t) + " PV") + " <span title=\"Dégâts d'attaque\">⚔ " + previewDamage(t, null) + '</span><span title="Portée">◎ ' + c.range + '</span><span title="Déplacement">➤ ' + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p></div>");
-    var h = slot("move", "move", "Déplacer", "1", { on: f === "move", off: !canMove, tag: canMove ? String(steps) : "", tip: canMove ? "N'afficher que les déplacements : " + steps + " case(s)" : !ok ? "Ce n'est pas son tour." : "Aucun déplacement possible" }) +
-      slot("attack", "attack", "Attaquer", "2", { on: f === "attack", off: !canHit, cls: "red" + (canHit && !foes && !pendingAbility ? " dim" : ""), tag: canHit && foes && !pendingAbility ? String(foes) : "", tip: !canHit ? (!ok ? "Ce n'est pas son tour." : "Attaque déjà portée ou impossible") : foes ? foes + " cible(s) à portée" : "Aucune cible à portée d'ici" });
-    h += special(t, c, A);
-    if (!noReserveMode()) h += slot("swap", "swap", "Remplacer", "R", { off: !S.ready, cd: swapCooldown(t.player) || 0, tip: S.ready ? "Échanger avec un champion de la réserve" : S.reason });
-    put("hud-slots", h);
+      hpBar(hp, hpMax(t)) + '<p class="num"><b>' + hp + "</b>/" + hpMax(t) + " <span title=\"Dégâts d'attaque\">⚔ " + previewDamage(t, null) + '</span><span title="Portée">◎ ' + c.range + '</span><span title="Déplacement">➤ ' + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p></div>");
   }
 
   /* Téléphone, aucun champion choisi : les siens, à portée de pouce. */

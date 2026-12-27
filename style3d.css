@@ -112,8 +112,8 @@
 #hud .slot, #hud #next-turn { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 6px 10px; text-align: left; border-bottom: 4px solid #0a3550; box-shadow: 0 6px 18px rgba(3, 14, 26, .4); }
 .slot b, #next-turn b { flex: 1; min-width: 0; font-size: 14px; line-height: 1.1; overflow-wrap: break-word; } #hud .slot .ic, #hud #next-turn .ic { width: 27px; height: 27px; }
 #hud .slot[data-act="swap"] { min-height: 44px; }
-#hud .slot.red .ic { color: #ff9d8f; } #hud .slot.gold { background: linear-gradient(#ffd968, #eda62a); border-color: #ffe9a6; border-bottom-color: #9a5d10; color: #2c1a03; } #hud .slot.gold:hover { filter: brightness(1.08); }
-#hud .slot[aria-disabled=true] { background: #14344c; border-color: rgba(150, 190, 210, .25); border-bottom-color: #0c2436; color: #a8c0cd; opacity: 1; cursor: not-allowed; filter: none; } #hud .slot[aria-disabled=true] .ic { opacity: .45; color: inherit; } #hud .slot.dim .ic { opacity: .55; }
+#hud .slot.gold { background: linear-gradient(#ffd968, #eda62a); border-color: #ffe9a6; border-bottom-color: #9a5d10; color: #2c1a03; } #hud .slot.gold:hover { filter: brightness(1.08); }
+#hud .slot[aria-disabled=true] { background: #14344c; border-color: rgba(150, 190, 210, .25); border-bottom-color: #0c2436; color: #a8c0cd; opacity: 1; cursor: not-allowed; filter: none; } #hud .slot[aria-disabled=true] .ic { opacity: .45; color: inherit; }
 #hud .slot.auto[aria-disabled=true] { background: #123f4a; color: #bff3f1; } #hud .slot.auto .ic { opacity: 1; }
 #hud .slot.on { box-shadow: 0 0 0 2px #fff, 0 0 18px var(--line); }
 .slot .wait { position: absolute; left: 0; top: 0; bottom: 0; width: 47px; display: grid; place-items: center; font: 800 26px/1 var(--font); color: #fff; text-shadow: 0 1px 5px #000; } .slot .tag { position: absolute; right: 5px; top: 4px; font: 800 11px/1 var(--font); padding: 3px 5px; border-radius: 5px; background: #06182a; color: #fff; }
