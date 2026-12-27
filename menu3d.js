@@ -16,7 +16,7 @@
   var FRAME_H = 900, FEET = 90, PX = 372, FOV = 18, TILT = 0.185;
   var CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  var THREE = null, loader = null, renderer = null, scene, camera, spin, rune, runeMat, beam, beamMat, dust, dustMat;
+  var THREE = null, loader = null, renderer = null, post = null, scene, camera, spin, rune, runeMat, beam, beamMat, dust, dustMat;
   var models = {}, actor = null, shown = "", failed = false;
   var fav = { id: DEFAULT, skin: "" }, view = null;      // { id, skin } : préféré, consulté
   var spot = null;                                       // podium affiché : centre, pieds, hauteur
@@ -98,6 +98,7 @@
   function init() {
     var host = el("menu-stage");
     THREE = window.__THREE_MOD || window.THREE;
+    LuxRender.patch(THREE);
     /* carte graphique occupée ou bridée : on redemande sans rien exiger avant de renoncer */
     [{ antialias: true, alpha: true, powerPreference: "high-performance" }, { alpha: true }].some(function (wish) {
       try { renderer = new THREE.WebGLRenderer(wish); } catch (e) { renderer = null; }
@@ -106,8 +107,9 @@
     failed = !renderer;
     if (failed) return;
     renderer.outputEncoding = THREE.sRGBEncoding;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.2;
+    renderer.toneMapping = THREE.CustomToneMapping;
+    renderer.toneMappingExposure = 0.8;
+    post = LuxRender.create(THREE, renderer);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setClearColor(0x000000, 0);
@@ -397,6 +399,7 @@
       }
       p.needsUpdate = true;
     }
+    renderer.toneMapping = THREE.CustomToneMapping;
     renderer.render(scene, camera);
   }
 
@@ -475,6 +478,7 @@
     get viewed() { return view; },
     get actor() { return actor; },
     get renderer() { return renderer; },
+    get post() { return post; },
     ensure: ensure,
     /* Lu par l'écran de chargement (app.js) ; vrai aussi quand la 3D est indisponible. */
     get ready() {

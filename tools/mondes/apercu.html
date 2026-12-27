@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><base href="/"><title>Aperçu d'un monde</title><style>body{margin:0;background:#123}canvas{display:block}</style>
+<!-- /tools/mondes/apercu.html?m=vallee : le jeu doit être lancé par `node tools/mondes/apercu.mjs` (le site ne sert pas tools/) -->
+<script src="/three.min.js"></script><script type="module">
+import "/vendor/boot.js";
+for(const f of ["world3d","render3d"]){const s=document.createElement("script");s.src="/"+f+".js";document.head.append(s);await new Promise(r=>s.onload=r)}LuxRender.patch(THREE);
+const q=new URLSearchParams(location.search),r=new THREE.WebGLRenderer({preserveDrawingBuffer:true}),L=LuxRender.create(THREE,r);r.setSize(innerWidth,innerHeight);r.outputEncoding=THREE.sRGBEncoding;L.regler(q.get("p")||"performance");document.body.append(r.domElement);
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.2,900),rows=+(q.get("rows")||10);LuxWorld.force=q.has("leger");
+const W=LuxWorld.create(THREE,q.get("m")||"vallee",{cols:15,rows});S.add(W.group);const t=new THREE.Mesh(new THREE.BoxGeometry(15,.2,rows),new THREE.MeshBasicMaterial({color:0x7a9a58}));S.add(t);
+window.vue=(px,py,pz,x,y,z,f)=>{C.fov=f||45;C.updateProjectionMatrix();C.position.set(px,py,pz);C.lookAt(x,y,z);W.tick(3);L.render(S,C);return L.triangles+" triangles, "+L.objets+" objets"};
+window.W=W;window.pret=W.ready.then(()=>1,e=>String(e));
+</script>

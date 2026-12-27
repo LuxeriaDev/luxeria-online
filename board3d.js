@@ -19,37 +19,38 @@
   var THEMES = {
     vallee: {
       sky: [0x4fa8e8, 0x9fd6f5, 0xd9f0f2], fog: 0xa9d9ef, cloud: [0xffffff, 0xb5dcf0],
-      hemi: [0xd4ecff, 0x6b7a4a, 0.66], key: [0xfff0d2, 1.42], fill: [0x8fc4ff, 0.42],
-      tile: "herbe", a: 0x7dab48, b: 0x6c9a3e, soil: 0x5d4a33, lip: 0x7da04c, dirt: 0x8d6a45, rock: 0x8b8580,
-      wall: "pierre", w: 0xb9b0a0, w2: 0x6f9a48, decor: "vallee"
+      hemi: [0xa9cdf5, 0x7a9150, 0.62], key: [0xfff0d2, 1.62], fill: [0x9fd0ff, 0.30],
+      tile: "herbe", a: 0xa3b86c, b: 0x87a258, soil: 0x6d5538, lip: 0x7da04c, dirt: 0x8d6a45, rock: 0x8b8580,
+      wall: "pierre", w: 0xc4b8a2, w2: 0x6f9a48, decor: "vallee"
     },
     royaume: {
       sky: [0x5a4fa8, 0xd88fa6, 0xffcf9c], fog: 0xd7a0ae, cloud: [0xffe9d6, 0xc99ac0],
-      hemi: [0xf1dcff, 0x6d5560, 0.62], key: [0xffe2b4, 1.45], fill: [0x9a8cff, 0.48],
-      tile: "dalle", a: 0xb5a78a, b: 0xa0937b, soil: 0x6e6372, lip: 0x8f9a62, dirt: 0x8c7078, rock: 0x7f7690,
-      wall: "brique", w: 0x9d96b4, w2: 0xe9b949, decor: "royaume"
+      hemi: [0xd9b8d8, 0x8a6a58, 0.62], key: [0xffe2b4, 1.8], fill: [0xa892ff, 0.34],
+      tile: "dalle", a: 0xdccfb4, b: 0xbba991, soil: 0x7a6670, lip: 0x8f9a62, dirt: 0x8c7078, rock: 0x7f7690,
+      wall: "brique", w: 0xb7aac4, w2: 0xe9b949, decor: "royaume"
     },
     foret: {
       sky: [0x123a46, 0x1f6a68, 0x5fa58c], fog: 0x2f7470, cloud: [0x9fd8c4, 0x2c7a74],
-      hemi: [0xbfeee0, 0x33452f, 0.66], key: [0xfff3c8, 1.32], fill: [0x5fd0c0, 0.5],
-      tile: "mousse", a: 0x7b8a58, b: 0x6b7b4e, soil: 0x3f3626, lip: 0x4b7040, dirt: 0x5c4530, rock: 0x566058,
-      wall: "rondin", w: 0x8a5f3a, w2: 0xd2a56c, decor: "foret"
+      hemi: [0x9fd8c0, 0x4a5a34, 0.62], key: [0xfff3c8, 1.95], fill: [0x5fd0c0, 0.36],
+      tile: "mousse", a: 0xa6b083, b: 0x88966b, soil: 0x43432c, lip: 0x4b7040, dirt: 0x5c4530, rock: 0x566058,
+      wall: "rondin", w: 0x94683f, w2: 0xd2a56c, decor: "foret"
     },
     arene: {
       sky: [0x1a1033, 0x4b2160, 0x8a3560], fog: 0x4e2553, cloud: [0xa85a6e, 0x3f1f58],
-      hemi: [0xd6c4ff, 0x5a3340, 0.66], key: [0xffdcc0, 1.4], fill: [0x8a6cff, 0.55],
-      tile: "basalte", a: 0x7d7391, b: 0x6b6280, soil: 0x2b2438, lip: 0x4c4260, dirt: 0x3f3450, rock: 0x352b45,
-      wall: "rune", w: 0x4d4366, w2: 0xff9a4a, decor: "arene"
+      hemi: [0xb9a0e8, 0x6a3a48, 0.64], key: [0xffdcc0, 1.6], fill: [0x8a6cff, 0.48],
+      tile: "basalte", a: 0xa598b8, b: 0x85799e, soil: 0x2e2540, lip: 0x4c4260, dirt: 0x3f3450, rock: 0x352b45,
+      wall: "rune", w: 0x5d5178, w2: 0xff9a4a, decor: "arene"
     }
   };
   var BY_MAP = { map1: "vallee", map2: "royaume", "user-1790786227257": "foret", map4: "arene" };
   /* Une carte personnelle garde toujours la même ambiance, d'après son nom. */
-  function themeOf(id) {
-    if (BY_MAP[id]) return THEMES[BY_MAP[id]];
+  function nameOf(id) {
+    if (BY_MAP[id]) return BY_MAP[id];
     var h = 0, k = Object.keys(THEMES);
     String(id).split("").forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; });
-    return THEMES[k[h % k.length]];
+    return k[h % k.length];
   }
+  function themeOf(id) { return THEMES[nameOf(id)]; }
 
   /* ---------------- hasard reproductible ---------------- */
 
@@ -96,7 +97,7 @@
     for (var i = 0; i < 4; i++) {
       var j = (i + 1) % 4;
       this.quad(A[i], A[j], B[j], B[i], lo, lo, col, col);
-      if (b) this.quad(B[i], B[j], T[j], T[i], t);
+      if (b) this.quad(B[i], B[j], T[j], T[i], o.arete || shade(t, 1.22));      // arête usée : elle accroche la lumière
     }
     this.quad(T[0], T[1], T[2], T[3], t);
   };
@@ -125,7 +126,8 @@
   function shade(c, k) { return c.clone().multiplyScalar(k); }
   function vary(c, R, k) { return c.clone().multiplyScalar(1 + (R() - 0.5) * (k === undefined ? 0.14 : k)); }
   function solidMat() { return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, flatShading: true }); }
-  function glowMat(o) { return new THREE.MeshBasicMaterial(Object.assign({ vertexColors: true, toneMapped: false }, o || {})); }
+  /* Lueurs plus vives que le blanc : render3d.js les fait rayonner. */
+  function glowMat(o, k) { var m = new THREE.MeshBasicMaterial(Object.assign({ vertexColors: true, toneMapped: false }, o || {})); m.color.setScalar(k || 1.7); return m; }
   function disposeAll(root) {
     root.traverse(function (o) {
       if (o.geometry) o.geometry.dispose();
@@ -161,9 +163,23 @@
     for (var i = 0; i < 4; i++) G.box(x + Math.sin(i * 1.571) * 0.165, y + 0.4, z + Math.cos(i * 1.571) * 0.165, 0.05, h * 0.35, 0.02, lin(0xff9a4a), { ry: i * 1.571 });
   }
 
-  /* ---------------- île, ciel, nuages ---------------- */
-
+  /* ---------------- le monde autour du plateau ----------------
+     Il vient de world3d.js. S'il ne peut pas être chargé, l'ancienne île le remplace. */
   function scenery(ctx) {
+    THREE = ctx.THREE; lin = ctx.lin;
+    var M = LuxWorld.create(THREE, nameOf(ctx.id), { cols: ctx.cols, rows: ctx.rows, coupe: ctx.coupe }), I = null, g = new THREE.Group();
+    g.add(M.group);
+    var out = {
+      group: g, theme: themeOf(ctx.id), look: M.look, lights: [], ready: M.ready, lumiere: M.lumiere, recul: M.recul,
+      tick: function (t) { M.tick(t); if (I) I.tick(t); },
+      tint: function (k, night) { M.tint(k, night); if (I) I.tint(k, night); },
+      dispose: function () { M.dispose(); if (I) I.dispose(); out = null; }
+    };
+    M.ready.catch(function () { if (out && !I) { I = island(ctx); g.remove(M.group); g.add(I.group); } });
+    return out;
+  }
+
+  function island(ctx) {
     THREE = ctx.THREE; lin = ctx.lin;
     var T = themeOf(ctx.id), R = rng(seedOf(ctx.id)), B = new Bag(), G = new Bag(), W = ctx.cols / 2, D = ctx.rows / 2, group = new THREE.Group(), fires = [];
     var lip = lin(T.lip), dirt = lin(T.dirt), rk = lin(T.rock), i, j;
@@ -263,7 +279,7 @@
       var a = k / 6 * PI2, b = (k + 1) / 6 * PI2, p = function (r, h, q) { return [Math.sin(q) * r, h, Math.cos(q) * r]; };
       B.quad(p(rr[i], hh[i], a), p(rr[i], hh[i], b), p(rr[i + 1], hh[i + 1], b), p(rr[i + 1], hh[i + 1], a), cc[i], cc[i], cc[i + 1], cc[i + 1]);
     }
-    var src = B.mesh(glowMat()), mesh = new THREE.InstancedMesh(src.geometry, src.material, list.length * 3); mesh.frustumCulled = false; mesh.raycast = function () {};
+    var src = B.mesh(glowMat(null, 2.3)), mesh = new THREE.InstancedMesh(src.geometry, src.material, list.length * 3); mesh.frustumCulled = false; mesh.raycast = function () {};
     var M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), low = list.map(function () { return 1; });
     function tick(t, eye) {
       list.forEach(function (f, i) {
@@ -285,13 +301,23 @@
     var base = lin(odd ? T.b : T.a), c = vary(base, R, 0.07), i;
     if (T.tile === "dalle" || T.tile === "basalte") {
       var v = R(), o = { bevel: 0.022, bot: shade(c, 0.5) };
-      if (v < 0.62) B.box(x, -0.1, z, 0.955, 0.2, 0.955, c, o);
-      else if (v < 0.82) { var h = R() < 0.5; for (i = -1; i < 2; i += 2) B.box(x + (h ? i * 0.2395 : 0), -0.1, z + (h ? 0 : i * 0.2395), h ? 0.468 : 0.955, 0.2, h ? 0.955 : 0.468, vary(base, R, 0.09), o); }
+      if (v < 0.74) {
+        B.box(x, -0.1, z, 0.955, 0.2, 0.955, c, o);
+        /* panneau repris au ciseau, bordé d'un filet creusé */
+        var n = 0.37, y = 0.1012, f = 0.018, dk = shade(c, 0.74), lt = shade(c, odd ? 1.07 : 1.05);
+        [[0, -n, 2 * n, f], [0, n, 2 * n, f], [-n, 0, f, 2 * n], [n, 0, f, 2 * n]].forEach(function (q) { B.quad([x + q[0] - q[2] / 2, y, z + q[1] + q[3] / 2], [x + q[0] + q[2] / 2, y, z + q[1] + q[3] / 2], [x + q[0] + q[2] / 2, y, z + q[1] - q[3] / 2], [x + q[0] - q[2] / 2, y, z + q[1] - q[3] / 2], dk); });
+        n -= f; B.quad([x - n, y, z + n], [x + n, y, z + n], [x + n, y, z - n], [x - n, y, z - n], lt);
+      }
+      else if (v < 0.88) { var h = R() < 0.5; for (i = -1; i < 2; i += 2) B.box(x + (h ? i * 0.2395 : 0), -0.1, z + (h ? 0 : i * 0.2395), h ? 0.468 : 0.955, 0.2, h ? 0.955 : 0.468, vary(base, R, 0.09), o); }
       else for (i = 0; i < 4; i++) B.box(x + (i & 1 ? 0.2395 : -0.2395), -0.1, z + (i & 2 ? 0.2395 : -0.2395), 0.468, 0.2, 0.468, vary(base, R, 0.09), o);
-      if (T.tile === "basalte" && v < 0.10) { var g = lin(0xb0522e); G.box(x - 0.12, 0.099, z + 0.05, 0.3, 0.004, 0.022, g, { ry: 0.6 }); G.box(x + 0.1, 0.099, z - 0.08, 0.24, 0.004, 0.018, g, { ry: -0.5 }); }
+      if (T.tile === "basalte" && v < 0.10) { var g = lin(0xc25ad8); G.box(x - 0.12, 0.099, z + 0.05, 0.3, 0.004, 0.022, g, { ry: 0.6 }); G.box(x + 0.1, 0.099, z - 0.08, 0.24, 0.004, 0.018, g, { ry: -0.5 }); }
       return;
     }
     B.box(x, -0.1, z, 0.955, 0.2, 0.955, c, { bevel: 0.03, bot: lin(T.soil) });
+    if (T.tile === "mousse") {
+      /* pierre moussue : la mousse gagne par les angles */
+      for (i = 0; i < 4; i++) if (R() < 0.62) { var sx = i & 1 ? 1 : -1, sz = i & 2 ? 1 : -1, r0 = 0.10 + R() * 0.20, r1 = 0.10 + R() * 0.20, e = 0.452, mo = vary(lin(0x6f9a48), R, 0.22), A = [x + sx * e, 0.1014, z + sz * e], D = [x + sx * (e - r0), 0.1014, z + sz * e], E = [x + sx * (e - r0 * 0.62), 0.1014, z + sz * (e - r1 * 0.62)], F = [x + sx * e, 0.1014, z + sz * (e - r1)]; if (sx * sz > 0) B.quad(A, F, E, D, mo); else B.quad(A, D, E, F, mo); }
+    }
     if (!wear) return;
     /* touffes au bord de la case : le centre reste net */
     var m = R() < 0.55 ? 2 : 0, gc = shade(base, T.tile === "mousse" ? 1.25 : 1.12);
@@ -466,7 +492,7 @@
     }
 
     /* objectifs : socle, cristal flottant et éclats en orbite */
-    var gems = [], labels = [];
+    var gems = [], labels = [], rays = [];
     ctx.objectives.forEach(function (o) {
       var X = o.x + ox, Z = o.y + oz, c = lin(o.color), st = shade(lin(T.w), 0.9), go = lin(0xf0c25a);
       if (o.gate) { gate(X, Z, c, st, go); glows.push([X, Z, o.color, 0.22, 2]); lights.push({ x: X, y: 1.5, z: Z, c: o.color, i: 1.8, d: 4, p: 0 }); var gl = ctx.label("LA PORTE", o.css, o.hp + " PV"); gl.position.set(X, 2.3, Z); group.add(gl); return; }
@@ -474,7 +500,10 @@
       B.prism(X, 0.09, Z, 8, 0.46, 0.44, 0.12, st, { bot: shade(st, 0.6) }); B.prism(X, 0.21, Z, 8, 0.36, 0.33, 0.12, shade(st, 1.12)); B.prism(X, 0.33, Z, 8, 0.2, 0.15, 0.3, st); B.prism(X, 0.63, Z, 8, 0.17, 0.3, 0.12, go, { bot: shade(go, 0.7) });
       for (var i = 0; i < 4; i++) { var a = i * 1.571 + 0.785; B.prism(X + Math.sin(a) * 0.27, 0.72, Z + Math.cos(a) * 0.27, 4, 0.05, 0, 0.26, go, { tx: Math.sin(a) * 0.05, tz: Math.cos(a) * 0.05 }); G.box(X + Math.sin(a) * 0.345, 0.23, Z + Math.cos(a) * 0.345, 0.09, 0.07, 0.02, c, { ry: a }); }
       ringFlat(G, X, Z, 0.445, 0.475, 0.108, c);
-      var g = new THREE.OctahedronGeometry(0.27), mt = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.75, roughness: 0.15, metalness: 0.05, flatShading: true }), gem = new THREE.Mesh(g, mt); gem.scale.y = 1.55; gem.castShadow = true;
+      for (i = 0; i < 12; i++) { a = i * PI2 / 12; G.box(X + Math.sin(a) * 0.405, 0.106, Z + Math.cos(a) * 0.405, i % 3 ? 0.02 : 0.05, 0.005, 0.045, c, { ry: a }); }
+      var ray = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.24, 4.6, 14, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: c.clone().multiplyScalar(0.85) }, t: { value: 0 } }, vertexShader: "varying vec2 v; varying float f; void main(){ v = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); f = abs(dot(normalize(normalMatrix * normal), normalize(-p.xyz))); gl_Position = projectionMatrix * p; }", fragmentShader: "uniform vec3 c; uniform float t; varying vec2 v; varying float f; void main(){ float a = pow(1.0 - v.y, 1.7) * pow(f, 1.6) * (0.55 + 0.12 * sin(v.y * 14.0 - t * 2.2)); gl_FragColor = vec4(c * a, 1.0); }" }));
+      ray.position.set(X, 2.95, Z); ray.renderOrder = 6; ray.raycast = function () {}; group.add(ray); rays.push(ray);
+      var g = new THREE.OctahedronGeometry(0.27), mt = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.05, roughness: 0.15, metalness: 0.05, flatShading: true }), gem = new THREE.Mesh(g, mt); gem.scale.y = 1.55; gem.castShadow = true;
       var orb = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.06), mt.clone(), 4); orb.frustumCulled = false;
       gem.raycast = orb.raycast = function () {}; group.add(gem, orb); gems.push({ g: gem, o: orb, x: X, z: Z, p: gems.length * 2 });
       glows.push([X, Z, o.color, 0.26, 2.2]); lights.push({ x: X, y: 1.5, z: Z, c: o.color, i: 2.2, d: 4, p: 0 });
@@ -519,6 +548,7 @@
       ticks.push(function (t) { voids.forEach(function (v, i) { vm.setMatrixAt(i, M.compose(P.set(v[0], -0.85, v[1]), Q.setFromEuler(E.set(0, -t * 0.7 + i, 0)), S.set(1, 1, 1))); }); vm.instanceMatrix.needsUpdate = true; });
     }
     if (gems.length) ticks.push(function (t) {
+      rays.forEach(function (r) { r.material.uniforms.t.value = t; });
       gems.forEach(function (g) {
         g.g.position.set(g.x, 1.3 + 0.05 * Math.sin(t * 1.6 + g.p), g.z); g.g.rotation.y = t * 0.7;
         for (var i = 0; i < 4; i++) { var a = t * 0.9 + i * 1.571; g.o.setMatrixAt(i, M.compose(P.set(g.x + Math.sin(a) * 0.42, 1.25 + 0.12 * Math.sin(t * 2 + i * 2), g.z + Math.cos(a) * 0.42), Q.setFromEuler(E.set(0, a * 2, 0)), S.set(1, 1.7, 1))); }

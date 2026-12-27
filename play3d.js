@@ -38,9 +38,36 @@
       return textures[kind] = t;
     }
 
+    /* Zones : un champ d'énergie d'un seul tenant. Seul son pourtour est tracé ; il s'ouvre depuis
+       le champion et une onde le parcourt. fond, trait et onde : force de chaque couche. */
+    var ZONES = { fill: [0.30, 1.0, 0.16, 0], range: [0.13, 0.75, 0.07, 0], hatch: [0.10, 0.8, 0, 1] }, clock = { value: 0 };
+    function field(kind, color, opacity) {
+      var Z = ZONES[kind], G = plane.clone();
+      G.setAttribute("bord", new THREE.InstancedBufferAttribute(new Float32Array(256 * 4), 4)); G.setAttribute("coin", new THREE.InstancedBufferAttribute(new Float32Array(256 * 4), 4)); G.setAttribute("loin", new THREE.InstancedBufferAttribute(new Float32Array(256), 1));
+      var mat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, uniforms: { c: { value: g.lin(color) }, o: { value: opacity }, t: clock, ne: { value: 0 }, k: { value: new THREE.Vector4().fromArray(Z) } },
+        vertexShader: "attribute vec4 bord, coin; attribute float loin; varying vec4 vB, vC; varying vec2 vU, vM; varying float vL; void main(){ vB = bord; vC = coin; vL = loin; vU = uv; vec4 w = modelMatrix * instanceMatrix * vec4(position.x * 1.0753, position.y, position.z * 1.0753, 1.0); vM = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }",
+        fragmentShader: [
+          "uniform vec3 c; uniform vec4 k; uniform float o, t, ne; varying vec4 vB, vC; varying vec2 vU, vM; varying float vL;",
+          "void main(){ float g = vU.x, d = 1.0 - vU.x, h = vU.y, b = 1.0 - vU.y, e = 1.0;",       // distances aux quatre côtés
+          "  e = min(e, mix(1.0, g, vB.x)); e = min(e, mix(1.0, d, vB.y)); e = min(e, mix(1.0, b, vB.z)); e = min(e, mix(1.0, h, vB.w));",
+          "  e = min(e, mix(1.0, length(vec2(g, b)), vC.x)); e = min(e, mix(1.0, length(vec2(d, b)), vC.y)); e = min(e, mix(1.0, length(vec2(g, h)), vC.z)); e = min(e, mix(1.0, length(vec2(d, h)), vC.w));",
+          "  float f = fwidth(vU.x) + 0.002, trait = 1.0 - smoothstep(0.040, 0.040 + f * 1.5, abs(e - 0.058)), halo = exp(-e * 7.0) * step(0.02, e), q = min(min(g, d), min(h, b)), grille = 1.0 - smoothstep(0.012, 0.012 + f, q);",
+          "  float onde = pow(0.5 + 0.5 * sin(vL * 1.15 - t * 3.1), 7.0), ouvre = smoothstep(0.0, 1.0, (t - ne) * 15.0 - vL * 0.72);",
+          "  float hach = k.w * smoothstep(0.42, 0.5, abs(fract((vM.x + vM.y) * 2.0 - t * 0.5) - 0.5) * 2.0) * 0.42;",
+          "  float a = k.x + halo * 0.34 * k.y + onde * k.z + grille * 0.16 + hach; vec3 l = c * (1.0 + onde * 0.35); l = mix(l, c * 1.7 + 0.25, trait * k.y); a = max(a * step(0.018, e), trait * k.y); gl_FragColor = vec4(l, a * o * ouvre); }"
+        ].join("\n"), extensions: { derivatives: true }
+      });
+      return new THREE.InstancedMesh(G, mat, 256);
+    }
     /* Une nappe par teinte, réutilisée : seules les positions changent. */
     function layer(parent, name, kind, color, opacity, y, pulse) {
       var l = layers[name];
+      if (!l && ZONES[kind]) {
+        l = layers[name] = field(kind, color, opacity);
+        l.frustumCulled = false; l.count = 0; l.visible = false; l.position.y = y; l.renderOrder = 2 + y; l.raycast = function () {}; l.userData = { zone: true, key: "" };
+        parent.add(l);
+      }
       if (!l) {
         l = layers[name] = new THREE.InstancedMesh(plane, new THREE.MeshBasicMaterial({ map: tex(kind), color: g.lin(color), toneMapped: false, transparent: true, opacity: opacity, depthWrite: false }), 256);
         l.frustumCulled = false; l.count = 0; l.visible = false; l.position.y = y; l.renderOrder = 2 + y; l.userData = { o: opacity, pulse: pulse || 0 };
@@ -50,8 +77,28 @@
     }
     function put(l, cells, turn) {
       l.count = Math.min(256, cells.length); l.visible = l.count > 0;
+      if (l.userData.zone) { outline(l, cells); return; }
       for (var i = 0; i < l.count; i++) { var p = g.cellPos(cells[i][0], cells[i][1]); l.setMatrixAt(i, turn ? M.compose(P.set(p.x, 0, p.z), Q.setFromAxisAngle(UP, turn(i)), ONE) : M.makeTranslation(p.x, 0, p.z)); }
       l.instanceMatrix.needsUpdate = true;
+    }
+
+    function outline(l, cells) {
+      var key = cells.join(";"); if (key === l.userData.key) return;
+      l.userData.key = key;
+      var S = {}, G = l.geometry.attributes, sel = selected(), n = l.count, cx = 0, cy = 0;
+      cells.forEach(function (c) { S[c[0] + "," + c[1]] = 1; cx += c[0] / cells.length; cy += c[1] / cells.length; });
+      if (sel) { cx = sel.x; cy = sel.y; }
+      function out(x, y) { return S[x + "," + y] ? 0 : 1; }
+      for (var i = 0; i < n; i++) {
+        var x = cells[i][0], y = cells[i][1], p = g.cellPos(x, y), L = out(x - 1, y), D = out(x + 1, y), H = out(x, y - 1), B = out(x, y + 1);
+        l.setMatrixAt(i, M.makeTranslation(p.x, 0, p.z));
+        G.bord.setXYZW(i, L, D, H, B);
+        /* angle rentrant : le trait tourne aussi quand seule la diagonale manque */
+        G.coin.setXYZW(i, !L && !H ? out(x - 1, y - 1) : 0, !D && !H ? out(x + 1, y - 1) : 0, !L && !B ? out(x - 1, y + 1) : 0, !D && !B ? out(x + 1, y + 1) : 0);
+        G.loin.setX(i, Math.hypot(x - cx, y - cy));
+      }
+      G.bord.needsUpdate = G.coin.needsUpdate = G.loin.needsUpdate = l.instanceMatrix.needsUpdate = true;
+      l.material.uniforms.ne.value = clock.value;
     }
 
     /* anneau du champion choisi : il le suit pendant ses déplacements */
@@ -394,6 +441,7 @@
     }
 
     function tick(dt, t) {
+      clock.value = t;
       var x = (held.ArrowLeft ? 1 : 0) - (held.ArrowRight ? 1 : 0), y = (held.ArrowUp ? 1 : 0) - (held.ArrowDown ? 1 : 0), z = (held["-"] ? 1 : 0) - (held["+"] || held["="] ? 1 : 0);
       if (x || y) g.rig.rotate(x * dt * 330, y * dt * 260);
       if (z) g.rig.zoom(Math.exp(z * dt * 1.3));

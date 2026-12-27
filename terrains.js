@@ -220,12 +220,12 @@
     if (scene) return true;
     R.domElement.addEventListener("webglcontextlost", function () { if (V) { clean(); showPhoto(); info(""); } });
     scene = new T.Scene(); scene.fog = new T.Fog(0xffffff, 34, 62);
-    camera = new T.PerspectiveCamera(32, 1, 0.5, 300);
+    camera = new T.PerspectiveCamera(32, 1, 0.5, 520);
     mood = { hemi: new T.HemisphereLight(), key: new T.DirectionalLight(), fill: new T.DirectionalLight() };
-    mood.key.position.set(10, 16, 8); mood.key.castShadow = true; mood.key.shadow.mapSize.set(2048, 2048);
-    Object.assign(mood.key.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 });
-    mood.key.shadow.bias = -0.0007; mood.key.shadow.radius = 3;
-    mood.fill.position.set(-9, 7, -8);
+    mood.key.castShadow = true;
+    Object.assign(mood.key.shadow.camera, { left: -11.5, right: 11.5, top: 11.5, bottom: -11.5, near: 4, far: 38 });
+    mood.key.shadow.bias = -0.0006; mood.key.shadow.normalBias = 0.022;
+    LuxMenu.post.regler(LuxDevice.kind === "phone" ? "mobile" : LuxDevice.kind === "tablet" ? "performance" : "equilibre"); LuxRender.ombres(mood.key, LuxMenu.post.profil, R);
     scene.add(mood.hemi, mood.key, mood.fill);
     lamps = [0, 1, 2, 3, 4].map(function () { var l = new T.PointLight(0xffffff, 0, 4, 2); scene.add(l); return l; });
     return true;
@@ -254,7 +254,8 @@
     mood.hemi.color.copy(lin(A.hemi[0])); mood.hemi.groundColor.copy(lin(A.hemi[1])); mood.hemi.intensity = A.hemi[2];
     mood.key.color.copy(lin(A.key[0])); mood.key.intensity = A.key[1];
     mood.fill.color.copy(lin(A.fill[0])); mood.fill.intensity = A.fill[1];
-    scene.background = new T.Color(A.fog); scene.fog.color.set(A.fog);
+    var s = V.scenery.look.soleil; mood.key.position.fromArray(s).normalize().multiplyScalar(21); mood.fill.position.set(-s[0] * 10, 6, -s[2] * 10);
+    V.scenery.lumiere();
     var L = LuxBoard.pickLights(V.cells.lights, lamps.length);
     lamps.forEach(function (l, i) { var q = L[i]; l.intensity = q ? q.i : 0; if (q) { l.color.copy(lin(q.c)); l.distance = q.d; l.position.set(q.x, q.y, q.z); } });
     pose(); yaw = yawT; tilt = tiltT; zoom = zoomT = 1; touched = false; drop = CALM ? 0 : 1;
@@ -324,10 +325,10 @@
     var fall = drop * drop * drop, d = base * zoom * (1 + fall * 1.6), ti = Math.min(1.5, tilt + fall * 0.5), y = yaw - fall * 0.9;
     camera.position.set(Math.sin(y) * Math.cos(ti) * d, Math.sin(ti) * d, Math.cos(y) * Math.cos(ti) * d);
     camera.lookAt(0, 0, 0);
-    scene.fog.near = d + 14; scene.fog.far = d + 46;
+    V.scenery.recul(d);
     V.scenery.tick(t); V.cells.tick(t, camera.position);
     if (V.mark) V.mark.material.opacity = CALM ? 0.55 : 0.55 + 0.2 * Math.sin(t * 4);
-    R.render(scene, camera);
+    LuxMenu.post.render(scene, camera, { vig: 0.28 });
     /* appareil lent : image moins fine plutôt que saccadée */
     slow = dt > 0.034 ? slow + 1 : Math.max(0, slow - 1);
     if (slow > 25 && (V.ratio || 1.75) > 1) { V.ratio = (V.ratio || 1.75) > 1.3 ? 1.25 : 1; slow = 0; frame3d(); }
@@ -419,14 +420,14 @@
     if (open || !stage3d()) return null;
     var m = GAME.maps[id], s = shotOf(m), e = Math.cos(PHOTO.tilt);
     build(m, id);
-    R.setPixelRatio(1); R.setSize(PHOTO.w, PHOTO.h, false); R.toneMappingExposure = 1.12;
+    R.setPixelRatio(1); R.setSize(PHOTO.w, PHOTO.h, false); R.toneMappingExposure = 1;
     camera.clearViewOffset(); camera.aspect = PHOTO.w / PHOTO.h; camera.fov = PHOTO.fov; camera.updateProjectionMatrix();
     camera.position.set(Math.sin(s.yaw) * e * s.d, Math.sin(PHOTO.tilt) * s.d, Math.cos(s.yaw) * e * s.d); camera.lookAt(0, 0, 0);
-    scene.fog.near = s.d + 14; scene.fog.far = s.d + 46;
+    V.scenery.recul(s.d);
     V.scenery.tick(8); V.cells.tick(8, camera.position);
-    R.render(scene, camera);
+    LuxMenu.post.render(scene, camera, {});
     var url = R.domElement.toDataURL("image/webp", 0.86);
-    clean(); R.toneMappingExposure = 1.2; LuxMenu.resize();
+    clean(); R.toneMappingExposure = 0.8; LuxMenu.resize();
     return url;
   }
 
@@ -510,7 +511,7 @@
     var host = el("analyse-scene");
     hidePhoto();
     if (R.domElement.parentNode !== host) host.appendChild(R.domElement);
-    R.toneMappingExposure = 1.12;
+    R.toneMappingExposure = 1;
     build(GAME.maps[current], current);
     frame3d();
     draw3d(performance.now() / 1000, 0.016);
@@ -561,7 +562,7 @@
     el("terrain-analyse").hidden = true;
     el("panel-terrains").classList.remove("plonge");
     clean(); hidePhoto();
-    if (R) R.toneMappingExposure = 1.2;                                        // réglage du menu (menu3d.js)
+    if (R) R.toneMappingExposure = 0.8;                                        // réglage du menu (menu3d.js)
     current = null; kind = "";
   }
 

@@ -233,6 +233,7 @@
     if (carved) m.defines = Object.assign({}, m.defines, { LX_CARVED: 1 });
     m.emissiveMap = null;
     m.onBeforeCompile = function (sh) {
+      if (window.LuxRender) LuxRender.air(sh);
       sh.vertexShader = "varying vec3 vBind;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvBind = position;");
       for (var k in u) sh.uniforms[k] = u[k];
       sh.fragmentShader = "uniform float uFlash,uHeat,uTime,uSkin,uGlow;uniform vec3 uRim,uHeatCol,uTone[5];varying vec3 vBind;\n" + EYE_HEAD + PAINT_GLSL + sh.fragmentShader

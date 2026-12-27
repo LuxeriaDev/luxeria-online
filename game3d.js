@@ -84,7 +84,7 @@
   var scenery = null, board = null;   // décor (board3d.js) : île et ciel / cases et murs
   var mood = {}, lamps = [];          // lumières de la carte ; nombre fixe de lampes
   var gTokens = null;
-  var rig = null, play = null, focusPass = null;   // caméra, interaction, flou de cinématique
+  var rig = null, play = null, post = null;        // caméra, interaction, finition de l'image (render3d.js)
   var hostEl = null;
 
   var tokenMeshes = {};        // id -> { g, body, label, tx, tz, hp, phase, dying }
@@ -343,7 +343,7 @@
   }
 
   function ensureThree(cb) {
-    if (window.THREE) { THREE = window.THREE; cb(); return; }
+    if (window.THREE) { THREE = window.THREE; LuxRender.patch(THREE); cb(); return; }
     threeQueue.push(cb);
     if (threeLoading) return;
     threeLoading = true;
@@ -351,7 +351,7 @@
     s.src = "three.min.js?v=1";
     s.onload = function () {
       threeLoading = false;
-      THREE = window.THREE;
+      THREE = window.THREE; LuxRender.patch(THREE);
       var q = threeQueue.slice();
       threeQueue.length = 0;
       q.forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
@@ -374,39 +374,33 @@
     hostEl = el(HOST_ID);
     if (!hostEl) return;
 
-    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    if (opts.autoQuality) { try { perf.step = Math.min(STEPS.length - 1, Math.max(0, (parseInt(localStorage.getItem("luxeriaQuality"), 10) || 0) - 1)); } catch (e) { perf.step = 0; } }
+    renderer = new THREE.WebGLRenderer({ antialias: !window.WebGL2RenderingContext, powerPreference: "high-performance" });
+    post = LuxRender.create(THREE, renderer);
+    perf.step = firstStep(); post.regler(STEPS[perf.step].p);
     renderer.setPixelRatio(pixelRatio(perf.step));
     renderer.setSize(hostEl.clientWidth || 800, hostEl.clientHeight || 520);
     renderer.outputEncoding = THREE.sRGBEncoding;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = EXPO;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = STEPS[perf.step].soft ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;      // pénombre réécrite dans render3d.js
     renderer.shadowMap.autoUpdate = false;       // cadencé par govern()
     hostEl.appendChild(renderer.domElement);
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(COL.bg);   // le fond n'est pas converti par Three
-    scene.fog = new THREE.Fog(COL.bg, 34, 62);
-    
+    scene.fog = new THREE.Fog(COL.bg, 34, 62);     // active la brume ; sa couleur vient du monde (world3d.js)
 
-    camera = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
+    camera = new THREE.PerspectiveCamera(45, 1, 0.12, 520);
     mood.hemi = new THREE.HemisphereLight(0xb9d2ff, 0x3a3346, 0.62);
     scene.add(mood.hemi);
 
     var key = new THREE.DirectionalLight(0xfff2dd, 1.45);
     key.position.set(10, 16, 8);
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
-    key.shadow.camera.near = 1;
-    key.shadow.camera.far = 60;
-    key.shadow.camera.left = -14;
-    key.shadow.camera.right = 14;
-    key.shadow.camera.top = 14;
-    key.shadow.camera.bottom = -14;
-    key.shadow.bias = -0.0007;
-    key.shadow.radius = 3;
+    key.shadow.camera.near = 4;
+    key.shadow.camera.far = 38;
+    key.shadow.bias = -0.0006;
+    key.shadow.normalBias = 0.022;
+    LuxRender.ombres(key, post.profil, renderer);
     scene.add(key);
     mood.key = key;
 
@@ -431,7 +425,6 @@
       assist: function () { return opts.assist; },
       lost: function () { if (window.LuxHud) { LuxHud.toast("Ce champion n'est plus en jeu : retour à la vue tactique."); LuxHud.refresh(); } }
     });
-    focusPass = LuxCamera.createFocus(THREE, renderer);
     play = LuxPlay.create({
       THREE: THREE, lin: lin, world: world, camera: camera, canvas: renderer.domElement, rig: rig, tokens: tokenMeshes,
       size: function () { return cur; }, cellPos: cellPos, heightOf: heightOf, staticSig: function () { return staticSig; },
@@ -449,10 +442,20 @@
      on remonte quand il y a de la marge. Modèles, lumières et effets ne changent
      pas. Un palier qui n'apporte rien (écran à 30 Hz, processeur limitant) est
      annulé : inutile de dégrader l'image pour rien. */
+  var EXPO = 1.0;
   var STEPS = [
-    { px: 2, shadow: 1, soft: true, blur: true }, { px: 1.5, shadow: 1, soft: true, blur: true }, { px: 1.25, shadow: 2, soft: true, blur: true },
-    { px: 1, shadow: 2, soft: true, blur: false }, { px: 0.8, shadow: 3, soft: false, blur: false }, { px: 0.65, shadow: 4, soft: false, blur: false }
+    { p: "ultra", px: 2 }, { p: "eleve", px: 1.5 }, { p: "equilibre", px: 1.25 }, { p: "performance", px: 1 }, { p: "mobile", px: 0.85 }, { p: "mobile", px: 0.7 }
   ];
+  function shadowEvery(i) { return LuxRender.PROFILS[STEPS[i].p].cadence; }
+  /* Réglage choisi par le joueur (« auto » : il suit l'appareil), sinon le dernier palier utile. */
+  function chosen() { try { var v = localStorage.getItem("luxeriaRendu"); return LuxRender.PROFILS[v] ? v : ""; } catch (e) { return ""; } }
+  function stepOf(name) { for (var i = 0; i < STEPS.length; i++) if (STEPS[i].p === name) return i; return 1; }
+  function firstStep() {
+    var c = chosen(), start = LuxDevice.kind === "phone" ? 3 : LuxDevice.kind === "tablet" ? 2 : 1;
+    if (c) { opts.autoQuality = false; return stepOf(c); }
+    if (!opts.autoQuality) return start;
+    try { var v = parseInt(localStorage.getItem("luxeriaQuality"), 10); return isNaN(v) ? start : Math.min(STEPS.length - 1, Math.max(start === 1 ? 0 : start, v - 1)); } catch (e) { return start; }
+  }
   /* base : dernier palier utile ; before : durée d'image à ce palier, tant qu'on cherche mieux plus bas */
   var perf = { step: 0, base: 0, floor: STEPS.length - 1, sum: 0, n: 0, good: 0, before: 0, wait: 0, up: 0, count: 0 };
 
@@ -460,11 +463,12 @@
   function applyStep(i) {
     perf.step = i;
     if (Math.abs(renderer.getPixelRatio() - pixelRatio(i)) > 0.01) renderer.setPixelRatio(pixelRatio(i));
-    var type = STEPS[i].soft ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
-    if (renderer.shadowMap.type !== type) {
-      renderer.shadowMap.type = type;
-      scene.traverse(function (o) { if (o.receiveShadow && o.material) [].concat(o.material).forEach(function (m) { m.needsUpdate = true; }); });
-    }
+    post.regler(STEPS[i].p); LuxRender.ombres(mood.key, post.profil, renderer);
+  }
+  function setProfile(name) {
+    try { if (LuxRender.PROFILS[name]) localStorage.setItem("luxeriaRendu", name); else localStorage.removeItem("luxeriaRendu"); } catch (e) { /* stockage bloqué */ }
+    opts.autoQuality = !LuxRender.PROFILS[name];
+    if (renderer) { applyStep(opts.autoQuality ? firstStep() : stepOf(name)); perf.wait = 700; perf.sum = perf.n = perf.before = 0; }
   }
   function setStep(i) {
     applyStep(i); perf.sum = perf.n = perf.good = 0; perf.wait = 700;
@@ -473,11 +477,11 @@
   /* palier suivant qui change vraiment quelque chose sur cet écran */
   function lower(i) {
     var k = i + 1;
-    while (k < perf.floor && pixelRatio(k) === pixelRatio(i) && STEPS[k].shadow === STEPS[i].shadow) k++;
+    while (k < perf.floor && pixelRatio(k) === pixelRatio(i) && STEPS[k].p === STEPS[i].p) k++;
     return k;
   }
   function govern(ms) {
-    renderer.shadowMap.needsUpdate = ++perf.count % STEPS[perf.step].shadow === 0;
+    renderer.shadowMap.needsUpdate = ++perf.count % shadowEvery(perf.step) === 0;
     if (!opts.autoQuality) return;
     if (ms > 1500 || LuxView.loading().done < LuxView.loading().total) { perf.sum = perf.n = 0; perf.wait = 700; return; }
     if (perf.wait > 0) { perf.wait -= Math.min(ms, 250); return; }
@@ -548,12 +552,11 @@
     var L = LuxView.loading(), key = L.total + ":" + state.mapName + ":" + state.phase;
     if (cine || L.done < L.total || !L.total || prepared === key || !Object.keys(tokenMeshes).length) return;
     prepared = key;
-    if (focusPass && STEPS[perf.step].blur) { focusPass.render(scene, camera, 20, 0); renderer.render(scene, camera); }
     perf.wait = 700;
   }
   function setAutoQuality(on) {
     opts.autoQuality = on;
-    if (renderer && !on) setStep(0);
+    if (renderer && !on && !chosen()) setStep(0);
   }
 
   function resize() {
@@ -662,14 +665,17 @@
     mood.hemi.color.copy(lin(T.hemi[0])); mood.hemi.groundColor.copy(lin(T.hemi[1])); mood.hemi.intensity = T.hemi[2];
     mood.key.color.copy(lin(T.key[0])); mood.key.intensity = T.key[1];
     mood.fill.color.copy(lin(T.fill[0])); mood.fill.intensity = T.fill[1];
-    /* fond et brume sont appliqués après la conversion des couleurs : codes bruts */
-    scene.background = new THREE.Color(T.fog); scene.fog.color.set(T.fog);
+    /* même soleil que celui du monde, déjà peint dans son décor ; ombres serrées sur le plateau */
+    var s = mood.key.position.fromArray(scenery.look.soleil).normalize(), c = mood.key.shadow.camera, R = Math.hypot(cur.cols, cur.rows) / 2 + 0.6;
+    mood.fill.position.set(-s.x * 10, 6, -s.z * 10); s.multiplyScalar(21);
+    c.left = c.bottom = -R; c.right = c.top = R; c.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true;
+    scenery.lumiere();
     dusk.theme = T; dusk.done = -1;
   }
 
   /* ---------------- fin de partie proche : le soir tombe ----------------
      Affichage seulement : une équipe n'a plus qu'un champion, ou un objectif est à 5 PV ou moins. */
-  var dusk = { k: 0, night: 0, done: -1, theme: null, dome: null, wait: 0, on: false };
+  var dusk = { k: 0, night: 0, done: -1, theme: null, wait: 0, on: false };
   function nearEnd() {
     if (state.phase !== "playing" || typeof tutorial !== "undefined" && tutorial) return false;
     if (state.winner) return true;
@@ -679,18 +685,6 @@
     }).filter(Boolean);
     if (left.length <= 2 && left.some(function (n) { return n === 1; })) return true;
     return !solo && activeTeams3d().some(function (p) { return (state.objectives || {})[p] <= 5; });
-  }
-  function duskDome() {
-    var geo = new THREE.SphereGeometry(100, 24, 16), P = geo.attributes.position, col = [], top = lin(0x35264f), mid = lin(0xf5883c), low = lin(0x9a4a34), c = new THREE.Color();
-    for (var i = 0; i < P.count; i++) {
-      var h = P.getY(i) / 100;
-      c.copy(mid).lerp(h > 0 ? top : low, Math.min(1, Math.abs(h) * 1.5)); col.push(c.r, c.g, c.b);
-    }
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    var d = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, transparent: true, opacity: 0 }));
-    d.renderOrder = -1; d.raycast = function () {};      // avant les autres transparences : il ne les couvre jamais
-    scene.add(d);
-    return d;
   }
   function duskStep(dt) {
     if ((dusk.wait -= dt) <= 0) { dusk.wait = 0.4; dusk.on = nearEnd(); }
@@ -703,12 +697,9 @@
     var T = dusk.theme, k = easeInOutSine(dusk.k), nk = easeInOutSine(night);
     if (!T) return;
     dusk.done = rain ? -1 : dusk.k;      // la pluie de PRINCE rend sa couleur au ciel en partant : on repasse derrière elle
-    if ((k || nk) && !dusk.dome) dusk.dome = duskDome();
-    if (dusk.dome) { dusk.dome.visible = k > 0 || nk > 0; dusk.dome.material.opacity = Math.max(0.92 * k, nk); dusk.dome.material.color.setRGB(1 - 0.955 * nk, 1 - 0.9 * nk, 1 + 1.7 * nk); }
     mood.hemi.color.copy(lin(T.hemi[0])).lerp(lin(0xffb489), 0.6 * k); mood.hemi.intensity = T.hemi[2] * (1 - 0.12 * k);
     mood.key.color.copy(lin(T.key[0])).lerp(lin(0xff9a52), 0.6 * k); mood.key.intensity = T.key[1] * (1 - 0.1 * k);
     mood.fill.color.copy(lin(T.fill[0])).lerp(lin(0x9a6bd8), 0.5 * k);
-    scene.fog.color.set(T.fog).lerp(new THREE.Color(0xc0703f), 0.85 * k).lerp(new THREE.Color(0x1b2142), 0.9 * nk); scene.background.copy(scene.fog.color);
     if (scenery && scenery.tint) scenery.tint(k, nk);
   }
 
@@ -1100,9 +1091,7 @@
 
   function applyCamera(dt) {
     rig.update(dt);
-    /* la brume part d'après le plateau, même quand un petit écran éloigne la vue */
-    var far = Math.max(0, rig.tac.r - 24) * (rig.mode === "tactical" ? 1 : 0);
-    scene.fog.near = 34 + far; scene.fog.far = 62 + far * 1.4;
+    if (scenery) scenery.recul(rig.mode === "tactical" ? rig.tac.r : 18);
     applyCine();
     if (opening) openingStep(dt);
     if (finale) finaleCam(dt);
@@ -4284,14 +4273,14 @@
     cine.t += dt;
     var t = cine.t, D = cine.dur;
     cine.w = t < 0.4 ? easeInOutSine(t / 0.4) : t > D - 0.55 ? 1 - easeInOutSine(clamp01((t - D + 0.55) / 0.55)) : 1;
-    renderer.toneMappingExposure = 1.12 - (cine.duo ? 0.44 : 0.3) * cine.w;
+    renderer.toneMappingExposure = EXPO * (1 - (cine.duo ? 0.38 : 0.26) * cine.w);
     if (t > D - 0.6) {
       var box = el("b3d-cine"), host = el("board3d");
       if (box) box.classList.remove("on");
       if (host) host.classList.remove("cine");
       document.body.classList.remove("b3d-cine-on");
     }
-    if (t >= D) { returnLamp(cine.fill); cine = null; renderer.toneMappingExposure = 1.12; if (focusPass) focusPass.release(); }
+    if (t >= D) { returnLamp(cine.fill); cine = null; renderer.toneMappingExposure = EXPO; post.release(); }
   }
 
   function applyCine() {
@@ -4569,7 +4558,7 @@
   }
   /* 0 : à genoux, lumière basse ; 1 : debout, lumière revenue. */
   function finaleMood(k) {
-    renderer.toneMappingExposure = 0.62 + 0.5 * k;
+    renderer.toneMappingExposure = EXPO * (0.56 + 0.44 * k);
     finale.halo.material.opacity = 0.12 + 0.43 * k;
   }
   function finaleUp(m) { if (!m.low) return; m.low = false; if (m.actor) m.actor.play("idle", { fade: 0.8 }); }
@@ -4795,13 +4784,13 @@
     if (!finale) return;
     var F = finale;
     finale = null;
-    if (F.o.lose) renderer.toneMappingExposure = 1.12;
+    if (F.o.lose) renderer.toneMappingExposure = EXPO;
     F.crew.concat(F.down).forEach(function (m) { world.remove(m.g); disposeToken(m.g); });
     if (F.stand) { world.remove(F.stand); disposeToken(F.stand); }
     [F.halo, F.rain && F.rain.m, F.fire && F.fire.m].forEach(function (o) { if (o) { world.remove(o); o.geometry.dispose(); o.material.dispose(); if (o.dispose) o.dispose(); } });
     if (F.fire) F.fire.l.forEach(function (b) { world.remove(b.glow); b.glow.material.dispose(); });
     if (F.shift) camera.clearViewOffset();
-    if (focusPass) focusPass.release();
+    post.release();
     staticSig = ""; framed = false; dirty = true;      // le décor reprend ses lampes, la vue son cadrage
   }
 
@@ -5008,11 +4997,13 @@
     play.tick(Math.min(dt, 0.1), t);
     placeTags();
 
-    if (cine && focusPass && cine.w > 0.02 && STEPS[perf.step].blur) {
+    var look = {};
+    if (cine && cine.w > 0.02) {
       var f = cine.duo && cine.eye || cine.m.g.position;
-      focusPass.render(scene, camera, Math.max(1.2, Math.hypot(camera.position.x - f.x, camera.position.y - 0.9, camera.position.z - f.z)), cine.follow ? cine.w * 0.5 : cine.w);
-    } else if (finale && finale.blur > 0.02 && focusPass && STEPS[perf.step].blur) focusPass.render(scene, camera, finale.range, finale.blur);
-    else renderer.render(scene, camera);
+      look.focus = Math.max(1.2, Math.hypot(camera.position.x - f.x, camera.position.y - 0.9, camera.position.z - f.z)); look.blur = cine.follow ? cine.w * 0.5 : cine.w; look.vig = 0.20 + 0.22 * cine.w;
+    } else if (finale && finale.blur > 0.02) { look.focus = finale.range; look.blur = finale.blur; look.vig = 0.32; }
+    look.aber = Math.min(0.05, shakeAmp * 0.22);
+    post.render(scene, camera, look);
     if (portraits.length) drawPortrait();
     stepLod();
     prepare();
@@ -5030,8 +5021,7 @@
     if (i < 0 || cine) return;
     var q = portraits.splice(i, 1)[0];
     if (portraitDone[q.key]) { q.cb(portraitDone[q.key]); return; }
-    var N = 128, pr = renderer.getPixelRatio(), size = renderer.getSize(new THREE.Vector2()), g = makeBottle(q.id, q.team), A = g.userData.actor, bg = scene.background, fog = scene.fog;
-    if (size.x < N || size.y < N) { disposeToken(g); return; }
+    var N = 128, g = makeBottle(q.id, q.team), A = g.userData.actor, bg = scene.background, fog = scene.fog;
     g.children.forEach(function (c) { if (c.geometry && c.geometry.type === "TorusGeometry") c.visible = false; });
     var hidden = [world, scenery && scenery.group].filter(Boolean), shown = hidden.map(function (o) { return o.visible; });
     hidden.forEach(function (o) { o.visible = false; });
@@ -5042,15 +5032,10 @@
     if (A && A.bones.head) { A.bones.head.getWorldPosition(look); look.y += 0.02; D = 1.75; }
     C.position.set(look.x + Math.sin(0.42) * D, look.y + 0.18, look.z + Math.cos(0.42) * D); C.lookAt(look);
     var tint = parseInt(String(CAST_COLORS[q.id] || "#4fd8e8").slice(1), 16);
-    scene.background = new THREE.Color(tint).multiplyScalar(0.3).add(new THREE.Color(0x0a1c30)); scene.fog = null;
-    renderer.setViewport(0, 0, N, N); renderer.setScissor(0, 0, N, N); renderer.setScissorTest(true);
-    renderer.render(scene, C);
-    var out = document.createElement("canvas"), dom = renderer.domElement; out.width = out.height = N;
-    out.getContext("2d").drawImage(dom, 0, dom.height - N * pr, N * pr, N * pr, 0, 0, N, N);
-    renderer.setScissorTest(false); renderer.setViewport(0, 0, size.x, size.y);
+    scene.background = lin(tint).multiplyScalar(0.12).add(lin(0x0a1c30)); scene.fog = null;
+    var out = post.photo(scene, C, N);
     scene.background = bg; scene.fog = fog; scene.remove(g); disposeToken(g);
     hidden.forEach(function (o, k) { o.visible = shown[k]; });
-    renderer.render(scene, camera);
     q.cb(portraitDone[q.key] = out.toDataURL("image/png"));
   }
 
@@ -5060,6 +5045,7 @@
     ensureThree(function () {
       mount();
       if (!mounted) return;
+      if (scenery) { scenery.lumiere(); dusk.done = -1; }
       resize();
       sync(true);
       lastFrame = performance.now();
@@ -5105,7 +5091,8 @@
     loading: function () { var ids = neededModels(); return { total: ids.length, done: ids.filter(function (id) { return loadedModels[id] || failedModels[id]; }).length }; },
     show: function (id) { var t = tokenById(id); if (local(t)) setFollow(id); },
     autoQuality: setAutoQuality,
-    get quality() { return { step: perf.step, ratio: renderer ? renderer.getPixelRatio() : 0, triangles: renderer ? renderer.info.render.triangles : 0 }; }
+    profile: setProfile,
+    get quality() { return { step: perf.step, profile: STEPS[perf.step].p, chosen: chosen() || "auto", ratio: renderer ? renderer.getPixelRatio() : 0, triangles: post ? post.triangles : 0, calls: post ? post.objets : 0 }; }
   };
 
   /* Point d'accès pour les tests et le debug (console navigateur). */
@@ -5146,8 +5133,8 @@
       if (!renderer) return null;
       var i = renderer.info;
       return {
-        drawCalls: i.render.calls,
-        triangles: i.render.triangles,
+        drawCalls: post.objets,
+        triangles: post.triangles,
         geometries: i.memory.geometries,
         textures: i.memory.textures,
         tokens: Object.keys(tokenMeshes).length
