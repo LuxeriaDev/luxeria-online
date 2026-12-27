@@ -579,6 +579,21 @@ test("les vingt champions ne sont réunis que dans la version V1.X", () => {
   assert.ok(!/allCharacters/.test(read("showcase.js") + read("draft.js") + read("decks.js") + read("menu3d.js") + read("versus.js")));
 });
 
+test("Spectacle : les effets de combat ne décident de rien et ne bloquent jamais la partie", () => {
+  const view = read("game3d.js"), app = read("app.js"), host = read("server/host.js"), html = read("index.html");
+  for (const name of ["fxBuild", "fxKnockout", "watchOpening", "openingStep", "endOpening", "fightCry", "duskStep", "fireworks"]) assert.match(view, new RegExp("function " + name + "\\("), name);
+  assert.match(html, /id="b3d-fight"[\s\S]{0,80}Combat !/);
+  /* l'ordinateur et le chronomètre patientent pendant le survol, sans pouvoir rester bloqués */
+  assert.match(app, /async function openingPause\(\)[\s\S]{0,420}i < 60 && window\.LuxView && LuxView\.opening/);
+  assert.match(app, /LuxView\.changing \|\| LuxView\.opening/);
+  assert.match(host, /clock\.open = clock\.key === "turn1" \+ activeTeams\(\)\[0\] \? OPENING_MS : 0/);
+  /* la fenêtre du remplaçant attend la chute, 3 s au plus */
+  assert.match(app, /i < 60 && window\.LuxView && LuxView\.falling/);
+  assert.match(host, /later: o\.later/);
+  /* mouvement réduit ou cinématiques coupées : pas de survol */
+  assert.match(view, /if \(calmMotion \|\| !opts\.cine\) \{ fightCry\(\); return; \}/);
+});
+
 test("Pat, le robot guide, remplace la fiole partout", () => {
   const html = read("index.html"), tuto = read("tuto.js"), film = read("tools/figurines/pat.html");
   assert.ok(!/guide-bottle|tuto-bottle/.test(html + tuto + read("tuto.css")), "Il reste une fiole dans le guide.");

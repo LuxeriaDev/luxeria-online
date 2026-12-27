@@ -435,7 +435,7 @@
     play = LuxPlay.create({
       THREE: THREE, lin: lin, world: world, camera: camera, canvas: renderer.domElement, rig: rig, tokens: tokenMeshes,
       size: function () { return cur; }, cellPos: cellPos, heightOf: heightOf, staticSig: function () { return staticSig; },
-      cine: function () { return cine; }, skipCine: function () { if (!cine) return false; cineSkip(); return true; },
+      cine: function () { return cine || opening && opening.on; }, skipCine: function () { if (opening && opening.on) { endOpening(); return true; } if (!cine) return false; cineSkip(); return true; },
       sync: sync, active: visible
     });
     window.addEventListener("resize", resize);
@@ -664,6 +664,52 @@
     mood.fill.color.copy(lin(T.fill[0])); mood.fill.intensity = T.fill[1];
     /* fond et brume sont appliqués après la conversion des couleurs : codes bruts */
     scene.background = new THREE.Color(T.fog); scene.fog.color.set(T.fog);
+    dusk.theme = T; dusk.done = -1;
+  }
+
+  /* ---------------- fin de partie proche : le soir tombe ----------------
+     Affichage seulement : une équipe n'a plus qu'un champion, ou un objectif est à 5 PV ou moins. */
+  var dusk = { k: 0, night: 0, done: -1, theme: null, dome: null, wait: 0, on: false };
+  function nearEnd() {
+    if (state.phase !== "playing" || typeof tutorial !== "undefined" && tutorial) return false;
+    if (state.winner) return true;
+    var solo = typeof noReserveMode === "function" && noReserveMode();
+    var left = activeTeams3d().map(function (p) {
+      return (state.tokens || []).filter(function (t) { return t && !t.dead && t.player === p; }).length + (solo ? 0 : ((state.reserve || {})[p] || []).length);
+    }).filter(Boolean);
+    if (left.length <= 2 && left.some(function (n) { return n === 1; })) return true;
+    return !solo && activeTeams3d().some(function (p) { return (state.objectives || {})[p] <= 5; });
+  }
+  function duskDome() {
+    var geo = new THREE.SphereGeometry(100, 24, 16), P = geo.attributes.position, col = [], top = lin(0x35264f), mid = lin(0xf5883c), low = lin(0x9a4a34), c = new THREE.Color();
+    for (var i = 0; i < P.count; i++) {
+      var h = P.getY(i) / 100;
+      c.copy(mid).lerp(h > 0 ? top : low, Math.min(1, Math.abs(h) * 1.5)); col.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    var d = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, transparent: true, opacity: 0 }));
+    d.renderOrder = -1; d.raycast = function () {};      // avant les autres transparences : il ne les couvre jamais
+    scene.add(d);
+    return d;
+  }
+  function duskStep(dt) {
+    if ((dusk.wait -= dt) <= 0) { dusk.wait = 0.4; dusk.on = nearEnd(); }
+    if (state.phase !== "playing") dusk.k = 0;
+    else dusk.k = clamp01(dusk.k + (dusk.on ? dt / 3.5 : -dt / 1.2));
+    /* la nuit tombe derrière les gagnants : les feux d'artifice s'y voient */
+    var dark = finale && finale.set && !finale.o.lose, night = dark ? clamp01(dusk.night + dt / 1.4) : 0;
+    if (dusk.k === dusk.done && night === dusk.night) return;
+    dusk.night = night;
+    var T = dusk.theme, k = easeInOutSine(dusk.k), nk = easeInOutSine(night);
+    if (!T) return;
+    dusk.done = rain ? -1 : dusk.k;      // la pluie de PRINCE rend sa couleur au ciel en partant : on repasse derrière elle
+    if ((k || nk) && !dusk.dome) dusk.dome = duskDome();
+    if (dusk.dome) { dusk.dome.visible = k > 0 || nk > 0; dusk.dome.material.opacity = Math.max(0.92 * k, nk); dusk.dome.material.color.setRGB(1 - 0.955 * nk, 1 - 0.9 * nk, 1 + 1.7 * nk); }
+    mood.hemi.color.copy(lin(T.hemi[0])).lerp(lin(0xffb489), 0.6 * k); mood.hemi.intensity = T.hemi[2] * (1 - 0.12 * k);
+    mood.key.color.copy(lin(T.key[0])).lerp(lin(0xff9a52), 0.6 * k); mood.key.intensity = T.key[1] * (1 - 0.1 * k);
+    mood.fill.color.copy(lin(T.fill[0])).lerp(lin(0x9a6bd8), 0.5 * k);
+    scene.fog.color.set(T.fog).lerp(new THREE.Color(0xc0703f), 0.85 * k).lerp(new THREE.Color(0x1b2142), 0.9 * nk); scene.background.copy(scene.fog.color);
+    if (scenery && scenery.tint) scenery.tint(k, nk);
   }
 
   /* ---------------- bouteilles (champions) ---------------- */
@@ -787,6 +833,7 @@
   }
 
   function syncTokens() {
+    watchOpening();
     var alive = {};
     var list = (state.tokens || []).filter(function (t) { return t && !t.dead; });
 
@@ -866,6 +913,7 @@
       var will = pendingDeathTile && m.actor && m.actor.def.legacy && cellPos(pendingDeathTile.x, pendingDeathTile.y);
       if (will && Math.abs(will.x - m.tx) + Math.abs(will.z - m.tz) < 0.1) { if (m.hp > 0) showHp(m, id, 0); return; }
       m.dying = true;
+      fxKnockout(m);
       if (m.hp > 0) showHp(m, id, 0);
       if (m.actor) { m.queue.length = 0; m.act = null; m.pathQueue = null; playDefeat(m); }
       m.deathAt = performance.now();
@@ -1056,6 +1104,7 @@
     var far = Math.max(0, rig.tac.r - 24) * (rig.mode === "tactical" ? 1 : 0);
     scene.fog.near = 34 + far; scene.fog.far = 62 + far * 1.4;
     applyCine();
+    if (opening) openingStep(dt);
     if (finale) finaleCam(dt);
     camera.updateMatrixWorld();
     /* un modèle collé à l'objectif s'efface : jamais de caméra dans un corps */
@@ -1075,7 +1124,7 @@
     var W = hostEl.clientWidth, H = hostEl.clientHeight;
     LuxHud.tags(function (id) {
       var m = tokenMeshes[id];
-      if (!m || m.dying || cine || finale || !m.g.visible || m.g.userData.spawn < 0.6) return null;
+      if (!m || m.dying || cine || opening || finale || !m.g.visible || m.g.userData.spawn < BUILT) return null;
       return project(m.g.position.x, heightOf(m) + 0.3, m.g.position.z, W, H);
     }, function (x, y, z) { return project(x, y, z, W, H); }, function (id) { return tokenMeshes[id] ? tokenMeshes[id].hp : null; });
   }
@@ -1808,6 +1857,7 @@
   }
 
   function handleAnimEvent(d) {
+    if (opening && (d.kind === "move" || d.kind === "attack" || d.kind === "special")) endOpening();      // quelqu'un joue déjà : on rend la vue
     if (d.kind === "mod") { terrainChange(d); return; }
     if (d.kind === "cell") { cellEvent(d); return; }
     var m = tokenMeshes[d.id];
@@ -2083,8 +2133,11 @@
 
     var spawn = g.userData.spawn || 0;
     if (spawn < 1) {
-      spawn = g.userData.spawn = Math.min(1, spawn + dt * 3);
-      g.scale.setScalar(Math.max(0.01, easeOutBack(spawn)));
+      if (!spawn) fxBuild(m);
+      var was = spawn;
+      spawn = g.userData.spawn = Math.min(1, spawn + dt * (calmMotion ? 3 : 1 / BUILD_S));
+      g.scale.setScalar(calmMotion ? Math.max(0.01, easeOutBack(spawn)) : builtScale(spawn));
+      if (!calmMotion && was < BUILT && spawn >= BUILT) { A.u.uFlash.value = 0.9; fxBuilt(m); }
     }
 
     if (m.dying) {
@@ -2211,7 +2264,7 @@
   var BIG = { braut: 0.9, xixz: 0.9, abyss: 0.9, koga: 0.7, ad: 0.4 };
   function speak(id, dur) {
     var m = tokenMeshes[id];
-    if (!m || m.dying || cine || finale || calmMotion || !opts.cine || !visible() || rig.mode === "first") return false;
+    if (!m || m.dying || cine || opening || finale || calmMotion || !opts.cine || !visible() || rig.mode === "first") return false;
     startCine(m, { x: m.g.position.x, z: m.g.position.z }, { title: "", color: "#fff", at: 9, tall: BIG[m.charId] || 0 }, dur);
     return !!cine;
   }
@@ -2627,6 +2680,107 @@
   }
 
   /* Naissance de la case laissée par KOGA. */
+  /* ---------- éclats à facettes : arrivée et élimination ---------- */
+
+  /* Une petite pyramide dont chaque face a sa nuance : l'aspect taillé des héros, sans lumière à calculer. */
+  function facetGeo() {
+    var g = new THREE.TetrahedronGeometry(1), n = g.attributes.position.count, c = [], shade = [1, 0.8, 0.6, 0.42];
+    for (var i = 0; i < n; i++) { var s = shade[Math.floor(i / 3) % 4]; c.push(s, s, s); }
+    g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
+    return g;
+  }
+  /* list : éclats { c: couleur } ; step(éclat, objet, avancement, dt) place chacun. Un seul objet à dessiner. */
+  function fxFacets(list, dur, step) {
+    var M = new THREE.InstancedMesh(facetGeo(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), list.length), o = new THREE.Object3D(), grp = new THREE.Group();
+    M.frustumCulled = false; M.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    function put(u, dt) {
+      list.forEach(function (p, i) { step(p, o, u, dt); o.updateMatrix(); M.setMatrixAt(i, o.matrix); });
+      M.instanceMatrix.needsUpdate = true;
+    }
+    list.forEach(function (p, i) { M.setColorAt(i, lin(p.c)); });
+    put(0, 0); grp.add(M);
+    addEffect(grp, dur, 0, function (e, u, dt) { put(u, dt); });
+  }
+  function castColor(id) { return parseInt(String((typeof CAST_COLORS !== "undefined" && CAST_COLORS[id]) || "#7fd6ff").slice(1), 16); }
+
+  /* Arrivée : les éclats volent vers la silhouette, des pieds à la tête, puis le champion est là. */
+  var BUILD_S = 0.95, BUILT = 0.66;
+  function builtScale(s) { return s < BUILT ? 0.01 : 0.78 + 0.22 * easeOutBack((s - BUILT) / (1 - BUILT)); }
+  function fxBuild(m) {
+    if (calmMotion || effects.length > 40) return;
+    var P = m.g.position, h = heightOf(m), mine = castColor(m.charId), team = teamColor3d(m.player), n = perf.step > 2 ? 26 : 46, l = [];
+    for (var i = 0; i < n; i++) {
+      var f = i / (n - 1), an = i * 2.4, r = (f < 0.42 ? 0.15 : f < 0.72 ? 0.25 : 0.19) * h * 0.8, out = 0.9 + Math.random() * 1.1;
+      l.push({ c: i % 5 === 0 ? 0xffffff : i % 2 ? team : mine, x: Math.cos(an) * r, y: 0.12 + f * h * 0.92, z: Math.sin(an) * r, ox: Math.cos(an + 0.9) * out, oy: 0.2 + Math.random() * 1.3, oz: Math.sin(an + 0.9) * out,
+        d: f * 0.3 + Math.random() * 0.06, k: 0.075 + Math.random() * 0.055, w: 5 + Math.random() * 6 });
+    }
+    fxRingPulse(P.x, 0.14, P.z, team, 0.75, 0.6, 0.04);
+    fxFacets(l, BUILD_S, function (p, o, u) {
+      var q = clamp01((u - p.d) / 0.32), e = 1 - easeInCubic(q), gone = clamp01((u - BUILT) / 0.2);
+      o.position.set(P.x + p.x + p.ox * e, p.y + p.oy * e, P.z + p.z + p.oz * e);
+      o.rotation.set(p.w * e, p.w * e * 0.7, p.w);
+      o.scale.setScalar(Math.max(0.0001, p.k * clamp01(u * 8) * (1 + 0.5 * gone) * (1 - gone)));
+    });
+  }
+  function fxBuilt(m) {
+    var P = m.g.position;
+    fxRingPulse(P.x, 0.14, P.z, teamColor3d(m.player), 1.25, 0.45, 0.05);
+    fxDust(P.x, P.z, 6, 0.7);
+  }
+
+  /* Élimination, façon dessin animé : étoile d'impact, traits de vitesse, onde et éclats. La caméra ne bouge pas. */
+  function burstShape(n, inner, wobble) {
+    var s = new THREE.Shape();
+    for (var i = 0; i < n * 2; i++) {
+      var a = i / (n * 2) * 6.2832 + 0.2, r = i % 2 ? inner : 1 - wobble * ((i * 7) % 5) / 5;
+      s[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r);
+    }
+    return new THREE.ShapeGeometry(s);
+  }
+  function fxKnockout(m) {
+    if (finale && finale.step !== "blow") return;
+    var P = m.g.position, x = P.x, z = P.z, h = heightOf(m), y = h * 0.6, team = teamColor3d(m.player), mine = castColor(m.charId);
+    fxRingPulse(x, 0.15, z, team, 2.3, 0.6, 0.06);
+    if (calmMotion) return;
+    var star = new THREE.Group(), lines = new THREE.Group(), size = (0.85 + h * 0.22) * Math.min(1.6, Math.max(1, camera.position.distanceTo(P) / 12));      // lisible aussi de loin
+    [[0x10243a, 1.16, 0], [0xff8a1f, 1, 0.01], [0xffd94a, 0.74, 0.02], [0xffffff, 0.44, 0.03]].forEach(function (q, i) {
+      var me = new THREE.Mesh(burstShape(9, 0.56, 0.3), fxMat(q[0], 1, false));
+      me.material.depthTest = false; me.renderOrder = 30 + i; me.scale.setScalar(q[1]); me.position.z = q[2]; me.rotation.z = i * 0.12; star.add(me);
+    });
+    star.position.set(x, y, z);
+    addEffect(star, 0.42, 0, function (e, u) {
+      star.quaternion.copy(camera.quaternion); star.rotateZ(0.25 * u);
+      star.scale.setScalar(Math.max(0.001, size * (u < 0.3 ? easeOutBack(u / 0.3) : 1 - easeInCubic((u - 0.3) / 0.7))));
+    });
+    for (var i = 0; i < 16; i++) {
+      var w = 0.03 + (i % 3) * 0.018, sh = new THREE.Shape(), a = i / 16 * 6.2832 + (i % 2) * 0.14;
+      sh.moveTo(0, -w); sh.lineTo(1, 0); sh.lineTo(0, w);
+      var one = new THREE.Mesh(new THREE.ShapeGeometry(sh), fxMat(i % 2 ? 0xffffff : 0xffd94a, 0.95, false));
+      one.material.depthTest = false; one.renderOrder = 29; one.rotation.z = a; one.userData = { a: a, l: 0.5 + (i * 5 % 7) * 0.09 }; lines.add(one);
+    }
+    lines.position.set(x, y, z);
+    addEffect(lines, 0.5, 0, function (e, u) {
+      lines.quaternion.copy(camera.quaternion);
+      var r = size * (0.75 + 0.95 * easeOutCubic(u));
+      lines.children.forEach(function (c) { var q = c.userData; c.position.set(Math.cos(q.a) * r, Math.sin(q.a) * r, 0); c.scale.set(Math.max(0.001, q.l * (1 - u)), 1 - u * 0.6, 1); });
+    });
+    var l = [];
+    for (i = 0; i < (perf.step > 2 ? 12 : 22); i++) {
+      var an = i * 2.4, v = 1.2 + Math.random() * 1.6;
+      l.push({ c: i % 4 === 0 ? 0xffffff : i % 2 ? mine : team, x: x, y: y, z: z, vx: Math.cos(an) * v, vy: 1.6 + Math.random() * 2.4, vz: Math.sin(an) * v, k: 0.05 + Math.random() * 0.05, w: 4 + Math.random() * 9 });
+    }
+    fxFacets(l, 0.95, function (p, o, u, dt) {
+      p.vy -= 8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      if (p.y < 0.15) { p.y = 0.15; p.vy *= -0.35; p.vx *= 0.6; p.vz *= 0.6; }
+      o.position.set(p.x, p.y, p.z); o.rotation.set(p.w * u, p.w * u * 0.8, 0); o.scale.setScalar(Math.max(0.0001, p.k * (1 - easeInCubic(u))));
+    });
+    fxRingPulse(x, 0.16, z, 0xffffff, 2.9, 0.5, 0.03, 0.05);
+    fxStars(x, y, z, 10, 1.7, 0.8);
+    fxDust(x, z, 8, 1.1);
+    shake(0.15);
+    hitStop = Math.max(hitStop, 0.09);
+  }
+
   function fxGrave(x, z, type) {
     var c = { fire: 0xff6a1c, heal: 0x5dff9b, speed: 0xffd94a, block: 0x9a5cff }[type] || 0xffd25a;
     fxGroundSlam(x, z);
@@ -4192,6 +4346,112 @@
 
   /* o : { team, ids (le meilleur en premier), quick, on(étape), free() → zone libre en pixels,
      lose : { team, ids } si le joueur a perdu : blow, fall, taunt (les vainqueurs), rise (les siens), rest } */
+  /* ---------------- ouverture : survol des équipes, puis « Combat ! » ----------------
+     Seulement quand cet écran a vu le placement se terminer. Un clic, une touche ou une action l'arrête. */
+  var opening = null, openPhase = "";
+  function watchOpening() {
+    var was = openPhase; openPhase = state.phase;
+    if (was !== "placement" || state.phase !== "playing" || state.winner || (state.turnCount || 1) !== 1 || typeof tutorial !== "undefined" && tutorial) return;
+    if (finale || !visible()) return;
+    if (calmMotion || !opts.cine) { fightCry(); return; }
+    opening = { t: 0, wait: 0, on: false, i: -1, shots: null };
+  }
+  function showLabels(on) { if (board && board.labels) board.labels.forEach(function (l) { l.visible = on; }); }
+  function openingShots() {
+    var teams = activeTeams3d(), each = teams.length > 2 ? 0.85 : 1.3, rc = new THREE.Raycaster();
+    rc.camera = camera;
+    return { each: each, back: 0.65, list: teams.map(function (p, i) {
+      var l = Object.keys(tokenMeshes).map(function (k) { return tokenMeshes[k]; }).filter(function (m) { return m.player === p && !m.dying; });
+      if (!l.length) return null;
+      var C = { x: 0, z: 0 }, wide = 0;
+      l.forEach(function (m) { C.x += m.tx / l.length; C.z += m.tz / l.length; });
+      l.forEach(function (m) { wide = Math.max(wide, Math.hypot(m.tx - C.x, m.tz - C.z)); });
+      var an = Math.hypot(C.x, C.z) > 0.6 ? Math.atan2(-C.x, -C.z) : i * Math.PI, R = Math.min(9.5, (3.3 + wide * 1.5) / Math.min(1, camera.aspect * 0.85)), y = 1.5 + R * 0.28;
+      /* l'angle où personne n'en cache un autre */
+      var best = null, face = an;
+      [0, 0.3, -0.3, 0.55, -0.55, 0.8, -0.8].forEach(function (off) {
+        var X = C.x + Math.sin(face + off) * R, Z = C.z + Math.cos(face + off) * R, near = 1;
+        var seen = l.map(function (m) { return Math.atan2(m.tx - X, m.tz - Z); });
+        seen.forEach(function (q, a) { for (var b = 0; b < a; b++) near = Math.min(near, Math.abs(Math.atan2(Math.sin(q - seen[b]), Math.cos(q - seen[b])))); });
+        var mark = Math.min(near * R, 0.9) - Math.abs(off) * 0.25;
+        if (!best || mark > best.mark) best = { mark: mark, an: face + off };
+      });
+      an = best.an;
+      var from = new THREE.Vector3(C.x, 1, C.z), to = new THREE.Vector3(), d = new THREE.Vector3();
+      /* un mur gêne : passer au-dessus */
+      for (var k = 0; k < 4; k++) {
+        to.set(C.x + Math.sin(an) * R, y, C.z + Math.cos(an) * R); d.copy(to).sub(from); rc.far = d.length(); rc.set(from, d.normalize());
+        if (!board || !rc.intersectObject(board.blockers, false).length) break;
+        y += 0.8;
+      }
+      return { team: p, x: C.x, z: C.z, an: an, R: R, y: y, slide: (i % 2 ? -1 : 1) * (0.8 + wide * 0.25) };
+    }).filter(Boolean) };
+  }
+  function openingPose(s, u, pos, look) {
+    var k = s.slide * (0.5 - u), c = Math.cos(s.an), n = Math.sin(s.an), R = s.R - 0.35 * u;
+    pos.set(s.x + n * R + c * k * 1.6, s.y, s.z + c * R - n * k * 1.6);
+    look.set(s.x + c * k * 0.5, 0.8, s.z - n * k * 0.5);
+  }
+  function openingStep(dt) {
+    var O = opening, box = el("b3d-cine"), nm = el("b3d-cine-name"), host = el("board3d");
+    if (finale) { endOpening(true); return; }
+    if (!O.on) {
+      /* le dernier champion finit d'abord d'arriver */
+      O.wait += dt;
+      var late = Object.keys(tokenMeshes).some(function (k) { return tokenMeshes[k].g.userData.spawn < 1; });
+      if (O.wait < 0.25 || late && O.wait < 1.6) return;
+      O.shots = openingShots();
+      if (cine || !O.shots.list.length) { endOpening(); return; }
+      O.on = true;
+      if (box) box.classList.add("on");
+      if (host) host.classList.add("cine");
+      document.body.classList.add("b3d-cine-on");
+      if (window.LuxHud) LuxHud.refresh();
+    }
+    O.t += dt;
+    showLabels(false);
+    var S = O.shots, i = Math.floor(O.t / S.each), t = O.t - i * S.each, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), w;
+    rig.setFov(45);
+    if (i < S.list.length) {
+      if (i !== O.i) { O.i = i; if (nm) { nm.textContent = teamIdentity(S.list[i].team).name; } if (box) box.style.setProperty("--cine", "#" + new THREE.Color(teamColor3d(S.list[i].team)).getHexString()); }
+      openingPose(S.list[i], t / S.each, a, b);
+      w = easeInOutSine(clamp01(t / 0.45));
+      if (w < 1) {
+        if (i) openingPose(S.list[i - 1], 1 + t / S.each, c, d); else { c.copy(camera.position); d.copy(rig.look); }
+        c.lerp(a, w); if (i) c.y += Math.sin(Math.PI * w) * 1.6;
+        d.lerp(b, w); a.copy(c); b.copy(d);
+      }
+    } else {
+      t = O.t - S.list.length * S.each; w = easeInOutSine(clamp01(t / S.back));
+      if (box && box.classList.contains("on")) box.classList.remove("on");
+      if (w >= 1) { endOpening(); return; }
+      openingPose(S.list[S.list.length - 1], 1 + t / S.each, a, b);
+      a.lerp(camera.position, w); b.lerp(rig.look, w);
+    }
+    camera.position.copy(a); camera.lookAt(b);
+  }
+  function endOpening(quiet) {
+    var O = opening; if (!O) return;
+    opening = null;
+    showLabels(true);
+    var box = el("b3d-cine"), host = el("board3d");
+    if (O.on && !cine) {
+      if (box) box.classList.remove("on");
+      if (host) host.classList.remove("cine");
+      document.body.classList.remove("b3d-cine-on");
+    }
+    if (window.LuxHud) LuxHud.refresh();
+    if (!quiet) fightCry();
+  }
+  var cryTimer = 0;
+  function fightCry() {
+    var c = el("b3d-fight"); if (!c) return;
+    var host = el("board3d");
+    clearTimeout(cryTimer); c.classList.remove("on"); void c.offsetWidth; c.classList.add("on");
+    if (host) host.classList.add("cry");      // l'interface revient quand le mot s'efface
+    cryTimer = setTimeout(function () { cryTimer = 0; c.classList.remove("on"); if (host) host.classList.remove("cry"); }, 1150);
+  }
+
   function startFinale(o) {
     if (!visible() || !THREE) return false;
     endFinale();
@@ -4325,6 +4585,52 @@
     M.frustumCulled = false;
     world.add(M);
     finale.rain = { m: M, l: l, o: new THREE.Object3D() };
+    fireworks();
+  }
+
+  /* Feux d'artifice derrière les gagnants : un seul objet pour toutes les étincelles. */
+  var SHELLS = 6, SPARKS = 56;
+  function fireworks() {
+    var n = SHELLS * SPARKS, M = new THREE.InstancedMesh(facetGeo(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }), n), l = [], i;
+    for (i = 0; i < SHELLS; i++) l.push({ t: -0.15 - i * 0.42, x: 0, y: 0, z: 0, v: [] });
+    M.frustumCulled = false; M.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (i = 0; i < n; i++) M.setColorAt(i, lin(0xffffff));
+    world.add(M);
+    finale.fire = { m: M, l: l, o: new THREE.Object3D(), n: 0, t: 0 };
+    l.forEach(function (b) { b.glow = soft(0xffffff, true, 1); world.add(b.glow); });
+  }
+  function fireStep(F, dt) {
+    var X = F.fire, S = F.home, o = X.o, RISE = 0.5, LIFE = 1.45;
+    X.t += dt;
+    X.l.forEach(function (b, s) {
+      var i, a = b.t;
+      b.t += dt;
+      if (a < 0 && b.t >= 0) {      // une nouvelle fusée part, ailleurs dans le ciel
+        var side = (X.n % 2 ? 1 : -1) * (1 + Math.random() * 5), back = 4.5 + Math.random() * 3.5, tint = [teamColor3d(F.o.team), 0x6fe6ff, teamColor3d(F.o.team), 0xff8a4a, 0xffe08a][X.n++ % 5];
+        b.x = S.x + Math.cos(S.yaw) * side - Math.sin(S.yaw) * back; b.z = S.z - Math.sin(S.yaw) * side - Math.cos(S.yaw) * back; b.y = STAGE + 2.4 + Math.random() * 2.2; b.glow.material.color.copy(lin(tint));
+        b.v = [];
+        for (i = 0; i < SPARKS; i++) {
+          var h = 1 - 2 * (i + 0.5) / SPARKS, r = Math.sqrt(1 - h * h), an = i * 2.4, q = 2.6 + (i % 3) * 0.55 + Math.random() * 0.4;
+          b.v.push([Math.cos(an) * r * q, h * q, Math.sin(an) * r * q]);
+          X.m.setColorAt(s * SPARKS + i, lin(i % 4 ? tint : 0xffffff));
+        }
+        X.m.instanceColor.needsUpdate = true;
+      }
+      var up = b.t < RISE, u = clamp01((b.t - RISE) / LIFE), k = 1 - Math.exp(-3 * u * LIFE);
+      for (i = 0; i < SPARKS; i++) {
+        var size = 0;
+        if (b.t >= 0 && b.v.length) {
+          if (up) { size = i < 7 ? 0.1 * (1 - i * 0.12) : 0; o.position.set(b.x, b.y - (1 - easeOutCubic(b.t / RISE)) * 3.4 - i * 0.13, b.z); }
+          else { size = 0.15 * (1 - u * u) * (i % 4 ? 1 : 0.7); o.position.set(b.x + b.v[i][0] * k * 0.8, b.y + b.v[i][1] * k * 0.8 - 1.1 * u * u, b.z + b.v[i][2] * k * 0.8); }
+        }
+        o.scale.setScalar(Math.max(0.0001, size)); o.rotation.set(i + b.t * 5, i * 2 + b.t * 4, 0); o.updateMatrix();
+        X.m.setMatrixAt(s * SPARKS + i, o.matrix);
+      }
+      b.glow.position.set(b.x, b.y, b.z); b.glow.scale.setScalar(1.5 + 5 * k); b.glow.material.opacity = b.t > RISE ? 0.6 * (1 - u) * (1 - u) : 0;
+      /* généreux au début, puis de loin en loin */
+      if (u >= 1) b.t = -(X.t < 7 ? 0.1 + Math.random() * 0.7 : 1.5 + Math.random() * 5);
+    });
+    X.m.instanceMatrix.needsUpdate = true;
   }
 
   function finaleRest(cut) {
@@ -4416,6 +4722,7 @@
       });
       F.rain.m.instanceMatrix.needsUpdate = true;
     }
+    if (F.fire) fireStep(F, dt);
   }
 
   /* Cadre large : l'équipe entière tient dans la zone laissée libre par le bilan. */
@@ -4491,7 +4798,8 @@
     if (F.o.lose) renderer.toneMappingExposure = 1.12;
     F.crew.concat(F.down).forEach(function (m) { world.remove(m.g); disposeToken(m.g); });
     if (F.stand) { world.remove(F.stand); disposeToken(F.stand); }
-    [F.halo, F.rain && F.rain.m].forEach(function (o) { if (o) { world.remove(o); o.geometry.dispose(); o.material.dispose(); if (o.dispose) o.dispose(); } });
+    [F.halo, F.rain && F.rain.m, F.fire && F.fire.m].forEach(function (o) { if (o) { world.remove(o); o.geometry.dispose(); o.material.dispose(); if (o.dispose) o.dispose(); } });
+    if (F.fire) F.fire.l.forEach(function (b) { world.remove(b.glow); b.glow.material.dispose(); });
     if (F.shift) camera.clearViewOffset();
     if (focusPass) focusPass.release();
     staticSig = ""; framed = false; dirty = true;      // le décor reprend ses lampes, la vue son cadrage
@@ -4573,10 +4881,12 @@
 
       var spawn = m.g.userData.spawn || 0;
       if (spawn < 1) {
-        spawn = Math.min(1, spawn + dt * 4);
+        var before = spawn, built = !calmMotion && !m.g.userData.isPlaceholder;
+        if (!spawn && built) fxBuild(m);
+        spawn = Math.min(1, spawn + dt * (built ? 1 / BUILD_S : 4));
         m.g.userData.spawn = spawn;
-        var e = 1 - Math.pow(1 - spawn, 3);
-        m.g.scale.setScalar(e);
+        m.g.scale.setScalar(built ? builtScale(spawn) : 1 - Math.pow(1 - spawn, 3));
+        if (built && before < BUILT && spawn >= BUILT) fxBuilt(m);
       }
 
       if (!m.body) return;
@@ -4681,6 +4991,7 @@
     if (dirty || now - lastSync > 600) sync(false);
 
     animateDecor(t);
+    duskStep(dt);
     if (hitStop > 0) hitStop -= dt;
     var held = hitStop > 0 ? (jolt ? 0.02 : 0.08) : 0;      // 0 : l'action suit son cours
     if (finale) finaleStep(dt);
@@ -4775,7 +5086,14 @@
     get top() { return !!rig && rig.mode === "tactical" && rig.tac.topView; },
     get subject() { return follow; },
     get play() { return play; },
-    get cine() { return !!cine; },
+    get cine() { return !!cine || !!opening || !!cryTimer; },
+    /* un champion tombe : on le voit avant qu'une fenêtre ne couvre le plateau */
+    get falling() {
+      if (!visible() || document.hidden) return false;
+      return !!cine || Object.keys(tokenMeshes).some(function (k) { var m = tokenMeshes[k]; return m.dying ? performance.now() - m.deathAt < 950 : !tokenById(k) || tokenById(k).dead; });
+    },
+    /* survol du plateau avant le premier tour : le chronomètre et l'ordinateur patientent */
+    get opening() { return !!opening || !!cryTimer; },
     speak: speak, hush: cineSkip,
     /* le terrain est en train de changer (mode Histoire) : le chronomètre patiente */
     get changing() { return performance.now() < changeEnd; },

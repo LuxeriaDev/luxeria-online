@@ -15,8 +15,8 @@
   position: absolute; inset: 0; pointer-events: none; color: #eaf6ff; font: 600 14px/1.25 var(--font);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); transition: opacity .25s;
 }
-#board3d.cine #hud { opacity: 0; }
-#board3d.cine #hud * { pointer-events: none !important; }
+#board3d.cine #hud, #board3d.cry #hud { opacity: 0; }
+#board3d.cine #hud *, #board3d.cry #hud * { pointer-events: none !important; }
 #hud header { background: none; border: 0; box-shadow: none; padding: 0; position: static; z-index: auto; backdrop-filter: none; }
 #hud button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; background: rgba(16, 52, 82, .9); border: 1px solid var(--edge); border-radius: 7px; transition: background .12s, border-color .12s, transform .08s, filter .12s; }
 #hud button:hover { background: rgba(28, 78, 116, .95); border-color: var(--line); }
@@ -186,6 +186,18 @@
 .b3d-cine.on.veil i { opacity: 1; }
 .b3d-cine span { position: absolute; left: 6%; bottom: 15%; font-family: var(--font); font-size: clamp(20px, 4vw, 42px); font-weight: 700; color: #fff; text-shadow: 0 2px 0 #000, 0 0 24px var(--cine, #ff7a22); opacity: 0; transform: translateX(-40px); transition: opacity .3s, transform .45s cubic-bezier(.2, 1.2, .4, 1); }
 .b3d-cine.on span { opacity: 1; transform: none; }
+/* « Combat ! » avant le premier tour : le mot claque, des traits de vitesse filent derrière */
+.b3d-fight { position: absolute; inset: 0; z-index: 7; display: none; place-items: center; overflow: hidden; pointer-events: none; }
+.b3d-fight.on { display: grid; animation: fight-out 1.15s linear both; }
+.b3d-fight i { position: absolute; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax; opacity: .8;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0) 0 5deg, rgba(255, 255, 255, .85) 5.4deg 6.2deg, rgba(255, 255, 255, 0) 6.6deg 11deg, rgba(255, 217, 104, .8) 11.4deg 12deg, rgba(255, 255, 255, 0) 12.4deg 15deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 26%, #000 46%); mask: radial-gradient(closest-side, transparent 26%, #000 46%); animation: fight-lines .5s ease-out both; }
+.b3d-fight b { position: relative; font-family: var(--font); font-weight: 700; font-size: min(15vw, 26vh, 190px); line-height: 1; color: #fff; -webkit-text-stroke: .07em #0c2740; paint-order: stroke fill;
+  text-shadow: 0 .06em 0 #f0a530, 0 .1em 0 #0c2740; animation: fight-hit .34s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes fight-hit { from { transform: scale(2.6) rotate(-9deg); opacity: 0; } to { transform: rotate(-3deg); opacity: 1; } }
+@keyframes fight-lines { from { transform: scale(.7); opacity: 0; } 30% { opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
+@keyframes fight-out { 0%, 80% { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .b3d-fight i { display: none; } .b3d-fight b { animation: none; } }
 body.b3d-cine-on .quit-btn { opacity: 0; pointer-events: none; }
 body.b3d-cine-on .ability-banner { display: none; }   /* le titre est déjà dans la cinématique */
 
