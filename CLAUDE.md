@@ -108,7 +108,7 @@ L'état central contient les decks, titulaires, réserve, pions, objectifs, murs
 - Remplaçants : `replaceQueue` (`app.js`) les traite un par un, choix puis case (`nextReplacement`, `endReplacement`) ; une équipe n'est vaincue que si personne n'attend (`awaitsReplacement`). Sans personne sur le terrain, le remplaçant est obligatoire (`must`). Vider la file partout où `pendingReplaceChoice` est remis à zéro.
 - Derniers champions des deux équipes tombés sur le même coup : match nul. Une attaque vise un adversaire, son objectif ou un mur, jamais un allié ni une case vide. Un champion gelé ou paralysé ne fait rien (`refuseStunned`).
 - « Annuler » ne revient que là où un joueur avait la main (`canUndo`), et rend une capacité d'un coup : `pushUndo()` au lancement seulement, pas dans `resolvePendingOnCell`.
-- Purple Rain bloque les soins. Les dégâts de feu et poison ne sont pas des soins et restent actifs.
+- Purple Rain bloque les soins et le changement volontaire avec la réserve (`swapStatus`, `swapChampion`) ; remplacer un champion éliminé reste permis. Les dégâts de feu et poison ne sont pas des soins et restent actifs.
 
 ### Modes
 
@@ -145,7 +145,7 @@ Les valeurs ci-dessous sont une carte de lecture ; `data.js` et les branches de 
 | BETTA | Soutien · 8/2/5/2 | Enchantement : 2 charges, soin de 1 au début du tour de la cible pendant 8 manches ; charge rendue à l'échéance, perdue à la mort de la cible. |
 | ABYSS | Colosse · 13/4/2/1 | Solidification, Cd 6 : réduit de moitié la prochaine attaque reçue ; feu et poison ne l'usent pas. |
 | CAZOU | Expert · 10/3/3/1 | Manipulation, Cd 6 : paie 3 PV, prend un ennemi dans 5×5 et le dépose librement dans 9×9. |
-| PRINCE | Expert · 10/3/3/2 | Purple Rain : bloque les soins jusqu'à une élimination ; le Cd 7 démarre alors. Refusée si la pluie est déjà active. |
+| PRINCE | Expert · 10/3/3/2 | Purple Rain : bloque les soins et les changements avec la réserve jusqu'à une élimination ; le Cd 7 démarre alors. Refusée si la pluie est déjà active. |
 | DICRUM | Assassin · 8/3/4/2 | Tir précis, Cd 6 : 8 dégâts exactement à 5 cases en ligne avec vue dégagée. |
 | VINI | Ravageur · 10/4/3/1 | Reflet, Cd 5 : la prochaine attaque reçue est répercutée à l'attaquant ; la recharge ne démarre qu'à ce moment (`VINI_CD`, demande de l'utilisateur). |
 | GUARD | Colosse · 14/4/2/1 | Dôme de Verre, Cd 5 : 3×3 imperméable pendant 3 manches ; GUARD est immobilisé. |

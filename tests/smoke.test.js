@@ -1288,6 +1288,15 @@ test("faire entrer, changer ou remplacer : une case en feu coûte toujours 1 PV"
   assert.deepEqual(g.run('sc([]); state.shrinkStep = 3; return freeSpawnCells("A").some((c) => isFire(c[0], c[1]));'), true, "le feu de bordure atteint les départs à la manche 21");
 });
 
+test("Purple Rain bloque aussi le changement avec la réserve, jusqu'à une élimination", async (t) => {
+  const g = askedGame(t);
+  assert.deepEqual(g.run(`sc([["A", "braut", 6, 5], ["B", "prince", 12, 5], ["B", "jay", 13, 5]]); state.reserve.A = [{ charId: "cazou", hp: 10 }];
+    var tok = tokenById("Abraut"), out = [swapStatus(tok).ready]; state.healingBlocked = true;
+    out.push(swapStatus(tok).ready, /Purple Rain/.test(swapStatus(tok).reason)); swapChampion("A", "Abraut", 0); out.push(!!pendingSpawn);
+    applyDamageToToken(tokenById("Bjay"), 99, null, {}); out.push(state.healingBlocked, swapStatus(tok).ready);
+    swapChampion("A", "Abraut", 0); out.push(!!pendingSpawn); return out;`), [true, false, true, false, false, true, true]);
+});
+
 /* La page d'un joueur hors ligne : mêmes fichiers, sans l'arbitre. */
 function localPage() {
   const box = Object.assign({ console, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, addEventListener() {}, removeEventListener() {},

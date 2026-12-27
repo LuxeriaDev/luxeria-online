@@ -3529,11 +3529,16 @@ function abilityStatus(tok) {
   return { ready: true, auto: false, reason: "" };
 }
 
+/* Purple Rain interdit aussi le changement volontaire. L'entrée à la place d'un
+   champion éliminé reste permise : sans elle, une équipe pourrait perdre sans jouer. */
+const RAIN_NO_SWAP = "Remplacement impossible : la Purple Rain de PRINCE dure jusqu'à la prochaine élimination.";
+
 /* Le champion peut-il être échangé avec la réserve ? { ready, reason } */
 function swapStatus(tok) {
   const no = (reason) => ({ ready: false, reason });
   if (state.phase !== "playing" || !isTurnOf(tok.player)) return no("Ce n'est pas son tour.");
   if (!(state.reserve[tok.player] || []).length) return no("Réserve vide.");
+  if (state.healingBlocked) return no(RAIN_NO_SWAP);
   if (swapCooldown(tok.player) > 0) return no(`Changement possible dans ${swapCooldown(tok.player)} tour(s).`);
   if ((tok.stunned || 0) > 0) return no("Immobilisé : il ne peut pas sortir.");
   if (inGuardDome(tok)) return no("Enfermé dans un Dôme de Verre.");
@@ -4014,7 +4019,7 @@ function endReplacement() {
         t.cd = 7;
       }
     });
-    log("Un champion est éliminé : les soins de nouveau possibles (PRINCE). Le cooldown de PRINCE (7) commence maintenant.");
+    log("Un champion est éliminé : soins et remplacements de nouveau possibles (PRINCE). Le cooldown de PRINCE (7) commence maintenant.");
   }
   if (deadToken.charId === "koga") {
     kogaDeathZone(deadToken.x, deadToken.y, deadToken.player);
@@ -4474,7 +4479,7 @@ async function useAbility(tokenId) {
       tok.rainActive = true;
       tok.cd = 7;
       fxCell(tok.x, tok.y, "prince");
-      log(`PRINCE déclenche Purple Rain : plus aucun champion du terrain ne peut être soigné (ni par capacité, ni par case de soin). L'effet s'arrête dès qu'un champion est éliminé, et c'est seulement à ce moment que le cooldown de PRINCE (7) commence.`);
+      log(`PRINCE déclenche Purple Rain : plus aucun champion du terrain ne peut être soigné (ni par capacité, ni par case de soin) ni remplacé par la réserve. L'effet s'arrête dès qu'un champion est éliminé, et c'est seulement à ce moment que le cooldown de PRINCE (7) commence.`);
       renderBoard();
       break;
     }
@@ -5487,6 +5492,7 @@ document.getElementById("win-close").addEventListener("click", () => {
 
 async function openSwapDialog(player, token) {
   if (noReserveMode()) return;
+  if (state.healingBlocked) { alert(RAIN_NO_SWAP); return; }
   if (swapCooldown(player) > 0) {
     alert(`Changement indisponible : encore ${swapCooldown(player)} tour(s) avant de pouvoir refaire un changement.`);
     return;
@@ -5536,6 +5542,7 @@ function swapChampion(player, tokenId, reserveIdx) {
   if (noReserveMode()) return;
   const token = tokenById(tokenId);
   if (!token) return;
+  if (state.healingBlocked) { alert(RAIN_NO_SWAP); return; }
   if (refuseStunned(token)) return;
   if (championAlreadyActed(token)) {
     alert(isQuad()
