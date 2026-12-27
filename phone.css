@@ -1,8 +1,9 @@
 /* ==========================================================
    Luxeria — interface téléphone
    ----------------------------------------------------------
-   Toutes les règles commencent par « .phone », posé sur <html> par device.js
-   quand le jeu s'ouvre sur un téléphone. L'ordinateur n'en voit aucune.
+   L'interface de tout le monde. Toutes les règles commencent par « .phone », posé
+   sur <html> par device.js ; ordinateur et tablette la voient agrandie, dans un
+   cadre de la taille d'un grand téléphone couché : écrire toujours pour un téléphone.
    Principe : le héros et le plateau d'abord, tout ce qui se touche en bas,
    sous les pouces, 44 px au moins, aucun texte utile sous 12 px.
    Debout : barre d'onglets en bas. Couché : onglets d'un côté, actions de l'autre.
@@ -28,6 +29,11 @@
 .phone button, .phone label, .phone select { touch-action: manipulation; }
 .phone .menu-stage-hit { touch-action: pan-y; }        /* le héros se fait glisser de côté */
 .phone input[type="text"], .phone input[type="password"], .phone select { font-size: 16px !important; }   /* sinon Safari zoome */
+
+/* à la souris, les barres de défilement se voient : discrètes, aux couleurs du jeu */
+.phone[data-device="pc"] * { scrollbar-width: thin; scrollbar-color: #3f86a6 transparent; }
+.phone[data-device="pc"] .show-strip { scrollbar-width: none; }
+.phone[data-device="pc"] #hud-tip { top: auto; bottom: 10px; max-width: calc(100vw - 460px); }      /* suit la souris : en bas au milieu, loin des alertes */
 
 /* icônes dessinées par phone.js */
 .p-ic { width: 26px; height: 26px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
@@ -870,4 +876,17 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .lieu span { padding: 6px 8px 7px; }
   .phone .lieu strong { font-size: 15px; }
   .phone .lieu small { font-size: 12px; letter-spacing: -0.03em; }
+}
+
+/* Écran couché peu large (tablette, petit téléphone) : chaque mot garde sa place */
+@media (orientation: landscape) and (max-width: 740px) {
+  .phone .home-layout .show-tabs button, .phone .home-layout .show-tabs button:hover { font-size: 12.5px; line-height: 1.05; letter-spacing: -0.03em; }
+  .phone .show-tabs small { font-size: 12px; }
+  .phone .home-more button, .phone .home-more button:hover { gap: 5px; padding: 0 6px; font-size: 12.5px; letter-spacing: -0.03em; }
+  .phone .home-learn img { height: 38px; }
+  .phone .online-share { grid-template-columns: 1fr 1fr; }
+  .phone .online-share > div { grid-column: 1 / -1; }
+  .phone #online-room .online-seats:not(:has(li:nth-child(3))) { grid-template-columns: minmax(0, 1fr); }
+  .phone #online-room .online-seats:has(li:nth-child(3)) .bn-pic { display: none; }
+  .phone .champ-sheet .hero-stats dt { font-size: 12px; letter-spacing: -0.05em; }
 }

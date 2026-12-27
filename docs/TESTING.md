@@ -242,13 +242,20 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Navigateur sans accélération graphique : la photo du terrain remplace la 3D, sans déformation ; la fiche éclaire les bonnes cases et toucher une case l'explique.
 - « Mes créations » ouvre la galerie (créer, modifier, importer, exporter).
 
+## Même affichage partout
+
+- Ordinateur et tablette : même disposition que sur téléphone, agrandie, nette, sans bande vide (1920×1080, 1366×657, 1024×768, 2560×1080) ; fenêtre étroite : bandes en haut et en bas, rien de coupé. Changer la taille de la fenêtre en pleine partie ne perd rien.
+- Souris : clics justes jusqu'au bord du plateau, molette pour zoomer sur le plateau et glisser les listes, barres de défilement discrètes. Clavier actif sans avoir cliqué.
+- « Plein écran » (Réglages et menu de partie) agrandit le jeu entier et le bouton suit ; Échap en sort.
+- Lien d'invitation ouvert sur ordinateur : on rejoint le salon une seule fois, recharger ne recommence pas.
+
 ## Téléphone
 
 Vérifier sur un vrai téléphone couché, et avec l'émulation tactile du navigateur (844×390, 750×342, 640×360, 568×320) :
 
 - Debout, téléphone et tablette : « Tourne ton écran » couvre tout, même une fenêtre ouverte, sur chaque écran et en pleine partie ; couché, on retrouve exactement ce qu'on avait. Sur Android, « Plein écran » couche le jeu. Une fenêtre étroite d'ordinateur n'est pas concernée.
 
-- L'interface téléphone apparaît seule, sans option. Une petite fenêtre sur ordinateur, un ordinateur tactile et une tablette gardent l'interface d'ordinateur ; « version pour ordinateur » dans le navigateur aussi. Un téléphone pliant change d'interface en s'ouvrant.
+- Un téléphone pliant garde la partie en s'ouvrant et en se fermant.
 - Tourner le téléphone sur chaque écran, partie en cours comprise : rien ne se perd, rien ne dépasse, aucune page ne glisse sur le côté.
 - Accueil, Terrains et analyse, Champions (fiche et deck), Réglages, profil et statistiques, en ligne (accueil et salon), Mes créations et éditeur, Histoire : tout s'atteint au pouce, chaque page a son retour.
 - Partie : choisir un champion par sa vignette ou en le touchant, même collé à un autre ; toucher une case verte, une cible ; appui long pour voir trajet et dégâts sans jouer ; glisser, pincer, puis revenir par le bouton caméra ; annuler ; finir le tour ; faire entrer un remplaçant ; ☰ → Partie, Journal, Aide.

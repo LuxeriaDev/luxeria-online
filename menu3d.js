@@ -225,7 +225,7 @@
     spot = place();
     var host = stage(), w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY[quality]));
+    renderer.setPixelRatio(LuxDevice.ratio(QUALITY[quality]));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();

@@ -6,8 +6,9 @@ import { writeFileSync } from "node:fs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
-const page = await browser.newPage();
-await page.goto(process.argv[2] || "http://localhost:3000");
+const tab = await browser.newPage();
+await tab.goto(process.argv[2] || "http://localhost:3000");
+const page = await (await tab.waitForSelector("#lux-frame")).contentFrame();      // le jeu tourne dans un cadre (device.js)
 await page.waitForFunction(() => window.LuxMenu && LuxMenu.actor, null, { timeout: 60000 });
 for (const l of await page.evaluate(() => LuxTerrains.lieux.map((l) => ({ id: l.id, lieu: l.lieu })))) {
   const url = await page.evaluate((id) => LuxTerrains.photo(id), l.id);

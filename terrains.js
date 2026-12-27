@@ -66,7 +66,7 @@
     c.style.left = (w - W) / 2 + "px"; c.style.top = (h - H) * (h < H && k * I.w <= w ? 0.72 : I.at) + "px";
     c.classList.toggle("bords", W < w - 1);
     if (img.getAttribute("src") !== I.src) { img.src = I.src; sea = null; }
-    var v = el("monde-vie"), r = Math.min(window.devicePixelRatio || 1, 1.5);
+    var v = el("monde-vie"), r = LuxDevice.ratio(1.5);
     v.width = Math.round(W * r); v.height = Math.round(H * r);
     places();
   }
@@ -78,7 +78,13 @@
       return '<button type="button" class="lieu" data-terrain="' + l.id + '" style="left:' + p.pied[0] * 100 + "%;top:" + p.pied[1] * 100 + "%;--haut:" + (p.pied[1] - p.centre[1]) * H * 1.9 + 'px">' +
         "<span><strong></strong><small>" + m.cols + " × " + m.rows + " · " + modes(m) + "</small></span></button>";
     }).join("");
-    known().forEach(function (l, i) { host.children[i].querySelector("strong").textContent = title(GAME.maps[l.id]); });
+    var edge = el("panel-terrains").getBoundingClientRect();
+    known().forEach(function (l, i) {
+      var tag = host.children[i].firstChild, r;
+      tag.querySelector("strong").textContent = title(GAME.maps[l.id]);
+      r = tag.getBoundingClientRect();                                  // un nom reste entier au bord de l'écran
+      if (r.width) tag.style.marginLeft = Math.max(0, edge.left + 6 - r.left) - Math.max(0, r.right - edge.right + 6) + "px";
+    });
   }
 
   /* ---------------- la vie du continent (canvas 2D) ---------------- */
@@ -293,7 +299,7 @@
     var free = V && R && room();
     if (!free) return;
     var w = free.w, h = free.h;
-    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, V.ratio || 1.75)); R.setSize(w, h, false);
+    R.setPixelRatio(LuxDevice.ratio(V.ratio || 1.75)); R.setSize(w, h, false);
     camera.aspect = w / h;
     camera.setViewOffset(w, h, w / 2 - (free.x0 + free.x1) / 2, h / 2 - (free.y0 + free.y1) / 2, w, h);
     /* recule jusqu'à ce que les quatre coins tiennent dans la place libre */
@@ -470,7 +476,7 @@
     if (!cell && k === kind) f = null;                                          // second appui : on éteint
     kind = f && !cell ? k : "";
     el("analyse-cases").querySelectorAll("button").forEach(function (b) { var on = !!f && b.dataset.info === k; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
-    el("analyse-texte").textContent = f ? f.text : "Touchez un élément de la liste, ou une case du terrain, pour savoir ce qu'il fait.";
+    el("analyse-texte").textContent = f ? f.text : (LuxDevice.touch ? "Touchez" : "Cliquez") + " un élément de la liste, ou une case du terrain, pour savoir ce qu'il fait.";
     el("analyse-texte").classList.toggle("on", !!f);
     if (V) { if (f) mark(cell ? [cell] : f.at, f.color, f.walls && !cell, f.tint); else mark([]); }
     else if (F) { if (f) markPhoto(cell ? [cell] : f.at, f.color, f.walls && !cell, f.tint); else markPhoto([]); }

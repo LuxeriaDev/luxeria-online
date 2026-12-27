@@ -6401,7 +6401,7 @@ function onlineStart() {
 }
 
 function onlineLinkUrl() {
-  return location.origin + location.pathname + "?salon=" + onlineRoom.code;
+  return location.origin + location.pathname.replace(/index\.html$/, "") + "?salon=" + onlineRoom.code;
 }
 
 function onlineCopy(text, done) {

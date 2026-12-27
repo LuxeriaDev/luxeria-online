@@ -11,8 +11,9 @@ const FRAME = { abyss: [0, .07, .31], ad: [0, .06, .215], braut: [0, .09, .25], 
   ark: [0, .075, .215], betta: [0, .06, .17], calix: [0, .05, .20], dicrum: [0, .085, .17], fakie: [0, .07, .16], guard: [0, .05, .165], ranium: [0, .095, .195], rapido: [0, .055, .155], se7en: [0, .055, .13], moms: [0, .062, .162] };
 
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
-await page.goto(process.argv[2] || 'http://localhost:3000');
+const tab = await browser.newPage({ viewport: { width: 640, height: 360 } });
+await tab.goto(process.argv[2] || 'http://localhost:3000');
+const page = await (await tab.waitForSelector('#lux-frame')).contentFrame();      // le jeu tourne dans un cadre (device.js)
 await page.waitForFunction('window.__GLTFLoader && window.LuxAnim && window.__lux3d');
 for (const skin of ['', 'or', 'violet', 'magenta']) {
   const urls = await page.evaluate(async ([FACES, FRAME, S, skin]) => {

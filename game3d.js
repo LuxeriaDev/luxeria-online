@@ -456,7 +456,7 @@
   /* base : dernier palier utile ; before : durée d'image à ce palier, tant qu'on cherche mieux plus bas */
   var perf = { step: 0, base: 0, floor: STEPS.length - 1, sum: 0, n: 0, good: 0, before: 0, wait: 0, up: 0, count: 0 };
 
-  function pixelRatio(i) { return Math.min(window.devicePixelRatio || 1, STEPS[i].px); }
+  function pixelRatio(i) { return LuxDevice.ratio(STEPS[i].px); }
   function applyStep(i) {
     perf.step = i;
     if (Math.abs(renderer.getPixelRatio() - pixelRatio(i)) > 0.01) renderer.setPixelRatio(pixelRatio(i));

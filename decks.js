@@ -80,7 +80,7 @@
     ok.classList.toggle("remove", st.act === "remove");
     el("decks-help").textContent = !full ? "Un champion par classe" + (play ? " : complétez pour jouer." : ".")
       : mode !== "classic" ? "Deck prêt."
-      : deck.starters.length === 3 ? "★ 3 titulaires, 2 en réserve." : "Touchez ★ : " + deck.starters.length + "/3 titulaires.";
+      : deck.starters.length === 3 ? "★ 3 titulaires, 2 en réserve." : (LuxDevice.touch ? "Touchez" : "Cliquez") + " ★ : " + deck.starters.length + "/3 titulaires.";
     el("show-count").textContent = full ? "✓" : deck.team.length + "/" + size;
     el("decks-fill").disabled = full;
     el("decks-clear").disabled = !deck.team.length;

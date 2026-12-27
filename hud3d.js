@@ -11,6 +11,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   function phone() { return !!window.LuxDevice && LuxDevice.phone; }
+  function tap() { return LuxDevice.touch ? "Touchez" : "Cliquez"; }
   /* Relance une animation. Téléphone seulement : l'ordinateur garde l'interface d'origine. */
   function replay(e, name) { if (!phone() || !e) return; e.classList.remove(name); void e.offsetWidth; e.classList.add(name); }
   var TEAM = { A: "#ffc93a", B: "#9b55ff", C: "#43d9a3", D: "#4f8cff" };
@@ -112,14 +113,14 @@
   /* Téléphone : ce que le champion choisi peut encore faire. */
   function todo() {
     var P = LuxView.play, go = P && P.moves().length, hit = P && P.targets.length, left = isQuad() && currentActionsLeft();
-    if (go || hit) return !hit ? "Touchez une case verte" : go ? "Case verte ou cible" : "Touchez une cible";
+    if (go || hit) return !hit ? tap() + " une case verte" : go ? "Case verte ou cible" : tap() + " une cible";
     return abilityStatus(selected()).ready ? "Capacité ou fin du tour" : left ? "Choisissez-en un autre" : "Finissez votre tour";
   }
   function banner() {
     var placing = state.phase === "placement", team = placing && !lanMode ? state.placingPlayer : placing ? lanLocalTeam() : state.turn, me = localTeam(), sub;
     var name = me === team && (lanMode || aiMode) && !placing ? "À vous de jouer" : teamLabel(team);
     if (state.winner) { name = state.winner === "draw" ? "Match nul" : "Victoire : " + teamLabel(state.winner); sub = "Partie terminée"; }
-    else if (editMode) { name = "Édition du terrain"; sub = phone() ? "Touchez les cases à peindre" : "Choisissez un pinceau puis cliquez les cases"; }
+    else if (editMode) { name = "Édition du terrain"; sub = phone() ? tap() + " les cases à peindre" : "Choisissez un pinceau puis cliquez les cases"; }
     else if (placing) {
       var q = state.placingQueue[team] || [];
       sub = isAiTeam(team) ? "Place ses champions…" : state.placingStage === "objective" ? "Posez votre objectif" : !q.length && storySiege() ? "" : q.length ? "Posez " + charById(q[0]).name + (q.length > 1 ? " · encore " + q.length : "") : "En attente des autres équipes";

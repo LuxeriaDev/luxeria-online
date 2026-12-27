@@ -1129,18 +1129,19 @@ function deviceOf(e) {
     innerWidth: e.view || e.w, innerHeight: e.h, addEventListener: listen,
     matchMedia: (q) => ({ matches: q === "(pointer: coarse)" ? !!e.coarse : q === "(any-pointer: fine)" ? !!e.fine : false })
   };
-  const document = { documentElement: root, readyState: "loading", addEventListener: listen, dispatchEvent() {} };
+  const page = { html: "", style: {}, addEventListener() {}, focus() {} }, document = { documentElement: root, readyState: "loading", addEventListener: listen, dispatchEvent: (o) => (asks[o.type] || []).forEach((f) => f(o)), write: (s) => { page.html += s; }, getElementById: (id) => (id === "lux-frame" ? page : null) };
   const context = vm.createContext({
-    window, document, screen: { width: e.w, height: e.h, orientation: e.way && { type: e.way } }, matchMedia: window.matchMedia, CustomEvent: function () {},
+    window, document, location: { pathname: "/", search: e.search || "", reload() { page.reloaded = true; } }, history: { replaceState: (a, b, url) => { page.url = url; } }, screen: { width: e.w, height: e.h, orientation: e.way && { type: e.way } }, matchMedia: window.matchMedia, CustomEvent: function (type) { this.type = type; },
     navigator: { userAgent: e.ua, maxTouchPoints: e.points || 0, userAgentData: e.mobile === undefined ? undefined : { mobile: e.mobile } }
   });
   vm.runInContext(read("device.js"), context, { filename: "device.js" });
   document.readyState = "complete";
   asks.DOMContentLoaded.forEach((f) => f());
   assert.equal(root.attrs["data-device"], window.LuxDevice.kind);
-  assert.equal(root.classes.has("phone"), window.LuxDevice.kind === "phone", "La classe « phone » suit l'appareil reconnu.");
+  assert.ok(root.classes.has("phone"), "L'interface du téléphone est celle de tous les appareils.");
+  assert.equal(!!page.html, window.LuxDevice.kind !== "phone", "Ordinateur et tablette ouvrent le jeu dans un cadre, jamais un téléphone.");
   assert.equal(root.classes.has("upright"), window.LuxDevice.upright);
-  return { kind: window.LuxDevice.kind, upright: () => root.classes.has("upright"), resize(w, h, view) { context.screen.width = w; context.screen.height = h; window.innerWidth = view || w; window.innerHeight = h; asks.resize.forEach((f) => f()); return window.LuxDevice.kind; } };
+  return { page, frame: window.LuxFrame, kind: window.LuxDevice.kind, upright: () => root.classes.has("upright"), resize(w, h, view) { context.screen.width = w; context.screen.height = h; window.innerWidth = view || w; window.innerHeight = h; asks.resize.forEach((f) => f()); return window.LuxDevice.kind; } };
 }
 
 test("tenu debout, un téléphone ou une tablette demande à être tourné", () => {
@@ -1171,7 +1172,7 @@ test("Gel sur un VINI prêt à renvoyer : SCRAB reçoit 1 dégât, sans être ge
   assert.deepEqual(out, [1, 1, false, 1, 0]);
 });
 
-test("l'appareil est reconnu tout seul, et seul le téléphone change d'interface", () => {
+test("l'appareil est reconnu tout seul, et tous ont l'interface du téléphone", () => {
   const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1";
   const android = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36";
   const pixelTablet = "Mozilla/5.0 (Linux; Android 14; Pixel Tablet) AppleWebKit/537.36 Chrome/126.0 Safari/537.36";
@@ -1188,20 +1189,42 @@ test("l'appareil est reconnu tout seul, et seul le téléphone change d'interfac
     ["ordinateur, petite fenêtre", "pc", { ua: windows, w: 1920, h: 1080, fine: true, view: 420, mobile: false }],
     ["ordinateur à écran tactile", "pc", { ua: windows, w: 1536, h: 864, fine: true, points: 10, mobile: false }],
     ["Mac", "pc", { ua: mac, w: 1440, h: 900, fine: true }],
-    ["téléphone, version pour ordinateur demandée", "pc", { ua: windows, w: 412, h: 915, coarse: true, points: 5, view: 1080 }]
+    ["téléphone, version pour ordinateur demandée", "phone", { ua: windows, w: 412, h: 915, coarse: true, points: 5, view: 1080 }]
   ].forEach(([name, kind, e]) => assert.equal(deviceOf(e).kind, kind, name));
 
-  /* un téléphone pliant : fermé puis ouvert, sans recharger la page */
+  /* un téléphone pliant : fermé puis ouvert */
   const fold = deviceOf({ ua: android, w: 373, h: 841, coarse: true, points: 5, mobile: true });
   assert.equal(fold.kind, "phone");
+  assert.ok(!fold.page.reloaded);
   assert.equal(fold.resize(673, 841), "tablet");
+  assert.ok(fold.page.reloaded, "Déplié, le jeu se rouvre dans son cadre.");
   assert.equal(fold.resize(373, 841), "phone");
 
   /* aucun réglage : rien n'est enregistré, rien n'est demandé */
   assert.ok(!/localStorage|sessionStorage|confirm\(|prompt\(/.test(read("device.js")), "La détection ne se règle pas.");
 });
 
-test("l'interface téléphone ne touche jamais celle de l'ordinateur", () => {
+test("ordinateur et tablette : le jeu remplit la fenêtre, à la taille d'un téléphone couché", () => {
+  const pc = deviceOf({ ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0", w: 1920, h: 1080, fine: true, search: "?salon=ABCDE" });
+  assert.equal(pc.page.src, "/index.html?salon=ABCDE", "L'invitation passe dans le cadre, dont l'adresse diffère de celle de la page.");
+  assert.equal(pc.page.url, "/", "Recharger la page ne rejoue pas l'invitation.");
+  assert.match(pc.page.html, /<plaintext[^>]*display:none">$/, "Le jeu ne s'exécute pas une seconde fois hors du cadre.");
+  [[1920, 1080], [1366, 657], [1180, 820], [1024, 768], [2560, 1080], [700, 1000], [420, 900], [900, 400], [1280, 720]].forEach(([w, h]) => {
+    const s = pc.frame.sizeFor(w, h, false), W = s.w / s.zoom, H = s.h / s.zoom, name = w + "×" + h;
+    assert.ok(s.w === w && s.h <= h, name + " : rien ne dépasse.");
+    assert.ok(H <= 460.01 && H >= 319.9 && W >= 567.9, name + " : taille d'un téléphone couché, obtenu " + W + "×" + H);
+    assert.ok(W / H > 1.33, name + " : toujours à l'horizontale.");
+    if (w / h >= 4 / 3) assert.equal(s.h, h, name + " : aucune bande vide.");
+  });
+  /* finesse des images : jamais `devicePixelRatio` seul, qui ignore l'agrandissement */
+  ["game3d.js", "menufx.js", "terrains.js"].forEach((f) => assert.doesNotMatch(read(f), /devicePixelRatio/, f));
+  assert.match(read("menu3d.js"), /setPixelRatio\(LuxDevice\.ratio\(/);
+  assert.match(read("server/static.js"), /"X-Frame-Options"\] = "SAMEORIGIN"/, "Le jeu s'ouvre dans son propre cadre, jamais dans celui d'un autre site.");
+  /* le lien d'invitation reste celui de la page */
+  assert.match(read("app.js"), /location\.pathname\.replace\(\/index\\\.html\$\/, ""\) \+ "\?salon="/);
+});
+
+test("l'interface téléphone reste bien rangée dans ses fichiers", () => {
   const html = read("index.html"), css = read("phone.css").replace(/\/\*[\s\S]*?\*\//g, "");
   /* décidé avant tout affichage, appliqué en dernier */
   assert.ok(html.indexOf("device.js") > 0 && html.indexOf("device.js") < html.indexOf("</head>"), "device.js se charge dans <head>.");

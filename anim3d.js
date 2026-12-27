@@ -347,7 +347,7 @@
   /* ---- acteur : une copie animable d'un héros ---- */
   /* Téléphone : textures ramenées à 1024 points. La mémoire graphique y est comptée et
      son écran ne montrerait pas la différence. Une seule fois par modèle chargé. */
-  var PHONE = !!window.LuxDevice && LuxDevice.phone;
+  var PHONE = !!window.LuxDevice && LuxDevice.kind === "phone";
   function fit(source) {
     if (!PHONE || source.userData.fit) return;
     source.userData.fit = true;

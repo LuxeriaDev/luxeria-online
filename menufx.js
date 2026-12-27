@@ -204,7 +204,7 @@
   function draw(box, dt, withShapes, podium) {
     var canvas = box.querySelector("canvas"), frame = box.querySelector(".fx-frame"), w = box.clientWidth, h = box.clientHeight;
     if (!w || !h) return;
-    var dpr = Math.min(window.devicePixelRatio || 1, 1.5), W = Math.round(w * dpr), H = Math.round(h * dpr);
+    var dpr = LuxDevice.ratio(1.5), W = Math.round(w * dpr), H = Math.round(h * dpr);
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     var g = canvas.getContext("2d"), s = frame.offsetWidth / 1920;
     g.setTransform(1, 0, 0, 1, 0, 0);
