@@ -70,7 +70,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .home-left, .phone .home-layout.gaucher .home-left { left: calc(10px + var(--sal)); right: calc(10px + var(--sar)); bottom: calc(var(--nav) + var(--sab) + 10px); gap: 8px; width: auto; }
 .phone .home-more { flex-direction: row; gap: 8px; }
 .phone .home-more button, .phone .home-more button:hover { --cut: 9px; gap: 8px; height: 46px; padding: 0 10px; font-size: 14.5px; line-height: 1.12; }
-.phone .home-learn svg { height: 36px; }
+.phone .home-learn img { height: 44px; margin: 0 -4px; }
 .phone .play-mode, .phone .play-mode:hover { --cut: 9px; gap: 12px; height: 54px; padding: 0 14px; }
 .phone .play-mode i { width: 32px; }
 .phone .play-mode i svg, .phone .play-modes svg { width: 28px; height: 26px; }

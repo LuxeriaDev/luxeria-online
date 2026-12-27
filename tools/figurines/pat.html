@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Studio : Pat, le robot guide</title>
+<!-- Images de Pat (figurines/pat.webp, pat-petit.webp, pat-photo.webp), prises sur son modèle 3D (pat.js).
+     node tools/figurines/studio.mjs, puis http://localhost:4191/tools/figurines/pat.html : attendre « FINI ». -->
+<body style="background:#17506f;color:#fff;font:20px sans-serif">
+<p id="log">Préparation…</p>
+<script src="/three.min.js"></script>
+<script src="pat.js"></script>
+<script>
+const say = (t) => { document.getElementById("log").textContent = t; };
+/* Deux lignes de COLS images par geste : il part de la pose calme, tient de HOLD[0] à HOLD[1], puis y revient.
+   L'hélice fait un tour en 12 images : le milieu peut donc se répéter. Mêmes nombres dans tuto.js. */
+const W = 200, H = 210, COLS = 12, FRAMES = 24, HOLD = [6, 18], MOVES = ["calme", "montre", "content", "pense"];
+
+function stage() {
+  const R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+  R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.setPixelRatio(1);
+  const sky = new T.Scene();
+  sky.add(new T.Mesh(new T.SphereGeometry(20, 32, 16), new T.ShaderMaterial({ side: T.BackSide,
+    vertexShader: "varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: "varying vec3 p;void main(){vec3 c=mix(vec3(.16,.09,.05),vec3(.3,.42,.5),smoothstep(-.25,.35,p.y));c+=vec3(1.,.9,.75)*4.*smoothstep(.86,.95,dot(p,normalize(vec3(-.6,.7,.5))));c+=vec3(.5,.8,1.)*2.2*smoothstep(.9,.97,dot(p,normalize(vec3(.85,.25,.3))));gl_FragColor=vec4(c,1.);}" })));
+  const S = new T.Scene();
+  S.environment = new T.PMREMGenerator(R).fromScene(sky, 0.03).texture;
+  S.add(new T.HemisphereLight(C("#cfeaff"), C("#5a3a24"), 0.42));
+  const sun = new T.DirectionalLight(C("#fff0d8"), 1.75); sun.position.set(-4, 7, 6); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
+  Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 5, bottom: -4 }); S.add(sun);
+  const rim = new T.DirectionalLight(C("#54cdf0"), 1.5); rim.position.set(5, 3, -5); S.add(rim);
+  return { R, S };
+}
+/* k : 0 pose calme, 1 geste complet ; i : image de la boucle */
+function pose(body, pat, move, k, i) {
+  const a = i / FRAMES * Math.PI * 2, on = k > 0.35 ? move : "calme", sway = Math.sin(a) * 0.04;
+  body.position.x = move === "montre" ? -0.42 * k : 0;
+  body.rotation.set(0, 0, Math.sin(a) * 0.012);
+  pat.h.rotation.y = i / 12 * Math.PI * 2 + 0.4;
+  for (const n in pat.Y.E) pat.Y.E[n].visible = n === on;
+  pat.Y.g.scale.y = move === "calme" && (i === 15 || i === 16) ? (i === 15 ? 0.12 : 0.55) : 1;
+  pat.L.forEach((l, s) => {
+    const q = POSE.calme[s].map((v, j) => v + (POSE[move][s][j] - v) * k);
+    l.a.rotation.set(q[2], 0, l.s * (q[0] + sway)); l.b.rotation.z = l.s * (q[1] + sway);
+    l.f.visible = s === 1 && move === "montre" && k > 0.05; l.f.scale.setScalar(Math.max(0.05, k));
+  });
+  pat.H.rotation.set(0.04 * (1 - k), 0, move === "pense" ? 0.09 * k : 0);
+}
+const ease = (t) => t * t * (3 - 2 * t);
+const reach = (i) => i < HOLD[0] ? ease(i / HOLD[0]) : i < HOLD[1] ? 1 : ease((FRAMES - i) / (FRAMES - HOLD[1]));
+async function send(name, canvas, quality) {
+  const b = await new Promise((r) => canvas.toBlob(r, "image/webp", quality));
+  await fetch("/?n=" + name, { method: "POST", body: b });
+  document.body.append(canvas);
+  return name + " " + canvas.width + "×" + canvas.height + " " + Math.round(b.size / 1024) + " Ko";
+}
+function edge(ctx, x, y, w, h) {      // quelque chose touche-t-il le bord ?
+  const p = ctx.getImageData(x, y, w, h).data;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if ((!i || !j || i === w - 1 || j === h - 1) && p[(j * w + i) * 4 + 3] > 8) return true;
+  return false;
+}
+async function go() {
+  const { R, S } = stage(), body = new T.Group(); S.add(body);
+  const pat = BUILD.tonneau(body), out = [];
+  const cam = new T.PerspectiveCamera(24, W / H, 0.1, 60);
+  const look = (y, d) => { cam.position.set(0, y + 0.6, d); cam.lookAt(0, y, 0); cam.updateProjectionMatrix(); };
+  const make = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+  const sheet = make(W * COLS, H * MOVES.length * FRAMES / COLS), pen = sheet.getContext("2d", { willReadFrequently: true });
+  /* rendu deux fois plus grand, puis réduit : contours nets */
+  R.setSize(W * 2, H * 2, false); look(1.6, 13); pen.imageSmoothingQuality = "high";
+  let cut = 0;
+  MOVES.forEach((m, r) => { for (let i = 0; i < FRAMES; i++) {
+    pose(body, pat, m, m === "calme" ? 0 : reach(i), i); R.render(S, cam);
+    const x = i % COLS * W, y = (r * FRAMES / COLS + Math.floor(i / COLS)) * H;
+    pen.drawImage(R.domElement, x, y, W, H);
+    if (edge(pen, x, y, W, H)) cut++;
+  } });
+  out.push(await send("pat", sheet, 0.76) + (cut ? " COUPÉ " + cut : ""));
+  pose(body, pat, "calme", 0, 0);
+  const small = make(120, 126); R.setSize(480, 504, false); R.render(S, cam); const sp = small.getContext("2d"); sp.imageSmoothingQuality = "high"; sp.drawImage(R.domElement, 0, 0, 120, 126);
+  out.push(await send("pat-petit", small, 0.9));
+  const photo = make(272, 272); R.setSize(816, 816, false); cam.aspect = 1; look(2.42, 8.6); R.render(S, cam); const pp = photo.getContext("2d"); pp.imageSmoothingQuality = "high"; pp.drawImage(R.domElement, 0, 0, 272, 272);
+  out.push(await send("pat-photo", photo, 0.88));
+  say("FINI " + out.join(" · "));
+}
+go().catch((e) => say("Erreur : " + e.message));
+</script>

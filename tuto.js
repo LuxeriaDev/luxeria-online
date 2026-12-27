@@ -147,14 +147,55 @@
   var OOPS = ["Ce n'est pas le bon endroit. Touche ce qui est entouré en doré."], oops = 0, quip = 0;
   function wrong() {
     var s = now(); if (!s || s.end) return;
-    speak(OOPS[oops++ % OOPS.length], "");
+    speak(OOPS[oops++ % OOPS.length], "", "montre");
     clearTimeout(quip);
-    quip = setTimeout(function () { if (now() === s) speak(s.say, s.note); }, 2600);
+    quip = setTimeout(function () { if (now() === s) speak(s.say, s.note, moveFor(s)); }, 2600);
   }
 
-  function speak(text, note) {
+  /* ---------- Pat, le robot guide ----------
+     Images filmées sur son modèle 3D (tools/figurines/pat.html) : deux lignes de douze par geste. Le geste
+     part de la pose calme, tient de l'image 6 à la 18 (à répéter au besoin), puis revient au calme.
+     Discret : un geste par consigne, jamais en boucle. */
+  var ROW = { calme: 0, montre: 2, content: 4, pense: 6 }, FRAMES = 24, HOLD = 6, BACK = 18;
+  var film = null, gesture = "calme", frame = 0, again = 0, wish = null, beat = 0, STILL = matchMedia("(prefers-reduced-motion: reduce)");
+  function pat(move, turns) {
+    if (move === gesture && frame < BACK) { again = turns; wish = null; } else wish = { move: move, turns: turns };
+    wake();
+  }
+  /* Le geste qui accompagne une consigne : content si c'est réussi, pensif s'il explique, sinon il montre où toucher. */
+  function moveFor(s) { return s.end ? "content" : s.ask ? "pense" : s.token || s.cell || s.act ? "montre" : "calme"; }
+  function wake() {
+    if (!film) { film = new Image(); film.src = "figurines/pat.webp"; film.onload = draw; }
+    if (!beat) beat = setInterval(advance, 100);
+    draw();
+  }
+  function advance() {
+    if (guide.hidden && !dialog.open) { clearInterval(beat); beat = 0; gesture = "calme"; frame = 0; wish = null; return; }
+    if (STILL.matches) { if (wish) { gesture = wish.move; wish = null; frame = gesture === "calme" ? 0 : 12; draw(); } return; }
+    frame++;
+    if (gesture === "calme") {
+      if (wish && wish.move !== "calme") { gesture = wish.move; again = wish.turns; frame = 0; }
+      wish = null;
+    } else if (wish && frame > HOLD && frame < BACK) frame = BACK;      // autre consigne : il termine vite
+    else if (frame === BACK && again > 0) { again--; frame = HOLD; }
+    if (frame >= FRAMES) { frame = 0; if (gesture !== "calme") gesture = "calme"; }
+    draw();
+  }
+  function draw() {
+    if (!film || !film.complete || !film.naturalWidth) return;
+    document.querySelectorAll(".tuto-pat").forEach(function (c) {
+      if (!c.offsetWidth) return;
+      var pen = c.getContext("2d");
+      pen.clearRect(0, 0, c.width, c.height);
+      pen.drawImage(film, frame % 12 * c.width, (ROW[gesture] + Math.floor(frame / 12)) * c.height, c.width, c.height, 0, 0, c.width, c.height);
+      c.classList.add("on");
+    });
+  }
+
+  function speak(text, note, move) {
     guide.querySelector(".tuto-say").textContent = text;
     guide.querySelector(".tuto-note").textContent = note || "";
+    pat(move || "calme", now() && now().free ? 0 : 1);
     guide.classList.remove("pop"); void guide.offsetWidth; guide.classList.add("pop");
   }
 
@@ -222,7 +263,7 @@
     })).join("|");
     if (key === hintKey) return;
     hintKey = key; hint = advise(); hintAt = performance.now();
-    if (guide.querySelector(".tuto-say").textContent !== hint.say) speak(hint.say, "");
+    if (guide.querySelector(".tuto-say").textContent !== hint.say) speak(hint.say, "", moveFor(hint));
   }
   /* Les deux façons de gagner restent affichées, avec ce qu'il reste à faire. */
   function goals() {
@@ -238,7 +279,7 @@
     var s = now(), next = document.getElementById("tuto-next");
     /* « Attaquer » resté choisi masquerait la case verte demandée */
     if (s.cell && LuxView.play && LuxView.play.focus) LuxView.play.setFocus(null);
-    if (s.free) coach(); else speak(s.say, s.note);
+    if (s.free) coach(); else speak(s.say, s.note, moveFor(s));
     next.hidden = !s.end && !s.ask;
     next.textContent = s.end && lesson === COUNT - 1 ? "Terminer" : "Continuer";
     if (s.ask) next.focus({ preventScroll: true });
@@ -308,7 +349,7 @@
   function assist() {
     if (!helped && state.turn === "A" && state.turnCount >= 5 && state.objectives.B > 3) {
       helped = true; state.objectives.B = 3; renderBoard();
-      speak("Je t'aide : leur objectif est presque détruit. Attaque-le !", "");
+      speak("Je t'aide : leur objectif est presque détruit. Attaque-le !", "", "montre");
       held = performance.now() + 4500;
     }
   }
@@ -388,6 +429,7 @@
     LuxView.set("tactical");
     setStep(0);
     guide.hidden = false;
+    wake();
     clearInterval(timer); timer = setInterval(tick, 120);
     var mine = run, since = performance.now();
     (function ready() {
@@ -395,6 +437,7 @@
       var l = LuxView.loading(), t = performance.now() - since;
       if (t < (chained ? 450 : 1300) || l.done < l.total && t < 15000) { setTimeout(ready, 100); return; }
       shade.classList.remove("on");
+      if (step === 0 && now()) pat(moveFor(now().free && hint || now()), 1);      // le premier geste, caché jusque-là par le fondu
       LuxView.warm(NEXT[n]);
     })();
   }
@@ -467,14 +510,15 @@
 
   /* ---------- fenêtres : accueil, leçons, cadeau ---------- */
 
-  var BOTTLE = '<svg class="tuto-bottle" viewBox="0 0 120 155" aria-hidden="true"><use href="#guide-bottle"/></svg>';
+  var PAT = '<canvas class="tuto-pat" width="200" height="210" aria-hidden="true"></canvas>';
   function page(kind, html) {
     dialog.dataset.page = kind; body.innerHTML = html;
     if (!dialog.open) dialog.showModal();
+    if (kind === "hello" || kind === "play") pat("content", 0);
     var f = body.querySelector("[autofocus]"); if (f) f.focus();
   }
   function hello() {
-    page("hello", BOTTLE + '<div class="tuto-talk"><h2 id="tuto-title">Guide</h2><p>Bienvenue ! Je suis ton guide. Je vais t\'apprendre à jouer, pas à pas.</p>' +
+    page("hello", PAT + '<div class="tuto-talk"><h2 id="tuto-title">Pat</h2><p>Bienvenue ! Je m\'appelle Pat. Je vais t\'apprendre à jouer, pas à pas.</p>' +
       '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="begin" autofocus>C\'est parti</button><button type="button" data-tuto="close">Plus tard</button></div></div>');
   }
   /* Une seule suite : première fois, elle démarre ; interrompue, elle reprend où elle en était.
@@ -486,7 +530,7 @@
     else list();
   }
   function resume(done) {
-    page("hello", BOTTLE + '<div class="tuto-talk"><h2 id="tuto-title">Guide</h2><p>Tu as déjà fait ' + done + " étape" + (done > 1 ? "s" : "") + " sur " + COUNT + ". On continue ?</p>" +
+    page("hello", PAT + '<div class="tuto-talk"><h2 id="tuto-title">Pat</h2><p>Tu as déjà fait ' + done + " étape" + (done > 1 ? "s" : "") + " sur " + COUNT + ". On continue ?</p>" +
       '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="resume" autofocus>Reprendre</button><button type="button" data-tuto="begin">Recommencer</button><button type="button" data-tuto="close">Plus tard</button></div></div>');
   }
   function list() {
@@ -500,7 +544,7 @@
       '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="photo" autofocus>Utiliser cette photo</button><button type="button" data-tuto="play">Plus tard</button></div>');
   }
   function play() {
-    page("play", BOTTLE + '<div class="tuto-talk"><h2 id="tuto-title">Guide</h2><p>Tu connais les bases. Prêt pour une vraie partie ?</p>' +
+    page("play", PAT + '<div class="tuto-talk"><h2 id="tuto-title">Pat</h2><p>Tu connais les bases. Prêt pour une vraie partie ?</p>' +
       '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="ai" autofocus>Jouer contre l\'IA</button><button type="button" data-tuto="close">Menu principal</button></div></div>');
   }
 

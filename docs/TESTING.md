@@ -197,6 +197,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Leçon 1 : le nom KOGA est écrit sous le repère. Leçon 6 : les deux façons de gagner sont montrées puis restent affichées ; en suivant seulement les repères, la partie se gagne ; en choisissant un autre champion, le conseil le suit ; tour joué, « Fin du tour » est entouré.
 - Quitter à la troisième leçon puis « Apprendre à jouer » : « Reprendre » rouvre la troisième, « Recommencer » la première. Les six terminées : la liste, dans les Réglages, rouvre la leçon voulue.
 - Avant la sixième leçon, « Apprendre à jouer » est à l’accueil ; après, seulement dans les Réglages.
+- Pat, le robot : il montre quand il faut toucher quelque chose, réfléchit quand il explique, se réjouit d’une réussite, puis redevient calme ; il ne recouvre jamais sa bulle ni le plateau (ordinateur, téléphone couché) ; mouvement réduit : une image fixe par geste.
 - Leçons 1 à 5 : seuls les boutons déjà expliqués sont affichés, sans feu ni case spéciale ; la leçon 6 montre tout. Quitter une leçon puis lancer une partie sur la Vallée : le feu et les cases sont revenus.
 - Leçons 2 et 3 : toucher le corps de XIXZ, et pas seulement ses pieds ; leçon 2 aussi après la touche 2 sur ordinateur.
 - Refaire les leçons avec la version V0.1 (Réglages) : elles s’ouvrent toutes, et la version choisie est rendue en sortant.
