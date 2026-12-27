@@ -118,7 +118,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Zones colorées d'une capacité : seules les cases réellement acceptées sont dorées, rouges ou vertes.
 - « Ses yeux » avec un grand et un petit champion, près d'un mur : aucun corps traversé, hauteur stable en marchant, retour immédiat à la vue tactique, retour automatique si le champion tombe.
 - Tourner ou zoomer pendant une action : la caméra obéit au joueur. Glisser ne joue jamais.
-- Clavier : Tab, 1, 2, 3, R, U, Espace, Échap, T, C, V, G, H, J, F, en AZERTY.
+- Clavier : 1, 2, 3, R, U, Espace, Échap, T, C, V, G, H, J, F, en AZERTY.
 - Écrans : ordinateur, téléphone horizontal ; les quatre coins du plateau restent visibles en vue tactique.
 - En ligne : l'invité voit les attaques animées, reçoit ses propres messages de refus et ne peut rien jouer hors de son tour.
 - Menu principal : identique, pixel pour pixel, avant et après une modification de `style.css`.
@@ -194,6 +194,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 - Première visite (stockage vidé) : le guide propose les leçons une seule fois ; jamais avec un lien d’invitation.
 - Faire les six leçons : un geste faux est refusé sans rien perdre, la suite vient seule après le temps de lire (ou avec « Continuer »), sans écran de titre ; la sixième se joue en quatre manches environ ; perdue, elle recommence.
+- Tant que Pat parle ou qu'un champion parle (combat de l'histoire, films), l'écran s'assombrit sauf ce qui est montré ; la lumière revient pendant les gestes, le tour adverse et en quittant une leçon ou un combat en pleine phrase.
 - Leçon 1 : le nom KOGA est écrit sous le repère. Leçon 6 : les deux façons de gagner sont montrées puis restent affichées ; en suivant seulement les repères, la partie se gagne ; en choisissant un autre champion, le conseil le suit ; tour joué, « Fin du tour » est entouré.
 - Quitter à la troisième leçon puis « Apprendre à jouer » : « Reprendre » rouvre la troisième, « Recommencer » la première. Les six terminées : la liste, dans les Réglages, rouvre la leçon voulue.
 - Avant la sixième leçon, « Apprendre à jouer » est à l’accueil ; après, seulement dans les Réglages.

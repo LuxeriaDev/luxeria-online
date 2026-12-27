@@ -1347,3 +1347,12 @@ test("les modèles d'origine, très lourds, ne sont pas servis", () => {
   const { allowed } = require("../server/static");
   assert.deepEqual([allowed("models/koga-rig.glb"), allowed("models/koga-tripo.glb"), allowed("models/KOGA-Tripo.GLB")], [true, false, false]);
 });
+
+test("dialogues : l'écran s'assombrit autour de ce qui est montré, et Tab ne choisit plus de champion", () => {
+  const hud = read("hud3d.js");
+  assert.match(hud, /dim: dim, around: around/);
+  assert.match(read("style3d.css"), /\.talk-veil \{[^}]*pointer-events: none/, "Le voile ne doit retenir aucun clic.");
+  assert.match(read("tuto.js"), /LuxHud\.dim\(/);
+  assert.match(read("story.js"), /function spotlight[\s\S]*LuxHud\.dim\(null\)/, "La lumière revient quand la réplique est finie.");
+  assert.ok(!/"tab"|<kbd>Tab/.test(hud) && !/<dt>Tab/.test(read("index.html")));
+});

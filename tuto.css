@@ -25,7 +25,7 @@
 .tuto-dialog[data-page="gift"] { width: min(440px, calc(100vw - 24px)); text-align: center; border-color: #f6c24b; }
 .tuto-photo { width: min(180px, 34vh); border: 4px solid #f6c24b; margin: 14px 0 8px; } [data-page="gift"] .tuto-buttons { justify-content: center; } [data-page="gift"] p { font-size: 18px; }
 
-.tuto-guide { position: fixed; z-index: 1200; left: 14px; top: calc(var(--left-end, 98px) + 14px); width: 400px; display: flex; align-items: flex-start; pointer-events: none; }
+.tuto-guide { position: fixed; z-index: 1200; left: 14px; top: calc(var(--left-end, 98px) + 14px); width: var(--room, 400px); display: flex; align-items: flex-start; pointer-events: none; }
 .tuto-guide[hidden], .tuto-mark[hidden] { display: none; }
 .tuto-guide .tuto-pat { width: 128px; margin-left: -10px; }
 .tuto-bubble { flex: 1; margin: 8px 0 0 6px; padding: 13px 16px; background: linear-gradient(160deg, #1b4a6c, #0b2239);

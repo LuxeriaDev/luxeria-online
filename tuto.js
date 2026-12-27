@@ -66,7 +66,7 @@
   /* Champions à charger pendant une leçon, pour que la suivante s'ouvre sans attendre. */
   var NEXT = [["prince", "xixz"], ["scrab"], ["vini"], ["braut"], [], []];
 
-  /* `ask` : une explication à lire, sans geste ; `show` y entoure une partie de l'écran.
+  /* `ask` : une explication à lire, sans geste ; `wide` garde claires toutes les cases vertes ; `show` y entoure une partie de l'écran.
      Une étape : texte, geste attendu (`cell`, `token`, `act`), case ou bouton éclairé, et `until`, vrai quand c'est fait.
      `keep` garde ce champion choisi ; `back` revient à l'étape précédente si elle est défaite. */
   var LESSONS = [
@@ -75,7 +75,7 @@
       set: function () { scene([tok("A", "koga", 1, 5)]); },
       steps: [
         { say: "Voici KOGA, ton champion. Il est entouré en doré : touche-le.", token: "A-koga", until: function () { return selectedTokenId === "A-koga"; } },
-        { say: "Les cases vertes montrent où il peut aller. Touche celle qui est entourée.", keep: "A-koga", cell: [4, 5], until: function () { return at("A-koga", 4, 5); } },
+        { say: "Les cases vertes montrent où il peut aller. Touche celle qui est entourée.", wide: true, keep: "A-koga", cell: [4, 5], until: function () { return at("A-koga", 4, 5); } },
         { say: "Bien joué ! Tu sais déplacer un champion.", note: OK, end: true }
       ]
     },
@@ -141,7 +141,7 @@
 
   /* ---------- déroulement ---------- */
 
-  var lesson = -1, step = -1, touched = null, run = 0, timer = 0, saved = null, own = false, leaving = false, rested = 0, helped = false, lost = false, foePlayed = false, passing = false, passed = false, hint = null, hintKey = "", hintAt = 0, held = 0;
+  var lesson = -1, step = -1, touched = null, run = 0, timer = 0, saved = null, own = false, leaving = false, rested = 0, helped = false, lost = false, foePlayed = false, passing = false, passed = false, hint = null, hintKey = "", dimmed = false, hintAt = 0, held = 0;
   function now() { return lesson >= 0 && step >= 0 ? LESSONS[lesson].steps[step] : null; }
 
   var OOPS = ["Ce n'est pas le bon endroit. Touche ce qui est entouré en doré."], oops = 0, quip = 0;
@@ -485,6 +485,35 @@
     if (!s || !s.free) return s;
     return hint && !lost && (hint.act || state.turnCount <= 2 || performance.now() - hintAt > 4000) ? hint : null;
   }
+  /* Tant que Pat parle, l'écran s'assombrit autour de ce qu'il montre. Dans la mini-partie, le
+     temps de lire seulement : le joueur doit pouvoir regarder tout le plateau. */
+  function light(p) {
+    var s = now(), t = performance.now();
+    if (!s || leaving || dialog.open || shade.classList.contains("on") || window.LuxVictory && LuxVictory.open) return null;
+    var none = { x: innerWidth / 2, y: innerHeight / 2, w: 0, h: 0 }, o = state.objectivePos.B;
+    if (lost || s.end) return none;
+    if (moving()) return null;
+    if (s.free) {
+      if (t < held) return LuxHud.around([[o.x, o.y], [o.x, o.y, 1.4]], 40);
+      if (!p || !hint || t - hintAt - (hint.act || state.turnCount <= 2 ? 0 : 4000) > 1500 + 45 * hint.say.length) return null;
+      s = hint;
+    }
+    if (!p) return null;
+    if (p.w) return { x: p.x - p.w / 2, y: p.y - p.h / 2, w: p.w, h: p.h };
+    var pts = [], c = s.token ? null : s.cell;
+    /* le champion choisi, et celui dont on parle, de la tête aux pieds */
+    [s.token, s.ask ? null : selectedTokenId].forEach(function (id) { var k = id && tokenById(id); if (k) pts.push([k.x, k.y], [k.x, k.y, 1.9]); });
+    if (c) pts.push([c[0] - 0.5, c[1] - 0.5], [c[0] + 0.5, c[1] + 0.5], [c[0] + 0.5, c[1] - 0.5], [c[0] - 0.5, c[1] + 0.5]);
+    if (c && s.tag) pts.push([c[0], c[1], 1.4]);
+    if (c && s.wide) reachable.forEach(function (k) { pts.push(k); });
+    return LuxHud.around(pts, 34);
+  }
+  /* La bulle se resserre pour ne pas couvrir ce que Pat montre (ordinateur). */
+  function room(box) {
+    var g = guide.getBoundingClientRect(), wide = 400;
+    if (box && box.w && box.y < g.bottom && box.y + box.h + 30 > g.top && box.x > 200) wide = Math.max(300, Math.min(400, box.x + box.w / 2 - Math.max(box.w / 2, 62) - g.left - 8));
+    guide.style.setProperty("--room", Math.round(wide) + "px");
+  }
   function follow() {
     requestAnimationFrame(follow);
     var s = now(), p = null, text = "";
@@ -498,6 +527,7 @@
         text = t ? nameOf(t) : s.tag;
       }
     }
+    if (tutorial || dimmed) { var box = light(p); LuxHud.dim(box); dimmed = !!box; if (box) room(box); }
     mark.hidden = !p;
     if (!p) return;
     mark.classList.toggle("flat", !!p.w);

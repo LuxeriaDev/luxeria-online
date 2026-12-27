@@ -100,7 +100,11 @@
 .st-shot { position: absolute; inset: 0; overflow: hidden; opacity: 0; visibility: hidden; --o: var(--ol); transition: opacity 1.1s, visibility 0s 1.1s; } .st-shot.on { opacity: 1; visibility: visible; transition: opacity 1.1s; }
 .st-back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .st-shot.on .st-back { animation: st-drift 10s ease-out both; }
 @keyframes st-drift { from { transform: scale(var(--a)); } to { transform: scale(var(--z)); } }
-.st-shade { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, #0000 35%, #05030ccc); }
+/* Le texte est lu sur fond sombre. Un lieu garde la lumière au centre ; avec des champions, c'est
+   le décor entier qui s'assombrit, et celui qui parle reste le seul éclairé. */
+.st-shade { position: absolute; inset: 0; background: linear-gradient(#0000 48%, #05030cd9 74%, #05030cf2), radial-gradient(ellipse at 50% 42%, #0000 28%, #05030cd9 88%); } .st-shot.on .st-shade { animation: st-dusk 1.2s .5s both; } @keyframes st-dusk { from { opacity: .25; } }
+.st-shot.cast .st-shade { background: linear-gradient(#05030c99 48%, #05030ce6 78%, #05030cf2); }
+.talks img:not(.says) { filter: brightness(.38) saturate(.7); }
 .st-crew { position: absolute; inset: auto 0 22%; display: flex; justify-content: center; align-items: flex-end; } .st-crew img { width: min(54cqh, 38cqw); margin: 0 -3cqw; filter: drop-shadow(0 8px 12px #0008); } .st-crew img:nth-child(2) { width: min(62cqh, 44cqw); z-index: 1; }
 .st-crew.joy img { transform: scale(1.4); transform-origin: 50% 100%; }
 .st-facing { position: absolute; inset: auto 3% 20%; display: flex; justify-content: space-between; align-items: flex-end; } .st-facing img { width: min(62cqh, 48cqw); filter: drop-shadow(0 0 24px #000a); }

@@ -476,10 +476,10 @@
     body.classList.remove("turn");
     body.innerHTML = '<div class="st-film">' + scenes.map(function (s) {
       var o = "object-position:var(--o);transform-origin:var(--o)";
-      return '<div class="st-shot" style="--a:' + (s.a || 1) + ";--z:" + (s.z || 1.08) + ";--ol:" + (s.o || "50% 50%") + ";--op:" + (s.op || s.o || "50% 50%") + '">' +
+      return '<div class="st-shot' + (s.c || s.face ? " cast" : "") + '" style="--a:' + (s.a || 1) + ";--z:" + (s.z || 1.08) + ";--ol:" + (s.o || "50% 50%") + ";--op:" + (s.op || s.o || "50% 50%") + '">' +
         (s.b === "trone" ? '<picture><source media="(max-aspect-ratio: 1/1)" srcset="trone-portrait.webp"><img class="st-back" src="trone.webp" alt="" style="' + o + '"></picture>' : s.b ? '<img class="st-back" src="' + s.b + '.webp" alt="" style="' + o + '">' : '<div class="st-back"><canvas data-world="' + s.w + '"></canvas></div>') + '<div class="st-shade"></div>' +
-        (s.c ? '<div class="st-crew' + (s.joy && !CALM ? " joy" : "") + '">' + s.c.map(function (id) { return '<img src="figurines/' + id + (s.joy && !CALM ? "-joie" : "") + '.webp" alt="">'; }).join("") + "</div>" : "") +
-        (s.face ? '<div class="st-facing">' + s.face.map(function (id) { return '<img src="figurines/' + id + '.webp" alt="">'; }).join("") + "</div>" : "") + "</div>";
+        (s.c ? '<div class="st-crew' + (s.n ? " talks" : "") + (s.joy && !CALM ? " joy" : "") + '">' + s.c.map(function (id) { return '<img' + (id === s.n ? ' class="says"' : "") + ' src="figurines/' + id + (s.joy && !CALM ? "-joie" : "") + '.webp" alt="">'; }).join("") + "</div>" : "") +
+        (s.face ? '<div class="st-facing' + (s.n ? " talks" : "") + '">' + s.face.map(function (id) { return '<img' + (id === s.n ? ' class="says"' : "") + ' src="figurines/' + id + '.webp" alt="">'; }).join("") + "</div>" : "") + "</div>";
     }).join("") + '<h2 id="story-title" class="st-hide">Histoire</h2><p class="st-line" aria-live="polite"></p><div class="st-dots" aria-hidden="true">' + scenes.map(function () { return "<i></i>"; }).join("") + '</div><button type="button" class="st-skip">Passer</button></div>';
     paint();
     var n = -1, shots = body.querySelectorAll(".st-shot"), dots = body.querySelectorAll(".st-dots i"), line = body.querySelector(".st-line");
@@ -709,7 +709,24 @@
     opened = Date.now() + 12000;
     pump();
   }
-  function hushTalk() { lines = []; close = false; clearTimeout(talkTimer); talkTimer = 0; talk.classList.remove("on"); talk.dataset.busy = ""; }
+  /* Celui qui parle reste dans la lumière, le reste du plateau s'assombrit. */
+  var beam = 0;
+  function spotlight(id) {
+    cancelAnimationFrame(beam);
+    if (!id) { LuxHud.dim(null); return; }
+    (function lit() {
+      var t = tokenById(id), box = t ? LuxHud.around([[t.x, t.y], [t.x, t.y, 1.9]], 0) : { x: innerWidth / 2, y: innerHeight / 2, w: 0, h: 0 };
+      if (box.h) { var side = Math.max(90, box.h * 1.1), up = Math.max(20, box.h * 0.14); box = { x: box.x + box.w / 2 - side / 2, y: box.y - up, w: side, h: box.h + 2 * up }; }
+      if (close) { box.soft = true; box.x -= box.w * 0.3; box.w *= 1.6; box.y -= box.h * 0.2; box.h *= 1.4; }
+      else if (box.h && !talk.style.bottom) {      // la bande ne cache pas celui qui parle
+        var r = talk.getBoundingClientRect();
+        if (box.x < r.right && box.x + box.w > r.left && box.y < r.bottom && box.y + box.h > r.top - 20) talk.style.bottom = Math.round(innerHeight - box.y + 26) + "px";
+      }
+      LuxHud.dim(box);
+      beam = requestAnimationFrame(lit);
+    })();
+  }
+  function hushTalk() { if (talk.classList.contains("on")) spotlight(null); lines = []; close = false; clearTimeout(talkTimer); talkTimer = 0; talk.classList.remove("on"); talk.dataset.busy = ""; }
   function pump() {
     if (talkTimer || !lines.length) return;
     talkTimer = setTimeout(function () {
@@ -725,11 +742,14 @@
       var shot = !!V && !isAiTeam(state.turn) && V.speak(l.tok, dur), until = Date.now() + dur * 1000;
       close = shot;
       talk.classList.toggle("cam", shot);
+      talk.style.bottom = "";
       talk.classList.add("on");
+      spotlight(l.tok);
       (function wait() {
         talkTimer = setTimeout(function () {
           if (Date.now() < until && !(shot && !V.cine)) { wait(); return; }
           talk.classList.remove("on");
+          spotlight(null);
           close = false;
           silent = Date.now() + 350;
           talkTimer = 0;

@@ -192,3 +192,10 @@ body.b3d-cine-on .ability-banner { display: none; }   /* le titre est déjà dan
 .float small { display: block; font-size: 14px; line-height: 1.1; text-align: center; }
 /* écran bas (téléphone couché) : l'explication laisse voir le plateau */
 @media (max-height: 460px) { .toast.mod { max-width: 330px; gap: 0; padding: 4px 12px 6px; opacity: .94; } .toast.mod small { font-size: 11px; line-height: 1.1; } .toast.mod b { font-size: 15px; } .toast.mod p { font-size: 12.5px; line-height: 1.15; } }
+
+/* ---------- quelqu'un parle : la lumière reste sur ce dont il est question (LuxHud.dim) ---------- */
+.talk-veil { position: fixed; z-index: 7; border-radius: 26px; --ink-veil: rgba(4, 11, 24, .66); box-shadow: 0 0 0 200vmax var(--ink-veil), inset 0 0 14px var(--ink-veil); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s, visibility .3s; }
+/* gros plan : une lumière ovale, qui s'éteint en douceur */
+.talk-veil.soft { border-radius: 0; box-shadow: 0 0 0 200vmax var(--ink-veil); background: radial-gradient(closest-side, #0000 55%, var(--ink-veil)); }
+.talk-veil.on { opacity: 1; visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .talk-veil { transition: none; } }

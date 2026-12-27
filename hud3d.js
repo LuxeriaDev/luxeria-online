@@ -256,7 +256,7 @@
     }
     else if (LuxView.play && LuxView.play.focus === "attack" && t) h = icon("attack") + "<span>Choisissez une cible à attaquer</span><button data-act=\"cancel\">Retour <kbd>Échap</kbd></button>";
     else if (LuxView.play && LuxView.play.focus === "move" && t) h = icon("move") + "<span>Choisissez une case d'arrivée</span><button data-act=\"cancel\">Retour <kbd>Échap</kbd></button>";
-    else if (state.phase === "playing" && !t && acting() && !busy && !phone()) h = "<span>Choisissez un de vos champions <kbd>Tab</kbd></span>";
+    else if (state.phase === "playing" && !t && acting() && !busy && !phone()) h = "<span>Choisissez un de vos champions</span>";
     put("hud-hint", h, h ? "hud-hint on" : "hud-hint");
     $("hud").classList.toggle("asking", !!h);
   }
@@ -310,6 +310,35 @@
     var d = document.createElement("div"); d.className = "toast " + (kind || ""); d.textContent = text; box.appendChild(d);
     while (box.children.length > 3) box.removeChild(box.firstChild);
     setTimeout(function () { replay(d, "out"); setTimeout(function () { d.remove(); }, 260); }, 2200 + text.length * 28);
+  }
+
+  /* Quelqu'un parle : tout s'assombrit, sauf ce dont il est question (demande de l'utilisateur).
+     `box` est la partie qui reste claire, en pixels d'écran ; largeur nulle : aucune ; null : lumière normale.
+     Affichage seulement : aucun clic n'est retenu. */
+  var veil = null, veilSig = "";
+  function dim(box) {
+    if (!veil) {
+      if (!box) return;
+      veil = document.createElement("div"); veil.className = "talk-veil"; veil.setAttribute("aria-hidden", "true");
+      $("board3d").appendChild(veil); void veil.offsetWidth;
+    }
+    veil.classList.toggle("on", !!box);
+    if (box) veil.classList.toggle("soft", !!box.soft);
+    if (!box) return;
+    var sig = [box.x, box.y, box.w, box.h].map(Math.round).join();
+    if (sig === veilSig) return;
+    veilSig = sig;
+    var v = sig.split(",");
+    veil.style.left = v[0] + "px"; veil.style.top = v[1] + "px"; veil.style.width = v[2] + "px"; veil.style.height = v[3] + "px";
+  }
+  /* Le rectangle qui contient ces points du plateau : [colonne, ligne, hauteur]. */
+  function around(points, pad) {
+    var l = 1e9, t = 1e9, r = -1e9, b = -1e9;
+    points.forEach(function (c) {
+      var p = LuxView.spot(c[0], c[1], c[2] || 0.1);
+      if (p) { l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); b = Math.max(b, p.y); }
+    });
+    return l > r ? { x: innerWidth / 2, y: innerHeight / 2, w: 0, h: 0 } : { x: l - pad, y: t - pad, w: r - l + 2 * pad, h: b - t + 2 * pad };
   }
 
   /* Le terrain change (mode Histoire) : une carte dit ce qui va arriver, puis ce qui arrive. */
@@ -430,14 +459,6 @@
     if (!(f === "move" ? LuxView.play.moves() : LuxView.play.strikes()).length) { toast(f === "move" ? "Ce champion ne peut plus se déplacer." : "Ce champion ne peut plus attaquer.", "warn"); return; }
     LuxView.play.setFocus(LuxView.play.focus === f ? null : f);
   }
-  function cycle(step) {
-    var P = LuxView.play; if (!P || pendingAbility || busy || state.phase !== "playing") return;
-    var mine = acting(), team = mine ? state.turn : localTeam() || state.turn;
-    var L = state.tokens.filter(function (t) { return t.player === team && !t.dead && (!mine || !(t.stunned > 0)); });
-    if (!L.length) return;
-    var i = L.findIndex(function (t) { return t.id === (mine ? selectedTokenId : LuxView.subject); }), t = L[(i + step + L.length) % L.length];
-    if (mine) { if (t.id !== selectedTokenId) handleTokenClick(t); } else { LuxView.show(t.id); P.inspect(t.id); }
-  }
 
   var ACT = {
     move: function () { focusOn("move"); },
@@ -530,7 +551,6 @@
       var k = e.key.toLowerCase(), act = { Digit1: "move", Digit2: "attack", Digit3: "ability", Numpad1: "move", Numpad2: "attack", Numpad3: "ability" }[e.code], v = { v: "first", c: "close", t: "tactical", g: "top" }[k];
       if (act) ACT[act]();
       else if (v) LuxView.set(v !== "tactical" && v !== "top" && LuxView.mode === v ? "tactical" : v);
-      else if (k === "tab") cycle(e.shiftKey ? -1 : 1);
       else if (k === "h") drawer("help");
       else if (k === "j") drawer("log");
       else if (k === "escape" && (open || LuxView.play && (LuxView.play.focus || LuxView.play.inspected))) {
@@ -546,7 +566,7 @@
   }
 
   window.LuxHud = {
-    refresh: refresh, toast: toast, tags: tags, hover: hover, safe: safe, icon: icon, path: function (n) { return ICON[n] || ICON.passive; }, drawer: drawer,
+    refresh: refresh, toast: toast, tags: tags, hover: hover, safe: safe, icon: icon, path: function (n) { return ICON[n] || ICON.passive; }, drawer: drawer, dim: dim, around: around,
     float: function (id, n, by) { floating({ id: id }, n, by); },
     floatAt: function (x, y, z, n) { floating({ x: x, y: y, z: z }, n); }
   };
