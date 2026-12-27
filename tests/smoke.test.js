@@ -1005,6 +1005,24 @@ test("Histoire : chaque cristal a son pouvoir, et seulement du côté adverse", 
     return seen;`), [[true, false], [false, true], [false, false], [true, false], [false, true], [false, false]]);
 });
 
+test("Histoire : les gardiens du cristal de feu ne se posent pas dans son feu, sauf nécessité", () => {
+  const run = storyPage(), at = "state.objectivePos.A = { x: 2, y: 4 }; state.objectivePos.B = { x: 12, y: 4 };";
+  assert.deepEqual(run(`
+    const D = LuxStory.data, group = ["prince", "koga", "vini", "xixz", "ad"], f = D.fightOf({ fight: 7, group }, "art"), seen = [];
+    startStory({ mode: f.mode, map: f.map, level: f.level, teams: { A: group, B: f.foes[0] }, starters: group.slice(0, 3), story: { side: "art", fight: 7, crystal: f.crystal, chief: f.chief } });
+    startGame();
+    const near = (c) => distanceCheb(c[0], c[1], 12, 4) <= 1;
+    state.objectivePos.B = { x: 12, y: 4 }; state.placingPlayer = "B"; state.placingStage = "champions";
+    for (let i = 0; i < 3; i++) { const c = aiChoosePlacementCell(); seen.push(near(c)); state.tokens.push({ id: "B" + i, player: "B", charId: "scrab", x: c[0], y: c[1], hp: 8, dead: false, buffs: {} }); }
+    seen.push(near(aiPickSpawnCell("B")));
+    seen.push(awayFromCrystal("B", [[12, 3]]).length, awayFromCrystal("A", [[12, 3], [1, 1]]).length);
+    state.story.crystal = "vie"; seen.push(crystalRing().length);
+    return seen;`), [false, false, false, false, 1, 2, 0], "Placement et remplaçants.");
+  assert.deepEqual(run(fight({ crystal: "feu" }, "classic", 'T("B","xixz",11,4), T("B","scrab",14,8), T("A","koga",5,4)') + at + `
+    state.turn = "B"; const spot = (w) => { AI_W.ember = w; const p = aiChoosePlan("B", "confirme"), c = p && p.tokenId === "Bxixz" && (p.retreat || p.to); return !!c && distanceCheb(c[0], c[1], 12, 4) > 1; };
+    return spot(AI_W.ember);`), true, "Il quitte de lui-même une case du cristal.");
+});
+
 test("Histoire : le chef de la finale se transforme une seule fois, comme l'aperçu et l'IA le disent", () => {
   const run = storyPage();
   assert.deepEqual(run(fight({ chief: "braut", awake: true }, "rampage", 'T("A","vini",5,4), T("B","braut",6,4,6), T("B","jay",9,8,2), T("A","koga",5,8)') + `
@@ -1025,7 +1043,7 @@ test("Histoire : répliques, recrues et réponses existent pour tous les chemins
     ["reply", "fall", "low"].forEach((k) => D.CAST.forEach((id) => { if (!R.TALK[k][id]) bad.push("réplique " + k + " " + id); }));
     ["braut", "prince", "vini"].forEach((id) => { if (!R.TALK.awake[id]) bad.push("transformation " + id); });
     if (R.THEORIES.filter((t) => t.ok).length !== 1) bad.push("une seule bonne réponse");
-    if (D.FIGHTS.some((f, i) => !D.goal(i) || /undefined|NaN/.test(D.goal(i)))) bad.push("défi");
+    if (D.FIGHTS.some((f, i) => !D.goal(i) !== (i === 7) || /undefined|NaN/.test(D.goal(i)))) bad.push("défi");      // le combat 8 n'en a pas
     const walk = (side, group, i) => {
       if (i > 11) return;
       const f = D.fightOf({ fight: i, group }, side), where = side + " " + i + " " + group, line = R.TALK.start[side][i], m = who.exec(line), id = m && D.face(m[1], group);

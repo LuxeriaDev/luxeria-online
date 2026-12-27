@@ -216,7 +216,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Changements de terrain (combat 3) : une manche avant, flèches, murs dorés et bleus ou cases hachurées, avec une carte qui explique ; au changement, champions portés, murs qui s'enfoncent et poussent, boules de feu. L'annonce suivante attend la fin. Vérifier aussi avec le mouvement réduit.
 - Victoire : « Continuer l'histoire » ouvre la suite ou le choix d'une recrue. Défaite : « Recommencer le combat ». Pas de « Rejouer » ici.
 - Combat 3 : la porte (14 PV) est posée, le compte des manches descend, les gardiens jouent deux champions par tour ; tenir 7 manches gagne, porte détruite perd.
-- Combats 7 à 9 : nom et couleur du cristal adverse, soin des gardiens, feu annoncé autour du cristal, coup réduit près d'un gardien.
+- Combats 7 à 9 : nom et couleur du cristal adverse, soin des gardiens, feu annoncé autour du cristal (au combat 8, les gardiens ne s'y posent que par nécessité, et il n'y a pas de défi), coup réduit près d'un gardien.
 - Combat 12 : l'aperçu annonce la transformation ; le chef se relève une fois (cinématique, flammes, « Transformé »), puis peut être éliminé. Recharger la page après la transformation.
 - Répliques : début, première élimination, chef presque battu ; un appui les passe, le chronomètre attend pendant le gros plan ; sans cinématiques, seule la bande s'affiche.
 - Défi : étoile sur la carte et dans le chapitre, gagnée aussi en rejouant. Après les combats 3, 6 et 9, la page montre le cadre de bannière gagné ; « Le porter » le met sur la bannière.

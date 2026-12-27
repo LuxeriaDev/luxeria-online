@@ -76,15 +76,18 @@
   ];
   /* Défi facultatif de chaque combat : une étoile, sans autre effet. Seuils fixés d'après
      des parties entre IA. lost : champions perdus au plus ; hold : PV de la porte ou du
-     cristal du joueur ; kills : éliminations d'un même champion ; smash : cristal détruit. */
-  var GOALS = [{ lost: 0 }, { rounds: 24 }, { hold: 8 }, { lost: 1 }, { rounds: 16 }, { kills: 4 }, { hold: 12 }, { rounds: 35 }, { smash: 1 }, { lost: 1 }, { kills: 3 }, { lost: 1 }];
+     cristal du joueur ; kills : éliminations d'un même champion ; smash : cristal détruit.
+     null : pas de défi (combat 8, demande de l'utilisateur : il était impossible). */
+  var GOALS = [{ lost: 0 }, { rounds: 24 }, { hold: 8 }, { lost: 1 }, { rounds: 16 }, { kills: 4 }, { hold: 12 }, null, { smash: 1 }, { lost: 1 }, { kills: 3 }, { lost: 1 }];
   function goal(i) {
     var g = GOALS[i];
+    if (!g) return "";
     return "lost" in g ? (g.lost ? "Gagne en perdant un seul champion au plus." : "Gagne sans perdre un seul champion.") : g.rounds ? "Gagne en " + g.rounds + " manches ou moins." : g.kills ? "Élimine " + g.kills + " adversaires avec le même champion." :
       g.smash ? "Gagne en détruisant le cristal adverse." : (FIGHTS[i].siege ? "Garde la porte" : "Garde ton cristal") + " à " + g.hold + " PV ou plus.";
   }
   function reached(i) {
     var g = GOALS[i], sc = state.score || {}, best = Object.keys(sc).reduce(function (m, k) { return k.charAt(0) === "A" ? Math.max(m, sc[k].k) : m; }, 0);
+    if (!g) return false;
     return "lost" in g ? (state.story.lost || 0) <= g.lost : g.rounds ? (state.turnCount || 1) <= g.rounds : g.kills ? best >= g.kills : g.smash ? state.objectives.B <= 0 : state.objectives.A >= g.hold;
   }
   var CRYSTALS = { vie: "ses gardiens regagnent 1 PV par manche s'ils sont à 2 cases ou moins.", feu: "une manche sur trois, les cases autour de lui brûlent.", pierre: "il perd 1 PV de moins par coup tant qu'un gardien est à 2 cases ou moins." };
@@ -105,7 +108,7 @@
   /* Combats gagnés, à relire : une page abîmée est oubliée sans bloquer le reste. */
   function pages(log, side) {
     var l = log && Array.isArray(log[side]) ? log[side] : [], known = function (ids) { return Array.isArray(ids) ? ids.filter(function (id) { return CAST.indexOf(id) >= 0; }) : []; };
-    return FIGHTS.map(function (f, i) { var e = l[i]; return e && typeof e === "object" ? { t: Math.max(1, e.t | 0), team: known(e.team), group: known(e.group), hard: !!e.hard, star: !!e.star } : null; });
+    return FIGHTS.map(function (f, i) { var e = l[i]; return e && typeof e === "object" ? { t: Math.max(1, e.t | 0), team: known(e.team), group: known(e.group), hard: !!e.hard, star: !!e.star && !!GOALS[i] } : null; });
   }
   function load() {
     var p = {};
@@ -228,10 +231,10 @@
   /* Ce que rapporte la victoire : l'étoile du défi, et le cadre à la fin d'un chapitre. */
   function prize(p) {
     var e = p.log[side][at], f = at % 3 === 2 && PROFILE_FRAMES[(at + 1) / 3], own = loadProfile();      // un cadre par chapitre, dans le même ordre
-    return '<ul class="st-facts">' + dare(at, e && e.star) + (f ? '<li class="st-frame">' + LuxBanner.photo({ avatar: own.avatar, frame: f }) + "<span><b>Cadre « " + LuxBanner.choices.frame.list[f].name + " »</b> gagné pour ta bannière. " +
+    return !f && !GOALS[at] ? "" : '<ul class="st-facts">' + dare(at, e && e.star) + (f ? '<li class="st-frame">' + LuxBanner.photo({ avatar: own.avatar, frame: f }) + "<span><b>Cadre « " + LuxBanner.choices.frame.list[f].name + " »</b> gagné pour ta bannière. " +
       (own.frame === f ? "" : button("frame", "Le porter", "st-alt", on("id", f))) + "</span></li>" : "") + "</ul>";
   }
-  function dare(i, done) { return '<li class="st-dare' + (done ? " won" : "") + '"><b>' + (done ? "★ Défi réussi" : "Défi") + "</b> " + goal(i) + "</li>"; }
+  function dare(i, done) { return !GOALS[i] ? "" : '<li class="st-dare' + (done ? " won" : "") + '"><b>' + (done ? "★ Défi réussi" : "Défi") + "</b> " + goal(i) + "</li>"; }
   function words(i) { return LuxRecit.FIGHTS[side][i]; }
   function clue(i, group) { return '<p class="st-clue"><b>Indice ' + (i + 1) + " sur le roi.</b> " + esc(told(words(i).clue, group)) + "</p>"; }
 
@@ -378,7 +381,7 @@
       var p = load(), S = SIDES[side], n = wins(p), t = TITLES.filter(function (x) { return x.need === Math.min(2, n); })[0], both = p.done.art && p.done.bete;
       return book('<div class="st-pg st-left st-gift"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-' + S.photo + '"/></svg><b>' + (t ? t.name : "") + "</b></div>",
         '<p class="st-kick">' + S.name + "</p>" + head("Tes récompenses") + '<ul class="st-list"><li><b>Photo de profil</b> aux couleurs de ton équipe.</li>' + (n >= 2 ? "<li><b>Photo « Couronne d'or »</b> pour ta bannière.</li>" : "") + (t ? "<li><b>Titre « " + t.name + " »</b>, affiché sous ton nom.</li>" : "") +
-        "<li><b>Mode difficile</b> : adversaires au niveau de la finale (Confirmé à 4 équipes), avec 1 PV de plus.</li><li>" + (both ? "<b>Page secrète</b> : elle est ouverte." : "<b>Page secrète</b> : termine l'histoire avec l'autre équipe pour la lire.") + "</li>" + (stars(p) ? "<li><b>" + stars(p) + " étoile" + (stars(p) > 1 ? "s" : "") + " sur 12</b> : rejoue un combat du grimoire pour réussir son défi.</li>" : "") + "</ul>" +
+        "<li><b>Mode difficile</b> : adversaires au niveau de la finale (Confirmé à 4 équipes), avec 1 PV de plus.</li><li>" + (both ? "<b>Page secrète</b> : elle est ouverte." : "<b>Page secrète</b> : termine l'histoire avec l'autre équipe pour la lire.") + "</li>" + (stars(p) ? "<li><b>" + stars(p) + " étoile" + (stars(p) > 1 ? "s" : "") + " sur " + GOALS.filter(Boolean).length + "</b> : rejoue un combat du grimoire pour réussir son défi.</li>" : "") + "</ul>" +
         '<div class="st-act">' + (both ? button("secret", "Lire la page secrète") : button("hub", "Terminer")) + button("photo", "Utiliser la photo", "st-alt") + "</div>");
     },
     secret: function () {

@@ -2358,6 +2358,21 @@ function crystalCut(team, dmg) {
   return team === "B" && state.story && state.story.crystal === "pierre" && crystalGuards().length ? Math.max(1, dmg - 1) : dmg;
 }
 
+/* Cases que le cristal de feu brûle : ses gardiens (IA) ne s'y arrêtent que par nécessité. */
+function crystalRing() {
+  const o = state.story && state.story.crystal === "feu" && state.objectivePos && state.objectivePos.B, near = [];
+  if (!o) return near;
+  for (let y = o.y - 1; y <= o.y + 1; y++) for (let x = o.x - 1; x <= o.x + 1; x++) {
+    if (x >= 0 && y >= 0 && x < GAME.map.cols && y < GAME.map.rows && (x !== o.x || y !== o.y) && isPassable(x, y)) near.push([x, y]);
+  }
+  return near;
+}
+/* Pour poser un gardien : les cases hors de ce feu, s'il en reste. */
+function awayFromCrystal(player, cells) {
+  const ring = player === "B" ? crystalRing().map(String) : [], safe = cells.filter((c) => !ring.includes(String([c[0], c[1]])));
+  return safe.length ? safe : cells;
+}
+
 /* Mods : pluie de feu (manches 3, 7…), grand échange (4, 8…), murs mouvants (6, 10…).
    Chacun est décidé et annoncé une manche avant, dans state.story.next : la vue 3D montre alors
    ce qui va changer (flèches, murs à venir, cases rouges), pour que rien ne surprenne le joueur. */
@@ -2393,11 +2408,7 @@ function storyRound() {
     }
     s.next.cells = shuffled(free).slice(0, 10);
   } else if (kind === "crystal") {
-    const o = state.objectivePos.B, near = [];
-    for (let y = o.y - 1; y <= o.y + 1; y++) for (let x = o.x - 1; x <= o.x + 1; x++) {
-      if (x >= 0 && y >= 0 && x < GAME.map.cols && y < GAME.map.rows && (x !== o.x || y !== o.y) && isPassable(x, y)) near.push([x, y]);
-    }
-    s.next.cells = near;
+    s.next.cells = crystalRing();
   } else if (kind === "swap") {
     s.next.order = shuffled(state.tokens.filter((t) => !t.dead).map((t) => t.id));
   } else {
@@ -8031,7 +8042,7 @@ function aiHasTrait(charId, trait) {
 
 /* Poids du jugement, réglés en faisant jouer l'IA contre elle-même. */
 /* graze : un chasseur accepte un coup, pas un coup fatal. */
-const AI_W = { life: 7, objMine: 1, objFoe: 1.5, danger: 0.8, spread: 0.15, graze: 0.5, chance: 0.35, near: 0.25, advice: 1, fire: 5, deep: 3.5, soon: 3, later: 0.25, push: 0.35, guard: 2.5, raid: 1.4, brink: 0.5, walk: 1, need: 1, pack: 1 };
+const AI_W = { life: 7, objMine: 1, objFoe: 1.5, danger: 0.8, spread: 0.15, graze: 0.5, chance: 0.35, near: 0.25, advice: 1, fire: 5, deep: 3.5, soon: 3, later: 0.25, push: 0.35, guard: 2.5, raid: 1.4, brink: 0.5, walk: 1, need: 1, pack: 1, ember: 2 };
 
 /* Siège de l'histoire : réglé en parties entre IA (voir storySiege). */
 const AI_SIEGE = { hurry: 5, gate: 2.5 };
@@ -8170,7 +8181,9 @@ function aiJudge(me, soon) {
   const marks = AI_W.walk ? state.tokens.filter((t) => t.player !== me && (!t.dead || aiFoesAlive.has(t.id))) : foes;
   const walk = AI_W.walk ? aiWalk(marks.map((t) => [t.x, t.y])) : null;
 
+  const ring = me === "B" && AI_W.ember ? crystalRing() : [];
   mine.forEach((t) => {
+    if (ring.some(([x, y]) => x === t.x && y === t.y)) v -= AI_W.ember;
     const near = foes.reduce((d, f) => Math.min(d, aiGap(t, f)), 99);
     const far = walk ? Math.min(30, walk[t.y * GAME.map.cols + t.x]) : near;      // pas réels, murs compris
     const goal = nexus ? Math.min(far, aiGap(t, nexus)) : far;
@@ -8806,7 +8819,7 @@ function aiMaybeSchedulePlacement() {
 
 function aiChoosePlacementCell() {
   const player = state.placingPlayer;
-  const cells = GAME.startZones[player].filter(([x, y]) => {
+  let cells = GAME.startZones[player].filter(([x, y]) => {
     if (!isPassable(x, y, player)) return false;
     if (state.tokens.some((t) => !t.dead && t.x === x && t.y === y)) return false;
     if (state.objectivePos) {
@@ -8880,6 +8893,7 @@ function aiChoosePlacementCell() {
   /* Champions : formation VERTICALE le long de la colonne avant (la plus proche
      du centre), pour être dans le jeu dès le début. Les soutiens sont posés une
      colonne derrière les combattants pour rester protégés. */
+  cells = awayFromCrystal(player, cells);
   const queue = (state.placingQueue && state.placingQueue[player]) || [];
   const champId = queue[0];
   const role = champId ? charById(champId).role : "ravageur";
@@ -8926,7 +8940,7 @@ function aiPlacementStep() {
 
 function aiPickSpawnCell(player, excludeTokenId) {
   const me = player || aiPlayer;
-  let cells = freeSpawnCells(me, excludeTokenId);
+  let cells = awayFromCrystal(me, freeSpawnCells(me, excludeTokenId));
   if (!cells.length) return null;
   const cool = cells.filter(([x, y]) => !isFire(x, y));      // un remplaçant n'entre pas dans le feu
   if (cool.length) cells = cool;
