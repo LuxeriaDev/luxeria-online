@@ -76,7 +76,7 @@ var LuxHost = (function () {
 
   function clockInfo() {
     if (!clock) return null;
-    return { team: clock.team, kind: clock.kind, left: Math.max(0, Math.round(clock.left)), total: clock.total, hold: !!clock.hold };
+    return { team: clock.team, kind: clock.kind, left: Math.max(0, Math.round(clock.left)), total: clock.total, hold: !!clock.hold, open: clock.open > 0 };
   }
 
   /* ---------- questions posées à un joueur ---------- */
@@ -98,7 +98,7 @@ var LuxHost = (function () {
     return relayAskLocal({
       kind: "choice",
       opts: {
-        title: o.title, text: o.text, hint: o.hint, icon: o.icon, cancel: o.cancel, must: o.must, auto: o.auto,
+        title: o.title, text: o.text, hint: o.hint, icon: o.icon, cancel: o.cancel, must: o.must, auto: o.auto, later: o.later,
         options: (o.options || []).map(function (x) { return { label: x.label, value: x.value }; })
       }
     }, o.team);
@@ -326,14 +326,18 @@ var LuxHost = (function () {
     else if (!clock || clock.key !== want.key) {
       if (clock && clock.kind === "turn") turnMemo = clock;
       clock = turnMemo && turnMemo.key === want.key ? turnMemo : Object.assign({ left: want.total }, want);
+      /* Premier tour : le survol du plateau ne mange pas le temps du joueur. */
+      if (clock.open === undefined) clock.open = clock.key === "turn1" + activeTeams()[0] ? OPENING_MS : 0;
       changed = true;
     }
     if (clock) {
       /* Une coupure brève ne coûte pas son tour au joueur : réserve limitée. */
       var out = clock.team && away[clock.team] === "off" && awayLeft[clock.team] > 0;
       if (out) awayLeft[clock.team] -= dt;
-      if (!!clock.hold !== !!out) { clock.hold = !!out; changed = true; }
-      if (!out && !busy) clock.left -= dt;
+      var opens = clock.open > 0;
+      if (opens) clock.open -= dt;
+      if (!!clock.hold !== (!!out || opens)) { clock.hold = !!out || opens; changed = true; }
+      if (!out && !opens && !busy) clock.left -= dt;
       if (clock.left <= 0) { expire(clock); clock = null; changed = true; }
     }
     if (changed) lanBroadcast();
