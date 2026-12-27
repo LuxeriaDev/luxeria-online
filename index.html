@@ -57,100 +57,41 @@
         <img class="stage-standin" id="stage-standin" alt="" hidden>
       </div>
 
-      <button class="menu-arrow menu-arrow-left" id="menu-prev" title="Terrains" aria-label="Menu précédent : Terrains">
-        <svg viewBox="0 0 44.5 64.5" aria-hidden="true"><polygon points="25,12.7 32,12.7 17.5,32.2 32,51.4 25,51.4 10,32.2"/></svg>
-      </button>
-      <button class="menu-arrow menu-arrow-right" id="menu-next" title="Champions" aria-label="Menu suivant : Champions">
-        <svg viewBox="0 0 44.5 64.5" aria-hidden="true"><polygon points="25,12.7 32,12.7 17.5,32.2 32,51.4 25,51.4 10,32.2"/></svg>
-      </button>
-
-      <!-- Onglets : position dans le menu et accès direct -->
+      <!-- Barre des menus : à droite (à gauche pour un gaucher), en bas sur un écran vertical -->
+      <button type="button" id="game-settings-open" class="home-gear"><svg class="m-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.800a3.200 3.200 0 100 6.400 3.200 3.200 0 000-6.400zM12 2.800v3M12 18.200v3M2.800 12h3M18.200 12h3M5.500 5.500l2.100 2.100M16.400 16.400l2.100 2.100M5.500 18.500l2.100-2.100M16.400 7.600l2.100-2.100"/></svg><span>Réglages</span></button>
       <nav class="home-tabs" aria-label="Menus">
-        <button type="button" class="menu-dot" data-menu="0">Terrains</button>
-        <button type="button" class="menu-dot active" data-menu="1">Accueil</button>
-        <button type="button" class="menu-dot" data-menu="2">Champions</button>
+        <button type="button" class="menu-dot active" data-menu="1"><svg class="m-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.500L12 4l9 7.500M5.500 9.500V20h13V9.500M10 20v-5.500h4V20"/></svg><span>Accueil</span></button>
+        <button type="button" class="menu-dot" data-menu="2"><svg class="m-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l6.500 3v5c0 4.500-2.700 7.400-6.500 9-3.800-1.600-6.500-4.500-6.500-9v-5zM9 11h.01M15 11h.01M9.500 15c1.500 1.200 3.500 1.200 5 0"/></svg><span>Champions</span></button>
+        <button type="button" class="menu-dot" data-menu="0"><svg class="m-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2.500 6 2.500 6-2.500v14.500L15 20.500 9 18l-6 2.500zM9 3.500V18M15 6v14.500"/></svg><span>Terrains</span></button>
+        <button type="button" class="menu-dot" id="home-story"><svg class="m-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.500C9.500 4.800 6.500 4.500 3.500 5v13.500c3-.5 6-.2 8.500 1.500 2.500-1.700 5.500-2 8.500-1.500V5c-3-.5-6-.2-8.500 1.500zM12 6.500V20"/></svg><span>Histoire</span></button>
       </nav>
 
-      <!-- Menu des options, en haut à droite -->
-      <div class="home-mode-wrap">
-        <button id="home-mode-toggle" class="home-mode-btn" title="Options" aria-label="Options" aria-haspopup="true" aria-expanded="false">
-          <span></span><span></span><span></span>
-        </button>
-        <div id="home-mode-menu" class="home-mode-menu" style="display:none;">
-          <button id="game-settings-open" class="mode-btn">Réglages</button>
-          <button id="home-fullscreen" class="mode-btn">Plein écran</button>
-        </div>
-      </div>
-
-
-      <!-- Statistiques de la dernière partie (menu 1 uniquement) -->
-      <div class="home-stats-panel" id="home-stats">
-        <h3 class="home-panel-title">Dernière partie</h3>
-        <p class="stats-empty">Joue ta première partie pour voir tes exploits ici.</p>
-        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M6 3h10v2h3c0 4-1.500 6-4 6.500-.6 1.500-1.600 2.300-3 2.600V17h3v2H7v-2h3v-2.900c-1.400-.3-2.400-1.100-3-2.600C4.500 11 3 9 3 5h3z"/></svg><span>Vainqueur</span><span id="stat-winner">-</span></div>
-        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M19 3h-4L7 11l-1.500-1.500L4 11l2.500 2.500L3 17l2 2 3.500-3.500L11 18l1.500-1.500L11 15l8-8z"/></svg><span>Attaques faites</span><span id="stat-attacks">0</span></div>
-        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M9 3h4v6h6v4h-6v6H9v-6H3V9h6z"/></svg><span>Soins prodigués</span><span id="stat-heals">0</span></div>
-        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M12 2 5 12h5l-1 8 8-11h-5z"/></svg><span>Capacités utilisées</span><span id="stat-abilities">0</span></div>
-        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M11 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM3 19c0-4 3.500-6 8-6s8 2 8 6z"/></svg><span>Le plus joué</span><span id="stat-most">-</span></div>
-        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M11 2a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm-1 4v6l4 3 1-1.600-3-2.200V6z"/></svg><span>Tours joués</span><span id="stat-turns">0</span></div>
-      </div>
-
-      <!-- Bouton JOUER (menu 1) -->
+      <!-- Accueil : bannière au milieu, commandes à gauche -->
       <div class="home-center" id="home-center">
         <div class="home-logo">
           <h1>Luxeria</h1>
           <svg viewBox="0 0 400 24" aria-hidden="true"><path d="M0 12 180 10.800v2.400zM400 12 220 10.800v2.400z"/><path d="M200 0l3.500 8.500L212 12l-8.500 3.500L200 24l-3.500-8.500L188 12l8.500-3.500z"/></svg>
         </div>
         <button type="button" id="home-profile" class="home-profile" title="Mon profil : bannière et statistiques"></button>
-        <button type="button" id="home-learn" class="home-learn"><svg viewBox="0 0 120 155" aria-hidden="true"><use href="#guide-bottle"/></svg><span>Apprendre à&nbsp;jouer</span></button>
-        <div id="home-mode-select" class="home-mode-select" role="radiogroup" aria-label="Mode de jeu">
-          <button type="button" role="radio" data-game-mode="local">
-            <svg viewBox="18 10 70 78" aria-hidden="true">
-              <polygon points="72,16.7 59.3,22.3 39.3,53 46,58 67.7,31.3"/>
-              <polygon points="28.7,46.7 51.7,63.3 47.7,69.3 23.3,51.7"/>
-              <polygon points="35,59.7 44,66.3 26.3,85.3 19.3,80.3"/>
-            </svg><span>Local</span>
-          </button>
-          <button type="button" role="radio" data-game-mode="ai">
-            <svg viewBox="16 14 72 66" aria-hidden="true">
-              <path fill-rule="evenodd" d="M49 20h6v11h22v44H27V31h22zM37 44v10h10V44zM57 44v10h10V44zM39 62v5h26v-5z"/>
-              <path d="M17 45h6v17h-6zM81 45h6v17h-6z"/>
-            </svg><span>IA</span>
-          </button>
-          <button type="button" role="radio" data-game-mode="online">
-            <svg viewBox="18 20 68 66" aria-hidden="true">
-              <path d="M23 62h13v18H23zM45.500 45h13v35h-13zM68 26h13v54H68z"/>
-            </svg><span>En ligne</span>
-          </button>
-          <button type="button" role="radio" data-game-mode="story">
-            <svg viewBox="14 20 76 66" aria-hidden="true">
-              <path d="M18 27c12-3 23-1 32 5v48c-9-6-20-8-32-5zM86 27c-12-3-23-1-32 5v48c9-6 20-8 32-5z"/>
-            </svg><span>Histoire</span>
-          </button>
+        <div class="home-left">
+          <div class="home-more">
+            <button type="button" id="home-learn" class="home-learn"><svg viewBox="0 0 120 155" aria-hidden="true"><use href="#guide-bottle"/></svg><span>Apprendre à&nbsp;jouer</span></button>
+            <button type="button" id="home-resume" class="home-resume" hidden>Reprendre la partie</button>
+          </div>
+          <!-- Le mode se choisit ici ; JOUER ne fait que lancer -->
+          <div class="play-pick">
+            <div id="play-modes" class="play-modes" role="radiogroup" aria-label="Mode de jeu" hidden>
+              <button type="button" role="radio" data-game-mode="local"><svg viewBox="18 10 70 78" aria-hidden="true"><polygon points="72,16.7 59.3,22.3 39.3,53 46,58 67.7,31.3"/><polygon points="28.7,46.7 51.7,63.3 47.7,69.3 23.3,51.7"/><polygon points="35,59.7 44,66.3 26.3,85.3 19.3,80.3"/></svg><span><b>Local</b><small>Sur le même écran</small></span></button>
+              <button type="button" role="radio" data-game-mode="ai"><svg viewBox="16 14 72 66" aria-hidden="true"><path fill-rule="evenodd" d="M49 20h6v11h22v44H27V31h22zM37 44v10h10V44zM57 44v10h10V44zM39 62v5h26v-5z"/><path d="M17 45h6v17h-6zM81 45h6v17h-6z"/></svg><span><b>Contre l'IA</b><small>Pour s'entraîner</small></span></button>
+              <button type="button" role="radio" data-game-mode="online"><svg viewBox="18 20 68 66" aria-hidden="true"><path d="M23 62h13v18H23zM45.500 45h13v35h-13zM68 26h13v54H68z"/></svg><span><b>En ligne</b><small>Sur internet</small></span></button>
+            </div>
+            <button type="button" id="play-mode" class="play-mode" aria-expanded="false" aria-controls="play-modes"><i id="play-mode-icon"></i><span><b id="play-mode-name"></b><small id="play-mode-hint"></small></span><svg class="m-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15.500l7-7 7 7"/></svg></button>
+          </div>
+          <button type="button" id="home-play-main" class="home-play-main"><span class="play-label">JOUER</span></button>
         </div>
-        <button type="button" id="home-resume" class="home-resume" hidden>Reprendre la partie</button>
-        <button type="button" id="home-play-main" class="home-play-main">
-          <span class="play-label">JOUER</span>
-          <span class="play-sub" id="home-play-sub"></span>
-        </button>
-
-        <!-- Champion préféré du joueur, celui du podium (choisi dans le menu Champions) -->
-        <section class="home-hero" id="home-hero" aria-label="Champion préféré" hidden>
-          <p class="hero-kicker"><span>★ Champion préféré</span></p>
-          <h2 id="hero-name"></h2>
-          <span class="hero-role" id="hero-role"></span>
-          <dl class="hero-stats">
-            <div><dt>PV</dt><dd id="hero-hp"></dd></div>
-            <div><dt>Attaque</dt><dd id="hero-atk"></dd></div>
-            <div><dt>Mobilité</dt><dd id="hero-mvt"></dd></div>
-            <div><dt>Portée</dt><dd id="hero-range"></dd></div>
-          </dl>
-          <div class="hero-ability"><strong id="hero-ability"></strong><p id="hero-desc"></p></div>
-          <div class="hero-actions"><button type="button" id="hero-change">Changer de champion</button></div>
-        </section>
 
         <p class="home-foot"><span>Zorax company</span><span id="home-version"></span></p>
-        <p class="home-keys" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> Naviguer <kbd>Entrée</kbd> Jouer</p>
+        <p class="home-keys" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> Naviguer <kbd>Entrée</kbd> Jouer</p>
       </div>
 
       <!-- Terrains : le continent, puis l'analyse d'un terrain -->
@@ -314,6 +255,13 @@
         </div>
       </div>
 
+      <div class="settings-group" id="settings-screen">
+        <h3>ÉCRAN</h3>
+        <div class="settings-options">
+          <button type="button" id="home-fullscreen" class="setting-option">Plein écran</button>
+        </div>
+      </div>
+
       <!-- Affiché une fois les six leçons réussies -->
       <div class="settings-group" id="settings-learn" hidden>
         <h3>DIDACTICIEL</h3>
@@ -341,8 +289,9 @@
     </form>
   </div>
 
-  <button id="nav-menu-btn" class="nav-menu-btn" title="Navigation" aria-expanded="false" aria-controls="nav-menu" aria-label="Ouvrir le menu de navigation">☰</button>
-  <div id="nav-menu" class="nav-menu" hidden>
+  <button type="button" id="quit-btn" class="quit-btn" title="Quitter la partie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M9.500 12H20M15.500 7l5 5-5 5"/></svg><span>Quitter</span></button>
+  <!-- Pages du jeu : ouvertes par le code, jamais affichées -->
+  <div id="nav-menu" hidden>
     <button class="tab-btn active" data-tab="board">Plateau</button>
     <button class="tab-btn" data-tab="library">Champions</button>
     <button class="tab-btn" data-tab="maps">Terrains</button>
@@ -420,7 +369,7 @@
           </div>
           <div id="hud-tools" class="panel drawer">
             <h3>Partie et réglages</h3>
-            <button class="p-only" data-act="home">Retour à l'accueil</button>
+            <button class="p-only" data-act="home">Quitter la partie</button>
             <label class="opt"><input type="checkbox" id="opt-assist"> Caméra assistée</label>
             <label class="opt"><input type="checkbox" id="opt-cine"> Cinématiques des capacités</label>
             <label class="opt" title="Adapte la finesse de l'image à votre appareil pour rester fluide"><input type="checkbox" id="opt-quality"> Fluidité automatique</label>
@@ -655,6 +604,16 @@
       </div>
       <h3 class="bn-stats">Mes statistiques</h3>
       <div id="career-body"></div>
+      <div class="last-game" id="home-stats">
+        <h3 class="bn-stats">Dernière partie</h3>
+        <p class="stats-empty">Joue ta première partie pour voir tes exploits ici.</p>
+        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M6 3h10v2h3c0 4-1.500 6-4 6.500-.6 1.500-1.600 2.300-3 2.600V17h3v2H7v-2h3v-2.900c-1.400-.3-2.400-1.100-3-2.600C4.500 11 3 9 3 5h3z"/></svg><span>Vainqueur</span><span id="stat-winner">-</span></div>
+        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M19 3h-4L7 11l-1.500-1.500L4 11l2.500 2.500L3 17l2 2 3.500-3.500L11 18l1.500-1.500L11 15l8-8z"/></svg><span>Attaques faites</span><span id="stat-attacks">0</span></div>
+        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M9 3h4v6h6v4h-6v6H9v-6H3V9h6z"/></svg><span>Soins prodigués</span><span id="stat-heals">0</span></div>
+        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M12 2 5 12h5l-1 8 8-11h-5z"/></svg><span>Capacités utilisées</span><span id="stat-abilities">0</span></div>
+        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M11 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM3 19c0-4 3.500-6 8-6s8 2 8 6z"/></svg><span>Le plus joué</span><span id="stat-most">-</span></div>
+        <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M11 2a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm-1 4v6l4 3 1-1.600-3-2.200V6z"/></svg><span>Tours joués</span><span id="stat-turns">0</span></div>
+      </div>
       <div class="profile-actions">
         <button type="button" id="career-close">Fermer</button>
       </div>

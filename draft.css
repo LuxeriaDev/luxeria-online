@@ -24,7 +24,7 @@
 }
 @supports (height: 1dvh) { .draft-screen { --u: min(0.0520833vw, 0.0925926dvh); } }
 .draft-screen.open { display: grid; }
-.drafting .nav-menu-btn, .drafting .nav-menu, .drafting .online-toast { display: none; }
+.drafting .quit-btn, .drafting .online-toast { display: none; }
 .draft-screen > :not(.menu-fx) { position: relative; z-index: 1; min-width: 0; min-height: 0; }
 /* voile : l'œil va au centre */
 .draft-screen::before { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(rgba(6, 24, 44, 0.72), rgba(6, 24, 44, 0.3) 30%, rgba(6, 24, 44, 0.62)); }

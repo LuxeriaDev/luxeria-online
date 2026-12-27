@@ -15,7 +15,7 @@
 @supports (height: 1dvh) { .win-overlay { --u: min(0.0520833vw, 0.0925926dvh); } }
 .win-overlay.show { display: block; }
 .win-overlay.flat { background: rgba(4, 12, 22, 0.82); }
-body.victory-on #hud, body.victory-on .nav-menu-btn, body.victory-on .ability-banner, body.victory-on #ai-status { opacity: 0 !important; pointer-events: none !important; }
+body.victory-on #hud, body.victory-on .quit-btn, body.victory-on .ability-banner, body.victory-on #ai-status { opacity: 0 !important; pointer-events: none !important; }
 body.victory-on #hud * { pointer-events: none !important; }
 
 /* ---- Bandes de cinéma ---- */

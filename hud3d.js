@@ -430,7 +430,7 @@
     tab: function (d) { open = d.n; eye = false; },
     views: function () { eye = !eye; },
     close: function () { open = null; },
-    home: function () { open = null; $("nav-home").click(); },
+    home: function () { open = null; quitGame(); },
     brush: function (d) { LuxView.play.brush = d.brush; refresh(); },
     hp: function (d) { var t = selected(); if (t && !lanMode && acting()) changeHP(t.id, +d.n); },
     fullscreen: function () { toggleFullscreen(); }

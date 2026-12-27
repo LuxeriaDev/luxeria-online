@@ -35,8 +35,6 @@
   function setText(id, value) { var n = el(id); if (n) n.textContent = value; }
 
   function champ(id) { return GAME.characters.find(function (c) { return c.id === id; }); }
-  /* « Cd 4 — » reste visible dans la fiche complète, pas à l'accueil. */
-  function brief(a) { return a ? a.desc.replace(/^(Cd \d+|Passif permanent \(aucun Cd\))\s*[—-]\s*/, "") : ""; }
 
   function fill(prefix, box, c) {
     box.style.setProperty("--role", (window.CHAMPION_ROLE_COLORS || {})[c.role] || "#3f6fcc");
@@ -50,14 +48,6 @@
     box.classList.remove("swap");
     void box.offsetWidth;                    // relance l'animation d'entrée du texte
     box.classList.add("swap");
-  }
-
-  function renderHome() {
-    var c = champ(fav.id), box = el("home-hero");
-    box.hidden = !c;
-    if (!c) return;
-    fill("hero", box, c);
-    setText("hero-desc", brief(c.ability));
   }
 
   function renderSheet() {
@@ -80,7 +70,6 @@
 
   function saveFav() {
     try { localStorage.setItem(KEY, fav.id); localStorage.setItem(SKIN_KEY, fav.skin); } catch (e) {}
-    renderHome();
     renderFav();
   }
 
@@ -427,11 +416,9 @@
       id: fav.id,
       data: fetch(url).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; })
     };
-    renderHome();
     renderSheet();
     setSkin(fav.skin);
     el("champ-fav").addEventListener("click", function () { fav = { id: view.id, skin: view.skin }; saveFav(); burst = 1; });
-    el("hero-change").addEventListener("click", function () { setHomeMenu(2); });
 
     var hit = el("menu-stage-hit");
     hit.addEventListener("pointerdown", function (e) {
