@@ -1008,7 +1008,7 @@ function deviceOf(e) {
   };
   const document = { documentElement: root, readyState: "loading", addEventListener: listen, dispatchEvent() {} };
   const context = vm.createContext({
-    window, document, screen: { width: e.w, height: e.h }, matchMedia: window.matchMedia, CustomEvent: function () {},
+    window, document, screen: { width: e.w, height: e.h, orientation: e.way && { type: e.way } }, matchMedia: window.matchMedia, CustomEvent: function () {},
     navigator: { userAgent: e.ua, maxTouchPoints: e.points || 0, userAgentData: e.mobile === undefined ? undefined : { mobile: e.mobile } }
   });
   vm.runInContext(read("device.js"), context, { filename: "device.js" });
@@ -1016,8 +1016,37 @@ function deviceOf(e) {
   asks.DOMContentLoaded.forEach((f) => f());
   assert.equal(root.attrs["data-device"], window.LuxDevice.kind);
   assert.equal(root.classes.has("phone"), window.LuxDevice.kind === "phone", "La classe « phone » suit l'appareil reconnu.");
-  return { kind: window.LuxDevice.kind, resize(w, h, view) { context.screen.width = w; context.screen.height = h; window.innerWidth = view || w; window.innerHeight = h; asks.resize.forEach((f) => f()); return window.LuxDevice.kind; } };
+  assert.equal(root.classes.has("upright"), window.LuxDevice.upright);
+  return { kind: window.LuxDevice.kind, upright: () => root.classes.has("upright"), resize(w, h, view) { context.screen.width = w; context.screen.height = h; window.innerWidth = view || w; window.innerHeight = h; asks.resize.forEach((f) => f()); return window.LuxDevice.kind; } };
 }
+
+test("tenu debout, un téléphone ou une tablette demande à être tourné", () => {
+  const ua = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36", pc = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0";
+  const phone = deviceOf({ ua, w: 390, h: 844, coarse: true, points: 5, mobile: true });
+  assert.equal(phone.upright(), true);
+  phone.resize(844, 390);
+  assert.equal(phone.upright(), false, "Couché, le jeu s'affiche.");
+  assert.equal(deviceOf({ ua: "iPad", w: 820, h: 1180, coarse: true, points: 5, way: "portrait-primary" }).upright(), true);
+  assert.equal(deviceOf({ ua: "iPad", w: 1180, h: 820, coarse: true, points: 5, way: "landscape-primary", view: 580 }).upright(), false, "Tablette couchée, écran partagé.");
+  assert.equal(deviceOf({ ua: pc, w: 1920, h: 1080, fine: true, view: 420 }).upright(), false, "Une petite fenêtre d'ordinateur n'est pas concernée.");
+  assert.match(read("index.html"), /id="turn-screen"[\s\S]*Tourne ton écran/);
+  assert.match(read("style.css"), /html\.upright #turn-screen \{/);
+});
+
+test("Gel sur un VINI prêt à renvoyer : SCRAB reçoit 1 dégât, sans être gelé", (t) => {
+  const game = require("../server/engine").createEngine({ mode: "rampage", version: "v0.1", turnSeconds: 30, send() {} });
+  t.after(() => game.dispose());
+  const out = JSON.parse(vm.runInContext(`(function () {
+    setActiveMap("map1"); setAiTeams([]);
+    state = Object.assign(defaultState(), { mode: "rampage", phase: "playing", turn: "A", turnCount: 2 });
+    state.tokens = [["A", "vini", 5, 5], ["B", "scrab", 7, 5]].map(function (p) { return { id: p[0] + "-" + p[1], player: p[0], charId: p[1], x: p[2], y: p[3], hp: charById(p[1]).hp, dead: false, cd: 0, buffs: {}, poison: 0, stunned: 0 }; });
+    selectedTokenId = "A-vini"; useAbility("A-vini"); endPlayerTurn();
+    selectedTokenId = "B-scrab"; useAbility("B-scrab"); cellClick(5, 5);
+    var v = tokenById("A-vini"), s = tokenById("B-scrab");
+    return JSON.stringify([charById("vini").hp - v.hp, v.stunned, !!v.buffs.vini, charById("scrab").hp - s.hp, s.stunned]);
+  })()`, game.context));
+  assert.deepEqual(out, [1, 1, false, 1, 0]);
+});
 
 test("l'appareil est reconnu tout seul, et seul le téléphone change d'interface", () => {
   const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1";

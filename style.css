@@ -2017,3 +2017,21 @@ html:not(.phone) :is(.build-banner, .library-filters) { padding-right: 150px; } 
 /* ---- Ajustements pour la police Luxeria ---- */
 .settings-title, .settings-back, .settings-group h3, .setting-option, .version-confirm-box h3 { font-weight: 700; }
 #next-turn { letter-spacing: 0; font-size: 0.78rem; }
+
+/* ---- Tenu debout : le jeu se joue à l'horizontale (classe posée par device.js) ---- */
+#turn-screen { display: none; }
+html.upright, html.upright body { overflow: hidden; }
+html.upright dialog, html.upright dialog * { visibility: hidden !important; }
+html.upright dialog::backdrop { display: none; }
+html.upright #turn-screen {
+  position: fixed; inset: 0; z-index: 2147483000; display: grid; place-content: center; justify-items: center; gap: 14px;
+  padding: 24px; background: radial-gradient(circle at 50% 42%, #14557f, #061b31 72%); color: #fff; font-family: var(--font); text-align: center;
+}
+#turn-screen svg { width: min(38vw, 190px); fill: rgba(6, 27, 49, 0.6); stroke: #f6c24b; stroke-width: 5; stroke-linecap: round; animation: turn-hint 2.6s ease-in-out infinite; }
+#turn-screen b { font-size: clamp(26px, 8vw, 46px); line-height: 1.1; }
+#turn-screen p { margin: 0; font-size: clamp(17px, 4.8vw, 24px); }
+#turn-screen small { max-width: 300px; margin-top: 8px; color: #b9d8e6; font-size: 15px; line-height: 1.35; }
+#turn-screen button { min-height: 52px; margin-top: 8px; padding: 0 30px; border: 0; border-radius: 0; background: #f6c24b; color: #10233a; font: 700 20px var(--font); }
+#turn-screen button[hidden] { display: none; }
+@keyframes turn-hint { 0%, 25% { transform: rotate(0); } 60%, 90% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) { #turn-screen svg { animation: none; transform: rotate(-90deg); } }

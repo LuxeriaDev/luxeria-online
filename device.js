@@ -5,6 +5,8 @@
    ("phone", "tablet" ou "pc") et la classe « phone » sur un téléphone, que
    suivent phone.css et phone.js. Rien à régler, rien à choisir : l'ordinateur
    et la tablette gardent l'interface d'origine.
+   Le jeu se joue à l'horizontale : téléphone ou tablette tenu debout, la
+   classe « upright » montre #turn-screen, qui demande de tourner l'appareil.
    ========================================================================= */
 (function () {
   "use strict";
@@ -27,12 +29,20 @@
     return "phone";
   }
 
+  /* Tenu debout ? Une tablette couchée dont l'écran est partagé en deux ne l'est pas. */
+  function held(kind) {
+    if (kind === "pc" || window.innerHeight <= window.innerWidth * 1.05) return false;
+    var way = screen.orientation && screen.orientation.type || "";
+    return kind === "phone" || way.indexOf("landscape") < 0;
+  }
+
   var LuxDevice = {
     kind: "", phone: false, touch: false,
-    /* vertical : téléphone tenu debout */
-    get upright() { return window.innerHeight >= window.innerWidth; },
+    upright: false,
     update: function () {
       var kind = detect();
+      LuxDevice.upright = held(kind);
+      root.classList.toggle("upright", LuxDevice.upright);
       if (kind === LuxDevice.kind) return;
       LuxDevice.kind = kind;
       LuxDevice.phone = kind === "phone";
@@ -47,4 +57,16 @@
   /* pliage, changement d'écran, version pour ordinateur */
   document.addEventListener("DOMContentLoaded", LuxDevice.update);
   window.addEventListener("resize", LuxDevice.update);
+
+  /* Android : en plein écran, le jeu se couche de lui-même, même si la rotation du téléphone est bloquée. */
+  function canLock() { return LuxDevice.touch && document.fullscreenEnabled && !!(screen.orientation && screen.orientation.lock); }
+  document.addEventListener("fullscreenchange", function () {
+    if (document.fullscreenElement && canLock()) screen.orientation.lock("landscape").catch(function () {});
+  });
+  document.addEventListener("DOMContentLoaded", function () {
+    var full = canLock() && document.getElementById("turn-full");
+    if (!full) return;
+    full.hidden = false;
+    full.addEventListener("click", function () { root.requestFullscreen().catch(function () {}); });
+  });
 })();
