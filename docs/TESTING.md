@@ -54,6 +54,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 ## Écran de versus
 
+- Cliquer pour de vrai sur chaque bouton « Prêt », à deux comme à quatre équipes : chacun répond et la partie commence.
 - Il s'affiche avant chaque partie, revanche comprise : local, IA, en ligne, Objectif, Rampage et 4 équipes ; titulaires devant, réserve derrière, à la couleur de l'équipe.
 - Même écran : un « Prêt » par équipe. Contre l'IA : l'ordinateur est prêt seul, le pseudo et la photo du joueur s'affichent. En ligne : chacun n'a que le sien, départ automatique après 20 s.
 - Les champions bougent (repos), puis font la fête quand leur équipe est prête et que son camp s'éclaire ; sans réseau rapide, la photo respire en attendant. Mouvement réduit : photos fixes.
@@ -100,6 +101,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 - Clic sur un allié à portée : on change de champion, on ne le frappe jamais. Clic sur un ennemi hors de portée : sa fiche s'ouvre, l'activation n'est pas consommée.
 - Dégâts annoncés (étiquette rouge et info-bulle) identiques aux dégâts infligés : frappe de BRAUT, Solidification, Pacif, Reflet.
+- Pendant le tour de l'adversaire (ordinateur ou en ligne), la barre du bas ne montre ni son nom, ni ses PV, ni ses actions ; elle revient dès qu'on choisit un des siens. Sur le même écran, chaque joueur voit les siens.
 - Zones colorées d'une capacité : seules les cases réellement acceptées sont dorées, rouges ou vertes.
 - « Ses yeux » avec un grand et un petit champion, près d'un mur : aucun corps traversé, hauteur stable en marchant, retour immédiat à la vue tactique, retour automatique si le champion tombe.
 - Tourner ou zoomer pendant une action : la caméra obéit au joueur. Glisser ne joue jamais.
@@ -112,7 +114,10 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 - Le héros se tient sur le podium ; glisser le tourne, cliquer l'anime ; c'est le champion préféré, choisi dans le menu Champions.
 - Local, IA et En ligne lancent chacun le bon écran depuis JOUER ; Entrée fait de même.
-- Les flèches du clavier et les onglets passent de Terrains à Accueil puis Champions ; un aperçu ouvert se ferme en changeant de menu.
+- Barre des menus : Accueil, Champions, Terrains, Histoire, Réglages au-dessus ; les flèches haut et bas suivent le même ordre. Champions et Terrains s'arrêtent au bord de la barre.
+- Cliquer pour de vrai sur chaque bouton (un appel par script ne voit pas un élément posé par-dessus) : la liste des modes s'ouvre au-dessus de JOUER, un choix la referme et reste après un rechargement ; JOUER lance ce mode ; la bannière ouvre le profil, avec la dernière partie en bas.
+- Rien ne se superpose : bannière, champion, commandes et barre, avec et sans « Apprendre à jouer » et « Reprendre la partie » ; 1366×768, 1024×768, 2560×1080, 1000×480, 768×1024, téléphones debout et couché, gaucher.
+- En partie, « Quitter » demande confirmation puis revient à l'accueil, où « Reprendre la partie » la rend ; en ligne, il prévient que l'ordinateur jouera.
 - Espace, U ou F sur le menu n'agissent pas sur la partie en arrière-plan.
 - Contrôler PC, téléphone horizontal, téléphone vertical, puis le réglage Gaucher.
 - En partie 3D : champions de l'équipe A en or, de l'équipe B en violet (pas en rose), avec anneaux, barres de PV, zones et légende assortis, même si les deux équipes ont le même champion.
@@ -159,7 +164,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 - Le chargement mène directement à l'accueil, champion déjà affiché et boutons utilisables ; aucun écran intermédiaire.
 - Le chargement montre le logo LUXERIA ; sur téléphone, aucun texte de l'accueil n'est sous 12 px et chaque bouton fait environ 44 px.
-- Avant la première partie, « Dernière partie » invite à jouer ; ensuite, le vainqueur est en tête.
+- Avant la première partie, « Dernière partie » (dans le profil) invite à jouer ; ensuite, le vainqueur est en tête.
 - Sans moteur 3D (CDN bloqué) ou avec un modèle absent, l'accueil s'ouvre quand même.
 - Passer d'un onglet à l'autre : la pastille glisse, le menu quitté part d'un côté et le suivant arrive de l'autre, le champion glisse vers son nouveau podium. Vérifier aussi le mode gaucher et des appuis rapides.
 
@@ -188,14 +193,20 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 ## Mode Histoire
 
-- Accueil : quatre modes visibles (PC, téléphone couché, vertical, gaucher), avec ou sans « Dernière partie » et « Reprendre la partie ».
+- Accueil : « Histoire » dans la barre des menus (PC, téléphone couché, vertical, gaucher).
 - Première ouverture : le film du début se joue une fois ; un appui passe à la phrase suivante, « Passer » mène au choix. « Revoir le début » le rejoue.
 - Salle du trône : survoler ou toucher une équipe l'éclaire et grise l'autre ; le choix la fait avancer, puis le chapitre commence. Fermer pendant l'animation ou un film ne lance rien ensuite.
 - Grimoire : la carte reprend ses couleurs après chaque victoire ; toucher un combat gagné montre Avant, Le combat et Après ; les pages à venir sont scellées ; « Le roi disparu » gagne un indice par victoire.
 - « Rejouer ce combat » : gagné ou perdu, la progression ne change pas et on revient au grimoire.
 - Tourner les pages, préparer l'équipe : deux champions de même classe ne vont jamais ensemble ; en Objectif, trois titulaires.
-- Combat 3 : pluie de feu, grand échange et murs mouvants sont annoncés une manche avant, puis visibles sur le plateau.
+- Combat 5 : pluie de feu, grand échange et murs mouvants sont annoncés une manche avant, puis visibles sur le plateau.
 - Victoire : « Continuer l'histoire » ouvre la suite ou le choix d'une recrue. Défaite : « Recommencer le combat ». Pas de « Rejouer » ici.
+- Combat 3 : la porte (14 PV) est posée, le compte des manches descend, les gardiens jouent deux champions par tour ; tenir 7 manches gagne, porte détruite perd.
+- Combats 7 à 9 : nom et couleur du cristal adverse, soin des gardiens, feu annoncé autour du cristal, coup réduit près d'un gardien.
+- Combat 12 : l'aperçu annonce la transformation ; le chef se relève une fois (cinématique, flammes, « Transformé »), puis peut être éliminé. Recharger la page après la transformation.
+- Répliques : début, première élimination, chef presque battu ; un appui les passe, le chronomètre attend pendant le gros plan ; sans cinématiques, seule la bande s'affiche.
+- Défi : étoile sur la carte et dans le chapitre, gagnée aussi en rejouant. Après les combats 3, 6 et 9, la page montre le cadre de bannière gagné ; « Le porter » le met sur la bannière.
+- Avant la finale : choisir sa réponse sur le roi ; la page secrète la vérifie.
 - Recharger la page pendant un combat : il reprend au même point.
 - Finale : adversaires à +1 PV, dans leurs barres aussi. Puis film de fin, récompenses, photo et titre dans « Mon profil ».
 - Lancer ensuite une partie normale : aucun mod, aucun PV en plus, noms habituels.

@@ -83,6 +83,7 @@
     if (b.vini) add("k-gold", "Reflet", "La prochaine attaque reçue est renvoyée à l'attaquant.");
     if (t.jayAura) add("k-heal", "Aura " + (t.jayAuraTurns || 0), "Soigne les alliés à 2 cases ou moins, encore " + (t.jayAuraTurns || 0) + " tour(s).");
     if (t.bettaRegen > 0) add("k-heal", "Enchanté " + (t.bettaRoundsLeft || 0), "+1 PV au début de ses tours, encore " + (t.bettaRoundsLeft || 0) + " manche(s).");
+    if (t.awake) add("k-fire", "Transformé", "Ses attaques font 1 dégât de plus.");
     if (t.flurry) add("k-fire", "Déferlement", "Attaques de 3 dégâts en cours.");
     if (inGuardDome(t)) add("k-gold", "Sous dôme", "Aucune attaque ne traverse le Dôme de Verre.");
     if (!t.dead && typeof xixzPacifActive === "function" && xixzPacifActive(t)) add("k-cold", "Protégé", "XIXZ réduit de 1 les dégâts d'attaque reçus.");
@@ -103,6 +104,9 @@
   function acting() { return !aiBlocksInput() && lanIsActingPlayer() && !state.winner; }
   function selected() { var t = selectedTokenId ? tokenById(selectedTokenId) : null; return t && !t.dead ? t : null; }
 
+  /* Champion d'un adversaire : l'ordinateur, ou un autre joueur en ligne. Sur le même écran, chacun voit les siens à son tour. */
+  function rival(t) { return lanMode ? t.player !== lanLocalTeam() : isAiTeam(t.player); }
+
   /* ---------- bandeau de tour ---------- */
 
   function banner() {
@@ -112,7 +116,7 @@
     else if (editMode) { name = "Édition du terrain"; sub = phone() ? "Touchez les cases à peindre" : "Choisissez un pinceau puis cliquez les cases"; }
     else if (placing) {
       var q = state.placingQueue[team] || [];
-      sub = isAiTeam(team) ? "Place ses champions…" : state.placingStage === "objective" ? "Posez votre objectif" : q.length ? "Posez " + charById(q[0]).name + (q.length > 1 ? " · encore " + q.length : "") : "En attente des autres équipes";
+      sub = isAiTeam(team) ? "Place ses champions…" : state.placingStage === "objective" ? "Posez votre objectif" : !q.length && storySiege() ? "" : q.length ? "Posez " + charById(q[0]).name + (q.length > 1 ? " · encore " + q.length : "") : "En attente des autres équipes";
     } else {
       sub = "Manche " + (state.turnCount || 1);
       if (isQuad()) sub += " · " + currentActionsLeft() + " activation(s)";
@@ -129,7 +133,8 @@
     put("hud-round", editMode ? "<small>Édition</small>" : state.phase === "playing" ? "<small>Manche</small> " + (state.turnCount || 1) : state.phase === "placement" ? "<small>Placement</small>" : "");
     var mod = storyOn() && state.phase === "playing" && !state.winner && state.story.next;
     var storm = mod ? '<span class="chip k-fire">' + MOD_NAMES[mod.kind] + " à la prochaine manche</span>" : "";
-    put("hud-alerts", storm + fire + rain);
+    var siege = storySiege() && storyOn() && !state.winner && state.phase !== "setup" ? '<span class="chip k-gold">' + (state.phase === "placement" ? "Protège la porte" : siegeLeft() > 1 ? "Porte : encore " + siegeLeft() + " manches" : "Porte : dernière manche") + "</span>" : "";
+    put("hud-alerts", siege + storm + fire + rain);
     $("hud-banner").style.setProperty("--team", TEAM[state.winner && state.winner !== "draw" ? state.winner : team] || TEAM.A);
     $("hud-foot").style.setProperty("--team", TEAM[team] || TEAM.A);
     $("hud-banner").classList.toggle("mine", acting() && !placing);
@@ -157,7 +162,7 @@
       put(i ? "hud-right" : "hud-left", S.map(function (p) {
         var T = state.tokens.filter(function (t) { return t.player === p && !t.dead; }), R = noReserveMode() ? [] : state.reserve[p] || [];
         var h = '<section class="team' + (state.turn === p && state.phase === "playing" ? " on" : "") + '" style="--team:' + TEAM[p] + '"><header><b>' + esc(teamLabel(p)) + "</b>" + absent(p) +
-          (noReserveMode() ? "" : '<span class="obj" title="PV de l\'objectif">◆ ' + Math.max(0, state.objectives[p]) + "</span>") + "</header>";
+          (noReserveMode() || storySiege() && p !== "A" ? "" : '<span class="obj" title="PV de ' + (storySiege() ? "la porte" : "l\'objectif") + '">◆ ' + Math.max(0, state.objectives[p]) + "</span>") + "</header>";
         T.forEach(function (t) {
           var c = charById(t.charId), hp = hpOf(t), E = effects(t);
           h += '<button class="mate' + (t.id === selectedTokenId ? " sel" : "") + (LuxView.play && LuxView.play.inspected === t.id ? " seen" : "") + (t.stunned > 0 ? " off" : "") + '" data-act="token" data-id="' + t.id + '" title="' + esc(c.name + " · " + hp + "/" + hpMax(t) + " PV") + '">' + face(t.charId, t.player) +
@@ -197,7 +202,7 @@
   }
 
   function card() {
-    var t = selected(), play3 = LuxView.play, f = play3 && play3.focus, on = !!t && state.phase === "playing";
+    var t = selected(), play3 = LuxView.play, f = play3 && play3.focus, on = !!t && !rival(t) && state.phase === "playing";
     $("hud").classList.toggle("bare", !on);
     if (!on) { put("hud-card", ""); put("hud-slots", ""); return; }
     var c = charById(t.charId), ok = acting() && isTurnOf(t.player), A = abilityStatus(t), S = swapStatus(t), hp = hpOf(t);
@@ -370,8 +375,8 @@
   function hover(info, cell) {
     var h = "";
     if (info && info.hit !== undefined) {
-      var n = info.token ? charById(info.token.charId).name : "Objectif " + info.objective;
-      h = "<b>" + esc(n) + '</b><span class="cut">−' + info.hit + " PV</span><span>" + (info.left ? "reste " + info.left : "éliminé !") + "</span>" + (info.reflect ? '<span class="cut">renvoyé à l\'attaquant !</span>' : "");
+      var n = info.token ? charById(info.token.charId).name : state.story && state.story.crystal ? CRYSTAL_NAMES[state.story.crystal] : "Objectif " + info.objective;
+      h = "<b>" + esc(n) + '</b><span class="cut">−' + info.hit + " PV</span><span>" + (info.awake ? "il va se transformer !" : info.left ? "reste " + info.left : info.token ? "éliminé !" : "détruit !") + "</span>" + (info.reflect ? '<span class="cut">renvoyé à l\'attaquant !</span>' : "");
       if (info.reflect) h = "<b>" + esc(n) + '</b><span class="cut">Reflet : le coup vous revient</span>';
     } else if (info && info.wall) h = "<b>Mur</b><span>l'attaquer le détruit</span>";
     else if (info && info.path) h = "<b>" + info.steps + "</b><span>case(s) sur " + info.budget + "</span>" + (info.fire ? '<span class="cut">feu : −' + info.fire + " PV</span>" : "");
@@ -430,7 +435,7 @@
     tab: function (d) { open = d.n; eye = false; },
     views: function () { eye = !eye; },
     close: function () { open = null; },
-    home: function () { open = null; $("nav-home").click(); },
+    home: function () { open = null; quitGame(); },
     brush: function (d) { LuxView.play.brush = d.brush; refresh(); },
     hp: function (d) { var t = selected(); if (t && !lanMode && acting()) changeHP(t.id, +d.n); },
     fullscreen: function () { toggleFullscreen(); }

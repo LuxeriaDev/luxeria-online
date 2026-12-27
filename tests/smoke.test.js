@@ -103,9 +103,7 @@ test("il ne reste qu'un plateau, et chaque bouton de l'interface est relié", ()
 
 test("la vitrine des champions a sa fiche, ses figurines et ses mondes", () => {
   const html = read("index.html"), show = read("showcase.js"), worlds = read("worlds.js");
-  ["name", "role", "hp", "atk", "mvt", "range", "ability"].forEach((k) => ["hero", "champ"].forEach((p) => {
-    assert.ok(html.includes(`id="${p}-${k}"`), `Élément absent : #${p}-${k}`);
-  }));
+  ["name", "role", "hp", "atk", "mvt", "range", "ability"].forEach((k) => assert.ok(html.includes(`id="champ-${k}"`), `Élément absent : #champ-${k}`));
   [...show.matchAll(/\bel\("([a-z-]+)"\)/g)].forEach((m) => assert.ok(html.includes(`id="${m[1]}"`), `Élément absent : #${m[1]}`));
   /* chaque héros animé a ses figurines, sa lumière, son monde et ses particules */
   const ids = [...read("heroes3d.js").matchAll(/LuxAnim\.define\("([a-z0-9]+)"/g)].map((m) => m[1]);
@@ -177,6 +175,37 @@ test("versus : aucun camp ne peut couvrir le bouton « Prêt » de l'autre", () 
   const css = read("versus.css");
   assert.match(css, /^\.vs-side \{[^}]*pointer-events: none/m);
   assert.match(css, /\.vs-ready \{ pointer-events: auto; \}/);
+});
+
+test("accueil : barre des menus, choix du mode et bouton JOUER", () => {
+  const html = read("index.html"), app = read("app.js");
+  const bar = html.match(/<nav class="home-tabs"[\s\S]*?<\/nav>/)[0];
+  assert.deepEqual([...bar.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ["Accueil", "Champions", "Terrains", "Histoire"]);
+  const modes = [...html.matchAll(/role="radio" data-game-mode="([a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(modes, JSON.parse(app.match(/var GAME_MODES = (\[[^\]]*\])/)[1]));
+  ["play-mode", "play-modes", "home-play-main", "home-story", "home-profile", "game-settings-open", "home-fullscreen"].forEach((id) =>
+    assert.equal(html.split(`id="${id}"`).length, 2, `Élément absent ou en double : #${id}`));
+  /* plus rien ne cherche les éléments retirés de l'accueil */
+  const all = fs.readdirSync(file(".")).filter((f) => /\.(js|css|html)$/.test(f) && !/three/.test(f)).map(read).join("\n");
+  ["hero-change", "home-hero", "menu-arrow", "home-mode-", "home-stats-panel", "nav-menu-btn"].forEach((old) => assert.ok(!all.includes(old), `Reste de l'ancien accueil : ${old}`));
+});
+
+test("en partie, un seul bouton de sortie : quitter, avec confirmation", () => {
+  const html = read("index.html"), app = read("app.js");
+  assert.match(html, /id="quit-btn"[^>]*>[\s\S]*?<span>Quitter<\/span>/);
+  assert.match(html, /<div id="nav-menu" hidden>/);
+  const quit = app.match(/function quitGame\(\) \{[\s\S]*?\n\}/)[0];
+  assert.ok(quit.includes("onlineAskLeave()") && quit.includes("askConfirm(") && quit.includes("showHome()"));
+  assert.match(read("hud3d.js"), /home: function \(\) \{ open = null; quitGame\(\); \}/);
+});
+
+test("en partie, la barre du bas ne montre jamais le champion d'un adversaire", () => {
+  const hud = read("hud3d.js"), rival = hud.match(/function rival\(t\) \{ (.*) \}/)[1];
+  const seen = new Function("t", "lanMode", "lanLocalTeam", "isAiTeam", rival), mine = () => "A", bot = (p) => p === "B", none = () => false;
+  assert.deepEqual([seen({ player: "A" }, true, mine, none), seen({ player: "B" }, true, mine, none)], [false, true]);       // en ligne
+  assert.deepEqual([seen({ player: "A" }, false, mine, bot), seen({ player: "B" }, false, mine, bot)], [false, true]);       // contre l'IA
+  assert.equal(seen({ player: "B" }, false, mine, none), false);                                                             // même écran : chacun les siens
+  assert.match(hud.match(/function card\(\) \{[\s\S]*?\n {2}\}/)[0], /on = !!t && !rival\(t\)/);
 });
 
 test("bannière : le jeu et le serveur acceptent les mêmes choix, tous dessinés et proposés", () => {
@@ -705,8 +734,9 @@ test("Histoire : chaque chemin de recrues donne douze combats jouables", () => {
       const r = { fight: i, group }, f = D.fightOf(r, side), where = side + " " + i + " " + group;
       if (!mapIdsForMode(f.mode).includes(f.map)) bad.push("carte " + where);
       if (f.foes.length !== (f.mode === "quad" ? 3 : 1) || f.names.length !== f.foes.length) bad.push("équipes " + where);
-      f.foes.forEach((t) => { if (t.length !== size[f.mode] || !teamRolesUnique(t) || t.some((id) => !D.CAST.includes(id))) bad.push("adversaires " + where + " : " + t); });
-      if (new Set(group.map(charRole)).size < size[f.mode]) bad.push("groupe trop petit " + where);
+      f.foes.forEach((t) => { if (t.length !== (f.siege ? 4 : size[f.mode]) || !teamRolesUnique(t) || t.some((id) => !D.CAST.includes(id))) bad.push("adversaires " + where + " : " + t); });
+      if (!f.foes.flat().includes(f.chief) || group.includes(f.chief)) bad.push("chef " + where + " : " + f.chief);
+      if (new Set(group.map(charRole)).size < f.size) bad.push("groupe trop petit " + where);
       if (i === 11 && f.foes[0].some((id) => group.includes(id))) bad.push("recrue en finale " + where);
       if (i % 3 !== 2 || i === 11) { walk(side, group, i + 1); return; }
       const C = D.choices(r, side);
@@ -716,8 +746,9 @@ test("Histoire : chaque chemin de recrues donne douze combats jouables", () => {
     walk("art", D.SIDES.art.team, 0); walk("bete", D.SIDES.bete.team, 0);
     return bad;`);
   assert.deepEqual(bad, []);
-  const plan = run("return LuxStory.data.FIGHTS.map((f) => [f.mode, f.level, !!f.mods, f.plus || 0].join())");
-  assert.deepEqual([plan[2], plan[11], plan.filter((p) => p.includes("true")).length], ["rampage,confirme,true,0", "rampage,extreme,false,1", 1]);
+  const plan = run("return LuxStory.data.FIGHTS.map((f) => [f.mode, f.level, !!f.mods, !!f.siege, f.crystal || ''].join())");
+  assert.deepEqual([plan[2], plan[4], plan.slice(6, 9).map((p) => p.split(",")[4]), plan[11], plan.filter((p) => p.includes("true")).length],
+    ["classic,confirme,false,true,", "rampage,intermediaire,true,false,", ["vie", "feu", "pierre"], "rampage,extreme,false,false,", 2]);
 });
 
 test("Histoire : une victoire compte une fois, une défaite ne coûte rien", () => {
@@ -748,7 +779,7 @@ test("Histoire : les chapitres finis ouvrent les cadres, même après avoir reco
 test("Histoire : les mods sont annoncés, et n'abîment ni la carte ni les passages", () => {
   const run = storyPage();
   const out = run(`
-    setActiveMap("map1"); state = defaultState(); state.mode = "rampage"; state.phase = "playing"; state.story = { side: "art", fight: 2, mods: true, plus: 0 };
+    setActiveMap("map1"); state = defaultState(); state.mode = "rampage"; state.phase = "playing"; state.story = { side: "art", fight: 4, mods: true, plus: 0 };
     const T = (p, id, x, y) => ({ id: p + id, player: p, charId: id, x, y, hp: 99, dead: false, cd: 0, buffs: {}, poison: 0, stunned: 0 });
     state.tokens = [T("A", "koga", 1, 4), T("A", "prince", 1, 5), T("B", "xixz", 13, 4), T("B", "ad", 13, 5)];
     const where = () => state.tokens.map((t) => t.x + "," + t.y), card = JSON.stringify(GAME.maps.map1), seen = [], spots = where();
@@ -770,7 +801,7 @@ test("Histoire : les mods sont annoncés, et n'abîment ni la carte ni les passa
   assert.deepEqual(out[0].map((r) => (r[1] ? "échange" : r[2] ? "murs" : r[3] ? "feu" : "-")), ["-", "feu", "échange", "-", "murs", "feu", "échange", "-", "murs", "feu", "échange", "-", "murs"]);
 });
 
-test("Histoire : les rivaux de la finale ont 1 PV de plus, soignables, et une partie normale l'ignore", () => {
+test("Histoire : au niveau difficile, les adversaires ont 1 PV de plus, soignables, et une partie normale l'ignore", () => {
   const run = storyPage();
   assert.deepEqual(run(`
     state = defaultState(); state.story = { side: "art", fight: 11, plus: 1 };
@@ -829,7 +860,100 @@ test("Histoire : un combat gagné reste à relire, et le rejouer ne change rien 
     const after = get();
     localStorage.setItem("luxeriaStory", JSON.stringify({ runs: {}, done: { art: 1 }, log: { art: "abîmé" } }));
     return [first.log.art[0], first.runs.art.fight, after.runs.art.fight, after.log.art[1], LuxStory.data.groupAt("art", 11).length, LuxStory.data.groupAt("bete", 4).length];`),
-    [{ t: 9, team: ["prince", "koga", "vini"], group: ["prince", "koga", "vini"], hard: false }, 1, 1, null, 6, 4]);
+    [{ t: 9, team: ["prince", "koga", "vini"], group: ["prince", "koga", "vini"], hard: false, star: true }, 1, 1, null, 6, 4]);
+});
+
+/* Un combat de l'histoire prêt à jouer, champions posés. */
+const fight = (story, mode, tokens) => `
+  setActiveMap("map1"); state = defaultState(); state.mode = "${mode}"; state.phase = "playing"; state.turnCount = 1; state.story = ${JSON.stringify(story)};
+  const T = (p, id, x, y, hp) => { const t = { id: p + id, player: p, charId: id, x, y, dead: false, cd: 3, buffs: {}, poison: 0, stunned: 0 }; t.hp = hp || hpMax(t); return t; };
+  state.tokens = [${tokens}];`;
+
+test("Histoire : le siège se gagne en tenant la porte, et se perd avec elle", () => {
+  const run = storyPage();
+  assert.deepEqual(run(`
+    const D = LuxStory.data, group = D.SIDES.art.team, f = D.fightOf({ fight: 2, group }, "art");
+    setAiTeams(["B"]);
+    startStory({ mode: f.mode, map: f.map, level: f.level, teams: { A: group, B: f.foes[0] }, starters: group, story: { side: "art", fight: 2, siege: f.siege, chief: f.chief } });
+    startGame();
+    const stage = [state.placingStage, state.objectives.A, !!state.objectivePos.A, state.objectivePos.B, state.reserve.A.length, state.reserve.B.length];
+    const own = freeSpawnCells("A"); group.forEach((id, i) => placeAt(own[i][0], own[i][1]));
+    const foes = freeSpawnCells("B"); [0, 1, 2].forEach((i) => placeAt(foes[i][0], foes[i][1]));
+    const acts = [state.phase, maxActionsPerTurn(), currentActionsLeft()];
+    state.turn = "B"; acts.push(maxActionsPerTurn());
+    for (let i = 0; i < f.siege.rounds; i++) { if (state.winner) return "trop tôt " + i; state.turn = "B"; endPlayerTurn(); }
+    const held = [state.winner, matchSummary().how];
+    state.winner = null; state.turnCount = 2; state.objectives.A = 2;
+    strikeObjective(state.tokens.find((t) => t.player === "B"), 3); checkWinnerFromObjective("B");
+    return [stage, acts, held, [state.winner, matchSummary().how]];`),
+    [["champion", 14, true, null, 0, 1], ["playing", 1, 1, 2], ["A", "La porte a tenu jusqu'au bout."], ["B", "La porte est tombée."]]);
+});
+
+test("Histoire : chaque cristal a son pouvoir, et seulement du côté adverse", () => {
+  const run = storyPage(), at = "state.objectivePos.A = { x: 2, y: 4 }; state.objectivePos.B = { x: 12, y: 4 };";
+  assert.deepEqual(run(fight({ crystal: "vie" }, "classic", 'T("B","xixz",12,5,5), T("B","scrab",6,4,5), T("A","koga",12,3,5)') + at + "state.turnCount = 2; storyRound(); return state.tokens.map((t) => t.hp);"), [6, 5, 5]);
+  assert.deepEqual(run(fight({ crystal: "pierre" }, "classic", 'T("B","xixz",12,5), T("A","braut",11,4), T("A","jay",10,4)') + at + `
+    const [guard, braut, jay] = state.tokens, seen = [previewDamage(braut, null), previewDamage(jay, null)];
+    strikeObjective(braut, 4); seen.push(state.objectives.B);
+    guard.x = 5; seen.push(previewDamage(braut, null)); strikeObjective(braut, 4); seen.push(state.objectives.B);
+    strikeObjective(guard, 3); return seen.concat(state.objectives.A);`), [3, 1, 17, 4, 13, 17]);
+  assert.deepEqual(run(fight({ crystal: "feu" }, "classic", 'T("B","xixz",9,8), T("A","koga",2,2)') + at + `
+    const seen = [];
+    for (state.turnCount = 2; state.turnCount <= 7; state.turnCount++) { storyRound(); seen.push([!!state.story.next, state.specialCells.length > 3 && state.specialCells.every((c) => c.type === "fire" && distanceCheb(c.x, c.y, 12, 4) === 1)]); }
+    return seen;`), [[true, false], [false, true], [false, false], [true, false], [false, true], [false, false]]);
+});
+
+test("Histoire : le chef de la finale se transforme une seule fois, comme l'aperçu et l'IA le disent", () => {
+  const run = storyPage();
+  assert.deepEqual(run(fight({ chief: "braut", awake: true }, "rampage", 'T("A","vini",5,4), T("B","braut",6,4,6), T("B","jay",9,8,2), T("A","koga",5,8)') + `
+    const [vini, braut, jay] = state.tokens, seen = [canAwake(Object.assign({}, braut, { hp: 2 })), canAwake(Object.assign({}, jay, { hp: 0 }))];
+    const s2 = aiLightClone(state), twin = s2.tokens[1]; aiApplyDamage(s2, twin, 9, null); seen.push(twin.hp, twin.dead, !!braut.awake);
+    applyDamageToToken(braut, 9, vini);                                   // un coup mortel ne suffit pas
+    seen.push(braut.hp, braut.dead, braut.cd, previewDamage(braut, vini), attackValue(braut, vini), attackValue(braut, null), state.score["A:vini"].d);
+    applyDamageToToken(braut, 9, vini);
+    return seen.concat(braut.dead, state.winner, state.tokens.length);`),
+    [true, false, 3, false, false, 3, false, 0, 5, 5, 5, 6, true, null, 3]);
+  assert.equal(run(fight({ chief: "braut", awake: false }, "rampage", 'T("B","braut",6,4,3), T("B","jay",9,8), T("A","koga",5,8)') + "applyDamageToToken(state.tokens[0], 9, null); return state.tokens.length;"), 2, "Hors finale, un chef tombe comme les autres.");
+});
+
+test("Histoire : répliques, recrues et réponses existent pour tous les chemins", () => {
+  const run = storyPage();
+  assert.deepEqual(run(`
+    const D = LuxStory.data, R = LuxRecit, bad = [], who = /^([a-z]+|\\{\\w+\\}):/, secret = /jamais eu de roi|inventé/;
+    ["reply", "fall", "low"].forEach((k) => D.CAST.forEach((id) => { if (!R.TALK[k][id]) bad.push("réplique " + k + " " + id); }));
+    ["braut", "prince", "vini"].forEach((id) => { if (!R.TALK.awake[id]) bad.push("transformation " + id); });
+    if (R.THEORIES.filter((t) => t.ok).length !== 1) bad.push("une seule bonne réponse");
+    if (D.FIGHTS.some((f, i) => !D.goal(i) || /undefined|NaN/.test(D.goal(i)))) bad.push("défi");
+    const walk = (side, group, i) => {
+      if (i > 11) return;
+      const f = D.fightOf({ fight: i, group }, side), where = side + " " + i + " " + group, line = R.TALK.start[side][i], m = who.exec(line), id = m && D.face(m[1], group);
+      const onBoard = f.foes.map((t) => f.mode === "classic" ? t.slice(0, 3) : t).flat();
+      if (!onBoard.includes(id)) bad.push("absent au début " + where + " : " + line);
+      if (f.final && !R.TALK.awake[f.chief]) bad.push("chef muet " + where);
+      if (i % 3 !== 2 || i === 11) { walk(side, group, i + 1); return; }
+      D.choices({ fight: i, group }, side).forEach((r) => {
+        const J = R.JOINS[side][r], g = group.concat(r), fm = J && who.exec(J.friend);
+        if (!J || !J.why.length || !fm) { bad.push("recrue muette " + side + " " + r); return; }
+        if (g.includes(D.face(fm[1], g)) || secret.test(J.why + J.friend)) bad.push("ami de recrue " + where + " " + r);
+        walk(side, g, i + 1);
+      });
+    };
+    walk("art", D.SIDES.art.team, 0); walk("bete", D.SIDES.bete.team, 0);
+    return [...new Set(bad)];`), []);
+});
+
+test("Histoire : étoile et réponse à l'enquête sont gardés", () => {
+  const run = storyPage();
+  assert.deepEqual(run(`
+    const get = () => JSON.parse(localStorage.getItem("luxeriaStory")), team = ["prince", "koga", "vini"];
+    const win = (story, turns) => { state = defaultState(); state.winner = "A"; state.turnCount = turns || 5; state.decks.A = team.slice(); state.story = story; LuxStory.ended(); };
+    localStorage.setItem("luxeriaStory", JSON.stringify({ runs: { art: { fight: 1, group: team } }, theory: { art: "nimporte" } }));
+    win({ side: "art", fight: 1 }, 40);
+    const seen = [get().log.art[1].star, get().theory.art];
+    win({ side: "art", fight: 1, replay: true }, 40); seen.push(get().log.art[1].star);
+    win({ side: "art", fight: 1, replay: true }, 12); seen.push(get().log.art[1].star, get().log.art[1].t, LuxStory.chapters());
+    win({ side: "art", fight: 2 }); seen.push(LuxStory.chapters());
+    return seen;`), [false, "", false, true, 40, 0, 1]);
 });
 
 test("les visages sont découpés au bon endroit partout où portraits.png sert", () => {

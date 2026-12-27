@@ -139,6 +139,22 @@
 .st-fights { list-style: none; padding: 0; display: grid; gap: calc(var(--p) * .8); } .story-dialog .st-fights button { display: flex; align-items: center; gap: .9em; width: 100%; min-height: 54px; padding: .5em .9em; text-align: left; border-radius: 6px; background: #efdcb0; box-shadow: inset 0 0 0 2px #b98d4d; color: #3a2412; } .story-dialog .st-fights button:hover:enabled { background: #fff3d2; } .st-fights button:disabled { opacity: .6; cursor: default; } .st-fights b { font-size: 1.3em; color: #7a2414; } .st-fights small { display: block; color: #8a4a1c; }
 .st-case { display: flex; flex-direction: column; gap: calc(var(--p) * 1); overflow-y: auto; } .st-clues { list-style: none; padding: 0; display: grid; gap: calc(var(--p) * .9); } .st-clues li { display: flex; gap: .8em; } .st-clues b { flex: none; width: 1.9em; height: 1.9em; display: grid; place-items: center; border-radius: 50%; background: #7a2414; color: #fbeccb; font-size: .9em; } .st-clues .no { color: #7d6238; } .st-clues .no b { background: #b98d4d; color: #3a2412; }
 
+/* ---- défi, enquête du joueur, cadre gagné ---- */
+.st-star { font-style: normal; color: #ffcf3f; text-shadow: 0 0 2px #5a2c00, 0 1px 2px #5a2c00; } .st-spot .st-star { position: absolute; z-index: 2; right: -.35em; top: -.45em; font-size: max(17px, 1.5em); } .st-fights .st-star { margin-left: .4em; font-size: 1.15em; }
+.st-facts .st-dare { padding: .25em .7em; background: #ffe9b0; box-shadow: inset 0 0 0 2px #c98a1c; } .st-facts .st-dare.won { background: #ffd35a; }
+/* page trop longue (.long, posé par story.js) : les boutons restent visibles en bas */
+.st-right.long > .st-act:last-child { position: sticky; z-index: 3; bottom: 0; flex-wrap: nowrap; margin: 0 -6px; padding: 8px 6px 4px; background: linear-gradient(#ecd8a800, #ecd8a8 8px); box-shadow: 0 40px 0 #ecd8a8; }
+[data-view="team"] .st-mine:not(:has(> :nth-child(4))) .st-mate img { width: 70%; }
+.st-guess { display: grid; gap: calc(var(--p) * .8); } .story-dialog .st-guess button { min-height: 50px; padding: .5em 1em; text-align: left; border: 2px solid #b98d4d; border-radius: 6px; background: #fff3d2; color: #4a2c12; font-size: max(15px, calc(var(--p) * 1.5)); cursor: pointer; } .story-dialog .st-guess button[aria-pressed="true"] { border-color: #a3301b; background: #ffd98a; font-weight: 700; } .story-dialog .st-guess button:focus-visible { outline: 3px solid #a3301b; outline-offset: 2px; }
+.st-facts .st-frame { display: flex; align-items: center; gap: .9em; } .st-frame .bn-pic { --bn: 90px; margin: 16px; } .st-frame button { margin-top: .3em; }
+
+/* ---- répliques pendant le combat ---- */
+.st-talk { position: absolute; z-index: 8; left: 50%; bottom: calc(max(4%, 16px) + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: max-content; max-width: min(720px, 92%); padding: 10px 22px 10px 10px; border-left: 5px solid var(--team, #ffd35a); background: #07101bf0; color: #fff; pointer-events: none; opacity: 0; transform: translate(-50%, 16px); transition: opacity .22s ease, transform .22s ease; }
+.st-talk:not(.cam) { bottom: calc(150px + env(safe-area-inset-bottom)); }   /* sans gros plan : au-dessus des boutons */
+.st-talk.on { opacity: 1; transform: translate(-50%, 0); }
+.st-talk .st-mug { flex: none; width: 58px; border-radius: 0; } .st-talk p { margin: 0; font-family: var(--font); font-size: 19px; line-height: 1.3; } .st-talk b { display: block; font-size: 15px; color: var(--team, #ffd35a); }
+@media (prefers-reduced-motion: reduce) { .st-talk { transition: none; } }
+
 /* ---- téléphone couché ---- */
 @container (max-height: 460px) {
   .st-book { inset: 1.5cqh 2cqw; } .st-pg { padding: 12px 16px; } .st-right { gap: 7px; }
