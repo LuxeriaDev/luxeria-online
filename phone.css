@@ -60,16 +60,12 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .home-tabs::before { bottom: var(--sab); background-size: 44px 3px, auto; }
 .phone .home-tabs .menu-dot, .phone .home-tabs .menu-dot:hover { gap: 4px; color: #9cc6d8; font-size: 12.5px; }
 .phone .home-tabs .menu-dot.active { color: #fff; }
-.phone .home-tabs .m-ic { width: 26px; height: 26px; }
+.phone .home-tabs .m-ic, .phone .home-gear .m-ic { width: 26px; height: 26px; }
 
-/* ---- En-tête : logo, réglages, puis la bannière au-dessus du champion ---- */
+/* ---- En-tête : logo, puis la bannière au-dessus du champion ---- */
 .phone .home-logo, .phone .home-layout.gaucher .home-logo { left: calc(14px + var(--sal)); right: auto; top: calc(6px + var(--sat)); display: grid; align-items: center; height: 46px; }
 .phone .home-logo h1, .phone .home-layout.gaucher .home-logo h1 { margin: 0; font-size: 30px; }
 .phone .home-logo svg { display: none; }
-.phone .home-gear, .phone .home-gear:hover, .phone .home-layout.gaucher .home-gear { left: auto; right: calc(10px + var(--sar)); top: calc(6px + var(--sat)); width: 46px; height: 46px; border: 0; background: rgba(9, 32, 54, 0.82); color: #a5ecfa; }
-.phone .home-gear span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.phone .home-gear .m-ic { width: 26px; height: 26px; }
-.phone .home-layout:not(.on-main) .home-gear { display: none; }
 .phone .home-profile, .phone .home-profile:hover { --wide: min(270px, calc(100vw - 40px)); top: calc(60px + var(--sat)); transform: none; }
 
 /* ---- Bas de l'accueil : apprendre, reprendre, mode, JOUER ---- */
@@ -648,7 +644,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
    Accueil et pages, téléphone couché
    ========================================================== */
 @media (orientation: landscape) {
-  .phone { --rail: 86px; --col: min(306px, 40vw); }
+  .phone { --rail: 86px; --col: min(306px, 40vw); --gear: calc((100dvh - var(--sat) - var(--sab)) / 5); }      /* barre : Réglages, puis les quatre onglets, à parts égales */
   .phone .home-layout {
     --dx: calc((var(--col) + var(--sal) + 10px - var(--rail) - var(--sar)) / 2);     /* milieu libre, à droite du centre */
     --s: max(calc((100vw - 2 * var(--dx)) / 1920), calc(100dvh / 1080));
@@ -660,18 +656,18 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .home-layout::before { left: min(0px, calc(2 * var(--dx))); right: min(0px, calc(-2 * var(--dx))); }
   .phone .home-layout > .menu-fx .fx-frame { left: calc(50% - 960 * var(--s) + var(--dx)); }
 
-  .phone .home-tabs, .phone .home-layout.gaucher .home-tabs { top: 0; bottom: 0; left: auto; right: 0; flex-direction: column; width: calc(var(--rail) + var(--sar)); height: auto; padding: var(--sat) var(--sar) var(--sab) 0; background: linear-gradient(90deg, #123b5b, #071c30); box-shadow: -1px 0 0 rgba(106, 221, 235, 0.35), -10px 0 26px rgba(3, 14, 26, 0.4); }
-  .phone .home-layout.gaucher .home-tabs { left: 0; right: auto; width: calc(var(--rail) + var(--sal)); padding: var(--sat) 0 var(--sab) var(--sal); background: linear-gradient(270deg, #123b5b, #071c30); box-shadow: 1px 0 0 rgba(106, 221, 235, 0.35), 10px 0 26px rgba(3, 14, 26, 0.4); }
+  .phone .home-tabs, .phone .home-layout.gaucher .home-tabs { top: 0; bottom: 0; left: auto; right: 0; flex-direction: column; width: calc(var(--rail) + var(--sar)); height: auto; padding: calc(var(--sat) + var(--gear)) var(--sar) var(--sab) 0; background: linear-gradient(90deg, #123b5b, #071c30); box-shadow: -1px 0 0 rgba(106, 221, 235, 0.35), -10px 0 26px rgba(3, 14, 26, 0.4); }
+  .phone .home-layout.gaucher .home-tabs { left: 0; right: auto; width: calc(var(--rail) + var(--sal)); padding: calc(var(--sat) + var(--gear)) 0 var(--sab) var(--sal); background: linear-gradient(270deg, #123b5b, #071c30); box-shadow: 1px 0 0 rgba(106, 221, 235, 0.35), 10px 0 26px rgba(3, 14, 26, 0.4); }
   .phone .home-tabs::before, .phone .home-layout.gaucher .home-tabs::before {
     left: 0; right: var(--sar);
-    top: calc(var(--sat) + (100% - var(--sat) - var(--sab)) * var(--at) / 4);
-    bottom: calc(var(--sab) + (100% - var(--sat) - var(--sab)) * (3 - var(--at)) / 4);
+    top: calc(var(--sat) + var(--gear) + (100% - var(--sat) - var(--sab) - var(--gear)) * var(--at) / 4);
+    bottom: calc(var(--sab) + (100% - var(--sat) - var(--sab) - var(--gear)) * (3 - var(--at)) / 4);
     background: linear-gradient(var(--p-gold), var(--p-gold)) 0 50% / 3px 44px no-repeat, radial-gradient(ellipse 100% 60% at 0 50%, rgba(106, 221, 235, 0.32), transparent 74%);
     transition: top 0.3s var(--soft), bottom 0.3s var(--soft);
   }
   .phone .home-layout.gaucher .home-tabs::before { left: var(--sal); right: 0; background: linear-gradient(var(--p-gold), var(--p-gold)) 100% 50% / 3px 44px no-repeat, radial-gradient(ellipse 100% 60% at 100% 50%, rgba(106, 221, 235, 0.32), transparent 74%); }
-  .phone .home-gear, .phone .home-gear:hover { right: auto; left: calc(var(--col) + var(--sal) - 36px); }
-  .phone .home-layout.gaucher .home-gear { left: auto; right: calc(10px + var(--sar)); }
+  .phone .home-gear, .phone .home-gear:hover { top: var(--sat); right: var(--sar); width: var(--rail); height: var(--gear); gap: 4px; color: #9cc6d8; font-size: 12.5px; }
+  .phone .home-layout.gaucher .home-gear { right: auto; left: var(--sal); }
   .phone .home-layout.gaucher .home-logo { left: calc(100% - var(--col) - var(--sar) - 6px); }
   .phone .home-profile, .phone .home-profile:hover { --wide: min(240px, calc(100vw - var(--rail) - var(--col) - var(--sal) - var(--sar) - 30px)); top: calc(8px + var(--sat)); left: calc(50% + var(--dx) - var(--wide) / 2); }
   .phone .home-left, .phone .home-layout.gaucher .home-left { left: calc(10px + var(--sal)); right: auto; bottom: calc(10px + var(--sab)); width: var(--col); }

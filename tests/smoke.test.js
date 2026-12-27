@@ -181,6 +181,9 @@ test("accueil : barre des menus, choix du mode et bouton JOUER", () => {
   const html = read("index.html"), app = read("app.js");
   const bar = html.match(/<nav class="home-tabs"[\s\S]*?<\/nav>/)[0];
   assert.deepEqual([...bar.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ["Accueil", "Champions", "Terrains", "Histoire"]);
+  /* Réglages : en tête de la barre, avec son nom, sur toutes les pages */
+  assert.match(html, /id="game-settings-open" class="home-gear">[^\n]*<span>Réglages<\/span><\/button>\s*<nav class="home-tabs"/);
+  assert.ok(!/\.home-gear[^{}]*\{[^}]*display: none/.test(read("phone.css")), "Réglages reste visible sur toutes les pages.");
   const modes = [...html.matchAll(/role="radio" data-game-mode="([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(modes, JSON.parse(app.match(/var GAME_MODES = (\[[^\]]*\])/)[1]));
   ["play-mode", "play-modes", "home-play-main", "home-story", "home-profile", "game-settings-open", "home-fullscreen"].forEach((id) =>
