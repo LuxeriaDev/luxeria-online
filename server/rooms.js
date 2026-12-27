@@ -35,6 +35,7 @@ function createLobby(options) {
     gameGrace: 60000,        /* absence avant que l'ordinateur prenne le relais */
     emptyGrace: 240000,      /* salon vide avant fermeture */
     maxRooms: 150,
+    maxRoomsPerIp: 12,       /* une seule adresse ne peut pas occuper tous les salons */
     onError: console.error
   };
   Object.keys(options || {}).forEach((k) => { if (options[k] !== undefined) opt[k] = options[k]; });
@@ -83,11 +84,18 @@ function createLobby(options) {
     return code;
   }
 
+  /* Peut-on ouvrir un salon de plus ? "" ou le message pour le joueur. */
+  function roomRefusal(ws) {
+    if (rooms.size >= opt.maxRooms) return "Trop de salons ouverts en ce moment. Réessayez dans quelques minutes.";
+    if (ws.ip && [...rooms.values()].filter((r) => r.ip === ws.ip).length >= opt.maxRoomsPerIp) return "Trop de salons ouverts depuis votre connexion. Réessayez dans quelques minutes.";
+    return "";
+  }
+
   function createRoom(o) {
     const mode = cleanMode(o.mode);
     const room = {
       code: newCode(), mode, size: seatsFor(mode), open: !!o.open, quick: !!o.quick, leader: "A", seats: {}, bots: [], numbers: {},
-      version: o.version, turnSeconds: o.difficulty === "debutant" ? 30 : 15, engine: null, config: null, timer: null, born: Date.now()
+      version: o.version, turnSeconds: o.difficulty === "debutant" ? 30 : 15, engine: null, config: null, timer: null, born: Date.now(), ip: o.ip
     };
     rooms.set(room.code, room);
     return room;
@@ -121,7 +129,7 @@ function createLobby(options) {
     delete room.seats[team];
     if (!list(room).length) return closeRoom(room);
     if (room.leader === team) room.leader = list(room).find((t) => room.seats[t].status === "on") || list(room)[0];
-    announce(room);
+    if (!tryRematch(room)) announce(room);
   }
 
   /* Tout le monde est parti : la partie attend un peu, puis s'efface. */
@@ -136,7 +144,7 @@ function createLobby(options) {
     s.status = status;
     if (room.engine) room.engine.presence(team, status === "on" ? "on" : status === "off" ? "off" : "ai");
     if (status !== "on" && room.leader === team) room.leader = list(room).find((t) => room.seats[t].status === "on") || team;
-    announce(room);
+    if (!tryRematch(room)) announce(room);
     checkEmpty(room);
   }
 
@@ -232,15 +240,22 @@ function createLobby(options) {
     const room = ws.room;
     if (!room || !room.engine || !room.engine.info().winner) return;
     room.seats[ws.team].again = true;
+    if (!tryRematch(room)) announce(room);
+  }
+  /* Rejugée à chaque demande et à chaque départ : personne n'attend un joueur déjà parti. */
+  function tryRematch(room) {
+    if (!room.engine || !room.engine.info().winner) return false;
+    const keen = list(room).find((t) => room.seats[t].again && room.seats[t].status === "on");
+    if (!keen) return false;
     /* Les places abandonnées passent à l'ordinateur pour la revanche. */
     list(room).forEach((t) => { if (room.seats[t].status !== "on" && room.seats[t].status !== "off") { clearTimeout(room.seats[t].timer); delete room.seats[t]; if (!room.bots.includes(t)) room.bots.push(t); } });
     room.bots = TEAMS.slice(0, room.size).filter((t) => !room.seats[t]);
-    if (!room.seats[room.leader]) room.leader = ws.team;
-    if (list(room).every((t) => room.seats[t].again)) {
-      room.engine.dispose();
-      room.engine = null;
-      startGame(room, room.config);
-    } else announce(room);
+    if (!room.seats[room.leader]) room.leader = keen;
+    if (!list(room).every((t) => room.seats[t].again)) return false;
+    room.engine.dispose();
+    room.engine = null;
+    startGame(room, room.config);
+    return true;
   }
 
   /* ---------- recherche d'adversaire ---------- */
@@ -255,13 +270,15 @@ function createLobby(options) {
     /* D'abord un salon ouvert qui attend déjà quelqu'un. */
     const waiting = [...rooms.values()].find((r) => r.open && !r.engine && r.mode === mode && r.version === ws.version && list(r).length + 0 < r.size && r.seats[r.leader].status === "on");
     if (waiting) { seat(ws, waiting); return; }
+    const refusal = roomRefusal(ws);
+    if (refusal) { send(ws, { type: "queue", found: 0, need: 0, off: true }); return send(ws, { type: "room-error", message: refusal }); }
     ws.queueNeed = need;
     q.push(ws);
     const same = q.filter((w) => w.readyState === 1 && w.version === ws.version);
     if (same.length >= need) {
       const group = same.slice(0, need);
       group.forEach((w) => q.splice(q.indexOf(w), 1));
-      const room = createRoom({ mode, version: ws.version, difficulty: group[0].difficulty, quick: true });
+      const room = createRoom({ ip: ws.ip, mode, version: ws.version, difficulty: group[0].difficulty, quick: true });
       group.forEach((w) => seat(w, room));
       startGame(room, { mapName: "", map: null, method: "free" });
       return;
@@ -293,8 +310,9 @@ function createLobby(options) {
       case "create": {
         unqueue(ws);
         if (ws.room) leave(ws);
-        if (rooms.size >= opt.maxRooms) return send(ws, { type: "room-error", message: "Trop de salons ouverts en ce moment. Réessayez dans quelques minutes." });
-        const room = createRoom({ mode: msg.mode, version: ws.version, difficulty: ws.difficulty, open: msg.open });
+        const refusal = roomRefusal(ws);
+        if (refusal) return send(ws, { type: "room-error", message: refusal });
+        const room = createRoom({ ip: ws.ip, mode: msg.mode, version: ws.version, difficulty: ws.difficulty, open: msg.open });
         seat(ws, room);
         return;
       }

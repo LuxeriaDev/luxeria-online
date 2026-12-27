@@ -418,3 +418,32 @@ test("fichiers : pages à empreintes, compression, revalidation et dossiers priv
   assert.strictEqual((await get("/app.js", { "if-none-match": js.h.etag })).code, 304);
   for (const p of ["/server/rooms.js", "/server.js", "/tests/online.test.js", "/.git/config", "/%2e%2e/etc/passwd", "/package.json", "/CLAUDE.md", "/%00", "/%"]) assert.ok((await get(p)).code >= 400, p);
 });
+
+test("une revanche demandée n'attend pas un joueur parti, et une adresse ne remplit pas les salons", async (t) => {
+  const lobby = lobbyFor(t, { gameGrace: 60 });
+  for (const how of ["cut", "leave"]) {
+    const a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
+    await open(lobby, [a, b], "rampage");
+    a.send({ type: "start", mapName: "", method: "random" });
+    await place(lobby, [a, b]);
+    vm.runInContext('state.winner = "A"; lanBroadcast();', engineOf(lobby, a).context);
+    a.send({ type: "rematch" });
+    assert.ok(!a.state || lobby.rooms.get(a.code).seats.B, "tant qu'il est là, on attend sa réponse");
+    if (how === "cut") b.cut(); else b.send({ type: "leave" });
+    await until(() => engineOf(lobby, a).info().phase !== "game", "revanche contre un bot");
+    assert.deepStrictEqual(lobby.rooms.get(a.code).bots, ["B"]);
+  }
+  const small = lobbyFor(t, { maxRoomsPerIp: 2 });
+  const made = Array.from({ length: 3 }, (_, i) => { const p = new Player(small, "P" + i); p.ws.ip = "1.2.3.4"; p.send({ type: "create", mode: "rampage", profile: { name: p.name } }); return p; });
+  assert.deepStrictEqual(made.map((p) => !!p.code), [true, true, false]);
+  assert.match(made[2].error, /votre connexion/);
+  const other = new Player(small, "Autre"); other.ws.ip = "5.6.7.8";
+  other.send({ type: "create", mode: "rampage", profile: { name: "Autre" } });
+  assert.ok(other.code, "les autres joueurs ne sont pas gênés");
+  /* une carte aux départs bouchés est écartée par le serveur */
+  const c = new Player(small, "Cléo"), zone = (x) => [3, 4, 5, 6].map((y) => [x, y]);
+  c.send({ type: "create", mode: "rampage", profile: { name: "Cléo" } });
+  c.send({ type: "start", bots: ["B"], method: "random", mapName: "user-bouche", map: { cols: 15, rows: 10, tiles: Array.from({ length: 10 }, () => Array(15).fill(0)), startZones: { A: zone(0), B: zone(14) }, voidCells: zone(14) } });
+  await until(() => c.setup, "composition");
+  assert.notStrictEqual(c.setup.mapName, "user-bouche");
+});

@@ -153,7 +153,7 @@
   }
 
   /* un titulaire est tombé : un champion de la réserve peut entrer */
-  function roomFor(p, alive) { return state.phase === "playing" && alive.length < (state.starters[p] || []).length && p === state.turn && acting() && !pendingSpawn && !!findFreeSpawnCell(p); }
+  function roomFor(p, alive) { return state.phase === "playing" && alive.length < (state.starters[p] || []).length && p === state.turn && acting() && !pendingSpawn && freeSpawnCells(p).length > 0; }
 
   function teams() {
     var list = activeTeams(), sides = [[], []];
@@ -287,13 +287,14 @@
     var st = $("stop-timer");
     st.disabled = !!lanMode || state.phase !== "playing" || !!state.winner;
     st.textContent = turnTimerHeld ? "Relancer le chronomètre" : "Arrêter le chronomètre pour ce tour";
-    $("undo-btn").disabled = !undoStack.length || lanMode && lanRole === "client" || aiBlocksInput();
+    $("undo-btn").disabled = !canUndo() || lanMode && lanRole === "client" || aiBlocksInput();
     $("next-turn").classList.toggle("go", LuxView.play && acting() && state.phase === "playing" && !LuxView.play.moves().length && !LuxView.play.targets.length && (state.activatedTokenIds || []).length > 0 && !busy);
     if (!acting() || busy) $("next-turn").disabled = true;
     $("hud-edit").classList.toggle("on", !!editMode);
     Array.prototype.forEach.call(document.querySelectorAll("#hud-edit [data-brush]"), function (b) { b.setAttribute("aria-pressed", String(LuxView.play && LuxView.play.brush === b.dataset.brush)); });
     var e = state.phase === "playing" && !state.winner && !lanMode && selected();
-    $("hud-fix").hidden = !e;
+    $("hud-fix").hidden = !e || !canFixBoard();
+    $("reserve-block").hidden = !canFixBoard();
     var L = LuxView.loading ? LuxView.loading() : { total: 0, done: 0 };
     put("hud-load", L.done < L.total ? "Entrée des champions " + L.done + "/" + L.total + '<i style="transform:scaleX(' + (L.done / L.total).toFixed(2) + ')"></i>' : "", L.done < L.total ? "on" : "");
   }

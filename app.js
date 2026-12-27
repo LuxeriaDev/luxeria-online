@@ -112,7 +112,8 @@ let pendingReplaceChoice = null;
 let pendingDeathTile = null;
 let deathTileDone = Promise.resolve();
 let editMode = false;
-let suppressReplacePrompt = false;
+/* Champions éliminés qui attendent leur remplaçant : un seul se choisit et se pose à la fois. */
+let replaceQueue = [];
 let busy = false;
 let undoStack = [];
 let buildMode = null;
@@ -168,6 +169,7 @@ function lanMustRelayAsk() { return lanMode && lanRole === "host"; }
 let turnTimerInterval = null;
 let turnTimerTimeout = null;
 let turnTimerRemaining = 0;
+let turnTimerKey = "";                 // manche et équipe du temps restant
 let turnTimerHeld = false;   /* chronomètre arrêté par le joueur pour ce tour */
 let lanAnims = [];           /* serveur : animations à transmettre avec le prochain état */
 
@@ -384,12 +386,12 @@ function makeDefaultZones() {
   };
 }
 
-function createBlankMap(name) {
+/* duel : 15×10, pour Objectif et Rampage. Sinon une arène carrée 15×15 pour 4 équipes,
+   avec ses 4 zones de départ (A en haut, B à droite, C en bas, D à gauche). */
+function createBlankMap(name, duel) {
   const id = "user-" + Date.now();
-  /* Tout nouveau terrain est une arène carrée 15×15 prête pour le 4V4V4V4,
-     avec les 4 zones de départ (A en haut, B à droite, C en bas, D à gauche). */
   const cols = 15;
-  const rows = 15;
+  const rows = duel ? 10 : 15;
   const tiles = [];
   for (let y = 0; y < rows; y++) tiles.push(new Array(cols).fill(0));
   const map = {
@@ -409,7 +411,7 @@ function createBlankMap(name) {
       B: { x: 12, y: 1, hp: 20 }
     }
   };
-  map.startZones = centeredSideZones(map);
+  map.startZones = duel ? makeDefaultZones() : centeredSideZones(map);
   return map;
 }
 
@@ -453,6 +455,8 @@ function loadUserMapsIntoGame() {
 function persistActiveMapEdits() {
   if (isUserMap(GAME.activeMap)) saveUserMap(GAME.activeMap);
   else saveCustomMapFor(GAME.activeMap);
+  const problem = mapProblem(GAME.map);
+  if (problem) alert(problem);
 }
 
 applyFixedMaps();
@@ -595,14 +599,20 @@ function waitingChoice() {
   const ps = pendingSpawn && pendingSpawn.mode === "replace" ? pendingSpawn : null;
   const dead = pendingReplaceChoice || (ps && { player: ps.player, deadTokenId: ps.tokenId, charId: ps.charId });
   const refund = pendingAbility && pendingAbility.refund;
-  if (!dead && !pendingDeathTile && !refund) return state.waiting;
-  return { replace: dead || undefined, grave: pendingDeathTile || undefined, refund: refund || undefined };
+  if (!dead && !pendingDeathTile && !refund && !replaceQueue.length) return state.waiting;
+  return { replace: dead || undefined, queue: replaceQueue.length ? replaceQueue.slice() : undefined, grave: pendingDeathTile || undefined, refund: refund || undefined };
 }
 function pushUndo() {
   if (busy) return;
-  undoStack.push(JSON.stringify(state));
+  undoStack.push({ human: !aiHasHand(), snap: JSON.stringify(state) });
   if (undoStack.length > 50) undoStack.shift();
 }
+/* Revenir au milieu du tour d'un ordinateur le laisserait figé : on ne reprend
+   que là où un joueur avait la main. */
+function aiHasHand() {
+  return aiMode && isAiTeam(state.phase === "placement" ? state.placingPlayer : state.turn);
+}
+function canUndo() { return undoStack.some((u) => u.human); }
 
 function undoLast() {
   if (lanMode && lanRole === "client") return;
@@ -647,11 +657,13 @@ function undoLast() {
       return;
     }
   }
-  if (!undoStack.length) {
+  if (!canUndo()) {
     alert("Rien à annuler.");
     return;
   }
-  const snap = JSON.parse(undoStack.pop());
+  let last;
+  do last = undoStack.pop(); while (!last.human);
+  const snap = JSON.parse(last.snap);
   Object.keys(state).forEach((k) => delete state[k]);
   Object.assign(state, snap);
   selectedTokenId = null;
@@ -660,6 +672,7 @@ function undoLast() {
     pendingAbility = null;
     pendingSpawn = null;
     pendingReplaceChoice = null;
+    replaceQueue = [];
     pendingDeathTile = null;
     busy = false;
   save();
@@ -1119,7 +1132,16 @@ function mapFitsMode(m, mode) {
   return !square15;
 }
 function mapIdsForMode(mode) {
-  return Object.keys(GAME.maps).filter((id) => mapFitsMode(GAME.maps[id], mode));
+  return Object.keys(GAME.maps).filter((id) => mapFitsMode(GAME.maps[id], mode) && !mapProblem(GAME.maps[id]));
+}
+/* Ce qui empêcherait de poser les champions et l'objectif ("" = terrain jouable). */
+const ZONE_MIN = 4;
+function mapProblem(m) {
+  const teams = mapFitsMode(m, "quad") ? TEAMS : ["A", "B"];
+  const gone = new Set((m.voidCells || []).map(String));
+  const short = teams.filter((p) => new Set(((m.startZones || {})[p] || [])
+    .filter(([x, y]) => m.tiles[y] && m.tiles[y][x] === 0 && !gone.has(x + "," + y)).map(String)).size < ZONE_MIN);
+  return short.length ? `Terrain injouable : il faut au moins ${ZONE_MIN} cases libres dans la zone de départ de l'équipe ${short.join(", ")}.` : "";
 }
 function currentMode() {
   return state && state.mode === "quad" ? "quad" : state && state.mode === "rampage" ? "rampage" : "classic";
@@ -1166,6 +1188,7 @@ function startConfiguredGame(mapId, mode, method) {
   pendingAbility = null;
   pendingSpawn = null;
   pendingReplaceChoice = null;
+  replaceQueue = [];
   pendingDeathTile = null;
   save();
   renderDecks();
@@ -1490,6 +1513,7 @@ function startRandomGame(mode) {
   pendingAbility = null;
   pendingSpawn = null;
   pendingReplaceChoice = null;
+  replaceQueue = [];
   pendingDeathTile = null;
   save();
   renderDecks();
@@ -1951,6 +1975,8 @@ function askConfirm(opts) {
   else askYes.style.display = "none";
   askChoice.innerHTML = "";
   askChoice.style.display = "none";
+  askNo.style.display = "";
+  askMust = false;
   askDialog.showModal();
   return new Promise((resolve) => {
     askResolver = resolve;
@@ -1959,6 +1985,7 @@ function askConfirm(opts) {
 
 /* Fenêtre de choix multiple (ex : quantité de PV à donner). */
 let askLast = null;
+let askMust = false;            // réponse obligatoire : ni bouton de refus, ni Échap
 function askChoicePrompt(opts) {
   /* Deux questions peuvent tomber sur le même coup (case de KOGA, puis son
      remplaçant) : la seconde attend la réponse à la première. */
@@ -1978,7 +2005,8 @@ function askChoiceNow(o) {
   if (o.icon) askDialog.querySelector(".ask-icon").textContent = o.icon;
   askYes.style.display = "none";
   askNo.textContent = o.cancel || "Annuler";
-  askNo.style.display = "";
+  askNo.style.display = o.must ? "none" : "";
+  askMust = !!o.must;
   askChoice.innerHTML = "";
   askChoice.style.display = "flex";
   (o.options || []).forEach((opt) => {
@@ -2004,6 +2032,7 @@ function askChoiceNow(o) {
 function closeAsk(value) {
   if (!askDialog.open) return;
   askDialog.close();
+  askMust = false;
   askChoice.innerHTML = "";
   askChoice.style.display = "none";
   if (askResolver) {
@@ -2092,7 +2121,7 @@ askNo.addEventListener("click", () => {
 });
 askDialog.addEventListener("cancel", (e) => {
   e.preventDefault();
-  closeAsk(false);
+  if (!askMust) closeAsk(false);
 });
 
 /* ---------- Titulaires ---------- */
@@ -2275,7 +2304,7 @@ function startStory(cfg) {
   state.mode = cfg.mode;
   undoStack = [];
   deselect();
-  pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null;
+  pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null; replaceQueue = [];
   teams.forEach((p) => {
     state.decks[p] = cfg.teams[p].slice();
     state.starters[p] = cfg.mode === "classic" ? (cfg.starters && p === "A" ? cfg.starters : cfg.teams[p]).slice(0, 3) : cfg.teams[p].slice();
@@ -2465,6 +2494,22 @@ function quitVersus() {
 function canResumeGame() {
   return !!state.session && !state.winner && !onlineMode && !lanMode && !tutorial;
 }
+/* Une seule partie est gardée : prévenir avant d'en effacer une. */
+function confirmDropGame() {
+  if (!canResumeGame()) return Promise.resolve(true);
+  return askConfirm({
+    icon: "⚠️", title: "Une partie est en cours", text: "Continuer efface cette partie : vous ne pourrez plus la reprendre.",
+    yes: "Effacer la partie", no: "Annuler"
+  });
+}
+/* JOUER avec une partie en cours : la reprendre ou en commencer une autre. */
+function askNewGame() {
+  if (!canResumeGame()) return Promise.resolve("new");
+  return askChoicePrompt({
+    icon: "⚔️", title: "Une partie est en cours", text: "Voulez-vous la reprendre ?", hint: "Une nouvelle partie efface celle-ci.",
+    cancel: "Annuler", options: [{ label: "Reprendre la partie", value: "resume" }, { label: "Nouvelle partie", value: "new" }]
+  });
+}
 function resumeGame() {
   if (!canResumeGame()) return;
   const s = state.session;
@@ -2482,7 +2527,7 @@ function resumeGame() {
   if (w) {
     if (w.refund) giveBack(w.refund);
     if (w.grave) kogaDeathZone(w.grave.x, w.grave.y, w.grave.player);
-    if (w.replace) handleReserveReplacementOnDeath({ id: w.replace.deadTokenId, charId: w.replace.charId, player: w.replace.player });
+    [w.replace].concat(w.queue || []).forEach((d) => { if (d) handleReserveReplacementOnDeath({ id: d.deadTokenId, charId: d.charId, player: d.player }); });
   }
   save();
   renderBoard();
@@ -2556,6 +2601,7 @@ function startGame() {
     pendingAbility = null;
     pendingSpawn = null;
     pendingReplaceChoice = null;
+    replaceQueue = [];
     pendingDeathTile = null;
     save();
     renderBoard();
@@ -2628,7 +2674,7 @@ function matchSummary() {
   const how = storySiege()
     ? (state.winner === "B" ? (state.objectives.A <= 0 ? "La porte est tombée." : "Plus personne ne défend la porte.") : allDead("B") ? "Tous les assiégeants sont éliminés." : "La porte a tenu jusqu'au bout.")
     : draw
-    ? (quick ? "Plus aucune équipe n'a de champion en jeu." : "Les deux objectifs ont été détruits par le feu au même moment.")
+    ? (quick || state.objectives.A > 0 || state.objectives.B > 0 ? "Plus aucune équipe n'a de champion en jeu." : "Les deux objectifs ont été détruits par le feu au même moment.")
     : quick ? (isQuad() ? "Dernière équipe en vie." : "Tous les champions adverses sont éliminés.")
       : state.objectives[turnOfOther(state.winner)] <= 0 ? "L'objectif adverse est détruit." : "Tous les champions adverses sont éliminés.";
   return { winner: state.winner, draw, rounds: state.turnCount || 1, teams, best, how };
@@ -2957,7 +3003,7 @@ function selectToken(id) {
   const tok = tokenById(id);
   if (!tok) return;
   selectedTokenId = id;
-  if (isTurnOf(tok.player)) {
+  if (isTurnOf(tok.player) && !(tok.stunned > 0)) {
     const blocked = championAlreadyActed(tok);
     const spent = tok.hasAttacked || tok.abilityUsed;
     const frozen = state.guardZones.some((z) => Math.abs(z.x - tok.x) <= 1 && Math.abs(z.y - tok.y) <= 1);
@@ -3212,8 +3258,14 @@ function applyShrinkRound(completedRound) {
   }
 }
 
+/* La case laissée par KOGA remplace celle du terrain. */
+function mapCellCovered(x, y) {
+  const sp = specialCellAt(x, y);
+  return !!sp && !!sp.over;
+}
+
 function isFire(x, y) {
-  if ((GAME.map.fireCells || []).some(([fx, fy]) => fx === x && fy === y)) return true;
+  if (!mapCellCovered(x, y) && (GAME.map.fireCells || []).some(([fx, fy]) => fx === x && fy === y)) return true;
   const sp = specialCellAt(x, y);
   if (sp && sp.type === "fire") return true;
   return isBurned(x, y);
@@ -3224,11 +3276,11 @@ function specialCellAt(x, y) {
 }
 
 function isHealCell(x, y) {
-  return (GAME.map.healCells || []).some(([hx, hy]) => hx === x && hy === y);
+  return !mapCellCovered(x, y) && (GAME.map.healCells || []).some(([hx, hy]) => hx === x && hy === y);
 }
 
 function isSpeedCell(x, y) {
-  if ((GAME.map.speedCells || []).some(([sx, sy]) => sx === x && sy === y)) return true;
+  if (!mapCellCovered(x, y) && (GAME.map.speedCells || []).some(([sx, sy]) => sx === x && sy === y)) return true;
   const sp = specialCellAt(x, y);
   return !!sp && sp.type === "speed";
 }
@@ -3279,9 +3331,9 @@ function kogaDeathZone(x, y, player) {
 
 function leaveKogaTile(x, y, type) {
   const labels = { block: "case vide (impassable)", heal: "case soin", fire: "case en feu", speed: "case de vitesse" };
-  /* le feu d'une pluie (mode Histoire) laisse la place à la case de KOGA */
-  state.specialCells = (state.specialCells || []).filter((c) => !(c.until && c.x === x && c.y === y));
-  state.specialCells.push({ x, y, type, ownerId: null });
+  /* la case choisie remplace ce qui s'y trouvait : autre KOGA, CALIX, pluie de feu ou terrain */
+  state.specialCells = (state.specialCells || []).filter((c) => !(c.x === x && c.y === y));
+  state.specialCells.push({ x, y, type, ownerId: null, over: true });
   log(`KOGA laisse une ${labels[type]} sur sa case de mort (${x + 1}, ${y + 1}).`);
   fxCell(x, y, type === "block" ? "earth" : type === "heal" ? "aura" : type === "speed" ? "gold" : "objective");
 }
@@ -3515,9 +3567,17 @@ function checkFire(tok) {
   healCellOnStop(tok);
 }
 
+/* Un champion gelé ou paralysé ne bouge pas, n'attaque pas et ne lance rien. */
+function refuseStunned(tok) {
+  if (!(tok.stunned > 0)) return false;
+  alert(`${charById(tok.charId).name} est immobilisé : il ne peut pas agir ce tour.`);
+  return true;
+}
+
 function moveToken(id, x, y) {
   const tok = tokenById(id);
   const c = charById(tok.charId);
+  if (refuseStunned(tok)) return;
   if (tok.abilityUsed) {
     alert(`${c.name} a déjà utilisé sa capacité ce tour : il ne peut plus se déplacer.`);
     return;
@@ -3620,7 +3680,8 @@ function applyDamageToToken(target, amount, sourceToken, opts = {}) {
   if (target.dead || amount <= 0) return;
   let dmg = amount;
 
-  if (target.buffs.abyss) {
+  /* Seule une attaque use la carapace : ni le feu, ni le poison, ni un sacrifice. */
+  if (target.buffs.abyss && !opts.poison && !opts.terrain && !opts.self) {
     dmg = Math.floor(dmg / 2);
     target.buffs.abyss = false;
     log(`${charById(target.charId).name} (${target.player}) réduit les dégâts de moitié (ABYSS) → ${dmg}.`);
@@ -3728,9 +3789,7 @@ function freeSpawnCells(player, excludeTokenId) {
 }
 
 function findFreeSpawnCell(player) {
-  const free = freeSpawnCells(player);
-  if (free.length) return free[0];
-  return GAME.startZones[player].find(([sx, sy]) => isPassable(sx, sy, player)) || null;
+  return freeSpawnCells(player)[0] || null;
 }
 
 function spawnChoiceAt(x, y) {
@@ -3755,6 +3814,8 @@ function spawnChoiceAt(x, y) {
    et reprise dès qu'un remplacement en zone de départ est abandonné. */
 function checkTeamWipe() {
   if (state.winner || state.phase !== "playing") return;
+  /* Un autre champion tombe sur le même coup (Reflet de VINI) : on juge après lui. */
+  if (state.tokens.some((t) => !t.dead && t.hp <= 0)) return;
   if (isQuad()) {
     const alive = activeTeams().filter((p) => !allDead(p));
     if (alive.length > 1) return;
@@ -3765,42 +3826,61 @@ function checkTeamWipe() {
       : "Plus aucune équipe n'a de champion en jeu : match nul !");
     return;
   }
-  ["A", "B"].forEach((p) => {
-    /* Un remplacement de mort en attente signifie que l'équipe n'est pas
-       réellement vaincue : son remplaçant n'est simplement pas encore posé. */
-    if (pendingReplaceChoice && pendingReplaceChoice.player === p) return;
-    if (pendingSpawn && pendingSpawn.mode === "replace" && pendingSpawn.player === p) return;
-    if (!allDead(p)) return;
-    state.winner = turnOfOther(p);
-    if (typeof trackWin === "function") trackWin(state.winner);
-    log(`Tous les champions de l'équipe ${p} sont éliminés. Victoire de l'équipe ${state.winner}.`);
-  });
+  /* Un remplacement de mort en attente signifie que l'équipe n'est pas
+     réellement vaincue : son remplaçant n'est simplement pas encore posé. */
+  const out = ["A", "B"].filter((p) => !awaitsReplacement(p) && allDead(p));
+  if (!out.length) return;
+  state.winner = out.length > 1 ? "draw" : turnOfOther(out[0]);
+  if (typeof trackWin === "function") trackWin(state.winner);
+  log(out.length > 1 ? "Les derniers champions des deux équipes tombent ensemble : match nul !"
+    : `Tous les champions de l'équipe ${out[0]} sont éliminés. Victoire de l'équipe ${state.winner}.`);
 }
 
-async function handleReserveReplacementOnDeath(deadToken) {
+function awaitsReplacement(p) {
+  return !!pendingReplaceChoice && pendingReplaceChoice.player === p ||
+    !!pendingSpawn && pendingSpawn.mode === "replace" && pendingSpawn.player === p ||
+    replaceQueue.some((d) => d.player === p);
+}
+
+function handleReserveReplacementOnDeath(deadToken) {
   if (noReserveMode()) return;
-  if (suppressReplacePrompt) return;
   /* IA : l'ordinateur remplace lui-même, sans fenêtre, en choisissant le meilleur
      remplaçant et une case libre. */
   if (aiMode && isAiTeam(deadToken.player)) {
     aiReplaceOnDeath(deadToken);
     return;
   }
-  const player = deadToken.player;
+  if (!state.reserve[deadToken.player].length) return;
+  replaceQueue.push({ player: deadToken.player, deadTokenId: deadToken.id, charId: deadToken.charId });
+  nextReplacement();
+}
+
+/* Remplaçant suivant de la file. Plusieurs champions peuvent tomber sur le même coup
+   (feu, Reflet de VINI) : chacun est choisi, puis posé, avant de passer au suivant. */
+async function nextReplacement() {
+  if (pendingReplaceChoice || pendingSpawn && pendingSpawn.mode === "replace") return;
+  if (state.winner) replaceQueue = [];
+  const dead = replaceQueue.shift();
+  if (!dead) return;
+  const player = dead.player, fallen = charById(dead.charId).name;
   const reserve = state.reserve[player];
-  if (!reserve.length) return;
+  if (!reserve.length) { checkTeamWipe(); nextReplacement(); return; }
   /* Le choix appartient TOUJOURS au propriétaire du champion éliminé, même si
      c'est l'adversaire qui est en train de jouer. */
-  pendingReplaceChoice = { player, deadTokenId: deadToken.id, charId: deadToken.charId };
+  pendingReplaceChoice = dead;
   save();
   await deathTileDone;
-  if (!pendingReplaceChoice) return;
+  if (pendingReplaceChoice !== dead) return;            /* partie relancée ou coup annulé entre-temps */
+  /* Plus personne sur le terrain : refuser ferait perdre la partie, le remplaçant est obligatoire. */
+  const must = allDead(player);
   const opts = {
     title: "Remplaçant",
-    text: `${charById(deadToken.charId).name} (équipe ${player}) est éliminé. Choisissez le champion de la réserve qui le remplace.`,
-    hint: "Vous choisirez ensuite sa case d'arrivée dans votre zone de départ. « Ne pas remplacer » laisse la place vide.",
+    text: `${fallen} (équipe ${player}) est éliminé. Choisissez le champion de la réserve qui le remplace.`,
+    hint: "Vous choisirez ensuite sa case d'arrivée dans votre zone de départ." +
+      (must ? " Vous n'avez plus personne sur le terrain : il faut un remplaçant." : " « Ne pas remplacer » laisse la place vide."),
     icon: "♻",
     cancel: "Ne pas remplacer",
+    must,
     team: player,
     auto: 0,
     options: reserve.map((r, i) => ({
@@ -3809,27 +3889,36 @@ async function handleReserveReplacementOnDeath(deadToken) {
     }))
   };
   const chosen = await askChoicePrompt(opts);
+  if (pendingReplaceChoice !== dead) return;
   pendingReplaceChoice = null;
+  /* Le joueur est parti pendant la question : l'ordinateur choisit et pose pour lui. */
+  if (aiMode && isAiTeam(player)) {
+    aiReplaceOnDeath({ id: dead.deadTokenId, player, charId: dead.charId });
+    endReplacement();
+    return;
+  }
 
-  const idx = chosen === null || chosen === undefined || chosen === false ? NaN : parseInt(chosen, 10);
+  let idx = chosen === null || chosen === undefined || chosen === false ? NaN : parseInt(chosen, 10);
+  if (must && !state.reserve[player][idx]) idx = 0;
   const entry = !isNaN(idx) ? state.reserve[player][idx] : null;
-  if (!entry) {
-    log(`${charById(deadToken.charId).name} (équipe ${player}) n'est pas remplacé.`);
-    checkTeamWipe();
-    save();
-    renderBoard();
+  const stuck = !freeSpawnCells(player).length;
+  if (!entry || stuck) {
+    log(!entry ? `${fallen} (équipe ${player}) n'est pas remplacé.`
+      : `Aucune case libre dans la zone de départ de l'équipe ${player} : remplacement impossible pour ${fallen}.`);
+    endReplacement();
     return;
   }
-  if (!freeSpawnCells(player).length) {
-    log(`Aucune case libre dans la zone de départ de l'équipe ${player} : remplacement impossible pour ${charById(deadToken.charId).name}.`);
-    checkTeamWipe();
-    save();
-    renderBoard();
-    return;
-  }
-  pendingSpawn = { mode: "replace", player, reserveIdx: idx, tokenId: deadToken.id, charId: deadToken.charId };
+  pendingSpawn = { mode: "replace", player, reserveIdx: idx, tokenId: dead.deadTokenId, charId: dead.charId };
   const placeHint = `équipe ${player}, choisissez une case libre de votre zone de départ`;
-  log(`${charById(entry.charId).name} va remplacer ${charById(deadToken.charId).name} : ${placeHint}. (Échap pour annuler)`);
+  log(`${charById(entry.charId).name} va remplacer ${fallen} : ${placeHint}.${must || lanMode ? "" : " (Échap pour annuler)"}`);
+  save();
+  renderBoard();
+}
+
+/* Un remplacement est posé, refusé ou impossible : on juge l'équipe, puis au suivant. */
+function endReplacement() {
+  checkTeamWipe();
+  nextReplacement();
   save();
   renderBoard();
 }
@@ -3900,9 +3989,7 @@ function quadHealAllies(team) {
    remplacement en zone de départ est en cours (le champion n'est pas encore
    posé, l'équipe n'est donc pas encore vaincue). */
 function checkDeathWipe(deadToken) {
-  if (pendingReplaceChoice && pendingReplaceChoice.player === deadToken.player) return;
-  if (pendingSpawn && pendingSpawn.mode === "replace" && pendingSpawn.player === deadToken.player) return;
-  checkTeamWipe();
+  if (isQuad() || !awaitsReplacement(deadToken.player)) checkTeamWipe();
 }
 
 function rapidoFlurryStep(tok, target) {
@@ -3932,6 +4019,7 @@ function rapidoFlurryStep(tok, target) {
 function attackAt(x, y) {
   const tok = tokenById(selectedTokenId);
   if (!tok || tok.hasAttacked || tok.abilityUsed) return;
+  if (refuseStunned(tok)) return;
   const c = charById(tok.charId);
   if (state.guardZones.some((z) => Math.abs(z.x - tok.x) <= 1 && Math.abs(z.y - tok.y) <= 1)) {
     alert("Vous êtes dans une zone impénétrable (GUARD).");
@@ -3978,11 +4066,17 @@ function attackAt(x, y) {
     alert("Cible hors portée : les attaques se font uniquement en ligne droite ou verticale (aucune diagonale), sur une case non obstruée par un mur ou un champion.");
     return;
   }
+  /* Ni allié, ni case vide : une attaque vise un adversaire, son objectif ou un mur. */
+  const dw = state.walls.find((w) => w.x === x && w.y === y);
+  const enemyObj = objectiveDef(turnOfOther(tok.player));
+  if (!dw && !(x === enemyObj.x && y === enemyObj.y) && !(targetTok && targetTok.player !== tok.player)) {
+    alert("Aucun adversaire à attaquer sur cette case.");
+    return;
+  }
   pushUndo();
   markActivated(tok);
   luxAnim("attack", { id: tok.id, charId: tok.charId, tx: x, ty: y, flurry: tok.flurry ? (tok.flurrySecond ? 2 : 1) : 0 });
 
-  const dw = state.walls.find((w) => w.x === x && w.y === y);
   if (dw) {
     dw.hp -= 1;
     log(`${charById(tok.charId).name} détruit un mur (ARK).`);
@@ -3995,7 +4089,6 @@ function attackAt(x, y) {
     return;
   }
 
-  const enemyObj = objectiveDef(turnOfOther(tok.player));
   if (x === enemyObj.x && y === enemyObj.y) {
     const dmg = attackValue(tok, null);
     tok.hasAttacked = true;
@@ -4161,6 +4254,7 @@ function abilityObstacle(tok) {
     if (tok.hp <= 3) return "Manipulation coûte 3 PV : CAZOU n'en a plus assez.";
     if (!foes.some((t) => cazouInRange5(tok, t) && !inGuardDome(t))) return "Manipulation : aucun adversaire à 2 cases ou moins de CAZOU.";
   }
+  if (tok.charId === "prince" && state.healingBlocked) return "Purple Rain est déjà active : elle dure jusqu'à la prochaine élimination.";
   if (tok.charId === "ad") {
     if (state.healingBlocked) return "Soin impossible : la Purple Rain de PRINCE bloque tous les soins.";
     if (!adTargets(tok).length) return "Soin : aucun allié blessé à portée de A.D.";
@@ -4177,6 +4271,7 @@ async function useAbility(tokenId) {
     return;
   }
   if (!tok || tok.dead || tok.cd > 0 || tok.abilityUsed) return;
+  if (refuseStunned(tok)) return;
   const c = charById(tok.charId);
   if (c.id === "rapido" && tok.hasMoved) {
     alert("RAPIDO doit lancer Déferlement avant de se déplacer.");
@@ -4508,7 +4603,7 @@ async function resolvePendingOnCell(x, y) {
   if (!tok) { pendingAbility = null; renderBoard(); return; }
 
   /* Manipulation de CAZOU — 1er clic : saisir le champion adverse concerné.
-     Traite AVANT pushUndo() pour ne pas empiler un snapshot identique. */
+     Aucun pushUndo() ici : celui du lancement suffit, « Annuler » rend tout d'un coup. */
   if (pa.type === "cazou" && !pa.selected) {
     const target = state.tokens.find((t) => !t.dead && t.x === x && t.y === y);
     if (!target) {
@@ -4532,8 +4627,6 @@ async function resolvePendingOnCell(x, y) {
     renderBoard();
     return;
   }
-
-  pushUndo();
 
   if (pa.type === "ark") {
     const dx = x - tok.x;
@@ -4946,9 +5039,9 @@ document.addEventListener("keydown", (e) => {
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.repeat) return;
-  /* Le choix du remplaçant est ouvert : aucune action de jeu au clavier
+  /* Une fenêtre est ouverte : aucune action de jeu au clavier derrière elle
      (la fenêtre modale gère elle-même ses boutons et Échap). */
-  if (pendingReplaceChoice || pendingDeathTile) return;
+  if (pendingReplaceChoice || pendingDeathTile || document.querySelector("dialog[open]")) return;
   const k = (e.key || "").toLowerCase();
   /* Mode IA : le clavier ne pilote pas l'équipe adverse pendant son tour. */
   if (aiBlocksInput() && k !== "f" && e.key !== "Escape") return;
@@ -5012,11 +5105,13 @@ function cancelPending() {
       if (pendingSpawn.player === lanLocalTeam()) onlineAct({ kind: "cancel" });
       return true;
     }
+    if (pendingSpawn.mode === "replace" && allDead(pendingSpawn.player)) {
+      alert("Vous n'avez plus personne sur le terrain : posez votre remplaçant.");
+      return true;
+    }
     pendingSpawn = null;
     log("Placement annulé.");
-    checkTeamWipe();
-    save();
-    renderBoard();
+    endReplacement();
     return true;
   }
   if (pendingAbility) {
@@ -5266,6 +5361,7 @@ document.getElementById("reset-board").addEventListener("click", () => {
     pendingAbility = null;
     pendingSpawn = null;
     pendingReplaceChoice = null;
+    replaceQueue = [];
     pendingDeathTile = null;
     undoStack = [];
     save();
@@ -5283,7 +5379,7 @@ document.getElementById("reset-board").addEventListener("click", () => {
 });
 
 document.getElementById("reserve-block").addEventListener("click", () => {
-  if (lanMode && lanRole === "client") return;
+  if (!canFixBoard()) return;
   if (state.healingBlocked) {
     state.healingBlocked = false;
     log("Blocage des soins levé.");
@@ -5358,6 +5454,7 @@ function swapChampion(player, tokenId, reserveIdx) {
   if (noReserveMode()) return;
   const token = tokenById(tokenId);
   if (!token) return;
+  if (refuseStunned(token)) return;
   if (championAlreadyActed(token)) {
     alert(isQuad()
       ? "Deux champions maximum peuvent agir par tour : vous ne pouvez plus changer de champion. Passez au tour suivant."
@@ -5390,7 +5487,7 @@ function commitSpawnPlacement(x, y) {
   const incoming = reserveEntries[ps.reserveIdx];
   if (!incoming) {
     pendingSpawn = null;
-    renderBoard();
+    endReplacement();
     return;
   }
 
@@ -5438,10 +5535,7 @@ function commitSpawnPlacement(x, y) {
   const newId = enterFromReserve(ps.player, incoming, x, y);
   if (ps.mode === "replace") {
     log(`${charById(incoming.charId).name} le remplace sur le terrain.`);
-    const prevSuppress = suppressReplacePrompt;
-    suppressReplacePrompt = true;
     checkFire(tokenById(newId));
-    suppressReplacePrompt = prevSuppress;
   }
   const lockedTok = state.activatedTokenId ? tokenById(state.activatedTokenId) : null;
   if (state.activatedTokenId && (!lockedTok || lockedTok.dead)) {
@@ -5453,6 +5547,7 @@ function commitSpawnPlacement(x, y) {
     }
     state.activatedTokenId = newId;
   }
+  if (!isAiTeam(ps.player)) { endReplacement(); return; }
   save();
   renderBoard();
   checkTeamWipe();
@@ -5460,9 +5555,12 @@ function commitSpawnPlacement(x, y) {
 
 /* ---------- Panneau & log ---------- */
 
+/* Retouches à la main (PV, blocage des soins) : seulement entre amis sur le même écran. */
+function canFixBoard() { return !lanMode && !aiTeams.length && !storyOn() && !tutorial; }
+
 function changeHP(id, delta) {
   const tok = tokenById(id);
-  if (!tok) return;
+  if (!tok || !canFixBoard()) return;
   const max = hpMax(tok);
   tok.hp = Math.max(0, Math.min(max, tok.hp + delta));
   if (tok.hp <= 0 && !tok.dead) {
@@ -5611,23 +5709,29 @@ if (homeMaps) homeMaps.addEventListener("click", () => {
 });
 
 document.getElementById("maps-create").addEventListener("click", () => {
-  hideHome();
   createNewTerrain();
 });
 
 document.getElementById("maps-random").addEventListener("click", () => {
-  randomMapFor();
+  confirmDropGame().then((ok) => { if (ok) randomMapFor(); });
 });
 
 document.getElementById("maps-import").addEventListener("click", () => {
   importMapJson();
 });
 
-function createNewTerrain() {
+async function createNewTerrain() {
+  if (!await confirmDropGame()) return;
+  const kind = await askChoicePrompt({
+    icon: "🗺️", title: "Nouveau terrain", text: "Pour quel mode de jeu ?",
+    hint: "La taille du terrain dépend du mode : elle ne change plus ensuite.", cancel: "Annuler",
+    options: [{ label: "Objectif et Rampage · 15×10", value: "duel" }, { label: "4 équipes · 15×15", value: "quad" }]
+  });
+  if (!kind) return;
   const name = prompt("Nom du nouveau terrain :", "Nouveau terrain");
   if (name === null) return;
   const trimmed = (name || "").trim() || "Nouveau terrain";
-  const m = createBlankMap(trimmed);
+  const m = createBlankMap(trimmed, kind === "duel");
   const store = loadNewMaps();
   store[m.id] = m;
   localStorage.setItem(NEW_MAPS_KEY, JSON.stringify(store));
@@ -5749,7 +5853,8 @@ function renderMapGallery() {
   const host = document.getElementById("map-gallery");
   host.innerHTML = "";
   const mode = currentMode();
-  const ids = Object.keys(GAME.maps).filter((id) => mapFitsMode(GAME.maps[id], mode));
+  /* les terrains du joueur sont tous montrés, quel que soit leur mode */
+  const ids = Object.keys(GAME.maps).filter((id) => isUserMap(id) || mapFitsMode(GAME.maps[id], mode));
   if (!ids.length) {
     host.innerHTML = '<p class="empty-msg">Aucun terrain disponible.</p>';
     return;
@@ -5769,14 +5874,18 @@ function renderMapGallery() {
     head.appendChild(dim);
     card.appendChild(head);
     card.appendChild(previewGrid(m));
+    const note = document.createElement("p");
+    note.className = "map-card-note";
+    note.textContent = mapProblem(m) || (mapFitsMode(m, "quad") ? "Mode 4 équipes" : "Modes Objectif et Rampage");
+    card.appendChild(note);
     const actions = document.createElement("div");
     actions.className = "map-card-actions";
     const loadBtn = document.createElement("button");
     loadBtn.textContent = "Charger";
-    loadBtn.addEventListener("click", () => loadMap(id));
+    loadBtn.addEventListener("click", () => confirmDropGame().then((ok) => { if (ok) loadMap(id); }));
     const editBtn = document.createElement("button");
     editBtn.textContent = "Modifier";
-    editBtn.addEventListener("click", () => enterEditorForMap(id));
+    editBtn.addEventListener("click", () => confirmDropGame().then((ok) => { if (ok) enterEditorForMap(id); }));
     const expBtn = document.createElement("button");
     expBtn.textContent = "Exporter";
     expBtn.title = "Copier le terrain (JSON) dans le presse-papiers";
@@ -6379,7 +6488,7 @@ function onlineOnSetup(msg) {
   state.starters = teamMap([]);
   undoStack = [];
   selectedTokenId = null;
-  pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null;
+  pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null; replaceQueue = [];
   if (window.LuxVictory) LuxVictory.close();
   if (msg.method === "random") { onlineShowWaiting("Tirage des équipes…"); return; }
   buildMode = { player: msg.method === "draft" ? "A" : lanLocalTeam(), draft: msg.method === "draft" };
@@ -6861,7 +6970,7 @@ function aiOnDeath(s, target) {
 function aiApplyDamage(s, target, amount, source, terrain) {
   if (!target || target.dead || amount <= 0) return 0;
   let dmg = amount;
-  if (target.buffs && target.buffs.abyss) {
+  if (!terrain && target.buffs && target.buffs.abyss) {
     dmg = Math.floor(dmg / 2);
     target.buffs.abyss = false;
   }
@@ -8702,8 +8811,10 @@ function aiReplaceOnDeath(deadToken) {
     if (c.role === "colosse") sc += 1;
     if (sc > best) { best = sc; idx = i; }
   });
+  const kept = pendingSpawn;                 // un joueur est peut-être en train de poser le sien
   pendingSpawn = { mode: "replace", player, reserveIdx: idx, tokenId: deadToken.id };
   commitSpawnPlacement(cell[0], cell[1]);
+  pendingSpawn = kept;
 }
 
 /* ---------- Constitution de l'équipe IA ---------- */
@@ -8892,6 +9003,7 @@ function aiSetupGame(mapId, mode, method) {
   pendingAbility = null;
   pendingSpawn = null;
   pendingReplaceChoice = null;
+  replaceQueue = [];
   pendingDeathTile = null;
   save();
   renderDecks();
@@ -8971,7 +9083,7 @@ function turnTimerShouldRun() {
   if (state.winner || state.phase !== "playing") return false;
   if (aiMode && isAiTeam(state.turn)) return false;
   if (aiMode && aiRunning) return false;
-  if (pendingAbility || pendingSpawn || pendingReplaceChoice || pendingDeathTile) return false;
+  if (pendingReplaceChoice || pendingDeathTile || humanReplacing()) return false;   /* viser ou choisir une case ne l'arrête pas, comme en ligne */
   return !lanMode;            /* en ligne, seule l'horloge du serveur compte */
 }
 
@@ -9003,8 +9115,10 @@ function startTurnTimer() {
   stopTurnTimer();
   if (lanMode) { onlineDrawClock(); return; }
   if (!turnTimerShouldRun()) return;
-  const player = state.turn;
-  turnTimerRemaining = getTurnDuration();
+  /* Une pause ne rend pas le temps déjà pris : on repart d'où l'on s'était arrêté. */
+  const turnKey = state.turnCount + state.turn;
+  turnTimerRemaining = turnTimerKey === turnKey ? Math.max(1, turnTimerRemaining) : getTurnDuration();
+  turnTimerKey = turnKey;
   const timerEl = document.getElementById("turn-timer");
   if (timerEl) {
     timerEl.textContent = turnTimerRemaining + "s";
@@ -9040,6 +9154,7 @@ window.endPlayerTurn = function () {
 
 const _origStartGameTT = startGame;
 window.startGame = function () {
+  turnTimerKey = "";
   _origStartGameTT();
   setTimeout(() => startTurnTimer(), 300);
 };
@@ -9654,10 +9769,13 @@ function initHomeMenu() {
   const playMain = document.getElementById("home-play-main");
   if (playMain) playMain.addEventListener("click", (e) => {
     e.stopPropagation();
-    hideHome();
-    if (selectedGameMode === "ai") aiOpenMode();
-    else if (selectedGameMode === "online") openOnlineLobby();
-    else openPlayMode();
+    if (selectedGameMode === "online") { hideHome(); openOnlineLobby(); return; }
+    askNewGame().then((pick) => {
+      if (pick === "resume") resumeGame();
+      if (pick !== "new") return;
+      hideHome();
+      if (selectedGameMode === "ai") aiOpenMode(); else openPlayMode();
+    });
   });
 }
 

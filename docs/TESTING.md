@@ -21,6 +21,16 @@ Ouvrir `http://localhost:3000` dans un navigateur Chromium récent. Les tests au
 7. Plateau : sélectionner, se déplacer, attaquer, utiliser une capacité ; passer par les vues tactique, proche, « Ses yeux » et dessus, puis revenir.
 8. En ligne : dans deux profils de navigateur distincts, créer/rejoindre un salon Objectif ; vérifier A/B, la composition, le draft ou l'aléatoire, le placement, une action distante et le départ d'un joueur. Chaque joueur voit le pseudo et la photo des autres dans le salon, puis les pseudos pendant la partie (tour, colonnes, victoire). Pour le mode Quad, répéter avec quatre profils ou compléter les places par IA.
 
+## Anomalies corrigées, à ne pas revoir
+
+- Contre l'IA, « Annuler » juste après son tour rend la main au joueur ; après une capacité et des clics ratés, un seul « Annuler » rend tout.
+- Objectif : deux champions tombés ensemble sont remplacés l'un après l'autre. Sans personne sur le terrain, ni Échap ni un bouton ne permet de refuser.
+- Le chronomètre continue pendant une visée ; viser puis renoncer, ouvrir le menu ou reprendre la partie ne rend pas de temps.
+- JOUER, l'histoire et « Mes créations » préviennent avant d'effacer une partie en cours ; Échap ferme la fenêtre et garde la partie.
+- Nouveau terrain : choisir le mode, mettre un départ en vide, terminer : le message dit quelle équipe est bloquée et le terrain n'est plus proposé.
+- Contre l'IA et en Histoire, ni boutons de PV ni blocage des soins dans ☰.
+- En ligne : demander la revanche, puis faire partir l'adversaire ; la partie repart contre l'ordinateur.
+
 ## Quand une règle évolue
 
 Vérifier explicitement les trois surfaces :
@@ -228,7 +238,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 ## Téléphone
 
-Vérifier sur un vrai téléphone, debout puis couché, et avec l'émulation tactile du navigateur (390×664, 320×568, 750×342) :
+Vérifier sur un vrai téléphone, debout puis couché, et avec l'émulation tactile du navigateur (390×664, 360×640, 320×568, 750×342) :
 
 - L'interface téléphone apparaît seule, sans option. Une petite fenêtre sur ordinateur, un ordinateur tactile et une tablette gardent l'interface d'ordinateur ; « version pour ordinateur » dans le navigateur aussi. Un téléphone pliant change d'interface en s'ouvrant.
 - Tourner le téléphone sur chaque écran, partie en cours comprise : rien ne se perd, rien ne dépasse, aucune page ne glisse sur le côté.

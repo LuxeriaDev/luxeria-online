@@ -532,6 +532,8 @@
     arrive(0, function () { render("map"); });
   }
 
+  /* Une seule partie est gardée : prévenir avant d'effacer celle en cours. */
+  function fight() { confirmDropGame().then(function (yes) { if (yes) launch(); }); }
   function launch() {
     var run = now(), f = fightOf(run, side), names = {}, teams = { A: team.slice() };
     f.foes.forEach(function (t, i) { var p = TEAMS[i + 1]; teams[p] = t; names[p] = f.names[i]; });
@@ -571,7 +573,7 @@
       if (same) same.focus({ preventScroll: true });
     },
     fight: function () {
-      if (!again || !canResumeGame()) { launch(); return; }
+      if (!again || !canResumeGame()) { fight(); return; }
       askConfirm({ icon: "📖", title: "Une partie est en cours", text: "Rejouer ce combat abandonne la partie en cours.", hint: "Ta progression dans l'histoire est gardée.", yes: "Rejouer", no: "Annuler" }).then(function (yes) { if (yes && again) launch(); });
     },
     recruit: function () { render("recruit", true); },

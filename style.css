@@ -191,6 +191,7 @@
 .mp-cell.void {
   background: radial-gradient(circle at 50% 42%, #0b0e13 0%, #141920 28%, #1e242c 55%, #2b323c 78%, #3a424e 100%);
 }
+.map-card-note { margin: 0 0 8px; color: var(--muted, #9fb6c6); font-size: 13px; }
 .map-card-actions {
   display: flex;
   gap: 8px;
