@@ -579,6 +579,21 @@ test("les vingt champions ne sont réunis que dans la version V1.X", () => {
   assert.ok(!/allCharacters/.test(read("showcase.js") + read("draft.js") + read("decks.js") + read("menu3d.js") + read("versus.js")));
 });
 
+test("Pat, le robot guide, remplace la fiole partout", () => {
+  const html = read("index.html"), tuto = read("tuto.js"), film = read("tools/figurines/pat.html");
+  assert.ok(!/guide-bottle|tuto-bottle/.test(html + tuto + read("tuto.css")), "Il reste une fiole dans le guide.");
+  assert.match(html, /id="home-learn"[^\n]*pat-petit\.webp/);
+  assert.match(html, /id="avatar-guide"[\s\S]{0,140}pat-photo\.webp/);
+  assert.match(html, /id="tuto-guide"[\s\S]{0,120}<canvas class="tuto-pat" width="200" height="210"/);
+  /* la planche a les dimensions que lit le guide : douze images de 200 × 210 par ligne, deux lignes par geste */
+  const size = (name) => { const b = fs.readFileSync(file("figurines/" + name)); assert.equal(b.toString("latin1", 12, 16), "VP8X", name); return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)]; };
+  assert.deepEqual(size("pat.webp"), [12 * 200, 8 * 210]);
+  assert.deepEqual(size("pat-petit.webp"), [120, 126]);
+  assert.deepEqual(size("pat-photo.webp"), [272, 272]);
+  assert.match(film, /W = 200, H = 210, COLS = 12, FRAMES = 24, HOLD = \[6, 18\], MOVES = \["calme", "montre", "content", "pense"\]/);
+  assert.match(tuto, /ROW = \{ calme: 0, montre: 2, content: 4, pense: 6 \}, FRAMES = 24, HOLD = 6, BACK = 18/);
+});
+
 test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statistiques", () => {
   const html = read("index.html"), app = read("app.js"), tuto = read("tuto.js");
   ["home-learn", "tuto-dialog", "tuto-guide", "tuto-mark", "tuto-shade", "tuto-next", "tuto-quit", "settings-learn", "settings-learn-open"].forEach((id) => assert.ok(html.includes(`id="${id}"`), id));

@@ -226,7 +226,7 @@
 }
 .home-resume, .home-resume:hover { background: linear-gradient(var(--gold), var(--gold)) 0 0 / max(3px, calc(6 * var(--u))) 100% no-repeat, linear-gradient(#287797, #174d6e); }
 .home-learn:hover, .home-resume:hover, .play-mode:hover { filter: brightness(1.14); }
-.home-learn svg { flex: none; width: auto; height: 82%; aspect-ratio: 120 / 155; }
+.home-learn img { flex: none; width: auto; height: 96%; margin: 0 calc(-8 * var(--u)); }
 .home-left button:focus-visible { outline-offset: -5px !important; }
 .play-pick { position: relative; }
 .play-mode, .play-mode:hover { justify-content: flex-start; height: max(48px, calc(112 * var(--u))); background: linear-gradient(#174d6e, #0c2f4b); }
