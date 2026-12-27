@@ -109,6 +109,12 @@
 
   /* ---------- bandeau de tour ---------- */
 
+  /* Téléphone : ce que le champion choisi peut encore faire. */
+  function todo() {
+    var P = LuxView.play, go = P && P.moves().length, hit = P && P.targets.length, left = isQuad() && currentActionsLeft();
+    if (go || hit) return !hit ? "Touchez une case verte" : go ? "Case verte ou cible" : "Touchez une cible";
+    return abilityStatus(selected()).ready ? "Capacité ou fin du tour" : left ? "Choisissez-en un autre" : "Finissez votre tour";
+  }
   function banner() {
     var placing = state.phase === "placement", team = placing && !lanMode ? state.placingPlayer : placing ? lanLocalTeam() : state.turn, me = localTeam(), sub;
     var name = me === team && (lanMode || aiMode) && !placing ? "À vous de jouer" : teamLabel(team);
@@ -121,7 +127,7 @@
       sub = "Manche " + (state.turnCount || 1);
       if (isQuad()) sub += " · " + currentActionsLeft() + " activation(s)";
       /* téléphone : la manche est en haut, cette ligne dit quoi faire */
-      if (phone() && acting() && !state.winner) sub = isQuad() && !selected() ? "Encore " + currentActionsLeft() + (currentActionsLeft() > 1 ? " champions" : " champion") + " à jouer" : selected() ? "Choisissez son action" : "Choisissez un champion";
+      if (phone() && acting() && !state.winner) sub = isQuad() && !selected() ? "Encore " + currentActionsLeft() + (currentActionsLeft() > 1 ? " champions" : " champion") + " à jouer" : selected() ? todo() : "Choisissez un champion";
       if (!acting()) sub += isAiTeam(state.turn) ? " · réfléchit…" : onlineClock && onlineClock.hold ? " · sa connexion revient…" : " · en attente de son coup";
     }
     /* hors tour, un joueur remplace un champion ou choisit une case */
@@ -165,7 +171,7 @@
           (noReserveMode() || storySiege() && p !== "A" ? "" : '<span class="obj" title="PV de ' + (storySiege() ? "la porte" : "l\'objectif") + '">◆ ' + Math.max(0, state.objectives[p]) + "</span>") + "</header>";
         T.forEach(function (t) {
           var c = charById(t.charId), hp = hpOf(t), E = effects(t);
-          h += '<button class="mate' + (t.id === selectedTokenId ? " sel" : "") + (LuxView.play && LuxView.play.inspected === t.id ? " seen" : "") + (t.stunned > 0 ? " off" : "") + '" data-act="token" data-id="' + t.id + '" title="' + esc(c.name + " · " + hp + "/" + hpMax(t) + " PV") + '">' + face(t.charId, t.player) +
+          h += '<button class="mate' + (t.id === selectedTokenId ? " sel" : "") + (LuxView.play && LuxView.play.inspected === t.id ? " seen" : "") + (t.stunned > 0 ? " off" : "") + '" data-act="token" data-id="' + t.id + '" title="' + esc(c.name + " · " + hp + "/" + hpMax(t) + " PV" + E.map(function (e) { return " · " + e.s; }).join("") + (t.id === selectedTokenId ? " — cliquer de nouveau : sa fiche" : "")) + '">' + face(t.charId, t.player) +
             '<span class="who"><b>' + esc(c.name) + "</b>" + hpBar(hp, hpMax(t)) + "</span><em>" + hp + "</em>" +
             (t.cd > 0 ? '<i class="cd" title="Capacité dans ' + t.cd + ' tour(s)">' + t.cd + "</i>" : "") + (E.length ? '<i class="dots">' + E.slice(0, 4).map(function (e) { return '<u class="' + e.c + '"></u>'; }).join("") + "</i>" : "") + "</button>";
         });
@@ -183,11 +189,6 @@
 
   /* ---------- champion choisi et actions ---------- */
 
-  /* hauteur réelle de la barre : les boutons de caméra se placent juste au-dessus sur téléphone */
-  if (window.ResizeObserver) new ResizeObserver(function () {
-    var h = $("hud-bar").offsetHeight;
-    if (h) $("hud").style.setProperty("--bar", h + "px");
-  }).observe($("hud-bar"));
   /* téléphone : haut des commandes, pour ce qui se pose juste au-dessus */
   if (window.ResizeObserver) [["hud-foot", "--tray-top"], ["hud-left", "--teams"]].forEach(function (k) {
     new ResizeObserver(function () {
@@ -196,24 +197,26 @@
     }).observe($(k[0]));
   });
 
-  function slot(act, ic, label, key, o) {
+  function slot(act, ic, label, o) {
     return '<button class="slot ' + (o.cls || "") + (o.on ? " on" : "") + '" data-act="' + act + '"' + (o.off ? ' aria-disabled="true"' : "") + ' title="' + esc(o.tip || label) + '"' + (o.on !== undefined ? ' aria-pressed="' + !!o.on + '"' : "") + ">" +
-      icon(ic) + "<b>" + esc(label) + "</b>" + (o.cd ? '<i class="wait">' + o.cd + "</i>" : o.tag ? '<i class="tag">' + esc(o.tag) + "</i>" : "") + (key ? "<kbd>" + key + "</kbd>" : "") + "</button>";
+      icon(ic) + "<b>" + esc(label) + "</b>" + (o.cd ? '<i class="wait">' + o.cd + "</i>" : o.tag ? '<i class="tag">' + esc(o.tag) + "</i>" : "") + "</button>";
+  }
+
+  function special(t, c, A) {
+    return slot("ability", t.charId, c.ability.name, { cls: "gold" + (A.auto ? " auto" : ""), on: !!pendingAbility && pendingAbility.tokenId === t.id, off: !A.ready, cd: t.cd > 0 ? t.cd : 0, tag: A.auto ? "passif" : t.charId === "betta" ? "×" + (state.bettaCharges || 0) : "", tip: (A.ready ? "" : A.reason + " — ") + c.ability.desc });
   }
 
   function card() {
-    var t = selected(), play3 = LuxView.play, f = play3 && play3.focus, on = !!t && !rival(t) && state.phase === "playing";
+    var t = selected(), on = !!t && !rival(t) && state.phase === "playing";
     $("hud").classList.toggle("bare", !on);
     if (!on) { put("hud-card", ""); put("hud-slots", ""); return; }
-    var c = charById(t.charId), ok = acting() && isTurnOf(t.player), A = abilityStatus(t), S = swapStatus(t), hp = hpOf(t);
-    var steps = ok && !busy ? movementBudget(t) : 0, M = play3 ? play3.moves() : [], K = play3 ? play3.strikes() : [], canMove = ok && M.length > 0, foes = play3 ? play3.targets.length : 0, canHit = ok && K.length > 0;
+    var c = charById(t.charId), A = abilityStatus(t), S = swapStatus(t), hp = hpOf(t);
+    /* on se déplace et on attaque en touchant le plateau ; seules restent la capacité et, quand il est possible, le remplacement */
+    put("hud-slots", (S.ready && acting() ? slot("swap", "swap", "Remplacer", { tip: "Échanger avec un champion de la réserve (R)" }) : "") + special(t, c, A));
+    /* fiche courte : téléphone seulement */
+    if (!phone()) { put("hud-card", ""); return; }
     put("hud-card", '<button class="big" data-act="card" data-c="' + t.charId + '" title="Ouvrir la fiche">' + face(t.charId, t.player) + "</button><div><h3 style=\"--c:" + (CAST_COLORS[t.charId] || "#fff") + '">' + esc(c.name) + "<small>" + esc(roleLabel(c.role)) + "</small></h3>" +
-      hpBar(hp, hpMax(t)) + '<p class="num"><b>' + hp + "</b>" + (phone() ? "/" + hpMax(t) : " / " + hpMax(t) + " PV") + " <span title=\"Dégâts d'attaque\">⚔ " + previewDamage(t, null) + '</span><span title="Portée">◎ ' + c.range + '</span><span title="Déplacement">➤ ' + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p></div>");
-    var h = slot("move", "move", "Déplacer", "1", { on: f === "move", off: !canMove, tag: canMove ? String(steps) : "", tip: canMove ? "N'afficher que les déplacements : " + steps + " case(s)" : !ok ? "Ce n'est pas son tour." : "Aucun déplacement possible" }) +
-      slot("attack", "attack", "Attaquer", "2", { on: f === "attack", off: !canHit, cls: "red" + (canHit && !foes && !pendingAbility ? " dim" : ""), tag: canHit && foes && !pendingAbility ? String(foes) : "", tip: !canHit ? (!ok ? "Ce n'est pas son tour." : "Attaque déjà portée ou impossible") : foes ? foes + " cible(s) à portée" : "Aucune cible à portée d'ici" });
-    h += slot("ability", t.charId, c.ability.name, "3", { cls: "gold" + (A.auto ? " auto" : ""), on: !!pendingAbility && pendingAbility.tokenId === t.id, off: !A.ready, cd: t.cd > 0 ? t.cd : 0, tag: A.auto ? "passif" : t.charId === "betta" ? "×" + (state.bettaCharges || 0) : "", tip: (A.ready ? "" : A.reason + " — ") + c.ability.desc });
-    if (!noReserveMode()) h += slot("swap", "swap", "Remplacer", "R", { off: !S.ready, cd: swapCooldown(t.player) || 0, tip: S.ready ? "Échanger avec un champion de la réserve" : S.reason });
-    put("hud-slots", h);
+      hpBar(hp, hpMax(t)) + '<p class="num"><b>' + hp + "</b>/" + hpMax(t) + " <span title=\"Dégâts d'attaque\">⚔ " + previewDamage(t, null) + '</span><span title="Portée">◎ ' + c.range + '</span><span title="Déplacement">➤ ' + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p></div>");
   }
 
   /* Téléphone, aucun champion choisi : les siens, à portée de pouce. */
@@ -444,7 +447,10 @@
     cancel: function () { if (!cancelPending() && LuxView.play) LuxView.play.setFocus(null); },
     token: function (d) {
       var t = tokenById(d.id); if (!t || !LuxView.play) return;
-      if (t.player === state.turn && acting() && state.phase === "playing" && !pendingAbility && !busy) { if (t.id !== selectedTokenId) LuxView.play.click({ x: t.x, y: t.y, edge: [1, 0] }); }
+      if (t.player === state.turn && acting() && state.phase === "playing" && !pendingAbility && !busy) {
+        if (t.id !== selectedTokenId) LuxView.play.click({ x: t.x, y: t.y, edge: [1, 0] });
+        else if (!phone() && !tutorial) openCharDialog(charById(t.charId), t.hp, hpMax(t));
+      }
       else { LuxView.play.inspect(LuxView.play.inspected === t.id ? null : t.id); LuxView.show(t.id); }
     },
     enter: function (d) { var e = (state.reserve[d.p] || [])[+d.i]; if (e) fieldFromReserve(d.p, e); },
@@ -470,11 +476,10 @@
       var tray = $("hud-foot").getBoundingClientRect(), sides = $("hud-left").getBoundingClientRect();
       return W < V ? { top: Math.min(0.3, sides.bottom / V + 0.035), bottom: Math.min(0.4, (V - tray.top) / V + 0.005), left: 0.015, right: 0.015 } : LuxView.top ? { top: 0.14, bottom: 0.03, left: 0.02, right: 0.14 } : { top: 0.14, bottom: 0.03, left: 0.07, right: 0.07 };
     }
-    /* bandeau et équipes en haut, barre d'action en bas */
-    var top = $("hud-banner").getBoundingClientRect().bottom / V, foot = $("hud-foot").getBoundingClientRect(), L = $("hud-left").getBoundingClientRect(), R = $("hud-right").getBoundingClientRect();
+    /* bandeau et équipes en haut ; en bas, la place d'une consigne, affichée ou non ; actions et vues tiennent dans le coin gauche */
+    var top = $("hud-banner").getBoundingClientRect().bottom / V, L = $("hud-left").getBoundingClientRect(), R = $("hud-right").getBoundingClientRect();
     if (W < V) top = Math.max(top, L.bottom / V, R.bottom / V);
-    /* la barre d'action occupe toujours la même place, choisie ou non */
-    var bottom = Math.max((V - foot.top) / V, (W < V ? 222 : V < 520 ? 88 : 122) / V);
+    var bottom = (W < V ? 150 : V < 520 ? 40 : 62) / V;
     return { top: Math.min(0.34, top + (V < 520 ? 0.07 : 0.03)), bottom: Math.min(0.34, bottom + 0.01), left: wide ? L.width / W * 0.55 : 0.02, right: wide ? R.width / W * 0.55 : W < V ? 0.02 : 0.06 };
   }
 
