@@ -309,6 +309,26 @@
     setTimeout(function () { replay(d, "out"); setTimeout(function () { d.remove(); }, 260); }, 2200 + text.length * 28);
   }
 
+  /* Le terrain change (mode Histoire) : une carte dit ce qui va arriver, puis ce qui arrive. */
+  var MOD_TEXT = {
+    fire: ["Les cases hachurées vont brûler.", "Ces cases brûlent pendant 2 manches."],
+    crystal: ["Les cases hachurées vont brûler.", "Les cases autour du cristal brûlent pendant 1 manche."],
+    swap: ["Tous les champions vont changer de place. Les flèches montrent où iront les tiens.", "Chaque champion prend la place d'un autre."],
+    walls: ["Les murs bleus vont partir. Les murs dorés vont arriver.", "Des murs s'enfoncent, d'autres sortent du sol."]
+  };
+  function modCard(d) {
+    var run = state.story;
+    setTimeout(function () {
+      if (!onBoardTab() || state.story !== run || state.winner) return;
+      var box = $("hud-toasts"), c = document.createElement("div");
+      box.querySelectorAll(".mod").forEach(function (o) { o.remove(); });
+      c.className = "toast mod" + (d.soon ? " soon" : "");
+      c.innerHTML = "<small>" + (d.soon ? "À la prochaine manche" : "Maintenant") + "</small><b>" + MOD_NAMES[d.mod] + "</b><p>" + MOD_TEXT[d.mod][d.soon ? 0 : 1] + "</p>";
+      box.appendChild(c);
+      setTimeout(function () { replay(c, "out"); setTimeout(function () { c.remove(); }, 260); }, d.soon ? 6500 : 3400);
+    }, d.soon && LuxView.changing ? 3500 : 0);
+  }
+
   /* Les refus de règle s'affichent dans le jeu, sans bloquer la page. */
   var nativeAlert = window.alert.bind(window);
   window.alert = function (text) {
@@ -496,6 +516,7 @@
     document.addEventListener("luxeria:anim", function (e) {
       if (!onBoardTab()) return;
       var k = e.detail && e.detail.kind;
+      if (k === "mod") modCard(e.detail);
       if (k === "special" && e.detail.phase !== "release") replay(document.querySelector("#hud-slots .gold"), "cast");
     });
 

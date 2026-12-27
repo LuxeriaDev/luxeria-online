@@ -832,6 +832,31 @@ test("Histoire : les mods sont annoncés, et n'abîment ni la carte ni les passa
   assert.deepEqual(out[0].map((r) => (r[1] ? "échange" : r[2] ? "murs" : r[3] ? "feu" : "-")), ["-", "feu", "échange", "-", "murs", "feu", "échange", "-", "murs", "feu", "échange", "-", "murs"]);
 });
 
+test("Histoire : ce qui est montré avant un changement de terrain est bien ce qui arrive", () => {
+  const run = storyPage();
+  const bad = run(`
+    const bad = [], T = (p, id, x, y) => ({ id: p + id, player: p, charId: id, x, y, hp: 99, dead: false, cd: 0, buffs: {}, poison: 0, stunned: 0 });
+    for (let n = 0; n < 6; n++) {
+      setActiveMap("map2"); state = defaultState(); state.mode = "rampage"; state.phase = "playing"; state.story = { side: "art", fight: 2, mods: true, plus: 0 };
+      state.tokens = [T("A", "koga", 1, 4), T("A", "prince", 1, 5), T("A", "vini", 1, 6), T("B", "xixz", 13, 4), T("B", "ad", 13, 5)];
+      for (state.turnCount = 2; state.turnCount <= 10; state.turnCount++) {
+        const told = state.story.next;
+        if (told && told.kind === "swap") state.tokens[state.turnCount % state.tokens.length].dead = true;      // éliminé depuis l'annonce
+        const plan = told && told.kind === "swap" ? swapPlan(told) : [], old = mapWalls().slice();
+        storyRound();
+        plan.forEach((m) => { const t = tokenById(m.id); if (t.x !== m.x || t.y !== m.y) bad.push("flèche fausse"); });
+        if (plan.length && plan.length !== state.tokens.filter((t) => !t.dead).length) bad.push("champion oublié");
+        if (told && told.kind === "walls") {
+          if (told.walls.join() !== mapWalls().join()) bad.push("murs annoncés différents");
+          const gone = old.filter((k) => !mapWalls().includes(k)).length;
+          if (!gone || gone > Math.ceil(old.length / 3)) bad.push("trop de murs bougent : " + gone);
+        }
+      }
+    }
+    return Array.from(new Set(bad));`);
+  assert.deepEqual(bad, []);
+});
+
 test("Histoire : au niveau difficile, les adversaires ont 1 PV de plus, soignables, et une partie normale l'ignore", () => {
   const run = storyPage();
   assert.deepEqual(run(`

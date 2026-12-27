@@ -338,6 +338,25 @@
   var CROSS = [[-0.07, -0.2], [0.07, -0.2], [0.07, -0.07], [0.2, -0.07], [0.2, 0.07], [0.07, 0.07], [0.07, 0.2], [-0.07, 0.2], [-0.07, 0.07], [-0.2, 0.07], [-0.2, -0.07], [-0.07, -0.07]];
   var BOLT = [[-0.02, -0.26], [0.16, 0.05], [0.04, 0.05], [0.10, 0.27], [-0.14, -0.05], [-0.01, -0.05]];
 
+  /* Place d'un mur de bord, d'après sa clé « x,y-x,y ». */
+  function edgeAt(key, ox, oz) {
+    if (typeof key !== "string") return null;
+    var m = key.split("-").map(function (s) { return s.split(",").map(Number); });
+    if (m.length !== 2 || m[0].concat(m[1]).some(isNaN)) return null;
+    var al = m[0][1] === m[1][1]; if (!al && m[0][0] !== m[1][0]) return null;
+    return { x: (m[0][0] + m[1][0]) / 2 + ox, z: (m[0][1] + m[1][1]) / 2 + oz, along: al };
+  }
+  /* Un mur seul, avec ses poteaux : il pousse ou s'enfonce quand le terrain change (mode Histoire). */
+  function wall(id, key, cols, rows) {
+    var w = edgeAt(key, -(cols - 1) / 2, -(rows - 1) / 2), g = new THREE.Group(); if (!w) return g;
+    var B = new Bag(), G = new Bag(), R = rng(seedOf(key)), T = themeOf(id);
+    drawWall(B, G, R, T, w.x, w.z, w.along);
+    [-0.5, 0.5].forEach(function (o) { drawPost(B, G, R, T, w.along ? w.x : w.x + o, w.along ? w.z + o : w.z); });
+    g.add(B.mesh(solidMat())); if (G.p.length) g.add(G.mesh(glowMat()));
+    g.traverse(function (o) { o.raycast = function () {}; });
+    return g;
+  }
+
   function cells(ctx) {
     THREE = ctx.THREE; lin = ctx.lin;
     var T = themeOf(ctx.id), R = rng(seedOf(ctx.id) + 11), B = new Bag(), G = new Bag(), group = new THREE.Group(), lights = [], fires = [], glows = [], floats = { heal: [], speed: [] }, voids = [], rocks = [], soil = lin(T.soil), x, y;
@@ -387,13 +406,7 @@
 
     /* murs, avec un poteau à chaque extrémité */
     var posts = {};
-    function edge(key) {
-      if (typeof key !== "string") return null;
-      var m = key.split("-").map(function (s) { return s.split(",").map(Number); });
-      if (m.length !== 2 || m[0].concat(m[1]).some(isNaN)) return null;
-      var al = m[0][1] === m[1][1]; if (!al && m[0][0] !== m[1][0]) return null;
-      return { x: (m[0][0] + m[1][0]) / 2 + ox, z: (m[0][1] + m[1][1]) / 2 + oz, along: al };
-    }
+    function edge(key) { return edgeAt(key, ox, oz); }
     var K = new Bag(), kc = lin(0xffffff);     // volumes simples : la caméra des cinématiques les évite
     ctx.edges.forEach(function (k) {
       var w = edge(k); if (!w) return;
@@ -528,5 +541,5 @@
     return keep.concat(rest).slice(0, n);
   }
 
-  window.LuxBoard = { scenery: scenery, cells: cells, theme: themeOf, pickLights: pickLights };
+  window.LuxBoard = { scenery: scenery, cells: cells, wall: wall, edge: edgeAt, theme: themeOf, pickLights: pickLights };
 })();

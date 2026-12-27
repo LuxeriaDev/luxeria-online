@@ -600,7 +600,7 @@
       kind: function (x, y) {
         if (map.tiles && map.tiles[y] && map.tiles[y][x] === 1) return "rock";
         if ((map.voidCells || []).some(function (v) { return v[0] === x && v[1] === y; })) return "void";
-        if (graveHidden(x, y) || veiled("cell", x, y)) return null;            // révélée plus tard
+        if (graveHidden(x, y) || veiled("cell", x, y) || lateCell(x, y)) return null;            // révélée plus tard
         /* vide posé en cours de partie (KOGA, CALIX) */
         var sp = (state.specialCells || []).filter(function (c) { return c.x === x && c.y === y; })[0];
         if (sp && sp.type === "block") return "block";
@@ -608,7 +608,7 @@
       },
       occupied: function (x, y) { return state.tokens.some(function (t) { return !t.dead && t.x === x && t.y === y; }); },
       zones: activeTeams3d().map(function (p) { return { cells: ((map.startZones || {})[p] || []).filter(Boolean), color: teamColor3d(p) }; }),
-      edges: mapWalls(),
+      edges: mapWalls().filter(function (k) { return !lateWall(k); }),
       ark: (state.arkWalls || []).filter(function (w) { return w && w.key && !veiled("wall", 0, 0, w.key); }).map(function (w) { return w.key; }),
       crates: (state.walls || []).filter(Boolean),
       domes: (state.guardZones || []).filter(function (z) { return z && !veiled("dome", z.x, z.y); }).map(function (z) { return { x: z.x, y: z.y, color: teamColor3d(z.player) }; }),
@@ -894,6 +894,7 @@
       state.mapName,
       state.phase,
       state.shrinkStep,
+      late && late.n || "",
       mapSignature(),
       state.objectives ? state.objectives.A + "/" + state.objectives.B : "",
       typeof noReserveMode === "function" && noReserveMode() ? "R" : "",
@@ -1025,6 +1026,7 @@
     loadAllModels();
     syncTokens();
     syncObjectives();
+    syncOmens();
     var sel = selectedTokenId && tokenById(selectedTokenId);
     if (local(sel)) setFollow(sel.id);
     var before = lastPov;
@@ -1698,7 +1700,115 @@
     fxParticles(p.x, 0.3, p.z, c, big ? 22 : 10, big ? 1.5 : 0.7, 1.8, 0.7, 0.05);
   }
 
+  /* ---------------- le terrain change (mode Histoire) ----------------
+     La règle a déjà tout décidé (playMod, app.js) : ici, on le montre en douceur. */
+
+  var late = null, lateN = 0, changeEnd = 0;       // ce que le décor ne montre pas encore
+  function lateOn() { return !!late && performance.now() < late.until; }
+  function lateWall(k) { return lateOn() && late.walls.indexOf(k) >= 0; }
+  function lateCell(x, y) { return lateOn() && late.cells.indexOf(x + "," + y) >= 0; }
+  function hold(walls, cells, sec) {
+    var mine = late = { walls: walls, cells: cells, until: performance.now() + sec * 1000 + 2500, n: ++lateN };
+    setTimeout(function () { if (late === mine) { late = null; dirty = true; } }, sec * 1000);
+  }
+
+  function terrainChange(d) {
+    if (d.soon) return;
+    showChange(d);
+    /* l'annonce suivante attend la fin de ce changement */
+    setTimeout(function () { dirty = true; }, Math.max(0, changeEnd - performance.now()) + 60);
+  }
+  function showChange(d) {
+    var slow = calmMotion ? 0.5 : 1, i = 0;
+    if (d.moves) {
+      d.moves.forEach(function (q) {
+        var m = tokenMeshes[q.id], to = cellPos(q.x, q.y); if (!m || m.dying) return;
+        var P = m.g.position, wait = 0.5 + 0.22 * i++, far = Math.hypot(to.x - P.x, to.z - P.z), dur = (0.9 + far * 0.05) * slow;
+        m.glide = { t: -wait, dur: dur, x: P.x, z: P.z, tx: to.x, tz: to.z, up: calmMotion ? 0 : 0.9 + far * 0.09 };
+        fxRingPulse(P.x, 0.14, P.z, teamColor3d(m.player), 0.8, 0.6, 0.04, wait - 0.35);
+        fxRingPulse(to.x, 0.14, to.z, teamColor3d(m.player), 1.1, 0.6, 0.045, wait + dur - 0.05);
+        changeEnd = Math.max(changeEnd, performance.now() + (wait + dur) * 1000);
+      });
+    } else if (d.come) {
+      var step = 0.07, rise = 1.0 * slow, start = 0.5, total = start + step * Math.max(d.come.length, d.gone.length) + rise * 2;
+      hold(d.come, [], total);
+      var move = function (k, delay, up) {
+        var w = LuxBoard.edge(k, cur.ox, cur.oz), grp = w && LuxBoard.wall(state.mapName, k, cur.cols, cur.rows); if (!w) return;
+        grp.position.y = up ? -0.95 : 0;
+        addEffect(grp, up ? total - delay : total, up ? delay : 0, function (e) {
+          var u = clamp01((e.t - delay) / rise); grp.position.y = -0.95 * (up ? 1 - easeInOutSine(u) : easeInOutSine(u));
+          if (u > 0 && !e.dust && !calmMotion) { e.dust = true; fxDust(w.x, w.z, 4, 0.3); }
+        });
+      };
+      d.gone.forEach(function (k, n) { move(k, start + n * step, false); });
+      d.come.forEach(function (k, n) { move(k, start + rise * 0.7 + n * step, true); });
+      changeEnd = performance.now() + total * 1000;
+    } else if (d.cells) {
+      /* d'abord les cases occupées : la flamme arrive avant les dégâts */
+      var busy = function (c) { return state.tokens.some(function (t) { return !t.dead && t.x === c[0] && t.y === c[1]; }) ? 0 : 1; };
+      var list = d.cells.slice().sort(function (a, b) { return busy(a) - busy(b); }), fall = 0.55 * slow;
+      hold([], list.map(function (c) { return c[0] + "," + c[1]; }), 0.05 * list.length + fall + 0.1);
+      list.forEach(function (c, n) {
+        var p = cellPos(c[0], c[1]), wait = 0.05 * n, core = soft(0xffe08a, true, 0.34), tail = soft(0xff5a14, true, 0.7), g = new THREE.Group();
+        g.add(core); g.add(tail);
+        if (!calmMotion) addEffect(g, fall, wait, function (e, u) {
+          var q = u * u, y = 5.2 * (1 - q) + 0.2, dx = 1.5 * (1 - q);
+          core.position.set(p.x + dx, y, p.z - dx * 0.5); tail.position.set(p.x + dx * 1.12, y + 0.3, p.z - dx * 0.56);
+          core.material.opacity = tail.material.opacity = Math.min(1, u * 5) * 0.9; tail.scale.set(0.55, 0.95, 1);
+        });
+        fxRingPulse(p.x, 0.14, p.z, 0xff7a2a, 0.9, 0.5, 0.05, wait + fall);
+      });
+      changeEnd = performance.now() + (0.05 * list.length + fall) * 1000;
+    }
+  }
+
+  /* Un champion porté jusqu'à sa nouvelle case. */
+  function glide(m, dt) {
+    var G = m.glide; if (!G) return;
+    if (m.dying) { m.glide = null; return; }
+    G.t += dt;
+    var u = clamp01(G.t / G.dur), e = easeInOutSine(u);
+    m.g.position.set(G.x + (G.tx - G.x) * e, Math.sin(u * Math.PI) * G.up, G.z + (G.tz - G.z) * e);
+    m.lastPos.x = m.g.position.x; m.lastPos.z = m.g.position.z;
+    if (u >= 1) { m.glide = null; m.g.position.y = 0; }
+  }
+
+  /* Ce qui va changer à la prochaine manche : murs qui viennent (or) ou partent (bleu), flèche de chaque
+     champion du joueur vers sa future case. Les cases de feu sont déjà hachurées par play3d.js. */
+  var omens = null, omenSig = "";
+  function syncOmens() {
+    var n = state.phase === "playing" && !state.winner && !finale && performance.now() >= changeEnd && state.story && state.story.next || null, mine = pov();
+    var plan = n && n.kind === "swap" ? swapPlan(n).filter(function (q) { var t = tokenById(q.id); return t && t.player === mine; }) : [];
+    var sig = !n ? "" : n.kind === "walls" ? "w" + n.round + state.mapName : n.kind === "swap" ? JSON.stringify([plan, plan.map(function (q) { var t = tokenById(q.id); return [t.x, t.y]; })]) : "";
+    if (sig === omenSig) return;
+    omenSig = sig;
+    if (omens) { world.remove(omens); omens.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); omens = null; }
+    if (!sig) return;
+    omens = new THREE.Group(); world.add(omens);
+    var add = function (geo, color, op, extra) { var o = new THREE.Mesh(geo, fxMat(color, op, false)); o.raycast = function () {}; o.userData.op = op; Object.assign(o.userData, extra); omens.add(o); return o; };
+    if (n.kind === "walls") {
+      var old = mapWalls(), next = n.walls || [];
+      var ghost = function (k, color, op, h, thick) { var w = LuxBoard.edge(k, cur.ox, cur.oz); if (w) add(new THREE.BoxGeometry(w.along ? thick : 1.04, h, w.along ? 1.04 : thick), color, op).position.set(w.x, h / 2 + 0.03, w.z); };
+      next.forEach(function (k) { if (old.indexOf(k) < 0) ghost(k, 0xffc84a, 0.5, 0.6, 0.14); });
+      old.forEach(function (k) { if (next.indexOf(k) < 0) ghost(k, 0x58c8ff, 0.42, 0.86, 0.34); });
+    } else plan.forEach(function (q) {
+      var t = tokenById(q.id), a = cellPos(t.x, t.y), b = cellPos(q.x, q.y), L = Math.hypot(b.x - a.x, b.z - a.z), col = teamColor3d(t.player), h = 1.3 + L * 0.13;
+      var line = new THREE.QuadraticBezierCurve3(new THREE.Vector3(a.x, 1.5, a.z), new THREE.Vector3((a.x + b.x) / 2, h * 2, (a.z + b.z) / 2), new THREE.Vector3(b.x, 0.45, b.z));
+      add(new THREE.TubeGeometry(line, 28, 0.035, 6), col, 0.85);
+      var tip = add(new THREE.ConeGeometry(0.15, 0.36, 8), col, 0.95), dir = line.getTangent(1);
+      tip.position.copy(line.getPoint(1)); tip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      var ring = add(new THREE.RingGeometry(0.34, 0.42, 28), col, 0.9); ring.rotation.x = -Math.PI / 2; ring.position.set(b.x, 0.125, b.z);
+    });
+  }
+  function tickOmens(now) {
+    if (!omens) return;
+    omens.visible = !cine && rig.mode !== "first";
+    var k = calmMotion ? 1 : 0.72 + 0.28 * Math.sin(now * 0.004);
+    omens.children.forEach(function (o) { o.material.opacity = o.userData.op * k; });
+  }
+
   function handleAnimEvent(d) {
+    if (d.kind === "mod") { terrainChange(d); return; }
     if (d.kind === "cell") { cellEvent(d); return; }
     var m = tokenMeshes[d.id];
     if (!m) return;
@@ -2015,7 +2125,7 @@
     } else if (!a) {
       /* hors événement (annulation, permutation, mise à jour réseau) */
       var ox = m.tx - g.position.x, oz = m.tz - g.position.z, od = Math.hypot(ox, oz);
-      if (od > 0.002 && !m.carry) {
+      if (od > 0.002 && !m.carry && !m.glide) {
         var st = Math.min(1, dt * 7);
         g.position.x += ox * st; g.position.z += oz * st;
         dist = od * st;
@@ -4336,6 +4446,7 @@
 
   function animateTokens(dt, t) {
     var now = performance.now();
+    tickOmens(now);
     Object.keys(tokenMeshes).forEach(function (id) {
       var m = tokenMeshes[id];
       if (!m) return;
@@ -4350,7 +4461,8 @@
       syncField(m, tokenById(id), dt, now);
       syncOrbs(m, tokenById(id), dt, now);
       syncFace(m, id, now);
-      if (m.actor) { syncLod(m); animateHero(m, id, dt, now); return; }
+      if (m.actor) { syncLod(m); animateHero(m, id, dt, now); glide(m, dt); return; }
+      if (m.glide) { glide(m, dt); return; }
 
       var moved = 0;
       var isMoving = false;
@@ -4603,6 +4715,8 @@
     get play() { return play; },
     get cine() { return !!cine; },
     speak: speak, hush: cineSkip,
+    /* le terrain est en train de changer (mode Histoire) : le chronomètre patiente */
+    get changing() { return performance.now() < changeEnd; },
     /* une frappe dévastatrice est en route, ou vient à peine de porter */
     get striking() { return visible() && Object.keys(tokenMeshes).some(function (k) { var m = tokenMeshes[k], a = m.act; return !!(a && a.heavy) && !(a.wait.done && m.actor && m.actor.t > 1.9) || m.queue.some(function (q) { return q.heavy; }); }); },
     get acting() { return Object.keys(tokenMeshes).some(function (k) { var m = tokenMeshes[k]; return !!m.act || m.queue.length > 0 || !!m.wait && !m.wait.done; }); },

@@ -2359,7 +2359,8 @@ function crystalCut(team, dmg) {
 }
 
 /* Mods : pluie de feu (manches 3, 7…), grand échange (4, 8…), murs mouvants (6, 10…).
-   Chacun est annoncé une manche avant, dans state.story.next. */
+   Chacun est décidé et annoncé une manche avant, dans state.story.next : la vue 3D montre alors
+   ce qui va changer (flèches, murs à venir, cases rouges), pour que rien ne surprenne le joueur. */
 const STORY_MODS = { 3: "fire", 0: "swap", 2: "walls" };
 const MOD_NAMES = { fire: "Pluie de feu", swap: "Grand échange", walls: "Murs mouvants", crystal: "Feu autour du cristal" };
 function stormCells() { const n = state.story && state.story.next; return n && n.cells || []; }
@@ -2397,61 +2398,82 @@ function storyRound() {
       if (x >= 0 && y >= 0 && x < GAME.map.cols && y < GAME.map.rows && (x !== o.x || y !== o.y) && isPassable(x, y)) near.push([x, y]);
     }
     s.next.cells = near;
+  } else if (kind === "swap") {
+    s.next.order = shuffled(state.tokens.filter((t) => !t.dead).map((t) => t.id));
+  } else {
+    s.next.walls = movedWalls();
   }
   log(MOD_NAMES[kind] + " à la prochaine manche !");
+  luxAnim("mod", { mod: kind, soon: true });
+}
+/* Grand échange : chacun prend la place du suivant ; les éliminés sont sautés. */
+function swapPlan(mod) {
+  const order = mod.order || [], rank = (t) => (order.indexOf(t.id) + 1 || 99);
+  const alive = state.tokens.filter((t) => !t.dead).sort((a, b) => rank(a) - rank(b));
+  return alive.length < 2 ? [] : alive.map((t, i) => { const to = alive[(i + 1) % alive.length]; return { id: t.id, x: to.x, y: to.y }; });
 }
 function playMod(mod) {
+  const shown = { mod: mod.kind };
   if (mod.kind === "fire" || mod.kind === "crystal") {
     const rounds = mod.kind === "fire" ? 2 : 1;
     mod.cells.forEach(([x, y]) => {
       if (specialCellAt(x, y)) return;
       state.specialCells.push({ x, y, type: "fire", ownerId: null, until: state.turnCount + rounds });
-      fxCell(x, y, "fire");
     });
+    shown.cells = mod.cells;
     log(rounds === 2 ? "Pluie de feu : des cases brûlent pendant 2 manches." : "Le cristal de feu brûle les cases autour de lui pendant 1 manche.");
   } else if (mod.kind === "swap") {
-    const alive = shuffled(state.tokens.filter((t) => !t.dead)), spots = alive.map((t) => [t.x, t.y]);
-    alive.forEach((t, i) => { [t.x, t.y] = spots[(i + 1) % spots.length]; fxCell(t.x, t.y, "portal"); });
+    shown.moves = swapPlan(mod);
+    shown.moves.forEach((m) => { const t = tokenById(m.id); t.x = m.x; t.y = m.y; });
     log("Grand échange : tous les champions changent de place.");
   } else {
-    state.story.walls = movedWalls();
+    /* une case vide laissée par KOGA depuis l'annonce peut tout changer : on recalcule alors */
+    const old = mapWalls(), walls = mod.walls && wallZones(new Set(mod.walls)) === wallZones(new Set()) ? mod.walls : movedWalls();
+    shown.gone = old.filter((k) => !walls.includes(k));
+    shown.come = walls.filter((k) => !old.includes(k));
+    state.story.walls = walls;
     state.story.rev = state.turnCount + "-" + Math.random();
-    log("Murs mouvants : les murs changent de place.");
+    log("Murs mouvants : des murs changent de place.");
   }
+  luxAnim("mod", shown);
 }
-/* Autant de murs qu'avant, ailleurs ; aucun mur ne coupe le terrain en deux. */
-function movedWalls() {
-  const { cols, rows, tiles } = GAME.map, count = mapWalls().length, all = [];
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    if (x + 1 < cols) all.push(edgeKey(x, y, x + 1, y));
-    if (y + 1 < rows) all.push(edgeKey(x, y, x, y + 1));
-  }
+/* Nombre de zones séparées par ces murs : les cases vides de KOGA peuvent déjà en isoler une. */
+function wallZones(walls) {
+  const { cols, rows, tiles } = GAME.map;
   const open = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && tiles[y][x] !== 1 && !isVoidCell(x, y) && (specialCellAt(x, y) || {}).type !== "block";
-  /* Nombre de zones séparées : les cases vides de KOGA peuvent déjà en isoler une. */
-  const zones = (walls) => {
-    const seen = new Set();
-    let n = 0;
-    for (let sy = 0; sy < rows; sy++) for (let sx = 0; sx < cols; sx++) {
-      if (!open(sx, sy) || seen.has(String([sx, sy]))) continue;
-      n++;
-      seen.add(String([sx, sy]));
-      const queue = [[sx, sy]];
-      while (queue.length) {
-        const [x, y] = queue.pop();
-        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
-          const k = String([x + dx, y + dy]);
-          if (!open(x + dx, y + dy) || seen.has(k) || walls.has(edgeKey(x, y, x + dx, y + dy))) return;
-          seen.add(k); queue.push([x + dx, y + dy]);
-        });
-      }
+  const seen = new Set();
+  let n = 0;
+  for (let sy = 0; sy < rows; sy++) for (let sx = 0; sx < cols; sx++) {
+    if (!open(sx, sy) || seen.has(String([sx, sy]))) continue;
+    n++;
+    seen.add(String([sx, sy]));
+    const queue = [[sx, sy]];
+    while (queue.length) {
+      const [x, y] = queue.pop();
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+        const k = String([x + dx, y + dy]);
+        if (!open(x + dx, y + dy) || seen.has(k) || walls.has(edgeKey(x, y, x + dx, y + dy))) return;
+        seen.add(k); queue.push([x + dx, y + dy]);
+      });
     }
-    return n;
-  };
-  const walls = new Set(), before = zones(walls);
-  for (const key of shuffled(all)) {
-    if (walls.size >= count) break;
+  }
+  return n;
+}
+/* Autant de murs qu'avant ; un tiers se déplace (demande de l'utilisateur : des changements moins
+   brutaux) ; aucun mur ne coupe le terrain en deux. */
+function movedWalls() {
+  const { cols, rows } = GAME.map, old = mapWalls(), fresh = [];
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    if (x + 1 < cols) fresh.push(edgeKey(x, y, x + 1, y));
+    if (y + 1 < rows) fresh.push(edgeKey(x, y, x, y + 1));
+  }
+  const mixed = shuffled(old), leave = Math.ceil(old.length / 3), walls = new Set(), before = wallZones(walls);
+  /* d'abord les murs qui restent, puis des places neuves, enfin les anciennes s'il en manque */
+  for (const key of mixed.slice(leave).concat(shuffled(fresh.filter((k) => !old.includes(k))), mixed)) {
+    if (walls.size >= old.length) break;
+    if (walls.has(key)) continue;
     walls.add(key);
-    if (zones(walls) !== before) walls.delete(key);
+    if (wallZones(walls) !== before) walls.delete(key);
   }
   return Array.from(walls);
 }
@@ -9214,7 +9236,7 @@ function startTurnTimer() {
   }
   turnTimerInterval = setInterval(() => {
     if (!turnTimerShouldRun()) { stopTurnTimer(); return; }
-    if (window.LuxStory && LuxStory.talking) return;      // une réplique ne mange pas le temps du joueur
+    if (window.LuxStory && LuxStory.talking || window.LuxView && LuxView.changing) return;      // une réplique ou un terrain qui change ne mangent pas le temps du joueur
     turnTimerRemaining--;
     if (timerEl) {
       timerEl.textContent = turnTimerRemaining + "s";

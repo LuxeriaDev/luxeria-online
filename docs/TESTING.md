@@ -211,6 +211,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - « Rejouer ce combat » : gagné ou perdu, la progression ne change pas et on revient au grimoire.
 - Tourner les pages, préparer l'équipe : deux champions de même classe ne vont jamais ensemble ; en Objectif, trois titulaires.
 - Combat 5 : pluie de feu, grand échange et murs mouvants sont annoncés une manche avant, puis visibles sur le plateau.
+- Changements de terrain (combat 3) : une manche avant, flèches, murs dorés et bleus ou cases hachurées, avec une carte qui explique ; au changement, champions portés, murs qui s'enfoncent et poussent, boules de feu. L'annonce suivante attend la fin. Vérifier aussi avec le mouvement réduit.
 - Victoire : « Continuer l'histoire » ouvre la suite ou le choix d'une recrue. Défaite : « Recommencer le combat ». Pas de « Rejouer » ici.
 - Combat 3 : la porte (14 PV) est posée, le compte des manches descend, les gardiens jouent deux champions par tour ; tenir 7 manches gagne, porte détruite perd.
 - Combats 7 à 9 : nom et couleur du cristal adverse, soin des gardiens, feu annoncé autour du cristal, coup réduit près d'un gardien.
