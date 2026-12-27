@@ -253,7 +253,7 @@ const GAME = {
       range: 2,
       ability: {
         name: "Purple Rain",
-        desc: "Cd 7 — Une pluie violette s'abat : plus aucun champion sur le terrain ne peut être soigné, ni par une capacité (A.D., MOM'S, JAY, BETTA, KOGA), ni par une case de soin. L'effet s'arrête dès qu'un champion est éliminé. Le temps de recharge (7) ne commence qu'à la fin de la pluie, donc après la première élimination. Les dégâts du poison et du feu ne sont pas affectés."
+        desc: "Cd 7 — Une pluie violette s'abat : plus aucun champion sur le terrain ne peut être soigné, ni par une capacité (A.D., MOM'S, JAY, BETTA, KOGA), ni par une case de soin, et aucun ne peut être échangé avec la réserve. L'effet s'arrête dès qu'un champion est éliminé. Le temps de recharge (7) ne commence qu'à la fin de la pluie, donc après la première élimination. Les dégâts du poison et du feu ne sont pas affectés."
       },
       passive: { name: "", desc: "" }
     },
@@ -421,7 +421,7 @@ GAME.tips = {
   cazou: { plus: "Déplacer un adversaire : l'éloigner de son équipe ou l'amener près de la vôtre.", moins: "Sa capacité coûte 3 PV. Gardez-en assez pour survivre.", avec: ["braut", "ad"] },
   jay: { plus: "Soigner toute l'équipe un peu à chaque tour, pendant 8 tours.", moins: "Les alliés doivent rester à 2 cases de lui, ou moins.", avec: ["xixz", "koga"] },
   koga: { plus: "Tenir longtemps : il se déplace de 4 cases et reprend 1 PV à chaque attaque.", moins: "2 dégâts par attaque seulement. La Purple Rain bloque aussi son soin.", avec: ["xixz", "jay"] },
-  prince: { plus: "Affronter une équipe qui se soigne : sa pluie bloque tous les soins.", moins: "La pluie bloque aussi vos soins, jusqu'à la prochaine élimination.", avec: ["braut", "scrab"] },
+  prince: { plus: "Affronter une équipe qui se soigne : sa pluie bloque tous les soins et les remplacements.", moins: "La pluie bloque aussi vos soins et vos remplacements, jusqu'à la prochaine élimination.", avec: ["braut", "scrab"] },
   scrab: { plus: "Geler un adversaire pendant son prochain tour, même derrière un mur.", moins: "8 PV seulement : attaquez, puis éloignez-vous.", avec: ["braut", "cazou"] },
   vini: { plus: "Renvoyer la prochaine attaque reçue à celui qui la donne.", moins: "Frappe seulement à côté, et l'adversaire peut viser quelqu'un d'autre.", avec: ["xixz", "ad"] },
   xixz: { plus: "Protéger ses voisins : chaque attaque leur fait 1 dégât de moins.", moins: "Lent, et il ne se protège pas lui-même.", avec: ["jay", "braut"] }

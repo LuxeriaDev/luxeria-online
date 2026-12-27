@@ -579,6 +579,21 @@ test("les vingt champions ne sont réunis que dans la version V1.X", () => {
   assert.ok(!/allCharacters/.test(read("showcase.js") + read("draft.js") + read("decks.js") + read("menu3d.js") + read("versus.js")));
 });
 
+test("Pat, le robot guide, remplace la fiole partout", () => {
+  const html = read("index.html"), tuto = read("tuto.js"), film = read("tools/figurines/pat.html");
+  assert.ok(!/guide-bottle|tuto-bottle/.test(html + tuto + read("tuto.css")), "Il reste une fiole dans le guide.");
+  assert.match(html, /id="home-learn"[^\n]*pat-petit\.webp/);
+  assert.match(html, /id="avatar-guide"[\s\S]{0,140}pat-photo\.webp/);
+  assert.match(html, /id="tuto-guide"[\s\S]{0,120}<canvas class="tuto-pat" width="200" height="210"/);
+  /* la planche a les dimensions que lit le guide : douze images de 200 × 210 par ligne, deux lignes par geste */
+  const size = (name) => { const b = fs.readFileSync(file("figurines/" + name)); assert.equal(b.toString("latin1", 12, 16), "VP8X", name); return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)]; };
+  assert.deepEqual(size("pat.webp"), [12 * 200, 8 * 210]);
+  assert.deepEqual(size("pat-petit.webp"), [120, 126]);
+  assert.deepEqual(size("pat-photo.webp"), [272, 272]);
+  assert.match(film, /W = 200, H = 210, COLS = 12, FRAMES = 24, HOLD = \[6, 18\], MOVES = \["calme", "montre", "content", "pense"\]/);
+  assert.match(tuto, /ROW = \{ calme: 0, montre: 2, content: 4, pense: 6 \}, FRAMES = 24, HOLD = 6, BACK = 18/);
+});
+
 test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statistiques", () => {
   const html = read("index.html"), app = read("app.js"), tuto = read("tuto.js");
   ["home-learn", "tuto-dialog", "tuto-guide", "tuto-mark", "tuto-shade", "tuto-next", "tuto-quit", "settings-learn", "settings-learn-open"].forEach((id) => assert.ok(html.includes(`id="${id}"`), id));
@@ -635,6 +650,10 @@ test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) =>
     state.tokens = [["A","braut",o.x,o.y+1],["B","prince",o.x+2,o.y+1]].map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: charById(t[1]).hp, dead: false, cd: 9, buffs: {}, poison: 0, stunned: 0 }; });
     var n = 0; for (var i = 0; i < 20; i++) { var q = aiChoosePlan("B", "intermediaire"); if (q && q.target) n++; } return n;`);
   assert.ok(hits >= 15, "PRINCE défend son objectif (" + hits + "/20).");
+  /* Intermédiaire : un champion loin de ses alliés coûte des points, un champion à deux pas non */
+  const apart = (x) => run(`state.tokens = [["A","braut",1,5],["B","vini",10,5],["B","jay",${x},5]].map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: 8, dead: false, cd: 9, buffs: {}, poison: 0, stunned: 0 }; });
+    var c = AI_DIFF.intermediaire; return aiEvaluate(state, "B", c.aggro, Object.assign({}, c, { group: 0 })) - aiEvaluate(state, "B", c.aggro, c);`);
+  assert.ok(Math.abs(apart(8)) < 1e-9 && apart(4) > 4, "L'Intermédiaire garde ses champions groupés.");
   /* Confirmé : positions d'une partie analysée avec l'utilisateur (carte Royaume, objectif B en 12,4) */
   const royaume = (round, hp, list) => run(`setActiveMap("map2"); state = defaultState(); state.mode = "classic"; state.phase = "playing"; state.turn = "B"; state.turnCount = ${round};
     state.shrinkStep = activeShrinkSchedule().filter(function (e) { return e.round <= ${round}; }).length;
@@ -1306,6 +1325,15 @@ test("faire entrer, changer ou remplacer : une case en feu coûte toujours 1 PV"
   assert.deepEqual(g.run('sc([]); state.shrinkStep = 3; return freeSpawnCells("A").some((c) => isFire(c[0], c[1]));'), true, "le feu de bordure atteint les départs à la manche 21");
 });
 
+test("Purple Rain bloque aussi le changement avec la réserve, jusqu'à une élimination", async (t) => {
+  const g = askedGame(t);
+  assert.deepEqual(g.run(`sc([["A", "braut", 6, 5], ["B", "prince", 12, 5], ["B", "jay", 13, 5]]); state.reserve.A = [{ charId: "cazou", hp: 10 }];
+    var tok = tokenById("Abraut"), out = [swapStatus(tok).ready]; state.healingBlocked = true;
+    out.push(swapStatus(tok).ready, /Purple Rain/.test(swapStatus(tok).reason)); swapChampion("A", "Abraut", 0); out.push(!!pendingSpawn);
+    applyDamageToToken(tokenById("Bjay"), 99, null, {}); out.push(state.healingBlocked, swapStatus(tok).ready);
+    swapChampion("A", "Abraut", 0); out.push(!!pendingSpawn); return out;`), [true, false, true, false, false, true, true]);
+});
+
 /* La page d'un joueur hors ligne : mêmes fichiers, sans l'arbitre. */
 function localPage() {
   const box = Object.assign({ console, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, addEventListener() {}, removeEventListener() {},
@@ -1336,4 +1364,13 @@ test("les PV ne se retouchent qu'entre amis sur le même écran, et un terrain s
 test("les modèles d'origine, très lourds, ne sont pas servis", () => {
   const { allowed } = require("../server/static");
   assert.deepEqual([allowed("models/koga-rig.glb"), allowed("models/koga-tripo.glb"), allowed("models/KOGA-Tripo.GLB")], [true, false, false]);
+});
+
+test("dialogues : l'écran s'assombrit autour de ce qui est montré, et Tab ne choisit plus de champion", () => {
+  const hud = read("hud3d.js");
+  assert.match(hud, /dim: dim, around: around/);
+  assert.match(read("style3d.css"), /\.talk-veil \{[^}]*pointer-events: none/, "Le voile ne doit retenir aucun clic.");
+  assert.match(read("tuto.js"), /LuxHud\.dim\(/);
+  assert.match(read("story.js"), /function spotlight[\s\S]*LuxHud\.dim\(null\)/, "La lumière revient quand la réplique est finie.");
+  assert.ok(!/"tab"|<kbd>Tab/.test(hud) && !/<dt>Tab/.test(read("index.html")));
 });

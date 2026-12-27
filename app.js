@@ -3540,11 +3540,16 @@ function abilityStatus(tok) {
   return { ready: true, auto: false, reason: "" };
 }
 
+/* Purple Rain interdit aussi le changement volontaire. L'entrée à la place d'un
+   champion éliminé reste permise : sans elle, une équipe pourrait perdre sans jouer. */
+const RAIN_NO_SWAP = "Remplacement impossible : la Purple Rain de PRINCE dure jusqu'à la prochaine élimination.";
+
 /* Le champion peut-il être échangé avec la réserve ? { ready, reason } */
 function swapStatus(tok) {
   const no = (reason) => ({ ready: false, reason });
   if (state.phase !== "playing" || !isTurnOf(tok.player)) return no("Ce n'est pas son tour.");
   if (!(state.reserve[tok.player] || []).length) return no("Réserve vide.");
+  if (state.healingBlocked) return no(RAIN_NO_SWAP);
   if (swapCooldown(tok.player) > 0) return no(`Changement possible dans ${swapCooldown(tok.player)} tour(s).`);
   if ((tok.stunned || 0) > 0) return no("Immobilisé : il ne peut pas sortir.");
   if (inGuardDome(tok)) return no("Enfermé dans un Dôme de Verre.");
@@ -4025,7 +4030,7 @@ function endReplacement() {
         t.cd = 7;
       }
     });
-    log("Un champion est éliminé : les soins de nouveau possibles (PRINCE). Le cooldown de PRINCE (7) commence maintenant.");
+    log("Un champion est éliminé : soins et remplacements de nouveau possibles (PRINCE). Le cooldown de PRINCE (7) commence maintenant.");
   }
   if (deadToken.charId === "koga") {
     kogaDeathZone(deadToken.x, deadToken.y, deadToken.player);
@@ -4485,7 +4490,7 @@ async function useAbility(tokenId) {
       tok.rainActive = true;
       tok.cd = 7;
       fxCell(tok.x, tok.y, "prince");
-      log(`PRINCE déclenche Purple Rain : plus aucun champion du terrain ne peut être soigné (ni par capacité, ni par case de soin). L'effet s'arrête dès qu'un champion est éliminé, et c'est seulement à ce moment que le cooldown de PRINCE (7) commence.`);
+      log(`PRINCE déclenche Purple Rain : plus aucun champion du terrain ne peut être soigné (ni par capacité, ni par case de soin) ni remplacé par la réserve. L'effet s'arrête dès qu'un champion est éliminé, et c'est seulement à ce moment que le cooldown de PRINCE (7) commence.`);
       renderBoard();
       break;
     }
@@ -5498,6 +5503,7 @@ document.getElementById("win-close").addEventListener("click", () => {
 
 async function openSwapDialog(player, token) {
   if (noReserveMode()) return;
+  if (state.healingBlocked) { alert(RAIN_NO_SWAP); return; }
   if (swapCooldown(player) > 0) {
     alert(`Changement indisponible : encore ${swapCooldown(player)} tour(s) avant de pouvoir refaire un changement.`);
     return;
@@ -5547,6 +5553,7 @@ function swapChampion(player, tokenId, reserveIdx) {
   if (noReserveMode()) return;
   const token = tokenById(tokenId);
   if (!token) return;
+  if (state.healingBlocked) { alert(RAIN_NO_SWAP); return; }
   if (refuseStunned(token)) return;
   if (championAlreadyActed(token)) {
     alert(isQuad()
@@ -6972,7 +6979,7 @@ renderBoard();
 const AI_DIFF = {
   /* Le niveau « confirme » a son propre jugement (aiBestPlan). « facile » : dernière leçon seulement. */
   facile:        { noise: 3.2, maxMoves: 6,  abilityChance: 0.3,  aggro: 0.55 },
-  intermediaire: { noise: 0.7, maxMoves: 12, abilityChance: 0.85, aggro: 0.85, hurt: 3, guard: 2.5 }
+  intermediaire: { noise: 0.7, maxMoves: 12, abilityChance: 0.85, aggro: 0.85, hurt: 3, guard: 2.5, group: 0.7 }
 };
 
 const AI_PASSIVE = ["koga", "xixz"]; // passifs : aucune capacité manuelle
@@ -7280,6 +7287,11 @@ function aiEvaluate(s, me, aggro, cfg) {
     });
     v += 1.8 * aggro * sumClose;
     v -= 0.9 * aggro * (laggard / maxD);
+    /* rester groupés : chacun garde un allié à deux pas (Rampage et 4 équipes l'ont déjà) */
+    if (cfg && cfg.group && myAlive.length > 1) myAlive.forEach((t) => {
+      const mate = Math.min.apply(null, myAlive.filter((o) => o !== t).map((o) => aiGap(t, o)));
+      v -= cfg.group * Math.max(0, mate - 2);
+    });
   }
 
   /* Mode 4V4V4V4 : agressivité, cohésion et stratégie d'ensemble.

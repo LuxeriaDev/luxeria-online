@@ -75,7 +75,7 @@
         <button type="button" id="home-profile" class="home-profile" title="Mon profil : bannière et statistiques"></button>
         <div class="home-left">
           <div class="home-more">
-            <button type="button" id="home-learn" class="home-learn"><svg viewBox="0 0 120 155" aria-hidden="true"><use href="#guide-bottle"/></svg><span>Apprendre à&nbsp;jouer</span></button>
+            <button type="button" id="home-learn" class="home-learn"><img src="figurines/pat-petit.webp?v=1" width="120" height="126" alt=""><span>Apprendre à&nbsp;jouer</span></button>
             <button type="button" id="home-resume" class="home-resume" hidden>Reprendre la partie</button>
           </div>
           <!-- Le mode se choisit ici ; JOUER ne fait que lancer -->
@@ -190,10 +190,9 @@
       <path d="M36.5 26 27.5 36h5.5l-1.5 6 9-10h-5.5z" fill="#e9d9ff"/>
     </symbol>
     <!-- Le guide des leçons : une fiole, en attendant son vrai robot -->
-    <symbol id="guide-bottle" viewBox="0 0 120 155"><ellipse cx="60" cy="146" rx="34" ry="5" fill="#000" fill-opacity=".3"/><path d="M47 14h26v34c0 8 27 22 27 58 0 28-14 38-40 38S20 134 20 106c0-36 27-50 27-58z" fill="#bff3fb" fill-opacity=".33" stroke="#d9fbff" stroke-width="4"/><path d="M27 92c10-7 22 5 33 0s23-6 33 0c2 6 3 10 3 14 0 25-12 34-36 34s-36-9-36-34c0-5 1-9 3-14z" fill="#35c7dc"/><path d="M50 6h20v14H50z" fill="#b87a44" stroke="#8a5528" stroke-width="2"/><path d="M43 38h34v9H43z" fill="#f6c24b"/><rect x="33" y="74" width="54" height="36" rx="13" fill="#0b2239" stroke="#f6c24b" stroke-width="3"/><g class="guide-eyes"><circle cx="48" cy="89" r="6" fill="#8ff6ff"/><circle cx="72" cy="89" r="6" fill="#8ff6ff"/></g><path d="M52 100q8 6 16 0" stroke="#8ff6ff" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="40" cy="126" r="4" fill="#fff" fill-opacity=".5"/><circle cx="76" cy="122" r="3" fill="#fff" fill-opacity=".5"/><path d="M32 74c2-8 8-14 14-19" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/></symbol>
     <symbol id="avatar-guide" viewBox="0 0 68 68">
       <rect width="68" height="68" fill="#205d78"/>
-      <svg x="8" y="4" width="52" height="60" viewBox="0 0 120 155"><use href="#guide-bottle"/></svg>
+      <image href="figurines/pat-photo.webp?v=1" width="68" height="68"/>
     </symbol>
     <!-- Photos gagnées en terminant l'histoire (LuxStory) -->
     <symbol id="avatar-artiste" viewBox="0 0 68 68">
@@ -374,7 +373,6 @@
               <dt>Molette, + −</dt><dd>zoom</dd>
               <dt>Flèches</dt><dd>tourner la caméra</dd>
               <dt>T · C · V · G</dt><dd>tactique, proche, yeux du champion, dessus</dd>
-              <dt>Tab</dt><dd>champion suivant</dd>
               <dt>1 · 2 · 3</dt><dd>déplacer, attaquer, capacité (ou X)</dd>
               <dt>R</dt><dd>remplacer</dd>
               <dt>U ou A</dt><dd>annuler la dernière action</dd>
@@ -646,8 +644,8 @@
   <dialog id="story-dialog" tabindex="-1" class="story-dialog" aria-labelledby="story-title"><div id="story-body"></div></dialog>
   <dialog id="tuto-dialog" class="tuto-dialog" aria-labelledby="tuto-title"><div id="tuto-body"></div></dialog>
   <div id="tuto-mark" class="tuto-mark" aria-hidden="true" hidden><b></b></div>
-  <section id="tuto-guide" class="tuto-guide" aria-label="Guide" hidden>
-    <svg class="tuto-bottle" viewBox="0 0 120 155" aria-hidden="true"><use href="#guide-bottle"/></svg>
+  <section id="tuto-guide" class="tuto-guide" aria-label="Pat, ton guide" hidden>
+    <canvas class="tuto-pat" width="200" height="210" aria-hidden="true"></canvas>
     <div class="tuto-bubble">
       <div role="status"><p class="tuto-say"></p><p class="tuto-note"></p></div>
       <p id="tuto-goal" class="tuto-goal" hidden><b>Pour gagner</b><span></span><span></span></p>

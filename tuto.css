@@ -12,8 +12,11 @@
 .tuto-dialog[data-page="hello"], .tuto-dialog[data-page="play"] { width: min(620px, calc(100vw - 24px)); }
 .tuto-dialog[data-page="hello"] #tuto-body, .tuto-dialog[data-page="play"] #tuto-body { display: flex; align-items: center; gap: 20px; }
 .tuto-talk { flex: 1; } .tuto-talk h2 { font-size: 16px; text-align: left; color: #f6c24b; } .tuto-talk p { font-size: 23px; line-height: 1.3; margin-top: 6px; }
-.tuto-bottle { width: 130px; flex: none; animation: tuto-bob 2.2s ease-in-out infinite; transform-origin: 50% 90%; }
-@keyframes tuto-bob { 0%, 100% { transform: rotate(-3deg); } 50% { transform: translateY(-6px) rotate(4deg); } }
+/* Pat, le robot guide : l'image fixe attend la planche animée (tuto.js) */
+.tuto-pat { width: 160px; height: auto; aspect-ratio: 200 / 210; flex: none; background: url("figurines/pat-petit.webp") 0 0 / 100% 100% no-repeat; animation: tuto-bob 3.4s ease-in-out infinite; }
+.tuto-pat.on { background: none; }
+@keyframes tuto-bob { 50% { transform: translateY(-5px); } }
+@keyframes tuto-bob-petit { 50% { transform: translateY(3px); } }
 
 .tuto-list { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 20px 0 4px; }
 .tuto-dialog .tuto-list button { width: 100%; height: 100%; min-height: 116px; padding: 16px; text-align: left; background: #0f2f48; border-top: 3px solid #3b6f8d; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
@@ -22,9 +25,9 @@
 .tuto-dialog[data-page="gift"] { width: min(440px, calc(100vw - 24px)); text-align: center; border-color: #f6c24b; }
 .tuto-photo { width: min(180px, 34vh); border: 4px solid #f6c24b; margin: 14px 0 8px; } [data-page="gift"] .tuto-buttons { justify-content: center; } [data-page="gift"] p { font-size: 18px; }
 
-.tuto-guide { position: fixed; z-index: 1200; left: 14px; top: calc(var(--left-end, 98px) + 14px); width: 400px; display: flex; align-items: flex-start; pointer-events: none; }
+.tuto-guide { position: fixed; z-index: 1200; left: 14px; top: calc(var(--left-end, 98px) + 14px); width: var(--room, 400px); display: flex; align-items: flex-start; pointer-events: none; }
 .tuto-guide[hidden], .tuto-mark[hidden] { display: none; }
-.tuto-guide .tuto-bottle { width: 104px; }
+.tuto-guide .tuto-pat { width: 128px; margin-left: -10px; }
 .tuto-bubble { flex: 1; margin: 8px 0 0 6px; padding: 13px 16px; background: linear-gradient(160deg, #1b4a6c, #0b2239);
   /* le trait du haut montre l'avancement */
   border-top: 4px solid; border-image: linear-gradient(90deg, #6addeb calc(var(--done, 0) * 100%), #0b2239 0) 4; }
@@ -49,7 +52,7 @@
 /* en vertical : une bande entre les équipes et le plateau */
 @media (max-width: 700px) and (orientation: portrait) {
   .tuto-guide { left: 8px; right: 8px; width: auto; top: calc(var(--teams-end, 160px) + 8px); }
-  .tuto-guide .tuto-bottle { width: 54px; }
+  .tuto-guide .tuto-pat { width: 62px; margin-left: 0; }
   .tuto-bubble { display: flex; align-items: center; gap: 6px; margin: 0 0 0 6px; padding: 7px 6px 7px 12px; }
   .tuto-bubble > div:first-child { flex: 1; }
   .tuto-guide .tuto-buttons { flex: none; flex-direction: column; align-items: stretch; }
@@ -57,10 +60,10 @@
 /* à l'horizontale : une colonne dans le ciel, à gauche du plateau */
 @media (max-height: 520px) and (orientation: landscape) {
   .tuto-guide { left: 8px; width: 186px; top: calc(var(--left-end, 76px) + 6px); display: block; }
-  .tuto-guide .tuto-bottle { display: block; width: 38px; margin-left: 6px; }
+  .tuto-guide .tuto-pat { display: block; width: 62px; margin-left: 0; animation-name: tuto-bob-petit; }
   .tuto-bubble { margin: 2px 0 0; padding: 8px 10px; }
   .tuto-say { font-size: 14px; }
-  .tuto-guide #tuto-quit { position: absolute; left: 52px; top: 2px; background: rgba(12, 39, 64, .82); }
+  .tuto-guide #tuto-quit { position: absolute; left: 66px; top: 2px; background: rgba(12, 39, 64, .82); }
   .tuto-guide #tuto-next { width: 100%; margin-top: 7px; }
 }
 
@@ -108,7 +111,7 @@
   .tuto-list { grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 14px 0 0; }
   .tuto-dialog .tuto-list button { min-height: 104px; padding: 12px; } .tuto-list b { font-size: 17px; }
   .tuto-dialog[data-page="hello"] #tuto-body, .tuto-dialog[data-page="play"] #tuto-body { gap: 12px; }
-  .tuto-dialog .tuto-bottle { width: 88px; } .tuto-talk p { font-size: 20px; }
+  .tuto-dialog .tuto-pat { width: 104px; } .tuto-talk p { font-size: 20px; }
 }
 @media (max-height: 520px) {
   .tuto-dialog { padding: 14px 20px; }
@@ -116,9 +119,9 @@
   .tuto-buttons { margin-top: 10px; }
   .tuto-list { gap: 10px; margin: 12px 0 0; }
   .tuto-dialog .tuto-list button { min-height: 88px; padding: 10px 14px; } .tuto-list b { font-size: 17px; margin: 3px 0; }
-  .tuto-dialog .tuto-bottle { width: 104px; }
+  .tuto-dialog .tuto-pat { width: 124px; }
   .tuto-photo { width: 116px; margin: 8px 0 4px; }
   .tuto-dialog[data-page="gift"] { width: min(480px, calc(100vw - 24px)); }
 }
 
-@media (prefers-reduced-motion: reduce) { .tuto-bottle, .tuto-mark, .tuto-guide.pop .tuto-bubble { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tuto-pat, .tuto-mark, .tuto-guide.pop .tuto-bubble { animation: none; } }

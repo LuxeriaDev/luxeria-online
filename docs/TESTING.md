@@ -86,7 +86,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - A.D. : fléchette à 2 ou 3 cases, piqûre au contact. Soin : seringue levée pendant le choix (rangée si on annule), PV de l'allié affichés à l'arrivée du sérum, simple bouffée grise si rien n'est soigné (PV au maximum ou Purple Rain) ; tester aussi sur A.D. en personne.
 - CAZOU : glisse sans toucher le sol, fils au contact. Manipulation : 3 PV payés, fils tendus vers la cible choisie, puis main d'ombre qui l'emporte et la dépose sur la bonne case ; tester une case de feu, l'annulation avant et pendant le transport, un sacrifice mortel et une cible sans modèle animé.
 - ABYSS : boite sur sa jambe de bois, vague au contact. Solidification : la carapace de cristal reste visible tant que la protection est active (déplacement et tours suivants compris), éclate au prochain dégât reçu et disparaît sans éclat si on annule ; tester aussi un dégât réduit à 0 et une attaque reçue pendant la cinématique.
-- PRINCE : coup de guitare au contact, accord à distance. Purple Rain : la pluie violette tombe sur tout le plateau tant que les soins sont bloqués (sauvegarde rechargée et arène 15×15 comprises), s'arrête après la première élimination et disparaît si on annule ; vérifier qu'un soin est bien refusé pendant la pluie.
+- PRINCE : coup de guitare au contact, accord à distance. Purple Rain : la pluie violette tombe sur tout le plateau tant que les soins et les changements avec la réserve sont bloqués (sauvegarde rechargée et arène 15×15 comprises), s'arrête après la première élimination et disparaît si on annule ; vérifier qu'un soin est bien refusé pendant la pluie.
 - XIXZ : bouclier écrasé au contact, lancé à distance. Pacif : le champ violet 3×3 suit ses déplacements et s'arrête au bord du plateau ; un allié attaqué dedans reçoit 1 dégât de moins et un bouclier apparaît, même si le dégât tombe à 0. Rien ne doit apparaître hors de la zone, pour le poison, le feu, ni quand XIXZ est lui-même touché.
 - RAPIDO : à deux cases ou plus il chausse sa planche. Déferlement : deux passages distincts, un par attaque, chacun avec son impact et ses PV.
 - GUARD : coup de bouclier au contact. Dôme de Verre : bouclier planté, il reste campé derrière tant que le dôme est actif, puis le remet au dos.
@@ -118,7 +118,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Zones colorées d'une capacité : seules les cases réellement acceptées sont dorées, rouges ou vertes.
 - « Ses yeux » avec un grand et un petit champion, près d'un mur : aucun corps traversé, hauteur stable en marchant, retour immédiat à la vue tactique, retour automatique si le champion tombe.
 - Tourner ou zoomer pendant une action : la caméra obéit au joueur. Glisser ne joue jamais.
-- Clavier : Tab, 1, 2, 3, R, U, Espace, Échap, T, C, V, G, H, J, F, en AZERTY.
+- Clavier : 1, 2, 3, R, U, Espace, Échap, T, C, V, G, H, J, F, en AZERTY.
 - Écrans : ordinateur, téléphone horizontal ; les quatre coins du plateau restent visibles en vue tactique.
 - En ligne : l'invité voit les attaques animées, reçoit ses propres messages de refus et ne peut rien jouer hors de son tour.
 - Menu principal : identique, pixel pour pixel, avant et après une modification de `style.css`.
@@ -194,9 +194,11 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 - Première visite (stockage vidé) : le guide propose les leçons une seule fois ; jamais avec un lien d’invitation.
 - Faire les six leçons : un geste faux est refusé sans rien perdre, la suite vient seule après le temps de lire (ou avec « Continuer »), sans écran de titre ; la sixième se joue en quatre manches environ ; perdue, elle recommence.
+- Tant que Pat parle ou qu'un champion parle (combat de l'histoire, films), l'écran s'assombrit sauf ce qui est montré ; la lumière revient pendant les gestes, le tour adverse et en quittant une leçon ou un combat en pleine phrase.
 - Leçon 1 : le nom KOGA est écrit sous le repère. Leçon 6 : les deux façons de gagner sont montrées puis restent affichées ; en suivant seulement les repères, la partie se gagne ; en choisissant un autre champion, le conseil le suit ; tour joué, « Fin du tour » est entouré.
 - Quitter à la troisième leçon puis « Apprendre à jouer » : « Reprendre » rouvre la troisième, « Recommencer » la première. Les six terminées : la liste, dans les Réglages, rouvre la leçon voulue.
 - Avant la sixième leçon, « Apprendre à jouer » est à l’accueil ; après, seulement dans les Réglages.
+- Pat, le robot : il montre quand il faut toucher quelque chose, réfléchit quand il explique, se réjouit d’une réussite, puis redevient calme ; il ne recouvre jamais sa bulle ni le plateau (ordinateur, téléphone couché) ; mouvement réduit : une image fixe par geste.
 - Leçons 1 à 5 : seuls les boutons déjà expliqués sont affichés, sans feu ni case spéciale ; la leçon 6 montre tout. Quitter une leçon puis lancer une partie sur la Vallée : le feu et les cases sont revenus.
 - Leçons 2 et 3 : toucher le corps de XIXZ, et pas seulement ses pieds ; leçon 2 aussi après la touche 2 sur ordinateur.
 - Refaire les leçons avec la version V0.1 (Réglages) : elles s’ouvrent toutes, et la version choisie est rendue en sortant.
