@@ -215,6 +215,35 @@ test("versus : la partie attend que chacun soit prêt, sinon elle part seule", a
   assert.deepStrictEqual(lobby.errors, []);
 });
 
+test("contre l'ordinateur, le joueur pose lui-même ses champions, même une fois l'ordinateur placé", async (t) => {
+  for (const [mode, map] of [["rampage", "map1"], ["classic", "map1"], ["quad", "map4"]]) {
+    const lobby = lobbyFor(t, { speed: 5 }), a = new Player(lobby, "Ana");
+    await open(lobby, [a], mode, { version: "v0.1" });
+    a.send({ type: "bots", on: true });
+    a.send({ type: "start", mapName: map, method: "random", bots: true });
+    await until(() => a.versus, "versus");
+    a.send({ type: "ready" });
+    const bots = () => a.room.bots, queue = () => a.state.placingQueue.A.length;
+    const cell = () => look(lobby, a, `(function () { for (var y = 0; y < GAME.map.rows; y++) for (var x = 0; x < GAME.map.cols; x++) if (inSpawnZone("A", x, y) && cellPlaceable(x, y)) return [x, y]; })()`);
+    const put = () => { const c = cell(); a.act({ kind: "cell", x: c[0], y: c[1] }); return c; };
+    await until(() => a.state, "premier état");
+    if (mode === "classic") {
+      await until(() => a.state.objectivePos.B, "objectif de l'ordinateur");
+      const c = put();
+      await until(() => a.state.placingStage === "champion", "objectif du joueur");
+      assert.deepStrictEqual([a.state.objectivePos.A.x, a.state.objectivePos.A.y], c);
+    }
+    await until(() => bots().every((p) => a.state.placement[p]), "placement de l'ordinateur");
+    assert.strictEqual(a.state.phase, "placement");
+    for (let left = queue(); left > 0; left -= 1) {
+      const c = put();
+      await until(() => a.state.tokens.some((k) => k.player === "A" && k.x === c[0] && k.y === c[1]), mode + " : champion posé où le joueur a cliqué", 1500);
+    }
+    await until(() => a.state.phase === "playing", "début de la partie");
+    assert.deepStrictEqual(lobby.errors, []);
+  }
+});
+
 test("la triche est refusée", async (t) => {
   const lobby = lobbyFor(t, { speed: 1 }), a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
   await open(lobby, [a, b], "rampage");

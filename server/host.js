@@ -382,7 +382,11 @@ var LuxHost = (function () {
       case "cell":
         if (!int(a.x, cols) || !int(a.y, rows)) return null;
         if (frozen ? !owns : !(turn || owns || (state.phase === "placement" && !state.placement[team]))) return null;
-        return function () { cellClick(a.x, a.y); };
+        return function () {
+          /* Tous se placent en même temps : c'est à celui qui clique, même si l'ordinateur vient de poser. */
+          if (state.phase === "placement") state.placingPlayer = team;
+          cellClick(a.x, a.y);
+        };
       case "attack":
         if (!turn || frozen || pendingAbility || !int(a.x, cols) || !int(a.y, rows) || !selectedTokenId || !canAttackAt(a.x, a.y)) return null;
         return function () { attackAt(a.x, a.y); };
