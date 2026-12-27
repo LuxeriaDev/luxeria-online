@@ -263,3 +263,12 @@ Vérifier sur un vrai téléphone couché, et avec l'émulation tactile du navig
 - 4 équipes contre l'IA : les ordinateurs attendent « Regarder la suite » ou « Quitter » ; après avoir regardé, la défaite ne se rejoue pas ; après avoir quitté, la partie compte comme perdue et n'est plus à reprendre.
 - En ligne : le gagnant voit sa victoire, le perdant sa défaite ; à 4, les autres continuent sans attendre.
 - Deux joueurs sur le même écran : seule la victoire est montrée.
+
+## Spectacle
+
+- Poser un champion : des éclats volent et le forment, puis il apparaît (moins d'une seconde) ; pareil pour un remplaçant.
+- Placement terminé : la caméra passe devant chaque équipe, tous ses champions visibles, puis « Combat ! ». Un clic coupe le survol ; le chronomètre ne démarre qu'après ; l'ordinateur attend. Reprendre une partie ou recharger ne le rejoue pas.
+- En ligne : même survol pour tous ; si l'adversaire joue avant la fin, la vue revient aussitôt.
+- Élimination : étoile d'impact et éclats, caméra fixe ; en Objectif, la fenêtre « Remplaçant » s'ouvre juste après.
+- Une équipe réduite à un champion, ou un objectif à 5 PV ou moins : le ciel vire à l'orange ; les cases restent lisibles. Victoire : nuit et feux d'artifice derrière les gagnants.
+- Mouvement réduit ou cinématiques coupées : « Combat ! » sans survol.

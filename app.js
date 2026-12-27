@@ -1986,10 +1986,16 @@ function askConfirm(opts) {
 /* Fenêtre de choix multiple (ex : quantité de PV à donner). */
 let askLast = null;
 let askMust = false;            // réponse obligatoire : ni bouton de refus, ni Échap
+/* La fenêtre laisse voir l'élimination avant de couvrir le plateau : 3 s au plus,
+   rien sans la vue 3D (serveur, onglet caché). La partie est déjà figée par le choix en attente. */
+async function viewSettled() {
+  for (let i = 0; i < 60 && window.LuxView && LuxView.falling; i++) await new Promise((r) => setTimeout(r, 50));
+}
 function askChoicePrompt(opts) {
   /* Deux questions peuvent tomber sur le même coup (case de KOGA, puis son
      remplaçant) : la seconde attend la réponse à la première. */
-  const show = () => askChoiceNow(opts || {});
+  const asked = () => onlineMode ? onlineAskId : pendingReplaceChoice, now = asked();
+  const show = () => opts && opts.later ? viewSettled().then(() => asked() === now ? askChoiceNow(opts) : null) : askChoiceNow(opts || {});
   const mine = askLast ? askLast.then(show) : show();
   askLast = mine;
   const clear = () => { if (askLast === mine) askLast = null; };
@@ -2949,7 +2955,7 @@ function canAttackAt(x, y) {
 }
 
 function handleTokenClick(t) {
-  if (busy) return;
+  if (busy || pendingReplaceChoice) return;
   if (aiBlocksInput()) return;
   if (editMode) return;
   if (pendingAbility) {
@@ -3960,6 +3966,7 @@ async function nextReplacement() {
       (must ? " Vous n'avez plus personne sur le terrain : il faut un remplaçant." : " « Ne pas remplacer » laisse la place vide."),
     icon: "♻",
     cancel: "Ne pas remplacer",
+    later: true,
     must,
     team: player,
     auto: 0,
@@ -4345,7 +4352,7 @@ function abilityObstacle(tok) {
 }
 
 async function useAbility(tokenId) {
-  if (busy) return;
+  if (busy || pendingReplaceChoice) return;
   const tok = tokenById(tokenId);
   if (tok && tok.charId === "braut" && tok.buffs && tok.buffs.braut) {
     alert("Frappe dévastatrice déjà préparée : elle sera consommée à la prochaine attaque.");
@@ -8736,6 +8743,14 @@ function aiScheduleTurn() {
   setTimeout(aiTurnLoop, AI_TURN_START_MS);
 }
 
+/* Premier tour de la partie : l'ordinateur laisse passer le survol du plateau.
+   En ligne, le serveur ne le voit pas : durée fixe. Jamais plus de 6 s. */
+const OPENING_MS = 4500;
+async function openingPause() {
+  if ((state.turnCount || 1) !== 1 || state.turn !== activeTeams()[0] || (state.activatedTokenIds || []).length || tutorial) return;
+  if (lanMode) { await aiPause(OPENING_MS); return; }
+  for (let i = 0; i < 60 && window.LuxView && LuxView.opening; i++) await aiPause(100);
+}
 async function aiTurnLoop() {
   const me = state.turn;
   try {
@@ -8744,6 +8759,7 @@ async function aiTurnLoop() {
       return;
     }
     await aiWaitIdle();
+    await openingPause();
     if (state.winner) { aiStatus(null); return; }
 
     /* Mode 4J : l'IA dispose de 2 actions par tour. On enchaîne les plans
@@ -9266,7 +9282,7 @@ function onlineDrawClock() {
     const text = left + "s";
     if (el.textContent !== text) el.textContent = text;
     el.classList.toggle("urgent", left <= 5 && !c.hold && (!c.team || c.team === onlineTeam));
-    el.title = c.hold ? "En pause : ce joueur se reconnecte" : "Temps restant";
+    el.title = c.open ? "Le combat commence" : c.hold ? "En pause : ce joueur se reconnecte" : "Temps restant";
   };
   el.classList.add("show");
   turnTimerInterval = setInterval(draw, 250);
@@ -9289,7 +9305,7 @@ function startTurnTimer() {
   }
   turnTimerInterval = setInterval(() => {
     if (!turnTimerShouldRun()) { stopTurnTimer(); return; }
-    if (window.LuxStory && LuxStory.talking || window.LuxView && LuxView.changing) return;      // une réplique ou un terrain qui change ne mangent pas le temps du joueur
+    if (window.LuxStory && LuxStory.talking || window.LuxView && (LuxView.changing || LuxView.opening)) return;      // une réplique, un terrain qui change ou le survol du début ne mangent pas le temps du joueur
     turnTimerRemaining--;
     if (timerEl) {
       timerEl.textContent = turnTimerRemaining + "s";

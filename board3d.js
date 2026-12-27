@@ -245,6 +245,8 @@
     return {
       group: group, theme: T, lights: [],
       tick: function (t) { clouds.rotation.y = t * 0.006; if (fl) fl.tick(t); },
+      /* fin de partie : les nuages prennent la lumière du soir, puis celle de la nuit (0 à 1) */
+      tint: function (k, night) { clouds.material.color.setRGB(1, 1 - 0.38 * k, 1 - 0.52 * k).lerp(new THREE.Color(0.12, 0.15, 0.32), night || 0); },
       dispose: function () { disposeAll(group); }
     };
   }
@@ -464,7 +466,7 @@
     }
 
     /* objectifs : socle, cristal flottant et éclats en orbite */
-    var gems = [];
+    var gems = [], labels = [];
     ctx.objectives.forEach(function (o) {
       var X = o.x + ox, Z = o.y + oz, c = lin(o.color), st = shade(lin(T.w), 0.9), go = lin(0xf0c25a);
       if (o.gate) { gate(X, Z, c, st, go); glows.push([X, Z, o.color, 0.22, 2]); lights.push({ x: X, y: 1.5, z: Z, c: o.color, i: 1.8, d: 4, p: 0 }); var gl = ctx.label("LA PORTE", o.css, o.hp + " PV"); gl.position.set(X, 2.3, Z); group.add(gl); return; }
@@ -476,7 +478,7 @@
       var orb = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.06), mt.clone(), 4); orb.frustumCulled = false;
       gem.raycast = orb.raycast = function () {}; group.add(gem, orb); gems.push({ g: gem, o: orb, x: X, z: Z, p: gems.length * 2 });
       glows.push([X, Z, o.color, 0.26, 2.2]); lights.push({ x: X, y: 1.5, z: Z, c: o.color, i: 2.2, d: 4, p: 0 });
-      var lb = ctx.label(o.name || "OBJECTIF " + o.team, o.css, o.hp + " PV"); lb.position.set(X, 2.12, Z); group.add(lb);
+      var lb = ctx.label(o.name || "OBJECTIF " + o.team, o.css, o.hp + " PV"); lb.position.set(X, 2.12, Z); group.add(lb); labels.push(lb);
     });
 
     group.add(B.mesh(solidMat(), true, true), G.mesh(glowMat()));
@@ -524,7 +526,7 @@
       });
     });
 
-    var out = { group: group, blockers: blockers, lights: lights, tick: function (t, eye) { ticks.forEach(function (f) { f(t, eye); }); }, dispose: function () { disposeAll(group); } };
+    var out = { group: group, blockers: blockers, labels: labels, lights: lights, tick: function (t, eye) { ticks.forEach(function (f) { f(t, eye); }); }, dispose: function () { disposeAll(group); } };
     out.tick(0);
     return out;
   }
