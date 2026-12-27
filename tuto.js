@@ -268,7 +268,8 @@
   function place() {
     function end(id) { return document.getElementById(id).getBoundingClientRect().bottom; }
     var left = lesson < 3 ? 0 : lesson === 3 ? end("hud-banner") : end("hud-left");
-    guide.style.setProperty("--foot", Math.round(innerHeight - document.getElementById("hud-foot").getBoundingClientRect().top) + "px");
+    var foot = document.getElementById("hud-foot").getBoundingClientRect(), bar = document.getElementById("hud-bar").getBoundingClientRect();
+    guide.style.setProperty("--foot", Math.round(innerHeight - (bar.height ? Math.min(foot.top, bar.top) : foot.top)) + "px");
     guide.style.setProperty("--left-end", Math.round(left) + "px");
     guide.style.setProperty("--teams-end", Math.round(lesson > 3 ? Math.max(left, end("hud-right")) : left) + "px");
   }

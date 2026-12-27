@@ -199,7 +199,20 @@ test("en partie, un seul bouton de sortie : quitter, avec confirmation", () => {
   assert.match(read("hud3d.js"), /home: function \(\) \{ open = null; quitGame\(\); \}/);
 });
 
-test("en partie, la barre du bas ne montre jamais le champion d'un adversaire", () => {
+test("en partie, ni barre du bas ni bouton « Commandes » : capacité et fin du tour au-dessus des vues, « Annuler » en haut à droite", () => {
+  const html = read("index.html"), css = read("style3d.css"), hud = read("hud3d.js");
+  const block = (id) => html.match(new RegExp(`\\n( *)<div id="${id}"[^>]*>[\\s\\S]*?\\n\\1</div>`))[0];
+  assert.ok(block("hud-menu").includes('id="undo-btn"') && !block("hud-menu").includes('data-n="help"'));
+  assert.ok(block("hud-tools").includes('data-n="help"'), "L'aide reste accessible depuis « Partie et réglages ».");
+  assert.ok(block("hud-bar").includes('id="hud-slots"') && block("hud-bar").includes('id="next-turn"') && !block("hud-foot").includes("hud-bar"));
+  assert.match(css, /#hud-bar \{ position: absolute; left: [^}]*bottom: calc\(var\(--views\)/);
+  /* le téléphone garde ses propres commandes, sous les pouces */
+  assert.match(read("phone.js"), /if \(phone\) \{ \$\("hud-foot"\)\.append\(\$\("hud-bar"\)\); \$\("hud-turnbtns"\)\.prepend\(\$\("undo-btn"\)\); \}/);
+  /* un remplacement possible garde un bouton : sans lui, une tablette ne pourrait plus remplacer */
+  assert.match(hud.match(/function card\(\) \{[\s\S]*?\n {2}\}/)[0], /if \(!phone\(\)\) \{[\s\S]*?S\.ready && acting\(\) \? slot\("swap"[\s\S]*?special\(t, c, A\)/);
+});
+
+test("en partie, les actions ne montrent jamais le champion d'un adversaire", () => {
   const hud = read("hud3d.js"), rival = hud.match(/function rival\(t\) \{ (.*) \}/)[1];
   const seen = new Function("t", "lanMode", "lanLocalTeam", "isAiTeam", rival), mine = () => "A", bot = (p) => p === "B", none = () => false;
   assert.deepEqual([seen({ player: "A" }, true, mine, none), seen({ player: "B" }, true, mine, none)], [false, true]);       // en ligne

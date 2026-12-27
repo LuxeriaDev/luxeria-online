@@ -112,7 +112,8 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 - Clic sur un allié à portée : on change de champion, on ne le frappe jamais. Clic sur un ennemi hors de portée : sa fiche s'ouvre, l'activation n'est pas consommée.
 - Dégâts annoncés (étiquette rouge et info-bulle) identiques aux dégâts infligés : frappe de BRAUT, Solidification, Pacif, Reflet.
-- Pendant le tour de l'adversaire (ordinateur ou en ligne), la barre du bas ne montre ni son nom, ni ses PV, ni ses actions ; elle revient dès qu'on choisit un des siens. Sur le même écran, chaque joueur voit les siens.
+- Pendant le tour de l'adversaire (ordinateur ou en ligne), sa capacité n'apparaît jamais dans les actions ; celle du joueur revient dès qu'il choisit un des siens. Sur le même écran, chaque joueur voit les siens.
+- Ordinateur et tablette : aucune barre en bas. À gauche, au-dessus des vues, « Fin du tour » et la capacité ne changent pas de place quand on choisit un champion ; « Remplacer » n'apparaît que s'il est possible. « Annuler » est en haut à droite. Rien ne se superpose à 4 équipes (1440×810, 1366×768, 1200×640, 1000×480) ni pendant les leçons.
 - Zones colorées d'une capacité : seules les cases réellement acceptées sont dorées, rouges ou vertes.
 - « Ses yeux » avec un grand et un petit champion, près d'un mur : aucun corps traversé, hauteur stable en marchant, retour immédiat à la vue tactique, retour automatique si le champion tombe.
 - Tourner ou zoomer pendant une action : la caméra obéit au joueur. Glisser ne joue jamais.

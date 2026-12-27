@@ -79,12 +79,14 @@
 /* pendant une leçon, l'interface ne garde que l'utile */
 .tuto-on :is(#hud-views, #hud-tip, #hud-foe, .slot[data-act="swap"], #hud-hint:not(:has([data-act="cancel"]))) { display: none !important; }
 .tuto-on #quit-btn, .tuto-on #undo-btn, .tuto-on #hud [data-n="tools"], .tuto-on #hud [data-n="log"] { display: none !important; }
+/* les vues sont cachées : les boutons d'action prennent leur place, loin de la bulle */
+.tuto-on #hud { --views: 0px; }
 /* Chaque leçon n'ajoute que ce qu'elle explique ; la sixième a l'interface complète.
    `visibility` garde la place : le cadrage du plateau (LuxHud.safe) ne bouge pas d'une leçon à l'autre. */
 .tuto-on:not([data-tuto="6"]) :is(#hud-menu, #hud-load) { display: none !important; }
 .tuto-on:is([data-tuto="1"], [data-tuto="2"], [data-tuto="3"], [data-tuto="4"]) .side,
 .tuto-on:is([data-tuto="1"], [data-tuto="2"], [data-tuto="3"]) #hud-banner,
-.tuto-on[data-tuto="1"] :is(#hud-foot, #hud-tags) { visibility: hidden !important; }
+.tuto-on[data-tuto="1"] :is(#hud-foot, #hud-bar, #hud-tags) { visibility: hidden !important; }
 .tuto-on:is([data-tuto="1"], [data-tuto="2"], [data-tuto="3"]) #hud-turnbtns,
 .tuto-on:is([data-tuto="2"], [data-tuto="5"]) .slot[data-act="ability"] { display: none !important; }
 

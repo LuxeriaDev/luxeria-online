@@ -28,6 +28,9 @@
     /* partie : « à vous de jouer » et la consigne sur la même ligne, au-dessus des commandes */
     if (phone) $("hud-say").prepend($("hud-turn"), $("hud-hint"));
     else { $("hud-banner").prepend($("hud-turn")); $("hud-foot").prepend($("hud-hint")); }
+    /* actions et « Annuler » : sous les pouces ; sinon à gauche, au-dessus des vues, et en haut à droite */
+    if (phone) { $("hud-foot").append($("hud-bar")); $("hud-turnbtns").prepend($("undo-btn")); }
+    else { $("hud-menu").before($("hud-bar")); $("hud-menu").children[0].after($("undo-btn")); }
     /* « Ajouter au deck » en bas de la page Champions, sous le pouce */
     if (phone) $("panel-champions").append($("decks-ok"));
     else $("show-strip").before($("decks-ok"));

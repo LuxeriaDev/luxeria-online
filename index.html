@@ -332,9 +332,18 @@
             <button data-act="view" data-view="first" data-icon="first" title="Par les yeux du champion (V)"><span>Ses yeux</span></button>
             <button data-act="view" data-view="top" data-icon="top" title="Vue de dessus (G)"><span>Dessus</span></button>
           </div>
+          <!-- Capacité et fin du tour : à gauche, au-dessus des vues. Sur téléphone, elles descendent dans #hud-foot -->
+          <div id="hud-bar">
+            <div id="hud-squad" class="p-only" role="group" aria-label="Vos champions"></div>
+            <div id="hud-card" class="p-only"></div>
+            <div id="hud-slots" role="group" aria-label="Actions du champion"></div>
+            <div id="hud-turnbtns">
+              <button id="next-turn" data-icon="end" title="Passer au tour suivant (Espace ou Z)"><b>Fin du tour</b></button>
+            </div>
+          </div>
           <div id="hud-menu">
             <button data-act="drawer" data-n="log" data-icon="log" title="Journal (J)" aria-label="Journal"></button>
-            <button data-act="drawer" data-n="help" data-icon="help" title="Commandes (H)" aria-label="Commandes"></button>
+            <button id="undo-btn" data-icon="undo" title="Annuler la dernière action (U ou A)" aria-label="Annuler la dernière action"><b class="p-only">Annuler</b></button>
             <button data-act="drawer" data-n="tools" data-icon="tools" title="Partie et réglages" aria-label="Partie et réglages"></button>
           </div>
 
@@ -382,6 +391,7 @@
             <label class="opt"><input type="checkbox" id="opt-cine"> Cinématiques des capacités</label>
             <label class="opt" title="Adapte la finesse de l'image à votre appareil pour rester fluide"><input type="checkbox" id="opt-quality"> Fluidité automatique</label>
             <button data-act="fullscreen">Plein écran <kbd>F</kbd></button>
+            <button id="help-btn" data-act="drawer" data-n="help">Commandes du jeu <kbd>H</kbd></button>
             <button id="stop-timer">Arrêter le chronomètre pour ce tour</button>
             <h4>Terrain</h4>
             <select id="map-select" aria-label="Choisir le terrain"></select>
@@ -413,15 +423,6 @@
               <button data-act="tab" data-n="tools" id="hud-more" data-icon="menu" aria-label="Menu de la partie"></button>
             </div>
             <div id="hud-hint" class="hud-hint" role="status"></div>
-            <div id="hud-bar">
-              <div id="hud-squad" class="p-only" role="group" aria-label="Vos champions"></div>
-              <div id="hud-card"></div>
-              <div id="hud-slots" role="group" aria-label="Actions du champion"></div>
-              <div id="hud-turnbtns">
-                <button id="undo-btn" data-icon="undo" title="Annuler la dernière action (U ou A)"><b>Annuler</b><kbd>U</kbd></button>
-                <button id="next-turn" data-icon="end" title="Passer au tour suivant (Espace ou Z)"><b>Fin du tour</b><kbd>Espace</kbd></button>
-              </div>
-            </div>
           </div>
         </div>
 
