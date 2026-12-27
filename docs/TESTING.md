@@ -57,6 +57,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Il s'affiche avant chaque partie, revanche comprise : local, IA, en ligne, Objectif, Rampage et 4 équipes ; titulaires devant, réserve derrière, à la couleur de l'équipe.
 - Même écran : un « Prêt » par équipe. Contre l'IA : l'ordinateur est prêt seul, le pseudo et la photo du joueur s'affichent. En ligne : chacun n'a que le sien, départ automatique après 20 s.
 - Les champions bougent (repos), puis font la fête quand leur équipe est prête et que son camp s'éclaire ; sans réseau rapide, la photo respire en attendant. Mouvement réduit : photos fixes.
+- Vedette (champion préféré s'il est titulaire) au milieu et plus grande ; classe sous chaque nom ; terrain du combat en fond, rien pour une carte de joueur.
 - « Quitter » et Échap demandent confirmation. Un rechargement en ligne pendant le versus y ramène.
 - Pseudo de 16 lettres, téléphone vertical et horizontal, animations réduites.
 
@@ -119,13 +120,17 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 ## Menu Champions : le carrousel et les decks
 
 - Le menu s'ouvre sur le préféré, en 3D dans son monde, entre deux figurines ; il joue son attaque. Les figurines, la bande de visages et les flèches du clavier changent de champion ; Échap revient à l'accueil.
-- « Plus d'infos » déplie la capacité et le passif sans sortir de l'écran (sur écran vertical, avec les couleurs et « Préférer ») ; « Son attaque » et un clic sur le héros le font attaquer ; glisser le tourne.
+- La fiche a trois parties : « Capacité », « Zones » (cases atteintes depuis le centre d'un terrain vide) et « Conseils » (V0.1 : fort, attention, partenaires ; puis vos parties avec ce champion). « Son attaque » et un clic sur le héros le font attaquer.
+- À la souris, glisser tourne le héros. Au doigt, glisser change de champion ; rester appuyé puis glisser le tourne.
+- Champion de même classe que l'un du deck : l'écart (+1, −2) s'affiche à côté de chaque valeur.
+- Toucher une place vide du deck ne montre que les champions qui peuvent la prendre ; « Tous », un ajout ou un changement de mode les remontre tous. Quatre barres résument l'équipe.
+- Finir une partie contre l'IA : parties, victoires, éliminations et soins (ou dégâts) de chaque champion de l'équipe augmentent dans « Conseils ».
 - Les trois pastilles changent la couleur ; elle reste jusqu'au rechargement. Pour le préféré, elle vaut aussi à l'accueil et reste enregistrée.
 - Le bouton doré dit « Ajouter au deck », « Remplacer … » (même classe) ou « Retirer du deck » ; la colonne, la coche de la bande et le compte de l'onglet suivent aussitôt.
 - Seuls les champions de la version choisie entrent dans un deck, même au hasard ; un ancien deck qui en contient d'autres les perd sans erreur.
 - MOM'S (V1 et V1.X) : la main sur la hanche au repos, « Rappel à l'ordre » en attaque, puis Transfusion : trois battements, et l'allié n'est soigné qu'à l'arrivée du souffle.
 - V0.1, V1 et V1.X montrent dix, quinze et vingt champions, dans le carrousel, les decks, la draft et l'accueil.
-- Téléphone, vertical ou horizontal : « Fiche » et « Mon deck » se partagent la place, sans déplacer le héros ; la bande de visages défile au doigt et ramène au milieu le champion choisi ; compléter un deck pour jouer ouvre directement « Mon deck ».
+- Téléphone, vertical ou horizontal : « Fiche », « Zones », « Conseils » et « Mon deck » se partagent la place ; la bande de visages défile au doigt et ramène au milieu le champion choisi ; compléter un deck pour jouer ouvre directement « Mon deck ».
 - Contrôler PC, téléphone horizontal, vertical et Gaucher : le héros reste au-dessus du bouton, sans être coupé.
 
 ## Draft
@@ -145,7 +150,8 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 ## Statistiques du joueur
 
-- Mon profil → « Voir mes statistiques » ; « ← Mon profil » revient sans perdre un pseudo en cours de saisie.
+- Bannière du menu → « Mon profil » : bannière, statistiques et « Changer ma bannière » ; l'aperçu suit chaque choix, un choix verrouillé dit comment le gagner, « Annuler » ne change rien.
+- La bannière choisie apparaît dans le salon en ligne et avant le combat, chez l'adversaire aussi.
 - Une partie finie contre l'IA ou en ligne compte une victoire, une défaite ou un nul, chez l'hôte comme chez l'invité ; sur le même écran, seulement un match joué.
 - Recharger la page sur une partie finie, ou annuler puis gagner de nouveau, ne la compte pas deux fois. Une partie quittée n'est pas comptée.
 
@@ -194,7 +200,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Combats 7 à 9 : nom et couleur du cristal adverse, soin des gardiens, feu annoncé autour du cristal, coup réduit près d'un gardien.
 - Combat 12 : l'aperçu annonce la transformation ; le chef se relève une fois (cinématique, flammes, « Transformé »), puis peut être éliminé. Recharger la page après la transformation.
 - Répliques : début, première élimination, chef presque battu ; un appui les passe, le chronomètre attend pendant le gros plan ; sans cinématiques, seule la bande s'affiche.
-- Défi : étoile sur la carte et dans le chapitre, gagnée aussi en rejouant. Cadres : gagnés aux combats 3, 6 et 9, visibles à l'accueil, au versus, à la victoire et en ligne.
+- Défi : étoile sur la carte et dans le chapitre, gagnée aussi en rejouant. Après les combats 3, 6 et 9, la page montre le cadre de bannière gagné ; « Le porter » le met sur la bannière.
 - Avant la finale : choisir sa réponse sur le roi ; la page secrète la vérifie.
 - Recharger la page pendant un combat : il reprend au même point.
 - Finale : adversaires à +1 PV, dans leurs barres aussi. Puis film de fin, récompenses, photo et titre dans « Mon profil ».

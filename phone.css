@@ -26,6 +26,7 @@
 .phone, .phone body { overscroll-behavior: none; }
 .phone body { overflow-x: clip; background-color: #0d3a5a; -webkit-tap-highlight-color: transparent; }
 .phone button, .phone label, .phone select { touch-action: manipulation; }
+.phone .menu-stage-hit { touch-action: pan-y; }        /* le héros se fait glisser de côté */
 .phone input[type="text"], .phone input[type="password"], .phone select { font-size: 16px !important; }   /* sinon Safari zoome */
 
 /* icônes dessinées par phone.js */
@@ -91,17 +92,12 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   display: flex;
   align-items: center;
   gap: 8px;
-  width: auto;
-  max-width: 42vw;
-  height: 46px;
-  padding: 0 14px 0 6px;
+  width: 40vw;
+  max-width: 190px;
+  height: 48px;
+  padding: 0;
   transform: none;
 }
-.phone .home-profile-avatar { position: static; flex: none; width: 34px; height: 34px; }
-.phone .home-profile-name, .phone .home-profile-name.long { position: static; transform: none; display: block; font-size: 16px; line-height: 1.15; white-space: nowrap; }
-.phone .home-profile.titled { flex-wrap: wrap; align-content: center; row-gap: 0; }
-.phone .home-profile.titled .home-profile-title { position: absolute; left: 48px; right: 8px; bottom: 5px; font-size: 11px; }
-.phone .home-profile.titled .home-profile-name { margin-bottom: 13px; max-width: calc(42vw - 64px); }
 .phone .home-logo, .phone .home-layout.gaucher .home-logo { left: auto; right: calc(68px + var(--sar)); top: calc(8px + var(--sat)); width: max-content; height: 46px; display: grid; align-items: center; animation: none !important; }
 .phone .home-logo h1 { font-size: min(27px, 7vw); padding: 0; }
 .phone .home-logo svg { display: none; }
@@ -210,13 +206,13 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   grid-template: "mid" minmax(0, 1fr) "tabs" 46px "panel" var(--sheet) "add" 54px / minmax(0, 1fr);
   gap: 6px;
 }
-.phone .showcase.on-deck { --sheet: 238px; }
+.phone .showcase.on-deck { --sheet: 246px; }
 .phone .showcase.on-deck .champ-line:not(:last-child) { display: none; }                      /* les couleurs restent avec la fiche */
 .phone .show-mid { gap: 4px; }
 .phone .home-layout .show-strip button, .phone .home-layout .show-strip button:hover { flex: 0 0 56px; }
 .phone .home-layout .show-side { display: none; }                         /* un visage de la bande suffit */
-.phone .home-layout .show-tabs button, .phone .home-layout .show-tabs button:hover { font-size: 16px; }
-.phone .show-tabs small { font-size: 14px; }
+.phone .home-layout .show-tabs button, .phone .home-layout .show-tabs button:hover { padding: 0 2px; font-size: 14.5px; }
+.phone .show-tabs small { font-size: 12.5px; }
 .phone .showcase > .deck-add { grid-area: add; min-width: 0; min-height: 0; width: 100%; height: 100%; padding: 0 12px 5px; box-shadow: inset 0 -5px 0 var(--gold-low); font-size: 19px; }
 .phone .home-layout .showcase > .deck-add.remove, .phone .home-layout .showcase > .deck-add:disabled { padding-bottom: 0; box-shadow: none; }
 /* nom, couleurs et préféré flottent autour du héros, quel que soit l'onglet */
@@ -236,7 +232,12 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 /* le texte de la capacité se lit sans rien ouvrir */
 .phone .champ-power { margin-top: 4px; }
 .phone .champ-power strong { font-size: 16px; }
-.phone .champ-power button { display: none; }
+/* zones et conseils prennent toute la place de la fiche */
+.phone .showcase:is([data-view="zones"], [data-view="tips"]) :is(.hero-stats, .champ-versus) { display: none; }
+.phone .showcase[data-view="zones"] .champ-zones { display: grid; grid-template-columns: 122px minmax(0, 1fr); gap: 14px; align-items: center; }
+.phone .zone-grid { width: 122px; margin: 0; }
+.phone .champ-zones ul { font-size: 13.5px; }
+.phone .champ-tips { max-height: none; overflow: visible; font-size: 14.5px; }
 .phone .champ-text, .phone .champ-text[hidden] { display: block; font-size: 14.5px; line-height: 1.32; }
 .phone .champ-text p { margin: 2px 0 6px; }
 
@@ -250,8 +251,8 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .deck-slot { height: 80px; }
 .phone .deck-who b { font-size: 12px; }
 .phone .deck-slot:not(.full) .dr-face { font-size: 26px; }
-.phone .deck-slot:not(.full) .deck-who { display: none; }
 .phone #decks-help { font-size: 13px; }
+@media (orientation: portrait) and (max-height: 620px) { .phone .showcase.on-deck { --sheet: 222px; } .phone #decks-help { display: none; } }
 .phone .home-layout .decks-foot button { font-size: 15px; }
 .phone .home-layout .deck-column .deck-add { min-height: 46px; padding: 0 10px 4px; box-shadow: inset 0 -4px 0 var(--gold-low); font-size: 17px; }
 .phone .deck-column:has(#decks-play:not([hidden])) #decks-help { display: none; }
@@ -320,10 +321,6 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   background: linear-gradient(rgba(7, 28, 48, 0), #071c30 22%);
 }
 .phone .profile-actions button { flex: 1; min-height: 50px; padding: 0 8px; }
-.phone .profile-avatar-list { grid-template-columns: repeat(3, 1fr); gap: 14px 10px; }
-.phone .profile-avatar svg { max-width: 76px; }
-.phone .profile-avatar span { font-size: 13px; line-height: 1.15; }
-.phone .profile-stats { min-height: 50px; }
 .phone .p-last { margin: 18px 0 8px; }
 .phone .p-last .home-stats-panel { display: block !important; position: static; width: auto; height: auto; padding: 0; filter: none; opacity: 1; visibility: visible; transform: none; }
 .phone .p-last .home-stats-panel::before { content: none; }
@@ -769,8 +766,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 
   .phone .home-profile, .phone .home-profile:hover, .phone .home-learn, .phone .home-learn:hover, .phone .home-stats-panel.no-game ~ .home-center .home-learn { left: calc(var(--rail) + var(--sal) + 10px); }
   .phone .home-learn, .phone .home-learn:hover { padding: 0 13px 0 6px; gap: 5px; font-size: 12.5px; }
-  .phone .home-profile, .phone .home-profile:hover { max-width: 190px; }
-  .phone .home-profile.titled .home-profile-name { max-width: 126px; }
+  .phone .home-profile, .phone .home-profile:hover { width: 190px; }
   .phone .home-logo { width: calc(var(--col) - 58px); }
   .phone .home-logo h1 { font-size: 27px; }
   .phone .home-hero, .phone .home-mode-select, .phone .home-mode-select:hover, .phone .home-play-main, .phone .home-play-main:hover { left: auto; right: calc(10px + var(--sar)); width: var(--col); }
@@ -882,8 +878,6 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .online-box .online-main { min-height: 54px; }
   .phone #online-room:not([hidden]) { grid-template: "a c" auto "b c" 1fr "d d" auto / minmax(0, 1fr) minmax(0, 1fr); gap: 10px 16px; }
   .phone #online-room .online-share { grid-area: a; } .phone #online-room .online-seats { grid-area: b; align-content: start; } .phone #online-room .online-options { grid-area: c; align-content: start; } .phone #online-room #online-start { grid-area: d; }
-  .phone .profile-avatar-list { grid-template-columns: repeat(6, 1fr); }
-  .phone .profile-avatar svg { max-width: 60px; }
   .phone .profile-actions, .phone .career .profile-actions { padding-top: 10px; padding-bottom: calc(10px + var(--sab)); }
   .phone #career-body { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 3.4fr); gap: 0 16px; align-items: start; }
   .phone #career-body > * { order: 2; grid-column: 1 / -1; }
@@ -949,3 +943,27 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .st-tabs { gap: 2px; }
   .phone .story-dialog .st-tab { min-height: min(44px, calc((100cqh - 3cqh - 12px) / 7)); }
 }
+
+/* ---- Bannière du joueur ---- */
+.phone .home-profile .bn { --bn: 48px; gap: 10px; padding: 0 8px 0 9px; }
+.phone .bn-top { gap: 10px; }
+.phone .bn-top .bn { --bn: 92px; }
+.phone .profile-dialog #profile-edit { width: 92px; min-height: 92px; padding: 6px; font-size: 14px; }
+.phone #banner-preview { position: static; margin: 0 0 14px; padding: 0; background: none; }
+.phone #banner-preview .bn { --bn: 92px; }
+.phone .profile-dialog #banner-tabs button { font-size: 16px; }
+.phone #banner-choices { min-height: 0; }
+.phone #banner-choices > div { grid-template-columns: 1fr 1fr; }
+.phone #banner-choices[data-kind="back"] > div { grid-template-columns: 1fr; }
+.phone .bn-art .bn-pic { --bn: 104px; }
+@media (min-aspect-ratio: 1/1) {
+  /* couché : aperçu et pseudo à gauche, choix à droite */
+  .phone #profile-form:not([hidden]) { display: grid; grid-template: "t t" auto "p o" auto "l c" auto "i c" auto ". c" 1fr "a a" auto / minmax(0, 5fr) minmax(0, 7fr); column-gap: 16px; }
+  .phone #banner-title { grid-area: t; } .phone #banner-preview { grid-area: p; } .phone #banner-tabs { grid-area: o; align-self: start; }
+  .phone #profile-form .profile-label { grid-area: l; } .phone #profile-pseudo { grid-area: i; align-self: start; } .phone #banner-choices { grid-area: c; } .phone #profile-form .profile-actions { grid-area: a; }
+  .phone #banner-preview .bn { --bn: 72px; }
+  .phone #banner-choices { margin: 0 0 14px; }
+  .phone #banner-choices > div { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .phone #banner-choices:is([data-kind="back"], [data-kind="title"]) > div { grid-template-columns: 1fr 1fr; }
+}
+.phone .online-seats li.has-banner { padding: 0; }

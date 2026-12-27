@@ -1580,7 +1580,7 @@ button:hover, .btn-random-inline:hover {
 .online-rooms { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 170px; overflow: auto; }
 .online-box .online-room-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; text-align: left; }
 .online-room-item svg, .seat-pic svg { width: 36px; height: 36px; border-radius: 6px; flex: none; }
-.online-room-item span, .online-seats li > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.online-room-item span, .online-seats li:not(.has-banner) > span:last-child { display: grid; gap: 2px; min-width: 0; }
 .online-room-item b, .online-seats b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .online-room-item small, .online-seats small { font-size: 0.82rem; font-weight: 600; color: #b5dcea; }
 .online-queue { display: grid; justify-items: center; gap: 8px; padding: 14px 0; text-align: center; }
@@ -2063,40 +2063,11 @@ button:hover, .btn-random-inline:hover {
   font-size: 18px;
 }
 .profile-dialog input[type="text"]:focus { border-color: #73e4ef; outline: none; }
-.profile-avatars { min-width: 0; margin: 0 0 22px; padding: 0; border: 0; }
-.profile-avatar-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.profile-avatar { position: relative; color: #bfe6ef; font-size: 14px; text-align: center; cursor: pointer; }
-.profile-avatar input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.profile-avatar svg { display: block; width: 100%; max-width: 110px; margin: 0 auto 6px; outline: 3px solid transparent; outline-offset: 3px; }
-.profile-avatar:hover svg { outline-color: #36778c; }
-.profile-avatar input:checked + svg { outline-color: #fff; }
-.profile-avatar input:checked ~ span { color: #fff; font-weight: 700; }
-.profile-avatar input:focus-visible + svg { outline-color: #73e4ef; }
 .profile-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .profile-actions button { padding: 11px 20px; border: 0; border-radius: 0; font-size: 16px; font-weight: 700; cursor: pointer; }
-#profile-cancel, #career-back { background: #205d78; color: #e9fbff; }
+#profile-cancel { background: #205d78; color: #e9fbff; }
 #profile-save, #career-close { background: linear-gradient(#ffe5a8, #e8b861); box-shadow: 0 4px 0 #a8773d; color: #17364a; }
 .profile-actions button:hover { filter: brightness(1.1); }
-.profile-stats, .profile-stats:hover {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  margin-bottom: 18px;
-  padding: 12px;
-  border: 0;
-  border-radius: 0;
-  background: #0f2a42;
-  box-shadow: inset 0 0 0 2px #36778c;
-  color: #e9fbff;
-  font-size: 17px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.profile-stats:hover { box-shadow: inset 0 0 0 2px #73e4ef; }
-.profile-stats svg { width: 20px; height: 20px; fill: #6addeb; }
-
 /* ---- Statistiques du joueur ---- */
 .career dl, .career dd, .career p, .career ul { margin: 0; padding: 0; }
 .career h3 { display: block; margin: 18px 0 8px; color: #bfe6ef; font-size: 16px; text-transform: none; }
@@ -2132,17 +2103,14 @@ button:hover, .btn-random-inline:hover {
 .career-recent .loss { border-color: #ff7d84; }
 .career-recent small { color: #bfe6ef; }
 .career-note { margin: 16px 0 !important; color: #bfe6ef; font-size: 13px; line-height: 1.35; }
-.career .profile-actions { position: sticky; bottom: -24px; margin: 0 -26px -24px; padding: 12px 26px 18px; background: #112f4a; }
+.profile-dialog .profile-actions { position: sticky; z-index: 3; bottom: -24px; margin: 0 -26px -24px; padding: 12px 26px 18px; background: #112f4a; }
 
 @media (max-height: 480px) {
   .profile-dialog { padding: 12px 22px 16px; }
   .profile-dialog h2 { margin-bottom: 6px; font-size: 20px; }
   .profile-dialog input[type="text"] { margin-bottom: 10px; padding: 7px 10px; }
-  .profile-avatars { margin-bottom: 12px; }
-  .profile-avatar svg { max-width: 72px; }
   .profile-actions button { padding: 9px 18px; }
-  .profile-stats, .profile-stats:hover { margin-bottom: 12px; padding: 8px; }
-  .career .profile-actions { bottom: -16px; margin: 0 -22px -16px; padding: 8px 22px 12px; }
+  .profile-dialog .profile-actions { bottom: -16px; margin: 0 -22px -16px; padding: 8px 22px 12px; }
 }
 
 /* ---------- Mode 4 joueurs (A/B/C/D) ---------- */
@@ -2197,5 +2165,5 @@ main { padding: 8px 16px; }
 .online-toast.urgent { border-color: #ff9a85; color: #ffd2c8; }
 
 /* ---- Ajustements pour la police Luxeria ---- */
-.home-play-main, .home-profile-name, .mode-btn, .settings-title, .settings-back, .settings-group h3, .setting-option, .version-confirm-box h3 { font-weight: 700; }
+.home-play-main, .mode-btn, .settings-title, .settings-back, .settings-group h3, .setting-option, .version-confirm-box h3 { font-weight: 700; }
 #next-turn { letter-spacing: 0; font-size: 0.78rem; }

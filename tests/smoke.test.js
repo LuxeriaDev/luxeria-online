@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "phone.js", "device.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "device.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -51,7 +51,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "phone.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -126,13 +126,32 @@ test("la vitrine des champions a sa fiche, ses figurines et ses mondes", () => {
 });
 
 test("sur téléphone, la fiche et le deck partagent la même place", () => {
-  const html = read("index.html"), phone = "@media (max-height: 520px) and (min-aspect-ratio: 5/4), (max-aspect-ratio: 5/4) and (max-width: 600px) {";
+  const html = read("index.html"), phone = "@media (max-height: 520px) and (min-aspect-ratio: 5/4), (max-aspect-ratio: 5/4) {";
   ["sheet", "deck"].forEach((side) => assert.ok(html.includes(`data-side="${side}"`), `Onglet absent : ${side}`));
   ["showcase.css", "decks.css"].forEach((css) => {
     const block = read(css).split(phone)[1];
     assert.ok(block && block.includes("grid-area: panel"), `Réglage téléphone absent : ${css}`);
   });
   assert.ok(read("decks.js").includes('LuxShowcase.side("deck")'));
+});
+
+test("zones, conseils et places vides du menu Champions suivent les règles", () => {
+  const context = vm.createContext({ console, Set, Array, Object, Math });
+  const app = read("app.js"), fn = (name) => { const at = app.indexOf("function " + name + "("); return app.slice(at, app.indexOf("\n}\n", at) + 3); };
+  vm.runInContext(read("data.js") + ";globalThis.GAME = GAME;function charById(id) { return GAME.characters.find((c) => c.id === id); }" +
+    ["inStraightLine", "inScrabGelZone", "cazouInRange5", "championZones"].map(fn).join(""), context);
+  const count = (id, key) => vm.runInContext(`(() => { const z = championZones("${id}")["${key}"]; let n = 0; for (let x = -9; x <= 9; x++) for (let y = -9; y <= 9; y++) if (z && z(x, y)) n++; return n; })()`, context);
+  assert.deepEqual(["scrab", "cazou", "jay", "xixz", "ad"].map((id) => count(id, "ability")), [49, 25, 25, 9, 17]);
+  assert.deepEqual([count("braut", "attack"), count("ad", "attack"), count("abyss", "move"), count("braut", "ability")], [4, 12, 13, 0]);
+  context.GAME.characters.forEach((c) => assert.ok(vm.runInContext(`championZones("${c.id}").text`, context), `Zone sans texte : ${c.id}`));
+  const role = (id) => context.GAME.characters.find((c) => c.id === id).role;
+  const v01 = JSON.parse(app.match(/VERSION_V01_CHAMPIONS = (\[.*?\])/)[1]);
+  assert.deepEqual(Object.keys(context.GAME.tips).sort(), v01.slice().sort());
+  v01.forEach((id) => {
+    const t = context.GAME.tips[id];
+    assert.ok(t.plus && t.moins && t.avec.length === 2);
+    t.avec.forEach((o) => assert.ok(v01.includes(o) && role(o) !== role(id), `Partenaire impossible : ${id} et ${o}`));
+  });
 });
 
 test("les versions de couleur du menu existent dans la matière des héros", () => {
@@ -154,16 +173,28 @@ test("les couleurs d'équipe sont identiques dans le moteur, la 3D et l'interfac
   });
 });
 
-test("chaque photo de profil déclarée existe et peut être choisie", () => {
-  const html = read("index.html");
-  const list = read("app.js").match(/PROFILE_AVATARS = (\[[^\]]+\])/);
-  assert.ok(list, "Liste PROFILE_AVATARS introuvable.");
-  const serverList = read("server/rooms.js").match(/PROFILE_AVATARS = (\[[^\]]+\])/);
-  assert.equal(serverList && serverList[1], list[1], "Le serveur et le jeu doivent accepter les mêmes photos.");
-  JSON.parse(list[1]).forEach((id) => {
-    assert.ok(html.includes(`<symbol id="avatar-${id}"`), `Dessin manquant : ${id}`);
-    assert.ok(html.includes(`name="avatar" value="${id}"`), `Choix manquant : ${id}`);
+test("versus : aucun camp ne peut couvrir le bouton « Prêt » de l'autre", () => {
+  const css = read("versus.css");
+  assert.match(css, /^\.vs-side \{[^}]*pointer-events: none/m);
+  assert.match(css, /\.vs-ready \{ pointer-events: auto; \}/);
+});
+
+test("bannière : le jeu et le serveur acceptent les mêmes choix, tous dessinés et proposés", () => {
+  const html = read("index.html"), art = read("banner.js"), rooms = require("../server/rooms.js");
+  const list = (file, name) => JSON.parse(read(file).match(new RegExp(name + " = (\\[[^\\]]+\\])"))[1]);
+  const part = (from, to) => art.slice(art.indexOf(from), art.indexOf(to));
+  const parts = { AVATARS: ["avatar: { name", "frame: { name"], FRAMES: ["frame: { name", "back: { name"], BACKS: ["back: { name", "title: { name"], TITLES: ["title: { name", "/* ---------------- dessins"] };
+  Object.keys(parts).forEach((name) => {
+    const ids = list("app.js", "PROFILE_" + name), choices = part(...parts[name]);
+    assert.deepEqual(list("server/rooms.js", "PROFILE_" + name), ids, name);
+    ids.forEach((id) => assert.match(choices, new RegExp("\\b" + id + ": \\{ name:"), `Choix manquant : ${name} ${id}`));
   });
+  list("app.js", "PROFILE_AVATARS").forEach((id) => assert.ok(html.includes(`<symbol id="avatar-${id}"`), `Dessin manquant : ${id}`));
+  list("app.js", "PROFILE_FRAMES").slice(1).forEach((id) => assert.ok(art.includes(`"bn-frame-${id}"`), `Cadre manquant : ${id}`));
+  list("app.js", "PROFILE_BACKS").forEach((id) => assert.ok(art.includes(`"bn-back-${id}"`), `Fond manquant : ${id}`));
+  /* le serveur ne laisse passer que des choix connus */
+  assert.deepEqual(rooms.cleanProfile({ name: " Nox ", avatar: "x", frame: "<b>", back: 3, title: "roi", star: "<img>" }), { name: "Nox", avatar: "bleu", frame: "aucun", back: "cristal", title: "aucun", star: null });
+  assert.deepEqual(rooms.cleanProfile({ name: "Nox", avatar: "or", frame: "feu", back: "royaume", title: "facile", star: "se7en" }), { name: "Nox", avatar: "or", frame: "feu", back: "royaume", title: "facile", star: "se7en" });
 });
 
 test("les ressources 3D référencées sont présentes et la configuration serveur est cohérente", () => {
@@ -342,7 +373,7 @@ test("noms des équipes : hôte, invités et bots numérotés de 1 à 10", () =>
   const cut = (from, to) => app.slice(app.indexOf(from), app.indexOf(to));
   const context = vm.createContext({
     onlineMode: false, onlineRoom: null, storyOn: () => false, PROFILE_AVATARS: ["bleu", "techno", "magie"], teams: ["A", "B", "C", "D"], ai: [],
-    activeTeams: () => context.teams, isAiTeam: (p) => context.ai.includes(p), loadProfile: () => ({ name: "Nox", avatar: "techno" }),
+    activeTeams: () => context.teams, isAiTeam: (p) => context.ai.includes(p), playerLook: () => ({ name: "Nox", avatar: "techno" }),
     onlinePlayer: (p) => p === "A" ? { name: "Ana", avatar: "magie" } : null
   });
   vm.runInContext(cut("const botNumbers = {};", "function isAiTeam(") + cut("function teamIdentity(", "/* ---------- Connexion : signal"), context);
@@ -377,7 +408,7 @@ test("les statistiques du joueur comptent chaque partie une seule fois", () => {
   const context = vm.createContext({
     localStorage: { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } },
     onlineMode: false, lanMode: false, aiMode: true, activeTeams: () => ["A", "B"], isAiTeam: (p) => context.aiMode && p === "B",
-    lanLocalTeam: () => "B", state: { turnCount: 5, decks: { A: ["braut"], B: ["jay"] } }
+    lanLocalTeam: () => "B", state: { turnCount: 5, decks: { A: ["braut"], B: ["jay"] }, score: { "A:braut": { d: 7, h: 0, k: 2 } } }
   });
   vm.runInContext(code, context);
   const play = (winner, times = 1) => {
@@ -390,6 +421,7 @@ test("les statistiques du joueur comptent chaque partie une seule fois", () => {
   const c = context.loadCareer();
   assert.deepEqual([c.played, c.win, c.loss, c.draw, c.streak, c.best], [6, 3, 1, 1, 1, 2]);
   assert.deepEqual([c.versus.ai.played, c.versus.online.win, c.versus.local.played, c.versus.local.win], [4, 1, 1, 0]);
+  assert.deepEqual([c.heroes.braut.played, c.heroes.braut.win, c.heroes.braut.k, c.heroes.braut.d, c.heroes.jay.win, c.heroes.jay.k], [4, 2, 8, 28, 1, 0]);
   assert.deepEqual([c.champions.braut, c.champions.jay, c.recent[0].result], [4, 1, ""]);
   /* une partie locale en attente survit à une partie en ligne, finie ou quittée */
   context.aiMode = true; context.careerStart();
@@ -703,8 +735,16 @@ test("Histoire : une victoire compte une fois, une défaite ne coûte rien", () 
   assert.deepEqual(go(0, start, "B").slice(0, 3), [0, false, false]);
   assert.deepEqual(go(0, start, "A").slice(0, 3), [1, false, false]);
   assert.deepEqual(go(2, start, "A").slice(0, 3), [2, true, false]);
-  assert.deepEqual(go(11, six, "A"), [11, false, true, 1, "Merci Luxeria", true]);
-  assert.deepEqual(go(11, six, "A", true), [11, false, true, 2, "Trop facile", true]);
+  assert.deepEqual(go(11, six, "A"), [11, false, true, 1, "Merci !", true]);
+  assert.deepEqual(go(11, six, "A", true), [11, false, true, 2, "Trop facile !", true]);
+});
+
+test("Histoire : les chapitres finis ouvrent les cadres, même après avoir recommencé", () => {
+  const run = storyPage();
+  const chapters = (data) => run(`localStorage.setItem("luxeriaStory", JSON.stringify(${JSON.stringify(data)})); return LuxStory.chapters();`);
+  const art = (fight, pick) => ({ runs: { art: { fight, group: ["prince", "koga", "vini", "xixz", "ad"].slice(0, 3 + Math.floor(fight / 3)), pick } } });
+  assert.deepEqual([chapters({}), chapters(art(2, false)), chapters(art(2, true)), chapters(art(3)), chapters(art(6)), chapters(art(8, true))], [0, 0, 1, 1, 2, 3]);
+  assert.equal(chapters({ done: { art: 0, bete: 1 } }), 4);
 });
 
 test("Histoire : les mods sont annoncés, et n'abîment ni la carte ni les passages", () => {
@@ -873,7 +913,7 @@ test("Histoire : répliques, recrues et réponses existent pour tous les chemins
     return [...new Set(bad)];`), []);
 });
 
-test("Histoire : étoile, cadre et réponse à l'enquête sont gardés", () => {
+test("Histoire : étoile et réponse à l'enquête sont gardés", () => {
   const run = storyPage();
   assert.deepEqual(run(`
     const get = () => JSON.parse(localStorage.getItem("luxeriaStory")), team = ["prince", "koga", "vini"];
@@ -882,12 +922,9 @@ test("Histoire : étoile, cadre et réponse à l'enquête sont gardés", () => {
     win({ side: "art", fight: 1 }, 40);
     const seen = [get().log.art[1].star, get().theory.art];
     win({ side: "art", fight: 1, replay: true }, 40); seen.push(get().log.art[1].star);
-    win({ side: "art", fight: 1, replay: true }, 12); seen.push(get().log.art[1].star, get().log.art[1].t, LuxStory.frameWon("feuilles"));
-    win({ side: "art", fight: 2 }); seen.push(LuxStory.frameWon("feuilles"), LuxStory.frameWon("or"), LuxStory.frameWon("aucun"));
-    return seen;`), [false, "", false, true, 40, false, true, false, false]);
-  const html = read("index.html");
-  ["feuilles", "or", "cristal"].forEach((id) => { assert.ok(html.includes(`<symbol id="frame-${id}"`)); assert.ok(html.includes(`name="frame" value="${id}"`)); });
-  ["app.js", "server/rooms.js"].forEach((f) => assert.ok(read(f).includes('PROFILE_FRAMES = ["aucun", "feuilles", "or", "cristal"]'), f));
+    win({ side: "art", fight: 1, replay: true }, 12); seen.push(get().log.art[1].star, get().log.art[1].t, LuxStory.chapters());
+    win({ side: "art", fight: 2 }); seen.push(LuxStory.chapters());
+    return seen;`), [false, "", false, true, 40, 0, 1]);
 });
 
 test("les visages sont découpés au bon endroit partout où portraits.png sert", () => {

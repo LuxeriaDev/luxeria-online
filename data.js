@@ -410,3 +410,19 @@ function setActiveMap(name) {
 }
 
 setActiveMap(GAME.activeMap);
+
+/* Conseils du menu Champions, pour les dix champions de la V0.1 : point fort, point
+   faible et deux bons partenaires (toujours d'une autre classe). Écrits à la main :
+   les relire si une règle ou une valeur change. */
+GAME.tips = {
+  abyss: { plus: "Encaisser devant les autres. Sa carapace réduit de moitié la prochaine attaque reçue.", moins: "Lent : 2 cases par tour, et il ne frappe qu'à côté de lui.", avec: ["ad", "scrab"] },
+  ad: { plus: "Rendre 4 PV d'un coup à un allié, jusqu'à 4 cases.", moins: "Fragile. Son soin part en ligne droite et un mur l'arrête.", avec: ["abyss", "braut"] },
+  braut: { plus: "Frapper très fort : 6 dégâts en une attaque, 7 contre un Colosse.", moins: "Il doit être à côté de sa cible pour frapper.", avec: ["scrab", "xixz"] },
+  cazou: { plus: "Déplacer un adversaire : l'éloigner de son équipe ou l'amener près de la vôtre.", moins: "Sa capacité coûte 3 PV. Gardez-en assez pour survivre.", avec: ["braut", "ad"] },
+  jay: { plus: "Soigner toute l'équipe un peu à chaque tour, pendant 8 tours.", moins: "Les alliés doivent rester à 2 cases de lui, ou moins.", avec: ["xixz", "koga"] },
+  koga: { plus: "Tenir longtemps : il se déplace de 4 cases et reprend 1 PV à chaque attaque.", moins: "2 dégâts par attaque seulement. La Purple Rain bloque aussi son soin.", avec: ["xixz", "jay"] },
+  prince: { plus: "Affronter une équipe qui se soigne : sa pluie bloque tous les soins.", moins: "La pluie bloque aussi vos soins, jusqu'à la prochaine élimination.", avec: ["braut", "scrab"] },
+  scrab: { plus: "Geler un adversaire pendant son prochain tour, même derrière un mur.", moins: "8 PV seulement : attaquez, puis éloignez-vous.", avec: ["braut", "cazou"] },
+  vini: { plus: "Renvoyer la prochaine attaque reçue à celui qui la donne.", moins: "Frappe seulement à côté, et l'adversaire peut viser quelqu'un d'autre.", avec: ["xixz", "ad"] },
+  xixz: { plus: "Protéger ses voisins : chaque attaque leur fait 1 dégât de moins.", moins: "Lent, et il ne se protège pas lui-même.", avec: ["jay", "braut"] }
+};

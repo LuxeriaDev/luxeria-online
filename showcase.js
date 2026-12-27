@@ -34,8 +34,11 @@
     var fav = LuxMenu.favourite;
     return id in skins ? skins[id] : id === fav.id ? fav.skin : "";
   }
+  /* « only » : classes demandées par une place vide du deck ; vide = tous les champions */
+  var only = [];
+  function listed() { return only.length ? heroes().filter(function (c) { return only.indexOf(c.role) >= 0; }) : heroes(); }
   function near(dir) {
-    var list = heroes(), i = list.findIndex(function (c) { return c.id === LuxMenu.viewed.id; });
+    var list = listed(), i = list.findIndex(function (c) { return c.id === LuxMenu.viewed.id; });
     return list[(i + dir + list.length) % list.length];
   }
 
@@ -62,8 +65,13 @@
   /* Bande de visages : couleur de la classe, coche pour ceux du deck affiché. */
   function strip() {
     var host = el("show-strip"), list = heroes(), team = LuxDecks.team;
-    if (host.children.length !== list.length) {
-      host.replaceChildren.apply(host, list.map(function (c) {
+    if (host.children.length !== list.length + 1) {
+      var all = document.createElement("button");
+      all.type = "button";
+      all.className = "strip-all";
+      all.textContent = "Tous";
+      all.setAttribute("aria-label", "Montrer tous les champions");
+      host.replaceChildren.apply(host, [all].concat(list.map(function (c) {
         var b = document.createElement("button");
         b.type = "button";
         b.dataset.champion = c.id;
@@ -71,14 +79,58 @@
         b.style.setProperty("--role", CHAMPION_ROLE_COLORS[c.role]);
         face(b, c.id, "");
         return b;
-      }));
+      })));
     }
-    Array.from(host.children).forEach(function (b) {
+    var shown = listed().map(function (c) { return c.id; });
+    host.firstChild.hidden = !only.length;
+    Array.from(host.children).slice(1).forEach(function (b) {
       var id = b.dataset.champion, mine = team.indexOf(id) >= 0;
+      b.hidden = shown.indexOf(id) < 0;
       b.setAttribute("aria-pressed", id === LuxMenu.viewed.id ? "true" : "false");
       b.setAttribute("aria-label", b.title + (mine ? ", dans le deck" : ""));
       b.classList.toggle("mine", mine);
     });
+  }
+
+  /* Une place vide du deck ne montre que les champions qui peuvent la prendre. */
+  function filter(roles) {
+    only = roles || [];
+    var list = listed(), here = LuxMenu.viewed.id;
+    if (list.some(function (c) { return c.id === here; })) { sides(); LuxDecks.render(); center(); }
+    else show(list[0].id);
+  }
+
+  /* ---------------- fiche : zones et conseils ---------------- */
+
+  /* Mini-plateau : le champion au centre d'un terrain vide (championZones, app.js). */
+  function zones(c) {
+    var z = championZones(c.id), R = Math.max(c.mouvement, c.range), html = "", x, y;
+    for (x = R; x <= 5; x++) for (y = -x; y <= x; y++) if (z.ability && z.ability(x, y)) R = Math.max(R, x);
+    for (y = -R; y <= R; y++) for (x = -R; x <= R; x++) {
+      html += x || y ? '<i class="' + (z.move(x, y) ? "z-move " : "") + (z.attack(x, y) ? "z-hit " : "") + (z.ability && z.ability(x, y) ? "z-power" : "") + '"></i>'
+        : '<i class="z-me"></i>';
+    }
+    function cells(n) { return n + (n > 1 ? " cases" : " case"); }
+    el("champ-zones").innerHTML = '<div class="zone-grid" aria-hidden="true" style="--n:' + (R * 2 + 1) + '">' + html + "</div>" +
+      '<ul><li class="k-move"><b>Se déplace</b> ' + cells(c.mouvement) + '</li><li class="k-hit"><b>Attaque</b> ' + cells(c.range) + (c.range > 1 ? ", en ligne" : ", à côté") + "</li>" +
+      (z.text ? '<li class="' + (z.ability ? "k-power" : "k-none") + '"><b>' + esc(c.ability.name) + "</b> " + z.text + "</li>" : "") + "</ul>";
+    face(el("champ-zones").querySelector(".z-me"), c.id, "");
+  }
+
+  /* Conseils écrits (V0.1), puis le bilan du joueur avec ce champion. */
+  function tips(c) {
+    var t = GAME.tips[c.id], mine = loadCareer().heroes[c.id], host = el("champ-tips");
+    var pals = t ? t.avec.map(charById).filter(Boolean) : [];
+    function n(v, one, many) { return "<div><dd>" + v + "</dd><dt>" + (v > 1 ? many : one) + "</dt></div>"; }
+    host.innerHTML = (t ? '<p><b class="t-plus">Fort pour</b> ' + t.plus + '</p><p><b class="t-minus">Attention</b> ' + t.moins + "</p>" : "") +
+      (pals.length ? '<div class="tip-pals"><b>Va bien avec</b>' + pals.map(function (p) {
+        return '<button type="button" data-pal="' + p.id + '"><i></i>' + esc(p.name) + "</button>";
+      }).join("") + "</div>" : "") +
+      '<h3>Vos parties avec ' + esc(c.name) + "</h3>" +
+      (mine && mine.played ? "<dl>" + n(mine.played, "Partie", "Parties") + n(mine.win, "Victoire", "Victoires") + n(mine.k || 0, "Élimination", "Éliminations") + (mine.h ? n(mine.h, "PV soigné", "PV soignés") : n(mine.d || 0, "Dégât", "Dégâts")) + "</dl>"
+        : "<p>Terminez une partie avec " + esc(c.name) + " dans votre équipe pour voir votre bilan.</p>");
+    host.scrollTop = 0;
+    host.querySelectorAll("[data-pal]").forEach(function (b) { face(b.firstChild, b.dataset.pal, ""); });
   }
 
   /* Bande défilante (téléphone) : le champion montré revient au milieu. */
@@ -89,22 +141,29 @@
     host.scrollBy({ left: r.left + r.width / 2 - h.left - h.width / 2, behavior: CALM ? "auto" : "smooth" });
   }
 
-  /* Téléphone : « sheet » (fiche) ou « deck » ; sur grand écran les deux restent visibles. */
+  /* Partie de la fiche affichée : « sheet » (capacité), « zones » ou « tips ». « deck » ne
+     compte que sur téléphone, où il prend sa place ; sur grand écran il reste visible à côté. */
   function side(name) {
-    more(false);
-    el("panel-champions").classList.toggle("on-deck", name === "deck");
-    Array.from(el("show-tabs").children).forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.side === name ? "true" : "false"); });
+    var panel = el("panel-champions");
+    panel.classList.toggle("on-deck", name === "deck");
+    if (name !== "deck") panel.dataset.view = name;
+    [["show-tabs", name], ["sheet-tabs", panel.dataset.view || "sheet"]].forEach(function (t) {
+      Array.from(el(t[0]).children).forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.side === t[1] ? "true" : "false"); });
+    });
+    el("champ-sheet").scrollTop = 0;
     fit();
   }
 
   function show(id) {
     var c = heroes().find(function (o) { return o.id === id; }), lay = layout();
     if (!c) return;
-    more(false);
+    if (only.length && only.indexOf(c.role) < 0) only = [];   // choisi ailleurs que dans la bande
     LuxMenu.view(id);
     LuxMenu.setSkin(skinOf(id));
     lay.style.setProperty("--tint", LuxWorlds.tint(id));
     colors();
+    zones(c);
+    tips(c);
     open = true;
     lay.classList.add("show-open");
     sides();
@@ -123,6 +182,7 @@
   function close() {
     if (!open) return;
     open = waiting = false;
+    only = [];
     layout().classList.remove("show-open");
     ["--pod", "--hs", "--spot"].forEach(function (p) { layout().style.removeProperty(p); });
     el("stage-standin").hidden = true;
@@ -152,13 +212,6 @@
       return b;
     }));
     el("stage-standin").src = figure(id, now);
-  }
-
-  function more(on) {
-    el("champ-text").hidden = !on;
-    el("champ-sheet").classList.toggle("more", on);
-    el("champ-more").setAttribute("aria-expanded", on ? "true" : "false");
-    el("champ-more").textContent = on ? "Réduire" : "Plus d'infos";
   }
 
   /* Le héros se pose au-dessus du bouton, au milieu de la place laissée par la
@@ -218,15 +271,20 @@
       if (b) warm(b.dataset.champion);
     });
     el("show-strip").addEventListener("click", function (e) {
-      var b = e.target.closest("[data-champion]");
-      if (b) show(b.dataset.champion);
+      var b = e.target.closest("button");
+      if (b) { if (b.dataset.champion) show(b.dataset.champion); else filter([]); }
     });
-    el("show-tabs").addEventListener("click", function (e) {
-      var b = e.target.closest("[data-side]");
-      if (b) side(b.dataset.side);
+    ["show-tabs", "sheet-tabs"].forEach(function (id) {
+      el(id).addEventListener("click", function (e) {
+        var b = e.target.closest("[data-side]");
+        if (b) side(b.dataset.side);
+      });
+    });
+    el("champ-tips").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-pal]");
+      if (b) show(b.dataset.pal);
     });
     el("champ-act").addEventListener("click", function () { LuxMenu.perform(); });
-    el("champ-more").addEventListener("click", function () { more(el("champ-text").hidden); fit(); });
     var later = 0;
     window.addEventListener("resize", function () {
       clearTimeout(later);
@@ -245,7 +303,7 @@
     });
   }
 
-  window.LuxShowcase = { face: face, enter: enter, close: close, key: key, show: show, side: side, strip: strip, fit: fit, get open() { return open; } };
+  window.LuxShowcase = { face: face, enter: enter, close: close, key: key, show: show, side: side, step: step, filter: filter, strip: strip, fit: fit, get open() { return open; } };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
   else wire();

@@ -762,18 +762,16 @@ function charRole(id) {
 
 /* Règle des doublons : un champion peut apparaître dans plusieurs équipes,
    mais chaque équipe ne peut comporter qu'UN SEUL champion par classe/rôle
-   (impossible d'avoir deux Soutiens, par exemple). */
-function roleAlreadyPicked(player, role, exceptCharId) {
-  return (state.decks[player] || []).some((id) =>
-    id !== exceptCharId && charRole(id) === role
-  );
+   (impossible d'avoir deux Soutiens, ni deux fois le même champion). */
+function roleAlreadyPicked(player, role) {
+  return (state.decks[player] || []).some((id) => charRole(id) === role);
 }
 function canAddToTeam(player, charId) {
   const c = charById(charId);
   if (!c) return false;
   const deck = state.decks[player] || [];
   if (deck.length >= teamSizeTarget()) return false;
-  return !roleAlreadyPicked(player, c.role, charId);
+  return !roleAlreadyPicked(player, c.role);
 }
 
 /* Filet de sécurité unique : quelle que soit la source du tirage (aléatoire,
@@ -887,6 +885,44 @@ function changeDeck(mode, charId) {
     if (mode === "classic" && d.starters.length < 3) d.starters.push(charId);
   }
   writeDeck(mode, d);
+}
+
+/* Classes encore absentes d'une équipe : ce que les places vides peuvent accueillir. */
+function missingClasses(mode) {
+  const team = loadDecks()[mode].team;
+  return team.length >= deckSize(mode) ? [] : CLASS_ORDER.filter((role) => !team.some((id) => charRole(id) === role));
+}
+
+/* Cases qu'un champion peut atteindre depuis le centre d'un terrain vide, pour le menu
+   Champions : trois tests (x, y) relatifs à sa case, et une phrase pour la capacité.
+   À tenir à jour avec useAbility et resolvePendingOnCell. */
+function championZones(charId) {
+  const c = charById(charId), me = { x: 0, y: 0 };
+  const line = (a, b) => (x, y) => inStraightLine(0, 0, x, y, b) && Math.max(Math.abs(x), Math.abs(y)) >= a;
+  const square = (r) => (x, y) => Math.max(Math.abs(x), Math.abs(y)) <= r;
+  const [ability, text] = {
+    ark: [line(1, 1), "un mur sur un côté de sa case"],
+    fakie: [null, "un adversaire, où qu'il soit"],
+    koga: [null, "à chaque attaque, sans rien faire"],
+    jay: [square(2), "soigne lui et ses alliés dans ce carré"],
+    braut: [null, "renforce sa prochaine attaque"],
+    scrab: [(x, y) => inScrabGelZone(0, 0, x, y), "gèle un adversaire dans ce carré"],
+    ad: [line(0, 4), "soigne lui-même ou un allié en ligne"],
+    betta: [line(0, 2), "enchante un allié en ligne"],
+    abyss: [null, "protège de la prochaine attaque"],
+    cazou: [(x, y) => cazouInRange5(me, { x, y }), "prend un adversaire ici, le dépose à 4 cases au plus"],
+    prince: [null, "tout le plateau"],
+    dicrum: [line(5, 5), "un tir à 5 cases exactement"],
+    vini: [null, "renvoie la prochaine attaque reçue"],
+    guard: [square(1), "un dôme sur ce carré"],
+    rapido: [null, "deux attaques de suite"],
+    calix: [line(1, c.range), "pose une case ici"],
+    ranium: [line(1, 1), "empoisonne un voisin"],
+    moms: [square(2), "soigne un allié blessé"],
+    se7en: [line(1, 2), "lance le dé contre un adversaire"],
+    xixz: [square(1), "protège ses alliés dans ce carré"]
+  }[charId] || [null, ""];
+  return { move: (x, y) => Math.abs(x) + Math.abs(y) <= c.mouvement, attack: line(1, c.range), ability, text };
 }
 
 function toggleDeckStarter(mode, charId) {
@@ -2218,7 +2254,7 @@ function versusTeams() {
     return {
       team: p, starters, me: mine,
       reserve: (state.decks[p] || []).filter((id) => !starters.includes(id)),
-      bot: who.bot, of: who.of, number: who.number, avatar: who.avatar, frame: who.frame, name: who.name,
+      look: who, bot: who.bot, name: who.name, star: starters.includes(who.star) ? who.star : starters[0],
       can: onlineMode ? mine : !isAiTeam(p)
     };
   });
@@ -2413,7 +2449,7 @@ function presentMatch(story) {
     LuxVersus.leave();
     setTimeout(startGame, 750);           // laisse l'équipe se réjouir d'être prête
   };
-  LuxVersus.show({ teams: versusTeams(), ready, onReady: check, onQuit: quitVersus });
+  LuxVersus.show({ teams: versusTeams(), map: GAME.activeMap, mode: currentMode(), ready, onReady: check, onQuit: quitVersus });
   setTimeout(() => activeTeams().filter(isAiTeam).forEach(check), 1700);
 }
 
@@ -5869,15 +5905,15 @@ function onlinePlayer(team) {
    profil de l'appareil) puis « Invité » ; « Bot 7 » pour une IA. Un pseudo vient
    d'un autre joueur : passer par esc() avant tout innerHTML. */
 function teamIdentity(team) {
-  const photo = (a) => PROFILE_AVATARS.includes(a) ? a : PROFILE_AVATARS[0];
+  const look = (p) => ({ name: p.name || "Joueur", avatar: PROFILE_AVATARS.includes(p.avatar) ? p.avatar : PROFILE_AVATARS[0], frame: p.frame, back: p.back, title: p.title, star: p.star, bot: false });
   const bot = (n) => ({ name: n ? "Bot " + n : "Bot", avatar: null, bot: true, number: n || null });
   if (onlineMode) {
     const p = onlinePlayer(team);
-    return p ? { name: p.name || "Joueur", avatar: photo(p.avatar), frame: p.frame, bot: false } : bot(onlineRoom && (onlineRoom.botNumbers || {})[team]);
+    return p ? look(p) : bot(onlineRoom && (onlineRoom.botNumbers || {})[team]);
   }
   if (isAiTeam(team)) return storyOn() && (state.story.names || {})[team] ? { name: state.story.names[team], of: "des", avatar: null, bot: true, number: null } : bot(botNumbers[team]);
   const humans = activeTeams().filter((p) => !isAiTeam(p)), rank = humans.indexOf(team);
-  if (rank === 0) { const own = loadProfile(); return { name: own.name || "Joueur", avatar: photo(own.avatar), frame: own.frame, bot: false }; }
+  if (rank === 0) return look(playerLook());
   return { name: humans.length > 2 ? "Invité " + rank : "Invité", avatar: null, bot: false };
 }
 function teamLabel(team) {
@@ -5896,7 +5932,7 @@ function onlineSend(obj) {
 function onlineHello() {
   let difficulty = "expert";
   try { difficulty = localStorage.getItem("luxeriaDifficulty") || "expert"; } catch (e) {}
-  const hello = { profile: loadProfile(), version: getGameVersion(), difficulty };
+  const hello = { profile: playerLook(), version: getGameVersion(), difficulty };
   if (versionUnlocked()) hello.versionCode = VERSION_CODE;
   return hello;
 }
@@ -6036,14 +6072,13 @@ function onlineCloseLobby() {
   if (dlg && dlg.open) dlg.close();
 }
 
-function onlineAvatar(avatar, frame) {
+function onlineAvatar(avatar) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
   svg.setAttribute("viewBox", "0 0 68 68");
   svg.setAttribute("aria-hidden", "true");
   use.setAttribute("href", "#avatar-" + (PROFILE_AVATARS.indexOf(avatar) >= 0 ? avatar : PROFILE_AVATARS[0]));
   svg.appendChild(use);
-  if (PROFILE_FRAMES.includes(frame) && frame !== "aucun") svg.appendChild(use.cloneNode()).setAttribute("href", "#frame-" + frame);
   return svg;
 }
 
@@ -6054,7 +6089,7 @@ function onlineSeat(team) {
   li.dataset.state = p ? p.status : bot ? "bot" : "free";
   const pic = document.createElement("span");
   pic.className = "seat-pic";
-  if (p) pic.appendChild(onlineAvatar(p.avatar, p.frame)); else pic.textContent = bot ? teamIdentity(team).number || "?" : "?";
+  if (p) pic.appendChild(onlineAvatar(p.avatar)); else pic.textContent = bot ? teamIdentity(team).number || "?" : "?";
   const text = document.createElement("span");
   const name = document.createElement("b");
   name.textContent = p ? p.name || "Joueur" : bot ? teamIdentity(team).name : "Place libre";
@@ -6064,6 +6099,11 @@ function onlineSeat(team) {
   if (p && team === onlineRoom.leader) bits.push("hôte");
   if (p && p.status === "off") bits.push("reconnexion…");
   sub.textContent = bits.join(" · ");
+  if (p && window.LuxBanner) {
+    li.className = "has-banner";
+    li.innerHTML = LuxBanner.html(teamIdentity(team), bits.join(" · "));
+    return li;
+  }
   text.append(name, sub);
   li.append(pic, text);
   return li;
@@ -6117,7 +6157,7 @@ function onlineRenderRooms(rooms) {
     name.textContent = r.host;
     sub.textContent = (ONLINE_MODES[r.mode] || "") + " · " + r.count + "/" + r.size;
     text.append(name, sub);
-    b.append(onlineAvatar(r.avatar, r.frame), text);
+    b.append(onlineAvatar(r.avatar), text);
     b.addEventListener("click", () => onlineJoin(r.code));
     return b;
   }));
@@ -6423,7 +6463,7 @@ function onlineOnVersus(msg) {
   if (starterDialog.open) starterDialog.close();
   onlineHideWaiting();
   onlineRefreshBuild();
-  LuxVersus.show({ teams: versusTeams(), ready: msg.ready, left: msg.left, onReady: () => onlineSend({ type: "ready" }), onQuit: quitVersus });
+  LuxVersus.show({ teams: versusTeams(), map: msg.mapName, mode: currentMode(), ready: msg.ready, left: msg.left, onReady: () => onlineSend({ type: "ready" }), onQuit: quitVersus });
 }
 
 function onlineOnStart(msg) {
@@ -9140,12 +9180,12 @@ const CAREER_KEY = "luxeriaCareer";
 const CAREER_VERSUS = { online: "En ligne", ai: "Contre l'IA", local: "Même écran" };
 const CAREER_MODES = { classic: "Objectif", rampage: "Rampage", quad: "4 Joueurs" };
 function loadCareer() {
-  const empty = { played: 0, win: 0, loss: 0, draw: 0, streak: 0, best: 0, turns: 0, versus: {}, modes: {}, champions: {}, recent: [], open: null };
+  const empty = { played: 0, win: 0, loss: 0, draw: 0, streak: 0, best: 0, turns: 0, versus: {}, modes: {}, champions: {}, heroes: {}, recent: [], open: null };
   try {
     const raw = JSON.parse(localStorage.getItem(CAREER_KEY));
     if (raw && typeof raw === "object") Object.assign(empty, raw);
   } catch (e) {}
-  ["versus", "modes", "champions"].forEach((k) => { if (!empty[k] || typeof empty[k] !== "object") empty[k] = {}; });
+  ["versus", "modes", "champions", "heroes"].forEach((k) => { if (!empty[k] || typeof empty[k] !== "object") empty[k] = {}; });
   if (!Array.isArray(empty.recent)) empty.recent = [];
   return empty;
 }
@@ -9186,6 +9226,12 @@ function careerFinish(game) {
   bump(c.versus, open.versus);
   bump(c.modes, game.mode);
   if (open.team) (state.decks[open.team] || []).forEach((id) => { c.champions[id] = (c.champions[id] || 0) + 1; });
+  /* bilan de chaque champion du joueur, montré dans le menu Champions */
+  if (open.team) (state.decks[open.team] || []).forEach((id) => {
+    bump(c.heroes, id);
+    const did = (state.score || {})[open.team + ":" + id] || {}, line = c.heroes[id];
+    ["d", "h", "k"].forEach((key) => { line[key] = (line[key] || 0) + (did[key] || 0); });
+  });
   c.recent.unshift({ result, versus: open.versus, mode: game.mode, rounds: state.turnCount || 0, at: game.finishedAt });
   c.recent.length = Math.min(c.recent.length, 10);
   saveCareer(c);
@@ -9418,107 +9464,41 @@ var CHAMPION_ROLE_COLORS = {
   ravageur: "#d97b25",
   soutien: "#2e9e72"
 };
-/* Profil du joueur (pseudo + photo), propre à chaque appareil. */
+/* Profil du joueur, propre à chaque appareil : pseudo et bannière. Mêmes listes dans
+   server/rooms.js ; dessins, noms et conditions pour les gagner dans banner.js. */
 const PROFILE_KEY = "luxeriaProfile";
-const PROFILE_AVATARS = ["bleu", "techno", "magie", "guide", "artiste", "bestial"];
-/* Cadres autour de la photo, gagnés dans l'histoire (LuxStory.frameWon). */
-const PROFILE_FRAMES = ["aucun", "feuilles", "or", "cristal"];
-const PROFILE_DEFAULT = { name: "Nox", avatar: "bleu", frame: "aucun" };
+const PROFILE_AVATARS = ["bleu", "techno", "magie", "guide", "artiste", "bestial", "or"];
+const PROFILE_FRAMES = ["aucun", "feuille", "feu", "or"];
+const PROFILE_BACKS = ["cristal", "royaume"];
+const PROFILE_TITLES = ["aucun", "merci", "facile"];
+const PROFILE_DEFAULT = { name: "Nox" };
 function cleanProfile(p) {
   const name = String((p && p.name) || "").replace(/\s+/g, " ").trim().slice(0, 14).trim();
+  const pick = (list, v) => list.includes(v) ? v : list[0];
   return {
     name: name || PROFILE_DEFAULT.name,
-    avatar: p && PROFILE_AVATARS.includes(p.avatar) ? p.avatar : PROFILE_DEFAULT.avatar,
-    frame: p && PROFILE_FRAMES.includes(p.frame) ? p.frame : PROFILE_DEFAULT.frame
+    avatar: pick(PROFILE_AVATARS, p && p.avatar),
+    frame: pick(PROFILE_FRAMES, p && p.frame),
+    back: pick(PROFILE_BACKS, p && p.back)
   };
 }
 function loadProfile() {
   try { return cleanProfile(JSON.parse(localStorage.getItem(PROFILE_KEY))); } catch (e) { return cleanProfile(null); }
 }
-function renderProfile(p) {
-  const name = document.getElementById("home-profile-name");
-  const avatar = document.getElementById("home-profile-avatar");
-  if (name) {
-    name.textContent = p.name;
-    name.classList.toggle("long", p.name.length > 8);
-  }
-  if (avatar) avatar.setAttribute("href", "#avatar-" + p.avatar);
-  const frame = document.getElementById("home-profile-frame");
-  if (frame) frame.setAttribute("href", "#frame-" + p.frame);
+function saveProfile(p) {
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(cleanProfile(p))); } catch (e) {}
+  if (window.LuxBanner) LuxBanner.refresh();
 }
-/* Photo et cadre d'un joueur, prêts à afficher. Les deux noms peuvent venir d'un autre joueur. */
-function profilePic(avatar, frame) {
-  const f = PROFILE_FRAMES.includes(frame) && frame !== "aucun" ? '<use href="#frame-' + frame + '"/>' : "";
-  return '<svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-' + (PROFILE_AVATARS.includes(avatar) ? avatar : PROFILE_AVATARS[0]) + '"/>' + f + "</svg>";
-}
-function setProfileFrame(frame) {
-  const profile = cleanProfile(Object.assign(loadProfile(), { frame }));
-  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) {}
-  renderProfile(profile);
+/* La bannière complète : le titre vient de l'histoire, la vedette est le champion préféré. */
+function playerLook() {
+  const title = window.LuxStory && LuxStory.title(), star = window.LuxMenu && LuxMenu.favourite;
+  return Object.assign(loadProfile(), { title: title ? title.id : "aucun", star: star && star.id || null });
 }
 /* La photo du guide se gagne en terminant les six leçons (tuto.js). */
 function guidePhotoWon() {
   try { return (JSON.parse(localStorage.getItem("luxeriaTuto")) || {}).done >= 6; } catch (e) { return false; }
 }
-function setProfileAvatar(avatar) {
-  const profile = cleanProfile(Object.assign(loadProfile(), { avatar }));
-  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) {}
-  renderProfile(profile);
-}
-function initProfile() {
-  const button = document.getElementById("home-profile");
-  const dialog = document.getElementById("profile-dialog");
-  const form = document.getElementById("profile-form");
-  const input = document.getElementById("profile-pseudo");
-  let profile = loadProfile();
-  renderProfile(profile);
-  if (!button || !dialog || !form || !input) return;
-  const career = document.getElementById("career");
-  const showCareer = (on) => {
-    if (on) renderCareer();
-    form.hidden = on;
-    career.hidden = !on;
-    dialog.setAttribute("aria-labelledby", on ? "career-title" : "profile-title");
-    dialog.scrollTop = 0;
-  };
-  document.getElementById("profile-stats").addEventListener("click", () => {
-    showCareer(true);
-    document.getElementById("career-back").focus();
-  });
-  document.getElementById("career-back").addEventListener("click", () => {
-    showCareer(false);
-    document.getElementById("profile-stats").focus();
-  });
-  document.getElementById("career-close").addEventListener("click", () => dialog.close());
-  button.addEventListener("click", () => {
-    profile = loadProfile();
-    const lock = (id, won) => { const gift = form.querySelector('[name="avatar"][value="' + id + '"]'); if (gift) gift.disabled = !won; };
-    lock("guide", guidePhotoWon());
-    ["artiste", "bestial"].forEach((id) => lock(id, !!window.LuxStory && LuxStory.photoWon(id)));
-    /* Titres gagnés dans l'histoire. */
-    const own = window.LuxStory ? LuxStory.titles() : [], worn = own.length ? LuxStory.title() : null;
-    document.getElementById("profile-titles").hidden = !own.length;
-    document.getElementById("profile-title-list").innerHTML = !own.length ? "" : [{ id: "aucun", name: "Aucun" }].concat(own).map((t) =>
-      '<label><input type="radio" name="title" value="' + t.id + '"' + (t.id === (worn ? worn.id : "aucun") ? " checked" : "") + "> " + esc(t.name) + "</label>").join("");
-    PROFILE_FRAMES.slice(1).forEach((id) => { form.querySelector('[name="frame"][value="' + id + '"]').disabled = !(window.LuxStory && LuxStory.frameWon(id)); });
-    input.value = profile.name;
-    form.elements.avatar.value = profile.avatar;
-    form.elements.frame.value = profile.frame;
-    showCareer(false);
-    dialog.showModal();
-    input.select();
-  });
-  /* Les raccourcis de la partie (Espace, U, F…) ne doivent pas réagir ici. */
-  dialog.addEventListener("keydown", (e) => e.stopPropagation());
-  document.getElementById("profile-cancel").addEventListener("click", () => dialog.close());
-  form.addEventListener("submit", () => {
-    profile = cleanProfile({ name: input.value, avatar: form.elements.avatar.value, frame: form.elements.frame.value });
-    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) {}
-    renderProfile(profile);
-    const worn = form.querySelector('[name="title"]:checked');
-    if (worn) LuxStory.setTitle(worn.value);
-  });
-}
+function setProfileAvatar(avatar) { saveProfile(Object.assign(loadProfile(), { avatar })); }
 
 /* Initialisation du menu */
 function initHomeMenu() {
@@ -9526,7 +9506,6 @@ function initHomeMenu() {
   if (!bound || bound.dataset.bound === "1") return;
   bound.dataset.bound = "1";
 
-  initProfile();
   renderHomeStats();
   try {
     if (localStorage.getItem("luxeriaMode") === "gaucher") setHomeMode(true);

@@ -88,11 +88,9 @@
     return "lost" in g ? (state.story.lost || 0) <= g.lost : g.rounds ? (state.turnCount || 1) <= g.rounds : g.kills ? best >= g.kills : g.smash ? state.objectives.B <= 0 : state.objectives.A >= g.hold;
   }
   var CRYSTALS = { vie: "ses gardiens regagnent 1 PV par manche s'ils sont à 2 cases ou moins.", feu: "une manche sur trois, les cases autour de lui brûlent.", pierre: "il perd 1 PV de moins par coup tant qu'un gardien est à 2 cases ou moins." };
-  /* Cadres de photo : un par chapitre fini, quel que soit le camp. */
-  var FRAMES = { feuilles: { at: 2, name: "Feuilles" }, or: { at: 5, name: "Or" }, cristal: { at: 8, name: "Cristal" } };
   /* Recrues de fin de chapitre 1 et 3. Au chapitre 2 : les deux champions de la classe manquante. */
   var RECRUITS = { art: { 2: ["xixz", "ad"], 8: ["cazou", "scrab"] }, bete: { 2: ["cazou", "scrab"], 8: ["xixz", "ad"] } };
-  var TITLES = [{ id: "merci", name: "Merci Luxeria", need: 1 }, { id: "facile", name: "Trop facile", need: 2 }];
+  var TITLES = [{ id: "merci", name: "Merci !", need: 1 }, { id: "facile", name: "Trop facile !", need: 2 }];
 
   /* ---------- progression ---------- */
 
@@ -122,14 +120,16 @@
   function title() { var id = load().title; return titles().filter(function (t) { return t.id === id; })[0] || null; }
   function setTitle(id) { var p = load(); p.title = id; keep(p); }
   function photoWon(photo) { var p = load(); return photo === "artiste" ? p.done.art > 0 : photo === "bestial" ? p.done.bete > 0 : true; }
-  function frameWon(id) { var f = FRAMES[id], p = load(); return !!f && (won(p, "art", f.at) || won(p, "bete", f.at)); }
-  /* Titre du joueur, sous son nom à l'accueil. */
-  function badge() {
-    var el = document.getElementById("home-profile-title"), t = title();
-    if (!el) return;
-    el.textContent = t ? t.name : "";
-    document.getElementById("home-profile").classList.toggle("titled", !!t);
+  /* Chapitres finis au moins une fois, avec l'équipe la plus avancée : les cadres de la bannière. */
+  function chapters() {
+    var p = load();
+    return Math.max.apply(null, ["art", "bete"].map(function (s) {
+      var r = p.runs[s], n = r ? (r.fight / 3 | 0) + (r.pick ? 1 : 0) : 0;
+      return p.done[s] ? 4 : Math.max(n, p.log[s][8] ? 3 : p.log[s][5] ? 2 : p.log[s][2] ? 1 : 0);
+    }));
   }
+  /* La bannière du joueur montre son titre et ce qu'il a gagné. */
+  function badge() { if (window.LuxBanner) LuxBanner.refresh(); }
 
   /* ---------- combat du moment ---------- */
 
@@ -227,8 +227,9 @@
   function stars(p) { return p.log[side].filter(function (e) { return e && e.star; }).length; }
   /* Ce que rapporte la victoire : l'étoile du défi, et le cadre à la fin d'un chapitre. */
   function prize(p) {
-    var e = p.log[side][at], f = Object.keys(FRAMES).filter(function (k) { return FRAMES[k].at === at; })[0];
-    return '<ul class="st-facts">' + dare(at, e && e.star) + (f ? '<li class="st-frame"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-' + loadProfile().avatar + '"/><use href="#frame-' + f + '"/></svg><span><b>Cadre « ' + FRAMES[f].name + " »</b> gagné pour ta photo de profil. " + button("frame", "Le porter", "st-alt", on("id", f)) + "</span></li>" : "") + "</ul>";
+    var e = p.log[side][at], f = at % 3 === 2 && PROFILE_FRAMES[(at + 1) / 3], own = loadProfile();      // un cadre par chapitre, dans le même ordre
+    return '<ul class="st-facts">' + dare(at, e && e.star) + (f ? '<li class="st-frame">' + LuxBanner.photo({ avatar: own.avatar, frame: f }) + "<span><b>Cadre « " + LuxBanner.choices.frame.list[f].name + " »</b> gagné pour ta bannière. " +
+      (own.frame === f ? "" : button("frame", "Le porter", "st-alt", on("id", f))) + "</span></li>" : "") + "</ul>";
   }
   function dare(i, done) { return '<li class="st-dare' + (done ? " won" : "") + '"><b>' + (done ? "★ Défi réussi" : "Défi") + "</b> " + goal(i) + "</li>"; }
   function words(i) { return LuxRecit.FIGHTS[side][i]; }
@@ -376,7 +377,7 @@
     gifts: function () {
       var p = load(), S = SIDES[side], n = wins(p), t = TITLES.filter(function (x) { return x.need === Math.min(2, n); })[0], both = p.done.art && p.done.bete;
       return book('<div class="st-pg st-left st-gift"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-' + S.photo + '"/></svg><b>' + (t ? t.name : "") + "</b></div>",
-        '<p class="st-kick">' + S.name + "</p>" + head("Tes récompenses") + '<ul class="st-list"><li><b>Photo de profil</b> aux couleurs de ton équipe.</li>' + (t ? "<li><b>Titre « " + t.name + " »</b>, affiché sous ton nom.</li>" : "") +
+        '<p class="st-kick">' + S.name + "</p>" + head("Tes récompenses") + '<ul class="st-list"><li><b>Photo de profil</b> aux couleurs de ton équipe.</li>' + (n >= 2 ? "<li><b>Photo « Couronne d'or »</b> pour ta bannière.</li>" : "") + (t ? "<li><b>Titre « " + t.name + " »</b>, affiché sous ton nom.</li>" : "") +
         "<li><b>Mode difficile</b> : adversaires au niveau de la finale (Confirmé à 4 équipes), avec 1 PV de plus.</li><li>" + (both ? "<b>Page secrète</b> : elle est ouverte." : "<b>Page secrète</b> : termine l'histoire avec l'autre équipe pour la lire.") + "</li>" + (stars(p) ? "<li><b>" + stars(p) + " étoile" + (stars(p) > 1 ? "s" : "") + " sur 12</b> : rejoue un combat du grimoire pour réussir son défi.</li>" : "") + "</ul>" +
         '<div class="st-act">' + (both ? button("secret", "Lire la page secrète") : button("hub", "Terminer")) + button("photo", "Utiliser la photo", "st-alt") + "</div>");
     },
@@ -561,7 +562,7 @@
     more: function () { step = 1; render("page", true); },
     guess: function () { if (now()) suggest(now()); render("guess", true); },
     theory: function (b) { var p = load(); p.theory[side] = b.dataset.id; keep(p); render("guess"); },
-    frame: function (b) { setProfileFrame(b.dataset.id); b.textContent = "Porté"; b.disabled = true; },
+    frame: function (b) { saveProfile(Object.assign(loadProfile(), { frame: b.dataset.id })); b.textContent = "Porté"; b.disabled = true; },
     team: function () { render("team", true); },
     mate: function (b) {
       mate(b.dataset.id, now());
@@ -739,7 +740,7 @@
 
   window.LuxStory = {
     /* La caméra est prise par une réplique, ou celles du début attendent : le chronomètre patiente. */
-    get talking() { return close || lines.length > 0 && Date.now() < opened; }, open: open, start: start, ended: ended, titles: titles, title: title, setTitle: setTitle, photoWon: photoWon, frameWon: frameWon,
+    get talking() { return close || lines.length > 0 && Date.now() < opened; }, open: open, start: start, ended: ended, titles: titles, title: title, setTitle: setTitle, photoWon: photoWon, chapters: chapters, wins: function () { return wins(load()); },
     data: { SIDES: SIDES, FIGHTS: FIGHTS, RECRUITS: RECRUITS, CAST: CAST, fightOf: fightOf, choices: choices, face: face, told: told, goal: goal, stand: stand, groupAt: function (s, i) { return groupAt(load(), s, i); } } };
   badge();
 })();

@@ -435,20 +435,38 @@
 
     var hit = el("menu-stage-hit");
     hit.addEventListener("pointerdown", function (e) {
-      drag = { x: e.clientX, yaw: yawT, moved: false };
+      if (drag) clearTimeout(drag.hold);
+      drag = { x: e.clientX, yaw: yawT, moved: false, swipe: e.pointerType === "touch" && onChamps() };
+      /* menu Champions, au doigt : glisser change de champion, rester appuyé puis glisser le tourne */
+      if (drag.swipe) drag.hold = setTimeout(function () {
+        if (!drag || drag.moved) return;
+        drag.swipe = false;
+        burst = 1;                             // l'éclat dit que le héros est saisi
+      }, 350);
       hit.setPointerCapture(e.pointerId);
     });
     hit.addEventListener("pointermove", function (e) {
       if (!drag) return;
       var dx = e.clientX - drag.x;
       if (Math.abs(dx) > 6) drag.moved = true;
-      if (drag.moved) yawT = drag.yaw + dx * 0.012;
+      if (!drag.moved) return;
+      if (drag.swipe) renderer && (renderer.domElement.style.transform = "translateX(" + dx * 0.6 + "px)");
+      else yawT = drag.yaw + dx * 0.012;
     });
+    function letGo(e) {
+      if (!drag) return;
+      clearTimeout(drag.hold);
+      if (renderer) renderer.domElement.style.transform = "";
+      var dx = e.clientX - drag.x;
+      if (e.type === "pointerup" && drag.swipe && Math.abs(dx) > 45) window.LuxShowcase.step(dx < 0 ? 1 : -1);
+    }
+    hit.addEventListener("pointerup", letGo);
+    hit.addEventListener("contextmenu", function (e) { if (drag) e.preventDefault(); });
     hit.addEventListener("click", function () {
       if (!drag || !drag.moved) perform();
       drag = null;
     });
-    hit.addEventListener("pointercancel", function () { drag = null; });
+    hit.addEventListener("pointercancel", function (e) { letGo(e); drag = null; });
 
     /* le héros suit légèrement le curseur */
     if (!CALM) window.addEventListener("pointermove", function (e) {

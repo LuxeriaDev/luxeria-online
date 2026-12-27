@@ -146,7 +146,7 @@
 .st-right.long > .st-act:last-child { position: sticky; z-index: 3; bottom: 0; flex-wrap: nowrap; margin: 0 -6px; padding: 8px 6px 4px; background: linear-gradient(#ecd8a800, #ecd8a8 8px); box-shadow: 0 40px 0 #ecd8a8; }
 [data-view="team"] .st-mine:not(:has(> :nth-child(4))) .st-mate img { width: 70%; }
 .st-guess { display: grid; gap: calc(var(--p) * .8); } .story-dialog .st-guess button { min-height: 50px; padding: .5em 1em; text-align: left; border: 2px solid #b98d4d; border-radius: 6px; background: #fff3d2; color: #4a2c12; font-size: max(15px, calc(var(--p) * 1.5)); cursor: pointer; } .story-dialog .st-guess button[aria-pressed="true"] { border-color: #a3301b; background: #ffd98a; font-weight: 700; } .story-dialog .st-guess button:focus-visible { outline: 3px solid #a3301b; outline-offset: 2px; }
-.st-facts .st-frame { display: flex; align-items: center; gap: .9em; } .st-frame svg { flex: none; width: 60px; height: 60px; } .st-frame button { margin-top: .3em; }
+.st-facts .st-frame { display: flex; align-items: center; gap: .9em; } .st-frame .bn-pic { --bn: 90px; margin: 16px; } .st-frame button { margin-top: .3em; }
 
 /* ---- répliques pendant le combat ---- */
 .st-talk { position: absolute; z-index: 8; left: 50%; bottom: calc(max(4%, 16px) + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: max-content; max-width: min(720px, 92%); padding: 10px 22px 10px 10px; border-left: 5px solid var(--team, #ffd35a); background: #07101bf0; color: #fff; pointer-events: none; opacity: 0; transform: translate(-50%, 16px); transition: opacity .22s ease, transform .22s ease; }
