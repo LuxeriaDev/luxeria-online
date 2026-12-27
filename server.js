@@ -39,7 +39,14 @@ const wss = new WebSocketServer({
   perMessageDeflate: { threshold: 700, concurrencyLimit: 8, zlibDeflateOptions: { level: 4, memLevel: 6 }, serverMaxWindowBits: 13 }
 });
 
-wss.on("connection", (ws) => {
+/* Adresse du joueur : derrière Render, la connexion elle-même est celle du relais. */
+function addressOf(req) {
+  const h = req.headers;
+  return String(h["cf-connecting-ip"] || String(h["x-forwarded-for"] || "").split(",")[0] || req.socket.remoteAddress || "").trim().slice(0, 60);
+}
+
+wss.on("connection", (ws, req) => {
+  ws.ip = addressOf(req);
   ws.alive = true;
   ws.room = null;
   ws.team = null;

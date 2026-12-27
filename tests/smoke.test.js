@@ -338,11 +338,14 @@ test("mes decks : une équipe valable par mode, une seule classe, trois titulair
   } finally { game.dispose(); }
 });
 
-test("l'arène à 4 équipes n'est jamais proposée à deux joueurs", () => {
+test("l'arène à 4 équipes n'est jamais proposée à deux joueurs, ni un terrain aux départs bouchés", () => {
+  /* une zone de quatre cases par équipe ; `gone` : cases mises en vide */
+  const board = (rows, gone = []) => ({ cols: 15, rows, tiles: Array.from({ length: rows }, () => Array(15).fill(0)), voidCells: gone,
+    startZones: Object.fromEntries("ABCD".slice(0, rows > 10 ? 4 : 2).split("").map((p, i) => [p, [5, 6, 7, 8].map((x) => [x, i * 3 + 2])])) });
   const app = read("app.js"), context = vm.createContext({ GAME: { maps: {
-    map1: { cols: 15, rows: 10 }, map4: { cols: 15, rows: 15, startZones: { A: [], B: [], C: [], D: [] } }
+    map1: board(10), map4: board(15), bouchee: board(15, [[5, 5], [6, 5], [7, 5]]), petite: board(10, [[5, 5]])
   } } });
-  vm.runInContext(app.slice(app.indexOf("function mapDefHasFourZones("), app.indexOf("function currentMode()")), context);
+  vm.runInContext('const TEAMS = ["A", "B", "C", "D"];' + app.slice(app.indexOf("function mapDefHasFourZones("), app.indexOf("function currentMode()")), context);
   assert.deepEqual(["classic", "rampage", "quad"].map((m) => [...context.mapIdsForMode(m)]), [["map1"], ["map1"], ["map4"]]);
   /* aucun menu ne liste les terrains sans tenir compte du mode */
   assert.ok(!app.includes("Object.keys(GAME.maps).filter((id) => GAME.maps[id])"));
@@ -1073,4 +1076,118 @@ test("les parties contre l'IA sont enregistrées image par image et relues à l'
   assert.deepEqual(Object.keys(game.frames[2]), ["@b"], "Une image ne porte que ce qui a changé.");
   const end = run(`var f = {}; LuxRecord.games[0].frames.forEach(function (x) { LuxRecord.apply(f, x); }); return [f["@a"], f["@b"] || null, f.winner];`);
   assert.deepEqual([JSON.parse(end[0]).hp, end[1], JSON.parse(end[2])], [11, null, "A"]);
+});
+
+/* ---------- anomalies corrigées : elles ne doivent pas revenir ---------- */
+
+/* Moteur du serveur, avec des questions auxquelles le test répond lui-même. */
+function askedGame(t, mode = "classic") {
+  const game = require("../server/engine").createEngine({ mode, version: "v0.1", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  vm.runInContext("var asks = []; window.askChoicePrompt = function (o) { return new Promise(function (r) { asks.push({ o: o, r: r }); }); };", game.context);
+  const run = (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${SCENE} ${code} })())`, game.context));
+  const settle = () => new Promise((r) => setTimeout(r, 25));
+  const answer = async (v) => { run(`asks.shift().r(${JSON.stringify(v)}); return 0;`); await settle(); };
+  const place = async (team) => { run(`var c = freeSpawnCells("${team}")[0]; commitSpawnPlacement(c[0], c[1]); return 0;`); await settle(); };
+  return { run, settle, answer, place };
+}
+const RESERVES = `state.reserve = Object.assign(teamMap([]), { A: [{ charId: "braut", hp: 11 }, { charId: "jay", hp: 9 }], B: [{ charId: "abyss", hp: 13 }, { charId: "cazou", hp: 10 }] });`;
+
+test("deux champions tombés sur le même coup sont remplacés l'un après l'autre", async (t) => {
+  const g = askedGame(t);
+  /* Reflet de VINI : les derniers champions des deux équipes tombent ensemble */
+  g.run(`sc([["A", "scrab", 6, 5, 2], ["B", "vini", 7, 5, 3]]); ${RESERVES} tokenById("Bvini").buffs.vini = true;
+    applyDamageToToken(tokenById("Bvini"), 3, tokenById("Ascrab")); return 0;`);
+  await g.settle();
+  for (const team of ["A", "B"]) {
+    assert.deepEqual(g.run("return [asks.length, asks[0].o.team, asks[0].o.must, state.winner];"), [1, team, true, null]);
+    await g.answer(team === "A" ? null : 1);                      // refuser n'est pas possible : le premier de la réserve entre
+    assert.equal(g.run("return pendingSpawn.player;"), team);
+    g.run("cancelPending(); return 0;");
+    assert.equal(g.run("return !!pendingSpawn && !state.winner;"), true, "Échap ne fait pas perdre");
+    await g.place(team);
+  }
+  assert.deepEqual(g.run("return [state.winner, state.tokens.map((t) => t.player + t.charId), state.reserve.A.length, state.reserve.B.length];"), [null, ["Abraut", "Bcazou"], 1, 1]);
+  /* deux champions de la même équipe : deux remplaçants différents */
+  g.run(`sc([["A", "scrab", 6, 5, 1], ["A", "ad", 6, 6, 1], ["A", "cazou", 1, 5], ["B", "braut", 12, 5]]); ${RESERVES}
+    applyDamageToToken(tokenById("Ascrab"), 1, null, { terrain: true }); applyDamageToToken(tokenById("Aad"), 1, null, { terrain: true }); return 0;`);
+  await g.settle();
+  assert.deepEqual(g.run("return [asks.length, asks[0].o.must, waitingChoice().queue.length];"), [1, false, 1]);
+  await g.answer(0); await g.place("A");
+  assert.deepEqual(g.run("return asks[0].o.options.map((o) => o.label);"), ["JAY (9 PV)"]);
+  await g.answer(0); await g.place("A");
+  assert.deepEqual(g.run("return state.tokens.filter((t) => t.player === 'A').map((t) => t.charId);"), ["cazou", "braut", "jay"]);
+});
+
+test("les derniers champions tombés ensemble donnent un match nul", (t) => {
+  const g = askedGame(t, "rampage");
+  assert.equal(g.run(`sc([["A", "scrab", 6, 5, 2], ["B", "vini", 7, 5, 3]]); state.mode = "rampage"; tokenById("Bvini").buffs.vini = true;
+    applyDamageToToken(tokenById("Bvini"), 3, tokenById("Ascrab")); return state.winner;`), "draw");
+  assert.equal(g.run(`sc([["A", "scrab", 6, 5, 8], ["B", "vini", 7, 5, 3]]); state.mode = "rampage"; tokenById("Bvini").buffs.vini = true;
+    applyDamageToToken(tokenById("Bvini"), 3, tokenById("Ascrab")); return state.winner;`), "A");
+});
+
+test("un champion gelé ne fait rien, et une attaque vise un adversaire", (t) => {
+  const g = askedGame(t);
+  assert.deepEqual(g.run(`sc([["A", "scrab", 6, 5], ["A", "ad", 6, 6, 5], ["B", "braut", 7, 5]]); state.reserve.A = [{ charId: "jay", hp: 9 }];
+    var s = tokenById("Ascrab"); s.stunned = 1; selectToken("Ascrab"); var none = reachable.length + attackCells.length;
+    moveToken("Ascrab", 5, 5); attackAt(7, 5); useAbility("Ascrab"); swapChampion("A", "Ascrab", 0);
+    return [none, s.x, tokenById("Bbraut").hp, !!pendingAbility, !!pendingSpawn, state.activatedTokenIds.length];`), [0, 6, 11, false, false, 0]);
+  assert.deepEqual(g.run(`sc([["A", "scrab", 6, 5], ["A", "ad", 6, 6, 5], ["B", "braut", 12, 5]]); selectToken("Ascrab"); attackAt(6, 6); attackAt(7, 5);
+    return [tokenById("Aad").hp, tokenById("Ascrab").hasAttacked, state.activatedTokenIds.length];`), [5, false, 0]);
+});
+
+test("ABYSS garde sa carapace dans le feu, la pluie ne se lance pas deux fois, la case de KOGA l'emporte", (t) => {
+  const g = askedGame(t);
+  assert.deepEqual(g.run(`sc([["A", "abyss", 6, 5, 10], ["B", "braut", 7, 5]]); var a = tokenById("Aabyss"); a.buffs.abyss = true;
+    applyDamageToToken(a, 1, null, { terrain: true }); applyDamageToToken(a, 2, null, { poison: true }); var kept = [a.hp, a.buffs.abyss];
+    applyDamageToToken(a, 4, tokenById("Bbraut")); return kept.concat(a.hp, a.buffs.abyss);`), [7, true, 5, false]);
+  assert.deepEqual(g.run(`sc([["A", "prince", 6, 5], ["B", "braut", 7, 5]]); state.healingBlocked = true; var ok = abilityStatus(tokenById("Aprince")).ready;
+    useAbility("Aprince"); return [ok, tokenById("Aprince").cd, tokenById("Aprince").abilityUsed];`), [false, 0, false]);
+  assert.deepEqual(g.run(`sc([["A", "braut", 1, 1]]); var f = GAME.map.fireCells[0] || (GAME.map.fireCells.push([8, 8]), [8, 8]), x = f[0], y = f[1], before = isFire(x, y);
+    leaveKogaTile(x, y, "heal"); var heal = [isFire(x, y), healCellKindAt(x, y)]; leaveKogaTile(x, y, "speed");
+    return [before].concat(heal, isSpeedCell(x, y), healCellKindAt(x, y), state.specialCells.length);`), [true, false, true, true, false, 1]);
+});
+
+test("faire entrer, changer ou remplacer : une case en feu coûte toujours 1 PV", async (t) => {
+  const g = askedGame(t), enter = (how, hp = 10) => g.run(`sc([["A", "braut", 6, 5], ["B", "braut", 12, 5]]); state.reserve.A = [{ charId: "cazou", hp: ${hp} }];
+    var c = freeSpawnCells("A")[0]; state.specialCells = [{ x: c[0], y: c[1], type: "fire", ownerId: null, over: true }];
+    ${how}; commitSpawnPlacement(c[0], c[1]); var n = state.tokens.find((k) => k.charId === "cazou"); return [n ? n.hp : 0, state.winner, !!pendingSpawn];`);
+  assert.deepEqual(enter('fieldFromReserve("A", state.reserve.A[0])'), [9, null, false]);
+  assert.deepEqual(enter('pendingSpawn = { mode: "swap", player: "A", reserveIdx: 0, tokenId: "Abraut" }'), [9, null, false]);
+  assert.deepEqual(enter('pendingSpawn = { mode: "replace", player: "A", reserveIdx: 0, tokenId: "x" }'), [9, null, false]);
+  assert.deepEqual(enter('fieldFromReserve("A", state.reserve.A[0])', 1), [0, null, false], "à 1 PV, il tombe en entrant");
+  assert.deepEqual(g.run('sc([]); state.shrinkStep = 3; return freeSpawnCells("A").some((c) => isFire(c[0], c[1]));'), true, "le feu de bordure atteint les départs à la manche 21");
+});
+
+/* La page d'un joueur hors ligne : mêmes fichiers, sans l'arbitre. */
+function localPage() {
+  const box = Object.assign({ console, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, addEventListener() {}, removeEventListener() {},
+    dispatchEvent: () => true, alert() {}, confirm: () => false }, require("../server/dom").createPage({ luxeriaVersion: "v0.1" }));
+  box.window = box.self = box;
+  const context = vm.createContext(box);
+  ["data.js", "maps.js", "app.js"].forEach((f) => vm.runInContext(read(f), context));
+  return (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${SCENE} ${code} })())`, context));
+}
+
+test("« Annuler » rend la main au joueur, jamais à l'ordinateur, et rend la capacité d'un coup", () => {
+  const run = localPage();
+  assert.deepEqual(run(`sc([["A", "braut", 3, 3], ["B", "jay", 12, 3]]); setAiTeams(["B"]); pushUndo(); endPlayerTurn(); var foe = state.turn;
+    pushUndo(); state.tokens[1].x = 11; pushUndo(); endPlayerTurn(); aiRunning = false; var can = canUndo(); undoLast();
+    return [foe, can, state.turn, state.turnCount, state.tokens[1].x, aiBlocksInput(), canUndo()];`), ["B", true, "A", 2, 12, false, false]);
+  assert.deepEqual(run(`sc([["A", "ad", 3, 3, 3], ["B", "braut", 12, 3]]); afterStrike = (done) => done(); useAbility("Aad"); resolvePendingOnCell(9, 1); resolvePendingOnCell(9, 2); resolvePendingOnCell(3, 3);
+    var healed = tokenById("Aad").hp; undoLast(); return [healed].concat(mark("Aad"), undoStack.length);`), [7, 3, 0, false, 0, false, 0]);
+});
+
+test("les PV ne se retouchent qu'entre amis sur le même écran, et un terrain se crée pour chaque mode", () => {
+  const run = localPage();
+  const hp = (more) => run(`sc([["A", "braut", 3, 3, 5], ["B", "jay", 12, 3]]); state.story = undefined; ${more} changeHP("Abraut", 1); return tokenById("Abraut").hp;`);
+  assert.deepEqual([hp(""), hp('setAiTeams(["B"]);'), hp('state.story = { side: "art" };')], [6, 5, 5]);
+  assert.deepEqual(run(`return [true, false].map((duel) => { var m = createBlankMap("x", duel); return [m.rows, mapFitsMode(m, "classic"), mapFitsMode(m, "quad"), mapProblem(m)]; });`),
+    [[10, true, false, ""], [15, false, true, ""]]);
+});
+
+test("les modèles d'origine, très lourds, ne sont pas servis", () => {
+  const { allowed } = require("../server/static");
+  assert.deepEqual([allowed("models/koga-rig.glb"), allowed("models/koga-tripo.glb"), allowed("models/KOGA-Tripo.GLB")], [true, false, false]);
 });

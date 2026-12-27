@@ -38,11 +38,13 @@ const TEXT = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".webmani
 const FILE_DENY = new Set(["server.js", "package.json", "package-lock.json", "yarn.lock"]);
 const DIR_DENY = new Set(["node_modules", "server", "tests", "tools", "docs"]);
 
+const SOURCE = /-tripo\.glb$/i;      /* modèles d'origine, très lourds : jamais chargés par le jeu */
+
 const cache = new Map();   /* chemin -> { mtime, size, etag, raw, br, gz } */
 
 function allowed(rel) {
   const parts = rel.split("/");
-  return !(rel.includes("..") || rel.includes("\\") || rel.includes("\0") || FILE_DENY.has(path.basename(rel)) ||
+  return !(rel.includes("..") || rel.includes("\\") || rel.includes("\0") || FILE_DENY.has(path.basename(rel)) || SOURCE.test(rel) ||
     parts.some((part) => part.startsWith(".") || DIR_DENY.has(part)) || !MIME[path.extname(rel).toLowerCase()]);
 }
 

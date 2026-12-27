@@ -98,7 +98,7 @@ var LuxHost = (function () {
     return relayAskLocal({
       kind: "choice",
       opts: {
-        title: o.title, text: o.text, hint: o.hint, icon: o.icon, cancel: o.cancel, auto: o.auto,
+        title: o.title, text: o.text, hint: o.hint, icon: o.icon, cancel: o.cancel, must: o.must, auto: o.auto,
         options: (o.options || []).map(function (x) { return { label: x.label, value: x.value }; })
       }
     }, o.team);
@@ -148,7 +148,7 @@ var LuxHost = (function () {
     state = defaultState();
     state.mode = S.mode;
     state.decks = teamMap([]); state.starters = teamMap([]);
-    pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null;
+    pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null; replaceQueue = [];
     selectedTokenId = null; reachable = []; attackCells = []; busy = false; aiRunning = false;
     queue = []; clock = null; over = false; lanAnims.length = 0; starters = {}; placeAt0 = {};
     setAiTeams(bots.concat(humans.filter(function (p) { return away[p] === "ai"; })));
@@ -285,7 +285,7 @@ var LuxHost = (function () {
   function resolveSpawn() {
     var ps = pendingSpawn, cell = ps && aiPickSpawnCell(ps.player);
     if (cell) commitSpawnPlacement(cell[0], cell[1]);
-    else { pendingSpawn = null; checkTeamWipe(); renderBoard(); }
+    else { pendingSpawn = null; endReplacement(); }
   }
 
   /* ---------- horloge : la seule de la partie ---------- */

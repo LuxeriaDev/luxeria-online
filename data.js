@@ -133,7 +133,7 @@ const GAME = {
       range: 2,
       ability: {
         name: "Saccage",
-        desc: "Cd 0 — À chaque attaque, KOGA récupère 1 PV. À son élimination, il laisse sur sa case de mort une case spéciale au hasard : case vide (impassable), case soin (+1 PV au passage) ou case en feu (1 dégât au passage)."
+        desc: "Cd 0 — À chaque attaque, KOGA récupère 1 PV. À son élimination, vous choisissez la case qu'il laisse à l'endroit de sa chute : vide (impassable), soin (+1 PV à l'arrêt), feu (1 dégât au passage) ou vitesse (déplacement restant doublé)."
       },
       passive: { name: "", desc: "" }
     },
@@ -238,7 +238,7 @@ const GAME = {
       range: 1,
       ability: {
         name: "Manipulation",
-        desc: "Cd 6 — Sacrifie 3 PV (peut l'éliminer) et manipule un champion adverse : choisissez-le dans une zone 5×5 centrée sur lui, puis déposez-le sur une case libre dans une zone 9×9 centrée sur lui."
+        desc: "Cd 6 — Sacrifie 3 PV (il doit en avoir au moins 4) et manipule un champion adverse : choisissez-le dans une zone 5×5 centrée sur lui, puis déposez-le sur une case libre dans une zone 9×9 centrée sur lui."
       },
       passive: { name: "", desc: "" }
     },

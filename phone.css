@@ -479,8 +479,10 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone #hud .team header { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 6px; box-sizing: border-box; width: 0; min-width: 100%; padding: 0; font-size: 13px; line-height: 16px; }
 .phone #hud .team header > :first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phone .team .obj { font-size: 14px; }
-.phone #hud .team .mate { position: relative; display: grid; justify-items: center; gap: 0; width: 34px; padding: 0; border: 0; background: none; text-align: center; }
-.phone .mate .face { width: 34px; height: 34px; border-radius: 0; }
+.phone .side { --mate: min(44px, calc((100vw - 126px - var(--sal) - var(--sar)) / 6)); }
+.phone .side:has(.team + .team) { --mate: min(34px, calc((100vw - 126px - var(--sal) - var(--sar)) / 8)); }      /* quatre équipes : deux fois quatre champions par ligne */
+.phone #hud .team .mate { position: relative; display: grid; justify-items: center; gap: 0; width: var(--mate); padding: 0; border: 0; background: none; text-align: center; }
+.phone .mate .face { width: var(--mate); height: 34px; border-radius: 0; }
 .phone #hud .mate.sel .face, .phone #hud .mate.seen .face { box-shadow: 0 0 0 2px var(--p-gold); }
 .phone #hud .mate.seen .face { box-shadow: 0 0 0 2px #fff; }
 .phone .mate .who { display: block; position: absolute; left: 0; right: 0; top: 30px; }
@@ -488,10 +490,11 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .mate .hp { height: 4px; border-radius: 0; }
 .phone .mate em { position: static; min-width: 0; padding: 0; background: none; font-size: 13px; line-height: 15px; text-align: center; }
 .phone .mate .cd { left: auto; right: 0; bottom: auto; top: 0; min-width: 15px; padding: 2px; border-radius: 0; font-size: 11px; }
-.phone .bench { display: grid; gap: 2px; margin-left: 2px; }
-.phone #hud-right .bench { margin: 0 2px 0 0; }
-.phone #hud .bench button { width: 24px; height: 23px; padding: 0; border: 0; opacity: 0.7; }
-.phone .bench .face { width: 100%; height: 100%; border-radius: 0; font-size: 13px; }
+/* la réserve sous les titulaires ; la zone à toucher dépasse un peu sur le plateau */
+.phone .bench { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; width: 0; min-width: 100%; margin: 0; }
+.phone #hud .bench button { position: relative; display: grid; justify-items: center; width: auto; min-width: 0; height: 26px; padding: 0; border: 0; opacity: 0.8; overflow: visible; }
+.phone #hud .bench button::after { content: ""; position: absolute; inset: 0 0 -18px; }
+.phone .bench .face { width: 26px; height: 100%; border-radius: 0; font-size: 13px; }
 .phone .bench em { display: none; }
 .phone #hud .bench .ready { opacity: 1; box-shadow: 0 0 0 1px var(--p-gold); animation: none; }      /* le vrai bouton « Entrer » est sous le pouce */
 .phone .team .away { font-size: 11px; }
@@ -692,7 +695,8 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 
   /* ---- Partie : équipes en haut, champion à gauche, actions sous le pouce droit ---- */
   .phone { --wing: clamp(208px, 29vw, 222px); }
-  .phone .side { width: max-content; max-width: 36vw; }
+  .phone .side { --mate: 44px; width: max-content; max-width: 40vw; }
+  .phone .side:has(.team + .team) { --mate: 36px; }
   .phone #hud-banner { width: auto; min-width: 64px; min-height: 0; grid-auto-flow: column; gap: 10px; padding: 3px 12px 4px; }
   .phone .hud-timer { font-size: 21px; }
   .phone .team { min-width: 118px; }
@@ -848,3 +852,22 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone #banner-choices:is([data-kind="back"], [data-kind="title"]) > div { grid-template-columns: 1fr 1fr; }
 }
 .phone .online-seats li.has-banner { padding: 0; }
+
+/* ---- Très petits téléphones debout (320 px) : rien ne se chevauche, rien n'est coupé ---- */
+@media (orientation: portrait) and (max-width: 374px) { .phone #hud-card .num { gap: 0 5px; font-size: 12.5px; } }
+@media (orientation: portrait) and (max-width: 359px) {
+  .phone #hud-card { gap: 5px; }
+  .phone .big .face { width: 42px; height: 54px; }
+  .phone #hud-card .num { gap: 0 4px; font-size: 12px; letter-spacing: -0.03em; }
+  .phone #hud-card .num b { font-size: 14px; }
+  .phone #hud:not(.bare) #next-turn { min-width: 76px; padding: 0 5px; }
+  .phone #hud:not(.bare) #undo-btn { padding: 0 6px; }
+  .phone #hud .team header { gap: 3px; font-size: 12px; }
+  .phone .team .obj { font-size: 13px; }
+  .phone .bn-top { flex-wrap: wrap; }
+  .phone .bn-top .bn { --bn: 72px; }
+  .phone .profile-dialog #profile-edit { flex: 1 0 100%; flex-direction: row; width: 100%; min-height: 48px; }
+  .phone .lieu span { padding: 6px 8px 7px; }
+  .phone .lieu strong { font-size: 15px; }
+  .phone .lieu small { font-size: 12px; letter-spacing: -0.03em; }
+}

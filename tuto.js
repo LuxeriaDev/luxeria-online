@@ -56,7 +56,7 @@
     ["A", "B"].forEach(function (p) { state.decks[p] = tokens.filter(function (t) { return t.player === p; }).map(function (t) { return t.charId; }); });
     Object.assign(state, more || {});
     selectedTokenId = null; reachable = []; attackCells = []; undoStack = [];
-    pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null;
+    pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null; replaceQueue = [];
     busy = false; editMode = false;
   }
 
@@ -414,7 +414,7 @@
       if ((aiRunning || busy) && performance.now() - since < 9000) { setTimeout(wait, 80); return; }
       aiRunning = false; busy = false;
       selectedTokenId = null; reachable = []; attackCells = []; undoStack = [];
-      pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null;
+      pendingAbility = pendingSpawn = pendingReplaceChoice = pendingDeathTile = null; replaceQueue = [];
       setAiTeams(saved.ai); aiDifficulty = saved.difficulty; turnTimerHeld = saved.held;
       calm(false);
       setActiveMap(HOME_MAP);
