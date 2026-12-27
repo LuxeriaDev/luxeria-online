@@ -25,7 +25,8 @@
 /* ---- Les deux camps, coupés en diagonale ---- */
 /* Fond, bannière et champions sont trois couches : une image de champion qui change ne redessine
    qu'elle. Sans cela (terrain dans .vs-side), l'écran tombait à quelques images par seconde. */
-.vs-side { position: absolute; inset: 0; }
+.vs-side { position: absolute; inset: 0; pointer-events: none; }      /* chaque camp couvre tout l'écran : il ne doit jamais prendre le clic de l'autre */
+#versus-dialog:not(.go) .vs-ready { pointer-events: auto; }
 .vs-land { position: absolute; inset: 0; overflow: hidden; clip-path: var(--clip, none); will-change: transform; background: radial-gradient(48% 60% at var(--cx) 66%, color-mix(in srgb, var(--team) 46%, transparent), transparent), linear-gradient(color-mix(in srgb, var(--deep) 80%, transparent), color-mix(in srgb, var(--deep) 34%, transparent) 45%, color-mix(in srgb, var(--deep) 90%, transparent)), var(--land, none) var(--at, 50% 50%) / var(--zoom, cover) no-repeat, var(--deep); }
 .vs-a { --deep: #4a2305; } .vs-b { --deep: #1b0c47; } .vs-c { --deep: #06301f; } .vs-d { --deep: #06264d; }
 /* entrée finie : le fond redevient une image fixe, sans découpe à refaire à chaque image */

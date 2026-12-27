@@ -173,6 +173,12 @@ test("les couleurs d'équipe sont identiques dans le moteur, la 3D et l'interfac
   });
 });
 
+test("versus : aucun camp ne peut couvrir le bouton « Prêt » de l'autre", () => {
+  const css = read("versus.css");
+  assert.match(css, /^\.vs-side \{[^}]*pointer-events: none/m);
+  assert.match(css, /\.vs-ready \{ pointer-events: auto; \}/);
+});
+
 test("bannière : le jeu et le serveur acceptent les mêmes choix, tous dessinés et proposés", () => {
   const html = read("index.html"), art = read("banner.js"), rooms = require("../server/rooms.js");
   const list = (file, name) => JSON.parse(read(file).match(new RegExp(name + " = (\\[[^\\]]+\\])"))[1]);
