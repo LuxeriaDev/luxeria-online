@@ -635,6 +635,10 @@ test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) =>
     state.tokens = [["A","braut",o.x,o.y+1],["B","prince",o.x+2,o.y+1]].map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: charById(t[1]).hp, dead: false, cd: 9, buffs: {}, poison: 0, stunned: 0 }; });
     var n = 0; for (var i = 0; i < 20; i++) { var q = aiChoosePlan("B", "intermediaire"); if (q && q.target) n++; } return n;`);
   assert.ok(hits >= 15, "PRINCE défend son objectif (" + hits + "/20).");
+  /* Intermédiaire : un champion loin de ses alliés coûte des points, un champion à deux pas non */
+  const apart = (x) => run(`state.tokens = [["A","braut",1,5],["B","vini",10,5],["B","jay",${x},5]].map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: 8, dead: false, cd: 9, buffs: {}, poison: 0, stunned: 0 }; });
+    var c = AI_DIFF.intermediaire; return aiEvaluate(state, "B", c.aggro, Object.assign({}, c, { group: 0 })) - aiEvaluate(state, "B", c.aggro, c);`);
+  assert.ok(Math.abs(apart(8)) < 1e-9 && apart(4) > 4, "L'Intermédiaire garde ses champions groupés.");
   /* Confirmé : positions d'une partie analysée avec l'utilisateur (carte Royaume, objectif B en 12,4) */
   const royaume = (round, hp, list) => run(`setActiveMap("map2"); state = defaultState(); state.mode = "classic"; state.phase = "playing"; state.turn = "B"; state.turnCount = ${round};
     state.shrinkStep = activeShrinkSchedule().filter(function (e) { return e.round <= ${round}; }).length;
