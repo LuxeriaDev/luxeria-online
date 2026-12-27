@@ -5533,10 +5533,8 @@ function commitSpawnPlacement(x, y) {
   pendingSpawn = null;
   reserveEntries.splice(ps.reserveIdx, 1);
   const newId = enterFromReserve(ps.player, incoming, x, y);
-  if (ps.mode === "replace") {
-    log(`${charById(incoming.charId).name} le remplace sur le terrain.`);
-    checkFire(tokenById(newId));
-  }
+  if (ps.mode === "replace") log(`${charById(incoming.charId).name} le remplace sur le terrain.`);
+  checkFire(tokenById(newId));            // toute entrée subit sa case d'arrivée : feu, soin
   const lockedTok = state.activatedTokenId ? tokenById(state.activatedTokenId) : null;
   if (state.activatedTokenId && (!lockedTok || lockedTok.dead)) {
     const nt = tokenById(newId);

@@ -1123,6 +1123,17 @@ test("ABYSS garde sa carapace dans le feu, la pluie ne se lance pas deux fois, l
     return [before].concat(heal, isSpeedCell(x, y), healCellKindAt(x, y), state.specialCells.length);`), [true, false, true, true, false, 1]);
 });
 
+test("faire entrer, changer ou remplacer : une case en feu coûte toujours 1 PV", async (t) => {
+  const g = askedGame(t), enter = (how, hp = 10) => g.run(`sc([["A", "braut", 6, 5], ["B", "braut", 12, 5]]); state.reserve.A = [{ charId: "cazou", hp: ${hp} }];
+    var c = freeSpawnCells("A")[0]; state.specialCells = [{ x: c[0], y: c[1], type: "fire", ownerId: null, over: true }];
+    ${how}; commitSpawnPlacement(c[0], c[1]); var n = state.tokens.find((k) => k.charId === "cazou"); return [n ? n.hp : 0, state.winner, !!pendingSpawn];`);
+  assert.deepEqual(enter('fieldFromReserve("A", state.reserve.A[0])'), [9, null, false]);
+  assert.deepEqual(enter('pendingSpawn = { mode: "swap", player: "A", reserveIdx: 0, tokenId: "Abraut" }'), [9, null, false]);
+  assert.deepEqual(enter('pendingSpawn = { mode: "replace", player: "A", reserveIdx: 0, tokenId: "x" }'), [9, null, false]);
+  assert.deepEqual(enter('fieldFromReserve("A", state.reserve.A[0])', 1), [0, null, false], "à 1 PV, il tombe en entrant");
+  assert.deepEqual(g.run('sc([]); state.shrinkStep = 3; return freeSpawnCells("A").some((c) => isFire(c[0], c[1]));'), true, "le feu de bordure atteint les départs à la manche 21");
+});
+
 /* La page d'un joueur hors ligne : mêmes fichiers, sans l'arbitre. */
 function localPage() {
   const box = Object.assign({ console, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, addEventListener() {}, removeEventListener() {},
