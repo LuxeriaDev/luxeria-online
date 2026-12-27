@@ -41,139 +41,47 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone #home-screen, .phone .home-layout { height: 100vh; height: 100dvh; }
 .phone .home-layout {
   --u: 0.5px;
-  --low: calc(var(--nav) + var(--sab) + 196px);                     /* haut des commandes */
+  --low: calc(var(--nav) + var(--sab) + 198px);                     /* haut des commandes */
   --pod: calc(var(--low) + 26px);
   --s: calc((100dvh - var(--pod)) / 948);
-  --hs: min(calc((100dvh - var(--pod) - var(--sat) - 70px) / 690), 0.21vw);
+  --hs: min(calc((100dvh - var(--pod) - var(--sat) - 140px) / 690), 0.21vw);
 }
-.phone .menu-arrow, .phone .home-foot, .phone .home-keys, .phone .home-stats-panel, .phone #home-mode-menu { display: none !important; }
+
+.phone .home-layout, .phone .home-layout.gaucher { --bar-r: 0px; --bar-l: 0px; --bar-b: 0px; }      /* chaque page se place elle-même */
 
 /* ---- Onglets, sous le pouce ---- */
-.phone .home-tabs {
-  --pad: 0px;
-  left: 0; right: 0; top: auto; bottom: 0;
-  z-index: 12;
-  width: auto;
-  height: calc(var(--nav) + var(--sab));
-  padding: 0 var(--sar) var(--sab) var(--sal);
-  transform: none;
-  border-radius: 0;
-  background: linear-gradient(#123b5b, #071c30);
-  box-shadow: 0 -1px 0 rgba(106, 221, 235, 0.35), 0 -10px 26px rgba(3, 14, 26, 0.4);
-}
-.phone .home-tabs::before {
-  top: 0;
-  bottom: var(--sab);
-  border-radius: 0;
-  background: linear-gradient(var(--p-gold), var(--p-gold)) 50% 0 / 44px 3px no-repeat, radial-gradient(ellipse 70% 100% at 50% 0, rgba(106, 221, 235, 0.32), transparent 74%);
-  box-shadow: none;
-}
-.phone .home-tabs .menu-dot, .phone .home-tabs .menu-dot:hover, .phone .home-tabs .menu-dot.active {
-  flex: 1;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 3px;
-  width: auto;
-  height: var(--nav);
-  border-radius: 0;
-  background: none;
-  color: #9cc6d8;
-  font-size: 12.5px;
-  line-height: 1;
-}
+.phone .home-tabs, .phone .home-layout.gaucher .home-tabs { --top: 0px; --low: 0px; height: calc(var(--nav) + var(--sab)); padding: 0 var(--sar) var(--sab) var(--sal); }
+.phone .home-tabs::before { bottom: var(--sab); background-size: 44px 3px, auto; }
+.phone .home-tabs .menu-dot, .phone .home-tabs .menu-dot:hover { gap: 4px; color: #9cc6d8; font-size: 12.5px; }
 .phone .home-tabs .menu-dot.active { color: #fff; }
-.phone .home-tabs .menu-dot.active .p-ic { color: var(--p-gold-hi); }
+.phone .home-tabs .m-ic { width: 26px; height: 26px; }
 
-/* ---- En-tête : profil, logo, réglages ---- */
-.phone .home-profile, .phone .home-profile:hover {
-  left: calc(10px + var(--sal)); right: auto;
-  top: calc(8px + var(--sat));
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 40vw;
-  max-width: 190px;
-  height: 48px;
-  padding: 0;
-  transform: none;
-}
-.phone .home-logo, .phone .home-layout.gaucher .home-logo { left: auto; right: calc(68px + var(--sar)); top: calc(8px + var(--sat)); width: max-content; height: 46px; display: grid; align-items: center; animation: none !important; }
-.phone .home-logo h1 { font-size: min(27px, 7vw); padding: 0; }
+/* ---- En-tête : logo, réglages, puis la bannière au-dessus du champion ---- */
+.phone .home-logo, .phone .home-layout.gaucher .home-logo { left: calc(14px + var(--sal)); right: auto; top: calc(6px + var(--sat)); display: grid; align-items: center; height: 46px; }
+.phone .home-logo h1, .phone .home-layout.gaucher .home-logo h1 { margin: 0; font-size: 30px; }
 .phone .home-logo svg { display: none; }
-.phone .home-layout .home-mode-wrap, .phone .home-layout.gaucher .home-mode-wrap { left: auto; right: calc(10px + var(--sar)); top: calc(8px + var(--sat)); z-index: 12; }
-.phone .home-layout .home-mode-btn, .phone .home-layout .home-mode-btn:hover { display: grid; place-items: center; width: 46px; height: 46px; color: #a5ecfa; }
-.phone .home-layout .home-mode-btn span { display: none; }
-.phone .home-layout:not(.on-main) .home-mode-wrap { display: none; }
+.phone .home-gear, .phone .home-gear:hover, .phone .home-layout.gaucher .home-gear { left: auto; right: calc(10px + var(--sar)); top: calc(6px + var(--sat)); width: 46px; height: 46px; border: 0; background: rgba(9, 32, 54, 0.82); color: #a5ecfa; }
+.phone .home-gear span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.phone .home-gear .m-ic { width: 26px; height: 26px; }
+.phone .home-layout:not(.on-main) .home-gear { display: none; }
+.phone .home-profile, .phone .home-profile:hover { --wide: min(270px, calc(100vw - 40px)); top: calc(60px + var(--sat)); transform: none; }
 
-/* ---- Apprendre à jouer : pastille, jusqu'à la dernière leçon ---- */
-.phone .home-learn, .phone .home-learn:hover, .phone .home-stats-panel.no-game ~ .home-center .home-learn, .phone .home-layout.gaucher .home-learn {
-  left: calc(10px + var(--sal)); right: auto;
-  top: calc(62px + var(--sat));
-  width: max-content;
-  height: 46px;
-  padding: 0 16px 0 7px;
-  gap: 7px;
-  font-size: 14px;
-  line-height: 1.12;
-  text-align: left;
-  white-space: normal;
-}
-
-.phone .home-learn span { width: min-content; }                                        /* « Apprendre » puis « à jouer » */
-
-/* ---- Bas de l'accueil : champion, mode, JOUER ---- */
-.phone .home-hero {
-  left: calc(10px + var(--sal)); right: calc(10px + var(--sar));
-  top: auto;
-  bottom: calc(var(--nav) + var(--sab) + 152px);
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  width: auto;
-  height: 46px;
-  padding: 0 6px 0 16px;
-}
-.phone .home-hero[hidden] { display: none; }
-.phone .home-hero::before { border-left-width: 5px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%); }
-.phone .hero-kicker, .phone .home-hero .hero-stats, .phone .home-hero .hero-ability { display: none; }
-.phone .home-hero h2 { margin: 0; font-size: min(25px, 6.6vw); line-height: 1; white-space: nowrap; }
-.phone .home-hero .hero-role { min-width: 0; padding: 4px 9px; overflow: hidden; font-size: 13px; text-overflow: ellipsis; }
-.phone .home-hero .hero-actions { flex: none; align-self: center; width: auto; margin: 0 0 0 auto; }
-.phone .home-hero .hero-actions button { position: relative; height: 36px; padding: 0 14px; font-size: 14px; }
-.phone .home-hero .hero-actions button::after { content: ""; position: absolute; inset: -5px 0; }        /* 46 px à toucher */
-
-.phone .home-mode-select, .phone .home-mode-select:hover, .phone .home-layout.gaucher .home-mode-select {
-  left: calc(10px + var(--sal)); right: calc(10px + var(--sar));
-  top: auto;
-  bottom: calc(var(--nav) + var(--sab) + 82px);
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  width: auto;
-  height: 62px;
-  background: none;
-  box-shadow: none;
-}
-.phone .home-mode-select button { gap: 6px; background: linear-gradient(rgba(23, 70, 102, 0.95), rgba(9, 34, 56, 0.96)); box-shadow: inset 0 1px 0 rgba(106, 221, 235, 0.35); font-size: 13px; }
-.phone .home-mode-select svg { width: 25px; height: 23px; }
-.phone .home-mode-select button[aria-checked="true"] { background: linear-gradient(#3aa5cc, #1d678d); box-shadow: inset 0 3px 0 var(--p-gold), 0 0 16px rgba(100, 225, 238, 0.35); }
-
-.phone .home-play-main, .phone .home-play-main:hover, .phone .home-resume, .phone .home-resume:hover,
-.phone .home-layout.gaucher .home-play-main, .phone .home-layout.gaucher .home-center .home-resume,
-.phone .home-stats-panel.no-game ~ .home-center .home-resume {
-  left: calc(10px + var(--sal)); right: calc(10px + var(--sar));
-  top: auto;
-  bottom: calc(var(--nav) + var(--sab) + 10px);
-  width: auto;
-  height: 64px;
-}
-.phone .play-label { font-size: 31px; }
-.phone .play-sub { margin-top: 3px; font-size: 13px; }
-/* une partie en cours : les deux boutons côte à côte */
-.phone .home-resume:not([hidden]) { right: 50%; padding: 0 14px; font-size: 16px; line-height: 1.15; white-space: normal; }
-.phone .home-layout .home-center .home-resume:not([hidden]) { right: calc(50% + 4px); left: calc(10px + var(--sal)); }
-.phone .home-layout .home-center .home-resume:not([hidden]) ~ .home-play-main { left: calc(50% + 4px); right: calc(10px + var(--sar)); }
+/* ---- Bas de l'accueil : apprendre, reprendre, mode, JOUER ---- */
+.phone .home-left, .phone .home-layout.gaucher .home-left { left: calc(10px + var(--sal)); right: calc(10px + var(--sar)); bottom: calc(var(--nav) + var(--sab) + 10px); gap: 8px; width: auto; }
+.phone .home-more { flex-direction: row; gap: 8px; }
+.phone .home-more button, .phone .home-more button:hover { --cut: 9px; gap: 8px; height: 46px; padding: 0 10px; font-size: 14.5px; line-height: 1.12; }
+.phone .home-learn svg { height: 36px; }
+.phone .play-mode, .phone .play-mode:hover { --cut: 9px; gap: 12px; height: 54px; padding: 0 14px; }
+.phone .play-mode i { width: 32px; }
+.phone .play-mode i svg, .phone .play-modes svg { width: 28px; height: 26px; }
+.phone .play-mode span, .phone .play-modes span { gap: 3px; }
+.phone .play-mode b, .phone .play-modes b { font-size: 17px; }
+.phone .play-mode small, .phone .play-modes small { font-size: 13px; }
+.phone .play-mode .m-ic { width: 22px; height: 22px; }
+.phone .play-modes { bottom: calc(100% + 6px); }
+.phone .play-modes button, .phone .play-modes button:hover { gap: 14px; min-height: 58px; padding: 0 14px; }
+.phone .home-play-main, .phone .home-play-main:hover { height: 64px; }
+.phone .play-label { font-size: 33px; }
 
 /* ==========================================================
    Terrains : le continent, puis l'analyse d'un terrain
@@ -321,15 +229,6 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   background: linear-gradient(rgba(7, 28, 48, 0), #071c30 22%);
 }
 .phone .profile-actions button { flex: 1; min-height: 50px; padding: 0 8px; }
-.phone .p-last { margin: 18px 0 8px; }
-.phone .p-last .home-stats-panel { display: block !important; position: static; width: auto; height: auto; padding: 0; filter: none; opacity: 1; visibility: visible; transform: none; }
-.phone .p-last .home-stats-panel::before { content: none; }
-.phone .p-last .home-panel-title { height: auto; margin: 0 0 6px; color: #bfe6ef; font-size: 16px; line-height: 1.3; }
-.phone .p-last .stat-row { height: 38px; gap: 10px; font-size: 15px; }
-.phone .p-last .stat-row svg { display: block; width: 18px; height: 18px; }
-.phone .p-last .stat-row span:nth-of-type(2), .phone .p-last .stat-row #stat-most { font-size: 16px; }
-.phone .p-last .stats-empty { font-size: 15px; }
-.phone .p-last .no-game .stat-row { display: none; }
 
 .phone .online-box { display: flex; flex-direction: column; gap: 14px; min-height: 100dvh; box-sizing: border-box; padding: 0 calc(16px + var(--sar)) 0 calc(16px + var(--sal)); }
 .phone .online-box header { flex-wrap: nowrap; justify-content: space-between; margin-bottom: 0; }
@@ -366,7 +265,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone #online-queue { margin: auto 0; }
 
 /* ---- Composition libre, terrains du joueur ---- */
-.phone .nav-menu-btn, .phone .nav-menu { display: none !important; }
+.phone .quit-btn { display: none !important; }
 .phone main { max-width: none; padding: 0 calc(12px + var(--sar)) calc(16px + var(--sab)) calc(12px + var(--sal)); }
 .phone main:has(#tab-board.active) { padding: 0; }
 .phone .p-head { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; margin: 0 calc(-12px - var(--sar)) 12px calc(-12px - var(--sal)); padding: calc(6px + var(--sat)) calc(6px + var(--sar)) 6px calc(6px + var(--sal)); background: linear-gradient(#123b5b, #0d2f4a); box-shadow: 0 1px 0 rgba(106, 221, 235, 0.35), 0 8px 20px rgba(3, 14, 26, 0.35); color: #fff; font: 700 21px/1.2 var(--font); text-align: center; }
@@ -568,7 +467,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone #hud { --cut: 9px; padding: 0; font-size: 14px; }
 .phone #hud button { border-radius: 0; }
 .phone #tab-board .panel { border-radius: 0; }
-.phone body:has(#tab-board.active) .nav-menu-btn, .phone #hud-menu, .phone #hud kbd { display: none; }
+.phone body:has(#tab-board.active) .quit-btn, .phone #hud-menu, .phone #hud kbd { display: none; }
 
 /* ---- Équipes ---- */
 .phone .side { width: calc(50% - 41px); gap: 4px; }
@@ -739,70 +638,52 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 @media (orientation: landscape) {
   .phone { --rail: 86px; --col: min(306px, 40vw); }
   .phone .home-layout {
-    --dx: calc((var(--rail) + var(--sal) - var(--col) - var(--sar) + 8px) / 2);     /* milieu libre, à gauche du centre */
+    --dx: calc((var(--col) + var(--sal) + 10px - var(--rail) - var(--sar)) / 2);     /* milieu libre, à droite du centre */
     --s: max(calc((100vw - 2 * var(--dx)) / 1920), calc(100dvh / 1080));
     --pod: calc(132 * var(--s));
-    --hs: calc((100dvh - var(--pod) - 12px) / 690);
+    --hs: min(calc((100dvh - var(--pod) - 76px) / 690), calc((100vw - var(--rail) - var(--col) - var(--sal) - var(--sar)) / 640));
   }
-  .phone .home-layout.gaucher { --dx: calc((var(--col) + var(--sal) - 36px - var(--rail) - var(--sar)) / 2); }
+  .phone .home-layout.gaucher { --dx: calc((var(--rail) + var(--sal) - var(--col) - var(--sar) - 10px) / 2); }
   .phone .home-layout.on-main .menu-stage { left: calc(50% + var(--dx)); }
   .phone .home-layout::before { left: min(0px, calc(2 * var(--dx))); right: min(0px, calc(-2 * var(--dx))); }
   .phone .home-layout > .menu-fx .fx-frame { left: calc(50% - 960 * var(--s) + var(--dx)); }
 
-  .phone .home-tabs { top: 0; right: auto; flex-direction: column; width: calc(var(--rail) + var(--sal)); height: 100%; padding: var(--sat) 0 var(--sab) var(--sal); background: linear-gradient(90deg, #071c30, #123b5b); box-shadow: 1px 0 0 rgba(106, 221, 235, 0.35), 10px 0 26px rgba(3, 14, 26, 0.4); }
-  .phone .home-layout.gaucher .home-tabs { left: auto; right: 0; flex-direction: column; width: calc(var(--rail) + var(--sar)); padding: var(--sat) var(--sar) var(--sab) 0; background: linear-gradient(270deg, #071c30, #123b5b); }
-  .phone .home-tabs::before {
-    --at: 1;
-    left: var(--sal); right: 0;
-    top: calc(var(--sat) + (100% - var(--sat) - var(--sab)) * var(--at) / 3);
-    bottom: calc(var(--sab) + (100% - var(--sat) - var(--sab)) * (2 - var(--at)) / 3);
+  .phone .home-tabs, .phone .home-layout.gaucher .home-tabs { top: 0; bottom: 0; left: auto; right: 0; flex-direction: column; width: calc(var(--rail) + var(--sar)); height: auto; padding: var(--sat) var(--sar) var(--sab) 0; background: linear-gradient(90deg, #123b5b, #071c30); box-shadow: -1px 0 0 rgba(106, 221, 235, 0.35), -10px 0 26px rgba(3, 14, 26, 0.4); }
+  .phone .home-layout.gaucher .home-tabs { left: 0; right: auto; width: calc(var(--rail) + var(--sal)); padding: var(--sat) 0 var(--sab) var(--sal); background: linear-gradient(270deg, #123b5b, #071c30); box-shadow: 1px 0 0 rgba(106, 221, 235, 0.35), 10px 0 26px rgba(3, 14, 26, 0.4); }
+  .phone .home-tabs::before, .phone .home-layout.gaucher .home-tabs::before {
+    left: 0; right: var(--sar);
+    top: calc(var(--sat) + (100% - var(--sat) - var(--sab)) * var(--at) / 4);
+    bottom: calc(var(--sab) + (100% - var(--sat) - var(--sab)) * (3 - var(--at)) / 4);
     background: linear-gradient(var(--p-gold), var(--p-gold)) 0 50% / 3px 44px no-repeat, radial-gradient(ellipse 100% 60% at 0 50%, rgba(106, 221, 235, 0.32), transparent 74%);
     transition: top 0.3s var(--soft), bottom 0.3s var(--soft);
   }
-  .phone .home-layout[data-menu-at="0"] .home-tabs::before { --at: 0; }
-  .phone .home-layout[data-menu-at="2"] .home-tabs::before { --at: 2; }
-  .phone .home-layout.gaucher .home-tabs::before { left: 0; right: var(--sar); background-position: 100% 50%, 0 0; }
-  .phone .home-tabs .menu-dot, .phone .home-tabs .menu-dot:hover, .phone .home-tabs .menu-dot.active { width: 100%; height: auto; }
+  .phone .home-layout.gaucher .home-tabs::before { left: var(--sal); right: 0; background: linear-gradient(var(--p-gold), var(--p-gold)) 100% 50% / 3px 44px no-repeat, radial-gradient(ellipse 100% 60% at 100% 50%, rgba(106, 221, 235, 0.32), transparent 74%); }
+  .phone .home-gear, .phone .home-gear:hover { right: auto; left: calc(var(--col) + var(--sal) - 36px); }
+  .phone .home-layout.gaucher .home-gear { left: auto; right: calc(10px + var(--sar)); }
+  .phone .home-layout.gaucher .home-logo { left: calc(100% - var(--col) - var(--sar) - 6px); }
+  .phone .home-profile, .phone .home-profile:hover { --wide: min(240px, calc(100vw - var(--rail) - var(--col) - var(--sal) - var(--sar) - 30px)); top: calc(8px + var(--sat)); left: calc(50% + var(--dx) - var(--wide) / 2); }
+  .phone .home-left, .phone .home-layout.gaucher .home-left { left: calc(10px + var(--sal)); right: auto; bottom: calc(10px + var(--sab)); width: var(--col); }
+  .phone .home-layout.gaucher .home-left { left: auto; right: calc(10px + var(--sar)); }
 
-  .phone .home-profile, .phone .home-profile:hover, .phone .home-learn, .phone .home-learn:hover, .phone .home-stats-panel.no-game ~ .home-center .home-learn { left: calc(var(--rail) + var(--sal) + 10px); }
-  .phone .home-learn, .phone .home-learn:hover { padding: 0 13px 0 6px; gap: 5px; font-size: 12.5px; }
-  .phone .home-profile, .phone .home-profile:hover { width: 190px; }
-  .phone .home-logo { width: calc(var(--col) - 58px); }
-  .phone .home-logo h1 { font-size: 27px; }
-  .phone .home-hero, .phone .home-mode-select, .phone .home-mode-select:hover, .phone .home-play-main, .phone .home-play-main:hover { left: auto; right: calc(10px + var(--sar)); width: var(--col); }
-  .phone .home-play-main, .phone .home-play-main:hover { bottom: calc(10px + var(--sab)); }
-  .phone .home-mode-select, .phone .home-mode-select:hover { bottom: calc(82px + var(--sab)); grid-template-columns: 1fr 1fr; height: 102px; }
-  .phone .home-mode-select button { flex-direction: row; gap: 9px; font-size: 14px; }
-  .phone .home-hero:not([hidden]) { bottom: calc(192px + var(--sab)); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; justify-items: start; gap: 4px 10px; height: 60px; }
-  .phone .home-hero h2 { font-size: 24px; }
-  .phone .home-hero .hero-role { padding: 2px 8px 3px; font-size: 12.5px; }
-  .phone .home-hero .hero-actions { grid-area: 1 / 2 / span 2 / auto; align-self: center; }
-  .phone .home-layout .home-center .home-resume:not([hidden]) { left: auto; right: calc(var(--sar) + 14px + var(--col) / 2); bottom: calc(10px + var(--sab)); width: calc(var(--col) / 2 - 4px); padding: 0 8px; font-size: 14px; }
-  .phone .home-layout .home-center .home-resume:not([hidden]) ~ .home-play-main { left: auto; right: calc(10px + var(--sar)); width: calc(var(--col) / 2 - 4px); }
-  .phone .home-resume:not([hidden]) ~ .home-play-main .play-label { font-size: 26px; }
+  /* la liste des modes prend la place du bouton : elle ne monte pas jusqu'au logo */
+  .phone .play-modes { bottom: 0; }
+  .phone .modes-open .play-mode { visibility: hidden; }
+  .phone .play-modes button, .phone .play-modes button:hover { min-height: 50px; }
+  /* le décor s'arrête sous les commandes : un fondu cache son bord */
+  .phone .home-layout.on-main::after { --off: calc(2 * var(--dx)); background: linear-gradient(90deg, #0d3556 var(--off), rgba(13, 53, 86, 0) calc(var(--off) + 130px)); }
+  .phone .home-layout.gaucher.on-main::after { --off: calc(-2 * var(--dx)); background: linear-gradient(270deg, #0d3556 var(--off), rgba(13, 53, 86, 0) calc(var(--off) + 130px)); }
 
-  /* gaucher : les actions passent sous le pouce gauche */
-  .phone .home-layout.gaucher .home-hero, .phone .home-layout.gaucher .home-mode-select, .phone .home-layout.gaucher .home-play-main { left: calc(10px + var(--sal)); right: auto; width: var(--col); }
-  .phone .home-layout.gaucher .home-mode-select { bottom: calc(82px + var(--sab)); grid-template-columns: 1fr 1fr; height: 102px; }
-  .phone .home-layout.gaucher .home-play-main { bottom: calc(10px + var(--sab)); }
-  .phone .home-layout.gaucher .home-profile { left: auto; right: calc(var(--rail) + var(--sar) + 10px); }
-  .phone .home-layout.gaucher .home-learn { left: auto; right: calc(var(--rail) + var(--sar) + 10px); }
-  .phone .home-layout.gaucher .home-mode-wrap { right: auto; left: calc(10px + var(--sal)); }
-  .phone .home-layout.gaucher .home-logo { right: auto; left: calc(68px + var(--sal)); text-align: left; }
-  .phone .home-layout.gaucher .home-center .home-resume:not([hidden]) { right: auto; left: calc(10px + var(--sal)); }
-  .phone .home-layout.gaucher .home-center .home-resume:not([hidden]) ~ .home-play-main { right: auto; left: calc(var(--sal) + 14px + var(--col) / 2); }
-
-  .phone .monde { bottom: 0; left: calc(var(--rail) + var(--sal)); }
-  .phone .gaucher .monde { left: 0; right: calc(var(--rail) + var(--sar)); }
+  .phone .monde { bottom: 0; right: calc(var(--rail) + var(--sar)); }
+  .phone .gaucher .monde { right: 0; left: calc(var(--rail) + var(--sal)); }
   .phone .monde-aide { display: block; left: 10px; }
-  .phone .analyse-tete { left: 8px; right: calc(8px + var(--sar) + 42vw); }
-  .phone .gaucher .analyse-tete { left: calc(8px + var(--sal) + 42vw); right: 8px; }
-  .phone .analyse-fiche { left: auto; right: 0; top: 0; width: 42vw; padding: 12px calc(14px + var(--sar)) 16px 14px; border-top: 0; border-left: 3px solid var(--line); }
-  .phone .gaucher .analyse-fiche { right: auto; left: 0; padding: 12px 14px 16px calc(14px + var(--sal)); border-left: 0; border-right: 3px solid var(--line); }
+  .phone .analyse-tete { left: calc(8px + var(--sal)); right: calc(8px + 42vw); }
+  .phone .gaucher .analyse-tete { left: calc(8px + 42vw); right: calc(8px + var(--sar)); }
+  .phone .analyse-fiche { left: auto; right: 0; top: 0; width: 42vw; padding: 12px 14px 16px; border-top: 0; border-left: 3px solid var(--line); }
+  .phone .gaucher .analyse-fiche { right: auto; left: 0; padding: 12px 14px 16px; border-left: 0; border-right: 3px solid var(--line); }
   .phone .analyse-cases { grid-template-columns: 1fr 1fr; }
 
-  .phone .showcase, .phone .showcase.on-deck { inset: calc(8px + var(--sat)) calc(10px + var(--sar)) calc(8px + var(--sab)) calc(var(--rail) + var(--sal) + 8px); grid-template: "mid tabs" 44px "mid panel" minmax(0, 1fr) "mid add" 50px / minmax(0, 1fr) var(--col); gap: 6px 10px; }
-  .phone .home-layout.gaucher .showcase { inset: calc(8px + var(--sat)) calc(var(--rail) + var(--sar) + 8px) calc(8px + var(--sab)) calc(10px + var(--sal)); grid-template: "tabs mid" 44px "panel mid" minmax(0, 1fr) "add mid" 50px / var(--col) minmax(0, 1fr); gap: 6px 10px; }
+  .phone .showcase, .phone .showcase.on-deck { inset: calc(8px + var(--sat)) calc(var(--rail) + var(--sar) + 8px) calc(8px + var(--sab)) calc(10px + var(--sal)); grid-template: "mid tabs" 44px "mid panel" minmax(0, 1fr) "mid add" 50px / minmax(0, 1fr) var(--col); gap: 6px 10px; }
+  .phone .home-layout.gaucher .showcase { inset: calc(8px + var(--sat)) calc(10px + var(--sar)) calc(8px + var(--sab)) calc(var(--rail) + var(--sal) + 8px); grid-template: "tabs mid" 44px "panel mid" minmax(0, 1fr) "add mid" 50px / var(--col) minmax(0, 1fr); gap: 6px 10px; }
   .phone .home-layout .show-strip button, .phone .home-layout .show-strip button:hover { flex-basis: 50px; }
   .phone .home-layout.gaucher .champ-sheet h2 { left: calc(var(--col) + 18px); }
   .phone .home-layout.gaucher .champ-sheet .hero-role { left: calc(var(--col) + 19px); }
@@ -889,7 +770,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 }
 /* très petits téléphones (320 px) : on garde les noms, on retire le reste */
 @media (max-width: 350px) {
-  .phone .home-hero .hero-role { display: none; }
+
   .phone .online-link { font-size: 0; }
   .phone .online-share { grid-template-columns: 1fr 1fr; }
   .phone .online-share > div { grid-column: 1 / -1; }
@@ -945,7 +826,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 }
 
 /* ---- Bannière du joueur ---- */
-.phone .home-profile .bn { --bn: 48px; gap: 10px; padding: 0 8px 0 9px; }
+
 .phone .bn-top { gap: 10px; }
 .phone .bn-top .bn { --bn: 92px; }
 .phone .profile-dialog #profile-edit { width: 92px; min-height: 92px; padding: 6px; font-size: 14px; }

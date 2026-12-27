@@ -31,9 +31,6 @@
 @media (prefers-reduced-motion: reduce) { .bn-f1, .bn-f2, .bn-f3, .bn-star, .bn-shine { animation: none; } .bn-shine { display: none; } }
 
 /* ---- Accueil ---- */
-.home-profile .bn { --bn: calc(104 * var(--u)); }
-.home-profile::before { content: none; }
-@media (max-height: 520px) and (min-aspect-ratio: 5/4), (max-aspect-ratio: 5/4) { .home-profile .bn { --bn: calc(92 * var(--u)); } }
 
 /* ---- Fenêtre « Mon profil » ---- */
 .profile-dialog { width: min(760px, calc(100vw - 32px)); }

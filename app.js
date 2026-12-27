@@ -1787,31 +1787,24 @@ document.querySelectorAll(".tab-btn[data-tab]").forEach((btn) => {
     document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
     if (btn.dataset.tab === "board") renderBoard();
     if (btn.dataset.tab === "maps") renderMapGallery();
-    toggleNavMenu(false);
+    const quit = document.querySelector("#quit-btn span");
+    if (quit) quit.textContent = btn.dataset.tab === "board" ? "Quitter" : "Accueil";
     hideHome();
   });
 });
 
-/* Navigation regroupée dans un seul bouton fixe en haut à droite : le menu
-   contient Plateau, 3D, Champions, Terrains et Accueil. */
-function toggleNavMenu(open) {
-  const btn = document.getElementById("nav-menu-btn");
-  const menu = document.getElementById("nav-menu");
-  if (!btn || !menu) return;
-  const show = open === undefined ? menu.hidden : !!open;
-  menu.hidden = !show;
-  btn.setAttribute("aria-expanded", show ? "true" : "false");
+/* Quitter la partie : le seul bouton de sortie, en haut à droite (dans le menu ☰ sur téléphone). */
+function quitGame() {
+  if (onlineMode) { onlineAskLeave(); return; }
+  const playing = document.getElementById("tab-board").classList.contains("active") && canResumeGame();
+  if (!playing) { showHome(); return; }
+  askConfirm({
+    icon: "🚪", title: "Quitter la partie ?",
+    text: "Elle est gardée : vous pourrez la reprendre depuis l'accueil.",
+    yes: "Quitter", no: "Continuer à jouer"
+  }).then((yes) => { if (yes) showHome(); });
 }
-
-const navMenuBtn = document.getElementById("nav-menu-btn");
-if (navMenuBtn) navMenuBtn.addEventListener("click", () => toggleNavMenu());
-document.addEventListener("click", (e) => {
-  const menu = document.getElementById("nav-menu");
-  if (!menu || menu.hidden || !e.target) return;
-  const btn = document.getElementById("nav-menu-btn");
-  if (btn && btn.contains(e.target)) return;
-  if (!menu.contains(e.target)) toggleNavMenu(false);
-});
+document.getElementById("quit-btn").addEventListener("click", quitGame);
 
 /* ---------- Librairie ---------- */
 
@@ -6313,7 +6306,6 @@ function onlineAskLeave() {
 document.getElementById("nav-home").addEventListener("click", (e) => {
   if (!onlineMode) return;
   e.stopImmediatePropagation();
-  toggleNavMenu(false);
   onlineAskLeave();
 }, true);
 
@@ -9315,7 +9307,7 @@ function renderHomeStats() {
   const g = s.lastGame || s;
   const el = (id) => document.getElementById(id);
   if (el("stat-attacks")) el("stat-attacks").textContent = g.attacks || 0;
-  /* Aucune partie jouée : le menu affiche une invitation à jouer. */
+  /* Aucune partie jouée : le profil affiche une invitation à jouer. */
   const panel = el("home-stats");
   if (panel) panel.classList.toggle("no-game", !(g.turns || g.attacks || s.lastWinner || g.winner));
   if (el("stat-heals")) el("stat-heals").textContent = g.heals || 0;
@@ -9401,60 +9393,60 @@ function reloadGame() {
   try { location.reload(); } catch (e) { window.location.href = window.location.href; }
 }
 
-/* Mode de jeu choisi sur le menu 1 : local, IA ou en ligne. */
-var GAME_MODES = [
-  { id: "local", hint: "Sur le même écran" },
-  { id: "ai", hint: "Contre l'ordinateur" },
-  { id: "online", hint: "Avec un code de salon" },
-  { id: "story", hint: "Quatre chapitres, deux équipes" }
-];
+/* Mode de jeu : choisi dans la liste au-dessus de JOUER, qui ne fait que lancer. */
+var GAME_MODES = ["local", "ai", "online"];
 var selectedGameMode = "local";
 function setGameMode(id) {
-  const mode = GAME_MODES.find((m) => m.id === id) || GAME_MODES[0];
-  selectedGameMode = mode.id;
-  try { localStorage.setItem("luxeriaGameMode", mode.id); } catch (e) {}
+  selectedGameMode = GAME_MODES.includes(id) ? id : GAME_MODES[0];
+  try { localStorage.setItem("luxeriaGameMode", selectedGameMode); } catch (e) {}
   document.querySelectorAll("[data-game-mode]").forEach((b) => {
-    const on = b.getAttribute("data-game-mode") === mode.id;
+    const on = b.getAttribute("data-game-mode") === selectedGameMode;
     b.setAttribute("aria-checked", on ? "true" : "false");
     b.tabIndex = on ? 0 : -1;
+    if (!on) return;
+    document.getElementById("play-mode-icon").replaceChildren(b.querySelector("svg").cloneNode(true));
+    document.getElementById("play-mode-name").textContent = b.querySelector("b").textContent;
+    document.getElementById("play-mode-hint").textContent = b.querySelector("small").textContent;
   });
-  const sub = document.getElementById("home-play-sub");
-  if (sub) sub.textContent = mode.hint;
+}
+function openGameModes(open) {
+  const list = document.getElementById("play-modes");
+  if (!list || list.hidden === !open) return;
+  list.hidden = !open;
+  document.getElementById("home-center").classList.toggle("modes-open", open);
+  document.getElementById("play-mode").setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) list.querySelector('[aria-checked="true"]').focus({ preventScroll: true });
 }
 
 /* Navigation entre les 3 menus */
 var currentMenu = 1;
+const MENU_ORDER = [1, 2, 0];                  // de haut en bas dans la barre : Accueil, Champions, Terrains
 function setHomeMenu(idx) {
+  openGameModes(false);
   const next = Math.max(0, Math.min(2, idx));
   const from = currentMenu;
   currentMenu = next;
   const center = document.getElementById("home-center");
   const right = document.getElementById("panel-champions");
-  const stats = document.getElementById("home-stats");
   if (center) center.classList.toggle("hidden", next !== 1);
   const layout = document.getElementById("home-layout");
   /* Pour l'animation (menu.css) : onglet choisi et sens du mouvement à l'écran. */
   if (layout) {
     layout.setAttribute("data-menu-at", next);
-    if (next !== from) layout.setAttribute("data-go", (next > from) !== layout.classList.contains("gaucher") ? "1" : "-1");
+    if (next !== from) layout.setAttribute("data-go", MENU_ORDER.indexOf(next) > MENU_ORDER.indexOf(from) ? "1" : "-1");
   }
   if (layout) layout.classList.toggle("on-main", next === 1);
   if (layout) layout.classList.toggle("on-champs", next === 2);
   if (right) right.classList.toggle("active", next === 2);
   if (window.LuxShowcase) { if (next === 2) LuxShowcase.enter(); else LuxShowcase.close(); }
   if (window.LuxTerrains) { if (next === 0) LuxTerrains.enter(); else LuxTerrains.close(); }
-  if (stats) stats.classList.toggle("hidden", next !== 1);
-  const prevBtn = document.getElementById("menu-prev");
-  const nextBtn = document.getElementById("menu-next");
-  if (prevBtn) prevBtn.classList.toggle("hidden", next === 0);
-  if (nextBtn) nextBtn.classList.toggle("hidden", next === 2);
-  document.querySelectorAll(".menu-dot").forEach((d) => {
+  document.querySelectorAll(".menu-dot[data-menu]").forEach((d) => {
     const on = parseInt(d.getAttribute("data-menu"), 10) === next;
     d.classList.toggle("active", on);
     if (on) d.setAttribute("aria-current", "page"); else d.removeAttribute("aria-current");
   });
 }
-function switchMenu(dir) { setHomeMenu(currentMenu + dir); }
+function switchMenu(dir) { const to = MENU_ORDER[MENU_ORDER.indexOf(currentMenu) + dir]; if (to !== undefined) setHomeMenu(to); }
 
 /* Le menu Champions est affiché par showcase.js, avec le champion en 3D (menu3d.js). */
 var CHAMPION_ROLE_COLORS = {
@@ -9512,26 +9504,11 @@ function initHomeMenu() {
   } catch (e) {}
 
   setHomeMenu(1);
-  document.querySelectorAll(".menu-dot").forEach((d) => {
+  document.querySelectorAll(".menu-dot[data-menu]").forEach((d) => {
     d.addEventListener("click", () => setHomeMenu(parseInt(d.getAttribute("data-menu"), 10)));
   });
-  const prev = document.getElementById("menu-prev");
-  const next = document.getElementById("menu-next");
-  if (prev) prev.addEventListener("click", () => switchMenu(-1));
-  if (next) next.addEventListener("click", () => switchMenu(1));
+  document.getElementById("home-story").addEventListener("click", () => { openGameModes(false); LuxStory.start(); });
 
-  const modeToggle = document.getElementById("home-mode-toggle");
-  const modeMenu = document.getElementById("home-mode-menu");
-  if (modeToggle && modeMenu) {
-    modeToggle.addEventListener("click", (e) => {
-      e.stopPropagation();
-      modeMenu.style.display = (modeMenu.style.display === "none") ? "flex" : "none";
-      modeToggle.setAttribute("aria-expanded", modeMenu.style.display === "flex" ? "true" : "false");
-    });
-    document.addEventListener("click", (e) => {
-      if (!modeMenu.contains(e.target) && e.target !== modeToggle) modeMenu.style.display = "none";
-    });
-  }
   const dm = document.getElementById("mode-droitier");
   const gm = document.getElementById("mode-gaucher");
   if (dm) dm.addEventListener("click", () => setHomeMode(false));
@@ -9542,7 +9519,7 @@ function initHomeMenu() {
   const settingsOpen = document.getElementById("game-settings-open");
   const settingsBack = document.getElementById("game-settings-back");
   if (settingsOpen) settingsOpen.addEventListener("click", () => {
-    if (modeMenu) modeMenu.style.display = "none";
+    openGameModes(false);
     refreshGameSettings();
     if (settingsScreen) settingsScreen.classList.add("open");
   });
@@ -9606,7 +9583,11 @@ function initHomeMenu() {
   setGameMode(savedMode);
   const modeButtons = Array.from(document.querySelectorAll("[data-game-mode]"));
   modeButtons.forEach((b, i) => {
-    b.addEventListener("click", () => setGameMode(b.getAttribute("data-game-mode")));
+    b.addEventListener("click", () => {
+      setGameMode(b.getAttribute("data-game-mode"));
+      openGameModes(false);
+      document.getElementById("play-mode").focus({ preventScroll: true });
+    });
     b.addEventListener("keydown", (e) => {
       e.stopPropagation();
       const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
@@ -9618,6 +9599,9 @@ function initHomeMenu() {
     });
   });
 
+  document.getElementById("play-mode").addEventListener("click", (e) => { e.stopPropagation(); openGameModes(document.getElementById("play-modes").hidden); });
+  document.addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest(".play-pick")) openGameModes(false); });
+
   const versionLabel = document.getElementById("home-version");
   if (versionLabel) {
     const active = document.querySelector("[data-version].active");
@@ -9626,14 +9610,14 @@ function initHomeMenu() {
 
   /* Plein écran : absent sur les appareils qui ne le permettent pas (iPhone). */
   const full = document.getElementById("home-fullscreen");
-  if (full && !document.fullscreenEnabled) full.hidden = true;
+  if (full && !document.fullscreenEnabled) document.getElementById("settings-screen").hidden = true;
   if (full) full.addEventListener("click", () => {
-    if (modeMenu) modeMenu.style.display = "none";
     const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     if (done && done.catch) done.catch(() => {});
   });
   document.addEventListener("fullscreenchange", () => {
     if (full) full.textContent = document.fullscreenElement ? "Quitter le plein écran" : "Plein écran";
+    if (full) full.classList.toggle("active", !!document.fullscreenElement);
   });
 
   /* Clavier du menu. La capture empêche aussi les raccourcis de la partie
@@ -9649,29 +9633,27 @@ function initHomeMenu() {
     if (!above && window.LuxTerrains && LuxTerrains.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
     if (!above && window.LuxShowcase && LuxShowcase.key(e)) { e.preventDefault(); e.stopPropagation(); return; }
     if (e.key === "Escape") {
-      if (modeMenu) modeMenu.style.display = "none";
+      openGameModes(false);
       if (settingsScreen) settingsScreen.classList.remove("open");
       return;
     }
-    if (!above && !inMode && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+    if (!above && !inMode && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key) && !(e.target.closest && e.target.closest(".champ-sheet, .deck-column, .analyse-fiche"))) {
       e.preventDefault();
-      const mirrored = bound.classList.contains("gaucher");
-      switchMenu((e.key === "ArrowRight") !== mirrored ? 1 : -1);
+      switchMenu(e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1);
     }
-    if (!above && e.key === "Enter" && currentMenu === 1 && (e.target === document.body || inMode)) {
+    if (!above && e.key === "Enter" && currentMenu === 1 && e.target === document.body) {
       e.preventDefault();
       document.getElementById("home-play-main").click();
     }
     if (!inMode) e.stopPropagation();
   }, true);
 
-  /* JOUER ne configure plus que la composition et le terrain du mode choisi. */
+  /* JOUER lance le mode choisi : il ne configure que la composition et le terrain du mode choisi. */
   const resume = document.getElementById("home-resume");
   if (resume) resume.addEventListener("click", (e) => { e.stopPropagation(); resumeGame(); });
   const playMain = document.getElementById("home-play-main");
   if (playMain) playMain.addEventListener("click", (e) => {
     e.stopPropagation();
-    if (selectedGameMode === "story" && window.LuxStory) { LuxStory.start(); return; }
     hideHome();
     if (selectedGameMode === "ai") aiOpenMode();
     else if (selectedGameMode === "online") openOnlineLobby();

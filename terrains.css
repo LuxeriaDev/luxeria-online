@@ -6,9 +6,8 @@
    ========================================================== */
 .home-layout.on-monde { background: #1e74b0; }
 .home-layout.on-monde::before, .home-layout.on-monde::after, .home-layout.on-monde .menu-fx { display: none; }
-.on-monde .home-stats-panel *, .on-monde .home-center * { animation-play-state: paused !important; }
 
-.monde { position: absolute; inset: 0; z-index: 2; overflow: hidden; visibility: hidden; opacity: 0; background: #1e74b0; transition: opacity 0.35s ease, visibility 0s 0.35s; }
+.monde { position: absolute; inset: 0 var(--bar-r) var(--bar-b) var(--bar-l); z-index: 2; overflow: hidden; visibility: hidden; opacity: 0; background: #1e74b0; transition: opacity 0.35s ease, visibility 0s 0.35s; }
 .monde.active { visibility: visible; opacity: 1; transition: opacity 0.35s ease; }
 .monde button { font-family: var(--font); transform: none; }
 .monde button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
@@ -86,7 +85,7 @@
 .en-photo .analyse-scene { cursor: pointer; }
 .en-photo .analyse-geste { display: none; }
 
-.analyse-tete { position: absolute; left: calc(56 * var(--u)); top: calc(140 * var(--u)); right: calc(690 * var(--u)); display: flex; gap: calc(12 * var(--u)); pointer-events: none; }
+.analyse-tete { position: absolute; left: calc(34 * var(--u)); top: calc(34 * var(--u)); right: calc(668 * var(--u)); display: flex; gap: calc(12 * var(--u)); pointer-events: none; }
 .analyse-tete > * { pointer-events: auto; }
 .analyse .analyse-tete button, .analyse .analyse-tete button:hover { min-width: 44px; min-height: 44px; height: calc(64 * var(--u)); padding: 0 calc(24 * var(--u)); border: 0; border-radius: 0; background: #246687; color: #fff; font-size: max(14px, calc(26 * var(--u))); font-weight: 700; cursor: pointer; box-shadow: none; }
 .analyse .analyse-tete button:hover { background: #328bb3; }
@@ -94,8 +93,8 @@
 
 .analyse-fiche {
   position: absolute;
-  top: calc(140 * var(--u));
-  right: calc(56 * var(--u));
+  top: calc(34 * var(--u));
+  right: calc(34 * var(--u));
   bottom: calc(34 * var(--u));
   width: calc(610 * var(--u));
   scrollbar-width: thin;
@@ -110,8 +109,8 @@
   font-size: max(13px, calc(22 * var(--u)));
   line-height: 1.3;
 }
-.gaucher .analyse-fiche { right: auto; left: calc(56 * var(--u)); }
-.gaucher .analyse-tete { left: calc(690 * var(--u)); right: calc(56 * var(--u)); justify-content: flex-end; }
+.gaucher .analyse-fiche { right: auto; left: calc(34 * var(--u)); }
+.gaucher .analyse-tete { left: calc(668 * var(--u)); right: calc(34 * var(--u)); justify-content: flex-end; }
 .gaucher .analyse-geste { left: calc((100% + 650 * var(--u)) / 2); }
 .analyse-fiche h2 { margin: 0; color: #fff; font-size: max(24px, calc(56 * var(--u))); line-height: 1.05; text-align: left; }
 .analyse-fiche h3 { margin: calc(20 * var(--u)) 0 calc(9 * var(--u)); color: #ffd873; font-size: max(14px, calc(27 * var(--u))); }
@@ -133,8 +132,8 @@
 
 /* ---- Téléphone à l'horizontale ---- */
 @media (max-height: 520px) and (min-aspect-ratio: 5/4) {
-  .analyse-tete { top: calc(118 * var(--u)); right: 46%; }
-  .analyse-fiche { top: calc(118 * var(--u)); bottom: 8px; width: 42%; padding: 10px 14px; }
+  .analyse-tete { top: 10px; right: 46%; }
+  .analyse-fiche { top: 10px; bottom: 8px; width: 42%; padding: 10px 14px; }
   .gaucher .analyse-tete { left: 46%; }
   .analyse-geste { display: none; }
   .analyse-texte { min-height: 4em; }
@@ -145,7 +144,7 @@
 @media (max-aspect-ratio: 5/4) {
   .monde-aide { bottom: calc(92 * var(--u) + 14px); }
   .monde .monde-creations, .gaucher .monde .monde-creations { right: 50%; left: auto; bottom: 12px; transform: translateX(50%); }
-  .analyse-tete, .gaucher .analyse-tete { left: 4%; right: 4%; top: calc(246 * var(--u)); justify-content: flex-start; }
+  .analyse-tete, .gaucher .analyse-tete { left: 4%; right: 4%; top: 14px; justify-content: flex-start; }
   .analyse-fiche, .gaucher .analyse-fiche { left: 0; right: 0; top: 54%; bottom: 0; width: auto; padding: 14px 5% 20px; }
   .analyse-geste { display: none; }
   .analyse-fiche { font-size: max(14px, calc(27 * var(--u))); }

@@ -103,9 +103,7 @@ test("il ne reste qu'un plateau, et chaque bouton de l'interface est relié", ()
 
 test("la vitrine des champions a sa fiche, ses figurines et ses mondes", () => {
   const html = read("index.html"), show = read("showcase.js"), worlds = read("worlds.js");
-  ["name", "role", "hp", "atk", "mvt", "range", "ability"].forEach((k) => ["hero", "champ"].forEach((p) => {
-    assert.ok(html.includes(`id="${p}-${k}"`), `Élément absent : #${p}-${k}`);
-  }));
+  ["name", "role", "hp", "atk", "mvt", "range", "ability"].forEach((k) => assert.ok(html.includes(`id="champ-${k}"`), `Élément absent : #champ-${k}`));
   [...show.matchAll(/\bel\("([a-z-]+)"\)/g)].forEach((m) => assert.ok(html.includes(`id="${m[1]}"`), `Élément absent : #${m[1]}`));
   /* chaque héros animé a ses figurines, sa lumière, son monde et ses particules */
   const ids = [...read("heroes3d.js").matchAll(/LuxAnim\.define\("([a-z0-9]+)"/g)].map((m) => m[1]);
@@ -177,6 +175,28 @@ test("versus : aucun camp ne peut couvrir le bouton « Prêt » de l'autre", () 
   const css = read("versus.css");
   assert.match(css, /^\.vs-side \{[^}]*pointer-events: none/m);
   assert.match(css, /\.vs-ready \{ pointer-events: auto; \}/);
+});
+
+test("accueil : barre des menus, choix du mode et bouton JOUER", () => {
+  const html = read("index.html"), app = read("app.js");
+  const bar = html.match(/<nav class="home-tabs"[\s\S]*?<\/nav>/)[0];
+  assert.deepEqual([...bar.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ["Accueil", "Champions", "Terrains", "Histoire"]);
+  const modes = [...html.matchAll(/role="radio" data-game-mode="([a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(modes, JSON.parse(app.match(/var GAME_MODES = (\[[^\]]*\])/)[1]));
+  ["play-mode", "play-modes", "home-play-main", "home-story", "home-profile", "game-settings-open", "home-fullscreen"].forEach((id) =>
+    assert.equal(html.split(`id="${id}"`).length, 2, `Élément absent ou en double : #${id}`));
+  /* plus rien ne cherche les éléments retirés de l'accueil */
+  const all = fs.readdirSync(file(".")).filter((f) => /\.(js|css|html)$/.test(f) && !/three/.test(f)).map(read).join("\n");
+  ["hero-change", "home-hero", "menu-arrow", "home-mode-", "home-stats-panel", "nav-menu-btn"].forEach((old) => assert.ok(!all.includes(old), `Reste de l'ancien accueil : ${old}`));
+});
+
+test("en partie, un seul bouton de sortie : quitter, avec confirmation", () => {
+  const html = read("index.html"), app = read("app.js");
+  assert.match(html, /id="quit-btn"[^>]*>[\s\S]*?<span>Quitter<\/span>/);
+  assert.match(html, /<div id="nav-menu" hidden>/);
+  const quit = app.match(/function quitGame\(\) \{[\s\S]*?\n\}/)[0];
+  assert.ok(quit.includes("onlineAskLeave()") && quit.includes("askConfirm(") && quit.includes("showHome()"));
+  assert.match(read("hud3d.js"), /home: function \(\) \{ open = null; quitGame\(\); \}/);
 });
 
 test("bannière : le jeu et le serveur acceptent les mêmes choix, tous dessinés et proposés", () => {

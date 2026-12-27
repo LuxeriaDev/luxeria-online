@@ -54,6 +54,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 ## Écran de versus
 
+- Cliquer pour de vrai sur chaque bouton « Prêt », à deux comme à quatre équipes : chacun répond et la partie commence.
 - Il s'affiche avant chaque partie, revanche comprise : local, IA, en ligne, Objectif, Rampage et 4 équipes ; titulaires devant, réserve derrière, à la couleur de l'équipe.
 - Même écran : un « Prêt » par équipe. Contre l'IA : l'ordinateur est prêt seul, le pseudo et la photo du joueur s'affichent. En ligne : chacun n'a que le sien, départ automatique après 20 s.
 - Les champions bougent (repos), puis font la fête quand leur équipe est prête et que son camp s'éclaire ; sans réseau rapide, la photo respire en attendant. Mouvement réduit : photos fixes.
@@ -112,7 +113,10 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 - Le héros se tient sur le podium ; glisser le tourne, cliquer l'anime ; c'est le champion préféré, choisi dans le menu Champions.
 - Local, IA et En ligne lancent chacun le bon écran depuis JOUER ; Entrée fait de même.
-- Les flèches du clavier et les onglets passent de Terrains à Accueil puis Champions ; un aperçu ouvert se ferme en changeant de menu.
+- Barre des menus : Accueil, Champions, Terrains, Histoire, Réglages au-dessus ; les flèches haut et bas suivent le même ordre. Champions et Terrains s'arrêtent au bord de la barre.
+- Cliquer pour de vrai sur chaque bouton (un appel par script ne voit pas un élément posé par-dessus) : la liste des modes s'ouvre au-dessus de JOUER, un choix la referme et reste après un rechargement ; JOUER lance ce mode ; la bannière ouvre le profil, avec la dernière partie en bas.
+- Rien ne se superpose : bannière, champion, commandes et barre, avec et sans « Apprendre à jouer » et « Reprendre la partie » ; 1366×768, 1024×768, 2560×1080, 1000×480, 768×1024, téléphones debout et couché, gaucher.
+- En partie, « Quitter » demande confirmation puis revient à l'accueil, où « Reprendre la partie » la rend ; en ligne, il prévient que l'ordinateur jouera.
 - Espace, U ou F sur le menu n'agissent pas sur la partie en arrière-plan.
 - Contrôler PC, téléphone horizontal, téléphone vertical, puis le réglage Gaucher.
 - En partie 3D : champions de l'équipe A en or, de l'équipe B en violet (pas en rose), avec anneaux, barres de PV, zones et légende assortis, même si les deux équipes ont le même champion.
@@ -159,7 +163,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 - Le chargement mène directement à l'accueil, champion déjà affiché et boutons utilisables ; aucun écran intermédiaire.
 - Le chargement montre le logo LUXERIA ; sur téléphone, aucun texte de l'accueil n'est sous 12 px et chaque bouton fait environ 44 px.
-- Avant la première partie, « Dernière partie » invite à jouer ; ensuite, le vainqueur est en tête.
+- Avant la première partie, « Dernière partie » (dans le profil) invite à jouer ; ensuite, le vainqueur est en tête.
 - Sans moteur 3D (CDN bloqué) ou avec un modèle absent, l'accueil s'ouvre quand même.
 - Passer d'un onglet à l'autre : la pastille glisse, le menu quitté part d'un côté et le suivant arrive de l'autre, le champion glisse vers son nouveau podium. Vérifier aussi le mode gaucher et des appuis rapides.
 
@@ -188,7 +192,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 ## Mode Histoire
 
-- Accueil : quatre modes visibles (PC, téléphone couché, vertical, gaucher), avec ou sans « Dernière partie » et « Reprendre la partie ».
+- Accueil : « Histoire » dans la barre des menus (PC, téléphone couché, vertical, gaucher).
 - Première ouverture : le film du début se joue une fois ; un appui passe à la phrase suivante, « Passer » mène au choix. « Revoir le début » le rejoue.
 - Salle du trône : survoler ou toucher une équipe l'éclaire et grise l'autre ; le choix la fait avancer, puis le chapitre commence. Fermer pendant l'animation ou un film ne lance rien ensuite.
 - Grimoire : la carte reprend ses couleurs après chaque victoire ; toucher un combat gagné montre Avant, Le combat et Après ; les pages à venir sont scellées ; « Le roi disparu » gagne un indice par victoire.
