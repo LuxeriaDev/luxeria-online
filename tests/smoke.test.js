@@ -199,6 +199,15 @@ test("en partie, un seul bouton de sortie : quitter, avec confirmation", () => {
   assert.match(read("hud3d.js"), /home: function \(\) \{ open = null; quitGame\(\); \}/);
 });
 
+test("en partie, la barre du bas ne montre jamais le champion d'un adversaire", () => {
+  const hud = read("hud3d.js"), rival = hud.match(/function rival\(t\) \{ (.*) \}/)[1];
+  const seen = new Function("t", "lanMode", "lanLocalTeam", "isAiTeam", rival), mine = () => "A", bot = (p) => p === "B", none = () => false;
+  assert.deepEqual([seen({ player: "A" }, true, mine, none), seen({ player: "B" }, true, mine, none)], [false, true]);       // en ligne
+  assert.deepEqual([seen({ player: "A" }, false, mine, bot), seen({ player: "B" }, false, mine, bot)], [false, true]);       // contre l'IA
+  assert.equal(seen({ player: "B" }, false, mine, none), false);                                                             // même écran : chacun les siens
+  assert.match(hud.match(/function card\(\) \{[\s\S]*?\n {2}\}/)[0], /on = !!t && !rival\(t\)/);
+});
+
 test("bannière : le jeu et le serveur acceptent les mêmes choix, tous dessinés et proposés", () => {
   const html = read("index.html"), art = read("banner.js"), rooms = require("../server/rooms.js");
   const list = (file, name) => JSON.parse(read(file).match(new RegExp(name + " = (\\[[^\\]]+\\])"))[1]);

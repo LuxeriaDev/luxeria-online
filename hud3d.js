@@ -104,6 +104,9 @@
   function acting() { return !aiBlocksInput() && lanIsActingPlayer() && !state.winner; }
   function selected() { var t = selectedTokenId ? tokenById(selectedTokenId) : null; return t && !t.dead ? t : null; }
 
+  /* Champion d'un adversaire : l'ordinateur, ou un autre joueur en ligne. Sur le même écran, chacun voit les siens à son tour. */
+  function rival(t) { return lanMode ? t.player !== lanLocalTeam() : isAiTeam(t.player); }
+
   /* ---------- bandeau de tour ---------- */
 
   function banner() {
@@ -199,7 +202,7 @@
   }
 
   function card() {
-    var t = selected(), play3 = LuxView.play, f = play3 && play3.focus, on = !!t && state.phase === "playing";
+    var t = selected(), play3 = LuxView.play, f = play3 && play3.focus, on = !!t && !rival(t) && state.phase === "playing";
     $("hud").classList.toggle("bare", !on);
     if (!on) { put("hud-card", ""); put("hud-slots", ""); return; }
     var c = charById(t.charId), ok = acting() && isTurnOf(t.player), A = abilityStatus(t), S = swapStatus(t), hp = hpOf(t);

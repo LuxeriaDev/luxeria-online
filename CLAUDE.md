@@ -157,6 +157,7 @@ IA (demandes de l'utilisateur) : deux niveaux, `intermediaire` (`aiGeneratePlans
 
 ## Interfaces et animations
 
+- La barre du bas (`card()`, `hud3d.js`) ne montre que les champions du joueur, jamais celui de l'adversaire qui joue (demande de l'utilisateur ; `rival()`). Toucher un adversaire ouvre toujours sa petite fiche (`#hud-foe`).
 - En partie, un seul bouton de sortie (`#quit-btn`, `quitGame()`, demande de l'utilisateur) : il demande confirmation, la partie locale reste à reprendre. Les anciens onglets (`#nav-menu`, `data-tab`) ne servent plus qu'au code et restent cachés.
 - Accueil : sélection Local/IA/En ligne dans la liste au-dessus de JOUER, accessibilité droitier/gaucher, difficulté (30 s débutant ou 15 s expert), versions de roster, aperçu des cartes et fiches champion.
 - Plateau : uniquement en 3D (le plateau 2D a été retiré ; dernière version avec lui : commit `20d7859`). Sélection, trajet, zones, équipes, journal, annulation, plein écran, chronomètre, éditeur et import/export JSON des cartes.
