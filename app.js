@@ -6968,7 +6968,7 @@ renderBoard();
 const AI_DIFF = {
   /* Le niveau « confirme » a son propre jugement (aiBestPlan). « facile » : dernière leçon seulement. */
   facile:        { noise: 3.2, maxMoves: 6,  abilityChance: 0.3,  aggro: 0.55 },
-  intermediaire: { noise: 0.7, maxMoves: 12, abilityChance: 0.85, aggro: 0.85, hurt: 3, guard: 2.5 }
+  intermediaire: { noise: 0.7, maxMoves: 12, abilityChance: 0.85, aggro: 0.85, hurt: 3, guard: 2.5, group: 0.7 }
 };
 
 const AI_PASSIVE = ["koga", "xixz"]; // passifs : aucune capacité manuelle
@@ -7276,6 +7276,11 @@ function aiEvaluate(s, me, aggro, cfg) {
     });
     v += 1.8 * aggro * sumClose;
     v -= 0.9 * aggro * (laggard / maxD);
+    /* rester groupés : chacun garde un allié à deux pas (Rampage et 4 équipes l'ont déjà) */
+    if (cfg && cfg.group && myAlive.length > 1) myAlive.forEach((t) => {
+      const mate = Math.min.apply(null, myAlive.filter((o) => o !== t).map((o) => aiGap(t, o)));
+      v -= cfg.group * Math.max(0, mate - 2);
+    });
   }
 
   /* Mode 4V4V4V4 : agressivité, cohésion et stratégie d'ensemble.
