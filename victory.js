@@ -3,14 +3,21 @@
    -------------------------------------------------------------------------
    Affichage seulement. app.js donne le bilan (matchSummary) dès que la partie
    est gagnée ; game3d.js joue la cinématique sur le terrain et annonce chaque
-   étape ; ce fichier pose les textes puis le bilan. Tout le monde voit le même
-   écran : il n'y a pas d'écran de défaite.
+   étape ; ce fichier pose les textes puis le bilan. Le perdant a sa propre
+   cinématique (demande de l'utilisateur) : les vainqueurs, puis son équipe qui se
+   relève. S.lose est son équipe ; S.out : à 4 équipes, les autres jouent encore.
    ========================================================================= */
 (function () {
   "use strict";
 
   var box = document.getElementById("win-overlay"), panel = box.querySelector(".win-box");
-  var STEPS = ["blow", "fall", "fly", "hero", "team", "rest"];
+  var STEPS = ["blow", "fall", "fly", "hero", "team", "taunt", "rise", "rest"];
+  /* Le meilleur de l'équipe perdante relève les siens. */
+  var AGAIN = {
+    braut: "On se relève. On y retourne.", abyss: "Je suis encore debout.", jay: "On apprend, et on recommence.",
+    prince: "Ce n'était pas la dernière note.", koga: "On respire, et on repart.", vini: "Relevez-vous. Ce n'est pas fini.",
+    xixz: "Restons unis. On recommence.", ad: "Je vous soigne, et on repart.", cazou: "La prochaine fois, je mène le jeu.", scrab: "Ils ne gagneront pas deux fois."
+  };
   var live = false;                                   // la partie a été vue en cours : on joue la cinématique
   var shown = null, step = "", rescue = 0;
   var $ = function (id) { return document.getElementById(id); };
@@ -39,6 +46,8 @@
   }
 
   function fill(S) {
+    box.classList.toggle("lost", !!S.lose);
+    if (S.lose) { fillLost(S); return; }
     var W = S.teams.filter(function (t) { return t.team === S.winner; })[0], star = S.best, hero = star && charById(star.id);
     box.style.setProperty("--team", W ? "var(--team-" + W.team.toLowerCase() + ")" : "#c5d3e8");
     box.classList.toggle("quad", S.teams.length > 2);
@@ -48,6 +57,20 @@
     $("win-score").innerHTML = compare(S);
     $("win-hero").innerHTML = hero ? "<small>Champion du match</small><strong>" + esc(hero.name) + "</strong><ul>" + numbers(star) + "</ul>" : "";
     $("win-cry").innerHTML = W ? "<small>Victoire " + (W.of || "de") + "</small><strong" + (W.name.length > 9 ? ' class="long"' : "") + ">" + esc(W.name) + "</strong>" : "";
+  }
+
+  /* Bilan du perdant : aux couleurs de son équipe, avec son meilleur champion. */
+  function fillLost(S) {
+    var by = function (p) { return S.teams.filter(function (t) { return t.team === p; })[0]; };
+    var L = by(S.lose), W = by(S.winner), star = S.best, hero = star && charById(star.id), sum = "</strong><ul>" + (star ? numbers(star) : "") + "</ul>";
+    box.style.setProperty("--team", "var(--team-" + L.team.toLowerCase() + ")");
+    box.classList.toggle("quad", S.teams.length > 2);
+    $("win-head").innerHTML = photo(L) + '<h2 id="win-title"><small>' + esc(L.name) + "</small> Défaite</h2>";
+    box.querySelector(".win-text").innerHTML = esc(S.how) + "<b>" + (S.out ? "Les autres équipes jouent encore." : (W ? "Victoire " + (W.of || "de") + " " + esc(W.name) + ", " : "") + S.rounds + " manche" + (S.rounds > 1 ? "s" : "")) + "</b>";
+    $("win-star").innerHTML = hero ? "<small>Ton meilleur champion</small><strong>" + esc(hero.name) + sum : "";
+    $("win-score").innerHTML = compare(S);
+    $("win-hero").innerHTML = "<strong>Défaite</strong><p>" + (hero ? "<b>" + esc(hero.name) + " :</b> " : "") + esc(hero && AGAIN[hero.id] || "On se relève, et on recommence.") + "</p>";
+    $("win-cry").innerHTML = W ? '<span style="' + color(W.team) + '"><small>' + (S.out ? "Éliminé par" : "Victoire " + (W.of || "de")) + "</small><strong" + (W.name.length > 9 ? ' class="long"' : "") + ">" + esc(W.name) + "</strong></span>" : "";
   }
 
   function flash() {
@@ -79,6 +102,7 @@
   }
 
   function show(S) {
+    if (shown && shown.out && !S.out) { shown = S; fill(S); return; }      // la partie finit pendant ce temps
     if (shown) return;                                // un même match n'est fêté qu'une fois
     shown = S;
     fill(S);
@@ -86,9 +110,14 @@
     document.body.classList.add("victory-on");
     step = "";
     var W = S.teams.filter(function (t) { return t.team === S.winner; })[0], ids = [];
-    if (W) ids = W.roster.slice().sort(function (a, b) { return (b === S.best.id) - (a === S.best.id); });
+    /* trois champions au plus de chaque côté : les plus utiles, et chez les vainqueurs ceux encore debout */
+    var three = function (p) {
+      return S.fighters.filter(function (f) { return f.team === p; }).sort(function (a, b) { return (p === S.winner ? b.alive - a.alive : 0) || b.points - a.points; }).slice(0, 3).map(function (f) { return f.id; });
+    };
+    if (S.lose) ids = S.winner ? three(S.winner) : [];
+    else if (W) ids = W.roster.slice().sort(function (a, b) { return (b === S.best.id) - (a === S.best.id); });
     go("blow");
-    var plays = window.LuxView && LuxView.finale({ team: S.winner, ids: ids, quick: !live, on: go, free: free });
+    var plays = window.LuxView && LuxView.finale({ team: S.winner, ids: ids, lose: S.lose ? { team: S.lose, ids: three(S.lose) } : null, quick: !live, on: go, free: free });
     box.classList.toggle("flat", !plays);
     if (!plays) go("rest");
     else if (step !== "rest") rescue = setTimeout(function () { skip(); go("rest"); }, 25000);   // onglet en arrière-plan : aucune image

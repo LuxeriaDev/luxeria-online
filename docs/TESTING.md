@@ -254,3 +254,11 @@ Vérifier sur un vrai téléphone couché, et avec l'émulation tactile du navig
 - Placement en ligne : les vignettes montrent sa propre équipe, même quand l'adversaire pose en même temps.
 - Les six leçons se jouent entièrement au doigt. Mode gaucher : actions à gauche une fois couché.
 - Encoche, barre d'accueil et clavier virtuel ne couvrent aucun bouton.
+
+## Défaite
+
+- Perdre contre l'IA (Rampage, Objectif) : dernier coup, vainqueurs, équipe à genoux qui se relève, « Défaite » et bilan. « Passer », Entrée et Échap y mènent tout de suite.
+- Histoire à 4 équipes : dès la dernière élimination, le combat s'arrête et propose de recommencer.
+- 4 équipes contre l'IA : les ordinateurs attendent « Regarder la suite » ou « Quitter » ; après avoir regardé, la défaite ne se rejoue pas ; après avoir quitté, la partie compte comme perdue et n'est plus à reprendre.
+- En ligne : le gagnant voit sa victoire, le perdant sa défaite ; à 4, les autres continuent sans attendre.
+- Deux joueurs sur le même écran : seule la victoire est montrée.

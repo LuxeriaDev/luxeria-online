@@ -1017,7 +1017,7 @@
     if (!mounted) return;
     dirty = false; lastSync = performance.now();
     var sig = computeStaticSig();
-    if (sig !== staticSig) {          // un décor inchangé n'est jamais reconstruit
+    if (sig !== staticSig && !(finale && finale.set)) {          // ni pendant la scène finale ; un décor inchangé n'est jamais reconstruit
       var other = cur.mapId !== state.mapName;
       staticSig = sig;
       buildStatic();
@@ -4087,6 +4087,7 @@
   }
 
   function startCine(m, a, o, dur) {
+    if (finale && finale.step !== "blow") return;      // éliminé en ligne : la partie continue derrière la scène
     if (calmMotion || !opts.cine) return;
     var P = m.g.position, best = null;
     var from = new THREE.Vector3(P.x, 0.95, P.z), dir = new THREE.Vector3(), rc = new THREE.Raycaster();
@@ -4189,12 +4190,13 @@
      ================================================================== */
   var finale = null;
 
-  /* o : { team, ids (le meilleur en premier), quick, on(étape), free() → zone libre en pixels } */
+  /* o : { team, ids (le meilleur en premier), quick, on(étape), free() → zone libre en pixels,
+     lose : { team, ids } si le joueur a perdu : blow, fall, taunt (les vainqueurs), rise (les siens), rest } */
   function startFinale(o) {
     if (!visible() || !THREE) return false;
     endFinale();
     finale = {
-      o: o, step: "blow", t: 0, at: performance.now(), crew: [], todo: o.ids.slice(), set: false, blur: 0, range: 3, shift: null,
+      o: o, side: o.team, down: [], late: o.lose ? o.lose.ids.slice() : [], step: "blow", t: 0, at: performance.now(), crew: [], todo: o.ids.slice(), set: false, blur: 0, range: 3, shift: null,
       from: null, pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 45, spot: null, home: findStage()
     };
     rig.setMode("tactical");
@@ -4245,24 +4247,34 @@
     return best;
   }
 
-  /* Un membre de l'équipe : le meilleur devant, les autres en aile derrière lui. */
-  function finaleMember(id) {
-    var F = finale, S = F.home, i = F.crew.length, side = i % 2 ? 1 : -1, rank = Math.ceil(i / 2), g = makeBottle(id, F.o.team);
-    var dx = side * rank * 0.98 - (F.o.ids.length % 2 ? 0 : 0.49), dz = i ? -0.25 - rank * 0.35 : 0.45, c = Math.cos(S.yaw), s = Math.sin(S.yaw);
+  /* À genoux : le moment de sa chute où chaque héros touche le sol sans être encore tombé. */
+  var KNEEL = { braut: 0.95, scrab: 1.24, vini: 1.36, koga: 1.75, jay: 0.65, ad: 1.1, cazou: 1.12, abyss: 0.22, prince: 0.62, xixz: 1.24 };
+  function kneelAt(id) {
+    var c = LuxAnim.def(id).clips.defeat, k = c.marks || {};
+    return KNEEL[id] || k.knee || k.knees || k.sit || k.bow || c.dur * 0.4;
+  }
+
+  /* Un membre de l'équipe : le meilleur devant, les autres en aile derrière lui.
+     lost : il attend à genoux que son tour vienne de se relever. */
+  function finaleMember(id, lost) {
+    var F = finale, S = F.home, crew = lost ? F.down : F.crew, team = lost ? F.o.lose.team : F.o.team, all = lost ? F.o.lose.ids : F.o.ids;
+    var i = crew.length, side = i % 2 ? 1 : -1, rank = Math.ceil(i / 2), g = makeBottle(id, team);
+    var dx = side * rank * (lost ? 1.15 : 0.98) - (all.length % 2 ? 0 : 0.49), dz = i ? -0.25 - rank * 0.35 : 0.45, c = Math.cos(S.yaw), s = Math.sin(S.yaw);
     g.position.set(S.x + dx * c + dz * s, STAGE, S.z - dx * s + dz * c);
-    var m = { g: g, body: g.userData.body || null, actor: g.userData.actor || null, charId: id, player: F.o.team, base: g.scale.x, pop: 0, phase: i * 1.3 };
-    if (m.actor) { m.body.rotation.y = S.yaw; m.body.position.y = 0.1; m.actor.play("victory", { fade: 0 }); }
+    var m = { g: g, body: g.userData.body || null, actor: g.userData.actor || null, charId: id, player: team, base: g.scale.x, pop: 0, phase: i * 1.3 };
+    if (m.actor) { m.body.rotation.y = S.yaw; m.body.position.y = 0.1; m.actor.play(lost ? "defeat" : "victory", { fade: 0, at: lost ? kneelAt(id) : 0 }); }
     else g.rotation.y = S.yaw;
+    if (lost) { m.low = true; m.on = true; m.pop = 1; }
     g.visible = false;
     world.add(g);
-    F.crew.push(m);
+    crew.push(m);
   }
 
   /* La scène, sa lumière d'équipe ; deux lampes de la carte sont empruntées, le décor
      les reprend à la fin (leur nombre doit rester fixe). */
   function finaleStage() {
-    var F = finale, S = F.home, tint = teamColor3d(F.o.team);
-    while (F.todo.length) finaleMember(F.todo.shift());
+    var F = finale, S = F.home, tint = teamColor3d(F.side);
+    while (F.side === F.o.team && F.todo.length) finaleMember(F.todo.shift());
     F.set = true;
     var n = Math.max(3, F.crew.length), wide = n * 0.52 + 0.75;
     F.stand = new THREE.Group();
@@ -4284,6 +4296,24 @@
     });
   }
 
+  /* Défaite : la même scène, mais c'est l'équipe du joueur qui s'y trouve, dans la pénombre. */
+  function finaleTurn() {
+    var F = finale;
+    F.crew.forEach(function (m) { world.remove(m.g); disposeToken(m.g); });
+    if (F.stand) { world.remove(F.stand); disposeToken(F.stand); world.remove(F.halo); F.halo.geometry.dispose(); F.halo.material.dispose(); }
+    F.todo = []; F.side = F.o.lose.team;
+    while (F.late.length) finaleMember(F.late.shift(), true);
+    F.crew = F.down; F.down = [];
+    finaleStage();
+    F.aimed = false;
+  }
+  /* 0 : à genoux, lumière basse ; 1 : debout, lumière revenue. */
+  function finaleMood(k) {
+    renderer.toneMappingExposure = 0.62 + 0.5 * k;
+    finale.halo.material.opacity = 0.12 + 0.43 * k;
+  }
+  function finaleUp(m) { if (!m.low) return; m.low = false; if (m.actor) m.actor.play("idle", { fade: 0.8 }); }
+
   function finaleConfetti() {
     if (calmMotion || finale.rain) return;
     var n = 150, S = finale.home, mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), M = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.075, 0.12), mat, n), l = [];
@@ -4299,24 +4329,31 @@
 
   function finaleRest(cut) {
     var F = finale;
-    if (F.o.ids.length && !F.set) finaleStage();
-    F.crew.forEach(function (m) { m.on = true; if (cut) m.pop = 1; });
-    if (F.set) finaleConfetti();
+    if (F.o.lose) { if (F.side !== F.o.lose.team) finaleTurn(); finaleMood(1); }
+    else if (F.o.ids.length && !F.set) finaleStage();
+    F.crew.forEach(function (m) { m.on = true; if (cut) m.pop = 1; finaleUp(m); });
+    if (F.set && !F.o.lose) finaleConfetti();
     finaleGo("rest");
     if (cut) F.from = null;
   }
 
   function finaleSkip() { if (finale && finale.step !== "rest") finaleRest(true); }
 
+  function finaleTaunt() {
+    if (finale.o.ids.length) { finaleStage(); finale.crew.forEach(function (m) { m.on = true; m.pop = 1; }); }
+    if (finale.o.on) finale.o.on("cut");
+    finaleGo("taunt"); finale.from = null;
+  }
+
   function finaleStep(dt) {
-    var F = finale, S = F.home;
+    var F = finale, S = F.home, lose = F.o.lose;
     F.t += dt;
     if (F.step === "blow") {
       /* on laisse le dernier coup porter à l'écran */
       var ids = Object.keys(tokenMeshes), acting = !!cine, down = null;
       ids.forEach(function (id) {
         var m = tokenMeshes[id];
-        if (m.dying) { if (m.player !== F.o.team && (!down || m.deathAt > down.deathAt)) down = m; }
+        if (m.dying) { if ((lose ? m.player === lose.team : m.player !== F.o.team) && (!down || m.deathAt > down.deathAt)) down = m; }
         else if (waiting(m) || m.actor && attacking(m) || !tokenById(id)) acting = true;
       });
       if (F.todo.length && !acting) finaleMember(F.todo.shift());
@@ -4330,7 +4367,18 @@
         F.spot.an = clearSide(F.spot.x, F.spot.z);
         if (F.boom) { staticSig = ""; dirty = true; shakeAmp = 0.12; fxParticles(F.spot.x, 0.8, F.spot.z, 0xffc46a, 26, 1.6, 2.6, 0.9, 0.07); fxRingPulse(F.spot.x, 0.16, F.spot.z, 0xffe2a8, 2.6, 0.7, 0.06); fxStars(F.spot.x, 1, F.spot.z, 18, 1.8, 0.9); }
         finaleGo("fall");
-      } else if (!acting && F.t > 1 || F.t > 7) { if (F.o.ids.length) finaleGo("fly"); else finaleRest(false); }
+      } else if (!acting && F.t > 1 || F.t > 7) { if (lose) finaleTaunt(); else if (F.o.ids.length) finaleGo("fly"); else finaleRest(false); }
+    } else if (F.step === "fall" && lose) {
+      if (F.t > 0.45) { if (F.todo.length) finaleMember(F.todo.shift()); else if (F.late.length) finaleMember(F.late.shift(), true); }
+      if (F.t > 1.2) finaleTaunt();
+    } else if (F.step === "taunt") {
+      if (F.late.length) finaleMember(F.late.shift(), true);
+      if (F.t > 1.7 || !F.crew.length) { finaleTurn(); finaleMood(0); if (F.o.on) F.o.on("cut"); finaleGo("rise"); F.from = null; }
+    } else if (F.step === "rise") {
+      /* le chef se relève le premier, les autres le suivent */
+      F.crew.forEach(function (m, i) { if (m.low && F.t > 0.75 + i * 0.35) { finaleUp(m); if (!i) fxRingPulse(m.g.position.x, STAGE + 0.14, m.g.position.z, teamColor3d(F.side), 1.5, 0.7, 0.05); } });
+      finaleMood(easeInOutSine(clamp01((F.t - 0.7) / 1.3)));
+      if (F.t > 2.7) finaleRest(false);
     } else if (F.step === "fall") {
       if (F.todo.length && F.t > 0.8) finaleMember(F.todo.shift());
       if (F.t > 2.1) { if (F.o.ids.length) finaleGo("fly"); else finaleRest(false); }
@@ -4357,8 +4405,8 @@
       if (!m.g.visible) return;
       m.pop = Math.min(1, m.pop + dt * 3.2);
       m.g.scale.setScalar(Math.max(0.01, m.base * easeOutBack(m.pop)));
-      if (m.actor) { syncLod(m); m.actor.update(dt, 0); m.actor.glows.forEach(function (s) { s.visible = false; }); syncAxe(m, dt); }
-      else if (m.body && !calmMotion) { var u = performance.now() / 420 + m.phase; m.body.position.y = 0.16 * Math.abs(Math.sin(u)); m.body.rotation.z = 0.07 * Math.sin(u); }
+      if (m.actor) { syncLod(m); m.actor.update(m.low ? 0 : dt, 0); m.actor.glows.forEach(function (s) { s.visible = false; }); syncAxe(m, dt); }
+      else if (m.body && !calmMotion && !lose) { var u = performance.now() / 420 + m.phase; m.body.position.y = 0.16 * Math.abs(Math.sin(u)); m.body.rotation.z = 0.07 * Math.sin(u); }
     });
     if (F.rain) {
       F.rain.l.forEach(function (p, i) {
@@ -4371,9 +4419,9 @@
   }
 
   /* Cadre large : l'équipe entière tient dans la zone laissée libre par le bilan. */
-  function finaleWide(F, free) {
+  function finaleWide(F, free, zone) {
     var W = hostEl.clientWidth, H = hostEl.clientHeight, S = F.home, n = F.crew.length, tan = Math.tan(20 * Math.PI / 180);
-    var A = free && F.o.free && F.o.free() || { x: W * 0.04, y: H * 0.32, w: W * 0.92, h: H * 0.55 };      // le titre est au-dessus
+    var A = zone || free && F.o.free && F.o.free() || { x: W * 0.04, y: H * 0.32, w: W * 0.92, h: H * 0.55 };      // le titre est au-dessus
     var wide = n ? Math.max(2.4, n * 0.98 + 0.5) : cur.cols * 0.8, tall = n ? 2.5 : cur.rows * 0.7;
     var R = Math.max(wide * H / (2 * tan * A.w), tall * H / (2 * tan * A.h), 3), an = (n ? S.yaw : rig.tac.theta || 0) + 0.16 * Math.sin((performance.now() - F.at) / 5200);
     var up = n ? 0.16 : 0.85;
@@ -4401,6 +4449,19 @@
       blur = F.set ? 0.9 * k : 0; F.range = R;
       /* le héros laisse la place à son nom : à droite, ou plus haut sur un écran vertical */
       shift = camera.aspect > 1 ? { x: -0.17 * hostEl.clientWidth, y: 0 } : { x: 0, y: 0.1 * hostEl.clientHeight };
+    } else if (F.step === "taunt" || F.step === "rise") {
+      /* « Défaite » s'écrit en bas à gauche : l'équipe se tient à droite */
+      var FW = hostEl.clientWidth, FH = hostEl.clientHeight;
+      shift = finaleWide(F, false, F.step === "rise" && FW > FH ? { x: FW * 0.42, y: FH * 0.15, w: FW * 0.54, h: FH * 0.7 } : null);
+      F.pos.lerp(F.look, F.step === "taunt" ? 0.06 * t : 0);
+      /* on part du visage du chef, puis on découvre toute l'équipe */
+      if (F.step === "rise" && F.crew.length) {
+        var C = F.crew[0].g.position, w = easeInOutSine(clamp01((t - 0.55) / 1.7)); an = S.yaw + 0.35;
+        H = Math.max(1.35, heightOf(F.crew[0])); R = 1.85 * H / Math.min(1, camera.aspect);
+        F.pos.lerp(new THREE.Vector3(C.x + Math.sin(an) * R, STAGE + 0.55 * H, C.z + Math.cos(an) * R), 1 - w);
+        F.look.lerp(new THREE.Vector3(C.x, STAGE + 0.48 * H, C.z), 1 - w);
+        shift.x *= w; shift.y *= w; blur = 0.8 * (1 - w); F.range = R;
+      }
     } else {
       shift = finaleWide(F, F.step === "rest");
       if (F.step === "team") { F.at = performance.now(); k = easeInOutSine(clamp01(t / 1.5)); blur = 0.9 * (1 - k); }
@@ -4427,7 +4488,8 @@
     if (!finale) return;
     var F = finale;
     finale = null;
-    F.crew.forEach(function (m) { world.remove(m.g); disposeToken(m.g); });
+    if (F.o.lose) renderer.toneMappingExposure = 1.12;
+    F.crew.concat(F.down).forEach(function (m) { world.remove(m.g); disposeToken(m.g); });
     if (F.stand) { world.remove(F.stand); disposeToken(F.stand); }
     [F.halo, F.rain && F.rain.m].forEach(function (o) { if (o) { world.remove(o); o.geometry.dispose(); o.material.dispose(); if (o.dispose) o.dispose(); } });
     if (F.shift) camera.clearViewOffset();

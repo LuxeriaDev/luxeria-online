@@ -2683,9 +2683,29 @@ function updateHeartbeat() {
   el.style.setProperty("--hb-line", line);
 }
 
-/* Bilan de la partie terminée, pour l'écran de victoire (victory.js). */
+/* À 4 équipes, le joueur est éliminé mais les autres jouent encore : il voit sa défaite, puis
+   choisit de regarder la suite ou de quitter. Contre l'IA, les bots attendent son choix. */
+let outSeen = false;
+function playerOut() {
+  const me = ownTeam();
+  if (state.phase !== "playing" || !isQuad() || !me || tutorial || !allDead(me)) { outSeen = false; return false; }
+  return !state.winner && !outSeen && !pendingDeathTile && !(onlineMode && onlineChoice === me);
+}
+function watchOn() { outSeen = true; renderBoard(); }
+/* Quitter une partie locale perdue : elle compte comme une défaite et n'est plus à reprendre. */
+function giveUpLost() {
+  state.winner = beatenBy(ownTeam());
+  finalizeGameStats();
+  save();
+  document.dispatchEvent(new CustomEvent("luxeria:state"));
+}
+
+/* Bilan de la partie terminée, pour l'écran de fin (victory.js). « lose » : l'équipe du joueur
+   s'il a perdu ; « out » : les autres jouent encore. */
 function matchSummary() {
-  const draw = state.winner === "draw", score = state.score || {};
+  const out = !state.winner, me = ownTeam(), winner = out ? beatenBy(me) : state.winner;
+  const lose = me && winner !== me && winner !== "draw" && !outSeen ? me : "";
+  const draw = winner === "draw", score = state.score || {};
   const fighters = [];
   const teams = activeTeams().map((p) => {
     const roster = (state.decks[p] || []).slice();
@@ -2700,7 +2720,7 @@ function matchSummary() {
     return sum;
   });
   /* Champion du match : le plus utile de l'équipe gagnante (de tous, si match nul). */
-  const best = fighters.filter((f) => draw || f.team === state.winner).sort((a, b) => b.points - a.points)[0] || null;
+  const best = fighters.filter((f) => draw || f.team === (lose || winner)).sort((a, b) => b.points - a.points)[0] || null;
   const quick = noReserveMode();
   const how = storySiege()
     ? (state.winner === "B" ? (state.objectives.A <= 0 ? "La porte est tombée." : "Plus personne ne défend la porte.") : allDead("B") ? "Tous les assiégeants sont éliminés." : "La porte a tenu jusqu'au bout.")
@@ -2708,14 +2728,16 @@ function matchSummary() {
     ? (quick || state.objectives.A > 0 || state.objectives.B > 0 ? "Plus aucune équipe n'a de champion en jeu." : "Les deux objectifs ont été détruits par le feu au même moment.")
     : quick ? (isQuad() ? "Dernière équipe en vie." : "Tous les champions adverses sont éliminés.")
       : state.objectives[turnOfOther(state.winner)] <= 0 ? "L'objectif adverse est détruit." : "Tous les champions adverses sont éliminés.";
-  return { winner: state.winner, draw, rounds: state.turnCount || 1, teams, best, how };
+  const lost = !lose || storySiege() ? how : !quick && state.objectives[lose] <= 0 ? "Ton objectif est détruit." : "Tous tes champions sont éliminés.";
+  return { winner, draw, lose, out, how: lost, fighters, rounds: state.turnCount || 1, teams, best };
 }
 
 /* Point unique de rafraîchissement, appelé après chaque changement d'état.
    Aucun dessin ici : la vue 3D (game3d.js) et son interface (hud3d.js) lisent
    `state`. Le serveur d'une partie en ligne la remplace par une diffusion. */
 function renderBoard() {
-  if (window.LuxVictory && !state.winner) LuxVictory.close();
+  const out = playerOut();
+  if (window.LuxVictory && !state.winner) { if (out) LuxVictory.show(matchSummary()); else LuxVictory.close(); }
   if (state.winner && !tutorial) {
     finalizeGameStats();
     if (window.LuxStory) LuxStory.ended();
@@ -3756,7 +3778,10 @@ function applyDamageToToken(target, amount, sourceToken, opts = {}) {
 
 if (target.hp <= 0 && !target.dead) {
     target.dead = true;
-    if (author && author[0] !== target.player) tally(author[0], author[1], "k", 1);
+    if (author && author[0] !== target.player) {
+      tally(author[0], author[1], "k", 1);
+      state.outBy = Object.assign({}, state.outBy, { [target.player]: author[0] });
+    }
     if (selectedTokenId === target.id) {
       selectedTokenId = null;
       reachable = [];
@@ -3854,7 +3879,14 @@ function checkTeamWipe() {
   if (state.tokens.some((t) => !t.dead && t.hp <= 0)) return;
   if (isQuad()) {
     const alive = activeTeams().filter((p) => !allDead(p));
-    if (alive.length > 1) return;
+    if (alive.length > 1) {
+      /* Histoire : le combat s'arrête dès que le joueur n'a plus personne (demande de l'utilisateur). */
+      if (!storyOn() || !allDead("A")) return;
+      state.winner = beatenBy("A");
+      if (typeof trackWin === "function") trackWin(state.winner);
+      log(`Tous les champions de l'équipe A sont éliminés. Victoire de l'équipe ${state.winner}.`);
+      return;
+    }
     state.winner = alive.length === 1 ? alive[0] : "draw";
     if (typeof trackWin === "function") trackWin(state.winner);
     log(alive.length === 1
@@ -3870,6 +3902,13 @@ function checkTeamWipe() {
   if (typeof trackWin === "function") trackWin(state.winner);
   log(out.length > 1 ? "Les derniers champions des deux équipes tombent ensemble : match nul !"
     : `Tous les champions de l'équipe ${out[0]} sont éliminés. Victoire de l'équipe ${state.winner}.`);
+}
+
+/* L'équipe qui a éliminé p ; si elle est tombée aussi, celle qui garde le plus de PV. */
+function beatenBy(p) {
+  const by = (state.outBy || {})[p], hp = (q) => state.tokens.reduce((n, t) => n + (t.player === q && !t.dead ? t.hp : 0), 0);
+  const alive = activeTeams().filter((q) => q !== p && !allDead(q));
+  return alive.includes(by) ? by : alive.sort((a, b) => hp(b) - hp(a))[0] || null;
 }
 
 function awaitsReplacement(p) {
@@ -5438,6 +5477,7 @@ document.getElementById("reserve-block").addEventListener("click", () => {
 
 
 document.getElementById("win-close").addEventListener("click", () => {
+  if (playerOut()) giveUpLost();
   if (window.LuxVictory) LuxVictory.close();
   if (typeof showHome === "function") showHome();
   if (state.story && state.winner && !onlineMode && window.LuxStory) LuxStory.open();
@@ -6745,6 +6785,11 @@ function onlineCloseAsk() {
 function onlineRenderWin() {
   const btn = document.getElementById("win-rematch"), info = document.getElementById("win-players");
   if (!btn) return;
+  if (playerOut()) {
+    btn.hidden = btn.disabled = false; btn.textContent = "Regarder la suite"; info.hidden = true;
+    document.getElementById("win-close").textContent = "Quitter";
+    return;
+  }
   const on = onlineMode && !!state.winner && !!onlineRoom;
   btn.hidden = !state.winner || (onlineMode && !on) || storyOn();   // l'histoire enchaîne par « win-close »
   info.hidden = !on;
@@ -6760,6 +6805,7 @@ function onlineRenderWin() {
     : asked ? "En attente de " + others.map((p) => p.name || "Équipe " + p.team).join(", ") + "…" : "";
 }
 document.getElementById("win-rematch").addEventListener("click", () => {
+  if (playerOut()) { watchOn(); return; }
   if (onlineMode) { onlineSend({ type: "rematch" }); return; }
   /* Hors ligne : mêmes équipes, même terrain, on repart au placement. */
   if (!state.winner) return;
@@ -8542,7 +8588,7 @@ function aiWaitIdle() {
     let t0 = Date.now();
     (function loop() {
       /* Les choix d'un joueur (remplaçant, case de KOGA) n'ont pas de limite ici. */
-      const human = pendingReplaceChoice || pendingDeathTile || humanReplacing();
+      const human = pendingReplaceChoice || pendingDeathTile || humanReplacing() || !lanMode && playerOut();
       if (human) t0 = Date.now();
       else if ((!busy && !pendingAbility) || Date.now() - t0 > 8000) return res();
       setTimeout(loop, 50);
@@ -9408,17 +9454,21 @@ function loadCareer() {
 function saveCareer(c) {
   try { localStorage.setItem(CAREER_KEY, JSON.stringify(c)); } catch (e) {}
 }
-/* Équipe du propriétaire de l'appareil ; vide si plusieurs joueurs se partagent
-   l'écran, car on ne peut pas savoir lequel est lui. */
+/* Équipe du joueur de cet appareil ; vide si plusieurs joueurs se partagent l'écran,
+   car on ne peut pas savoir lequel est lui. */
+function ownTeam() {
+  if (onlineMode || lanMode) return lanLocalTeam();
+  const humans = activeTeams().filter((p) => !isAiTeam(p));
+  return humans.length === 1 ? humans[0] : "";
+}
 function careerStart() {
   const online = onlineMode || lanMode;
-  const humans = activeTeams().filter((p) => !isAiTeam(p));
   const c = loadCareer();
   /* La partie locale sauvegardée reprendra après celle en ligne. */
   if (online && c.open && c.open.versus !== "online") c.held = c.open;
   c.open = {
     versus: online ? "online" : aiMode ? "ai" : "local",
-    team: online ? lanLocalTeam() : humans.length === 1 ? humans[0] : ""
+    team: ownTeam()
   };
   saveCareer(c);
 }

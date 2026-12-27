@@ -872,6 +872,37 @@ test("Histoire : ce qui est montré avant un changement de terrain est bien ce q
   assert.deepEqual(bad, []);
 });
 
+test("Défaite : le combat à 4 équipes s'arrête dans l'histoire, et laisse le choix contre l'IA", () => {
+  const run = storyPage();
+  const bad = run(`
+    const bad = [], T = (p, id, x, y) => ({ id: p + id, player: p, charId: id, x, y, hp: 5, dead: false, cd: 0, buffs: {}, poison: 0, stunned: 0 });
+    const ready = (story) => {
+      setActiveMap("map4"); state = defaultState(); state.mode = "quad"; state.phase = "playing"; if (story) state.story = { side: "art", fight: 5 };
+      state.decks = { A: ["koga"], B: ["xixz"], C: ["braut"], D: ["ad"] };
+      setAiTeams(["B", "C", "D"]);
+      state.tokens = [T("A", "koga", 1, 1), T("B", "xixz", 13, 4), T("C", "braut", 5, 12), T("D", "ad", 2, 9)];
+    };
+    const fall = () => { applyDamageToToken(tokenById("Akoga"), 99, tokenById("Cbraut")); pendingDeathTile = null; checkTeamWipe(); };
+    ready(true); fall();
+    if (state.winner !== "C") bad.push("histoire : " + state.winner);
+    let s = matchSummary();
+    if (s.lose !== "A" || s.out || s.best.team !== "A") bad.push("bilan de l'histoire");
+    ready(false); fall();
+    if (state.winner) bad.push("contre l'IA, les autres doivent pouvoir continuer");
+    if (!playerOut()) bad.push("le choix n'est pas proposé");
+    s = matchSummary();
+    if (!s.out || s.lose !== "A" || s.winner !== "C") bad.push("bilan pendant la partie");
+    watchOn();
+    if (playerOut() || state.winner) bad.push("regarder la suite");
+    state.winner = "C"; if (matchSummary().lose) bad.push("la défaite se rejoue"); state.winner = null;
+    ready(false); state.tokens.filter((t) => t.player === "B" || t.player === "C" || t.player === "D").forEach((t) => { t.dead = true; }); playerOut(); checkTeamWipe();
+    if (state.winner !== "A" || matchSummary().lose) bad.push("une victoire n'est pas une défaite");
+    ready(false); setAiTeams([]); fall();
+    if (playerOut()) bad.push("plusieurs joueurs sur le même écran");
+    return bad;`);
+  assert.deepEqual(Array.from(bad), []);
+});
+
 test("Histoire : au niveau difficile, les adversaires ont 1 PV de plus, soignables, et une partie normale l'ignore", () => {
   const run = storyPage();
   assert.deepEqual(run(`
