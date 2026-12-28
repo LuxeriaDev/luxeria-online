@@ -15,8 +15,8 @@
   /* Profils proposés au joueur. px : finesse au plus ; ms : lissage des bords ; ao : recoins ;
      halo : étages du halo ; carte/lampes/cadence : ombres ; fx : quantité de particules ; monde : 1 complet, 0 allégé. */
   var PROFILS = {
-    ultra: { nom: "Ultra", px: 2, ms: 4, ao: 12, halo: 6, carte: 4096, doux: 9, cadence: 1, flou: 28, fx: 1.4, monde: 1 },
-    eleve: { nom: "Élevé", px: 1.5, ms: 4, ao: 8, halo: 5, carte: 2048, doux: 6, cadence: 1, flou: 24, fx: 1, monde: 1 },
+    ultra: { nom: "Ultra", px: 2, ms: 4, ao: 12, halo: 6, carte: 4096, doux: 12, cadence: 1, flou: 28, fx: 1.4, monde: 1 },
+    eleve: { nom: "Élevé", px: 1.5, ms: 4, ao: 8, halo: 5, carte: 2048, doux: 8, cadence: 1, flou: 24, fx: 1, monde: 1 },
     equilibre: { nom: "Équilibré", px: 1.25, ms: 2, ao: 0, halo: 5, carte: 2048, doux: 5, cadence: 2, flou: 16, fx: 0.8, monde: 1 },
     performance: { nom: "Performance", px: 1, ms: 0, ao: 0, halo: 4, carte: 1024, doux: 3, cadence: 2, flou: 0, fx: 0.6, monde: 0 },
     mobile: { nom: "Mobile", px: 1.25, ms: 0, ao: 0, halo: 3, carte: 1024, doux: 3, cadence: 3, flou: 0, fx: 0.5, monde: 0 }
@@ -41,14 +41,15 @@
     "  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }",
     /* pénombre : nette au contact, douce quand l'objet est haut. shadowRadius = 100 × prises + largeur */
     "float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, float shadowRadius, vec4 shadowCoord ) {",
-    "  shadowCoord.xyz /= shadowCoord.w; shadowCoord.z += shadowBias;",
-    "  if (shadowCoord.x < 0.0 || shadowCoord.x > 1.0 || shadowCoord.y < 0.0 || shadowCoord.y > 1.0 || shadowCoord.z > 1.0) return 1.0;",
+    "  shadowCoord.xyz /= shadowCoord.w; shadowCoord.z += shadowBias; float ombre = 1.0;",
+    "  if (shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0 && shadowCoord.z <= 1.0) {",
     "  float n = floor(shadowRadius / 100.0), R = shadowRadius - n * 100.0; if (n < 1.0) n = 5.0; float a = luxGrain(gl_FragCoord.xy) * 6.28318, b = 0.0, m = 0.0; vec2 t = 1.0 / shadowMapSize;",
     "  for (int i = 0; i < 5; i++) { float k = float(i) + 0.5; vec2 o = vec2(cos(a + k * 2.4), sin(a + k * 2.4)) * sqrt(k / 5.0) * R * 1.6 * t; float z = unpackRGBAToDepth(texture2D(shadowMap, shadowCoord.xy + o)); if (z < shadowCoord.z) { b += z; m += 1.0; } }",
-    "  if (m < 0.5) return 1.0;",
-    "  float p = clamp((shadowCoord.z - b / m) * 34.0, 0.16, 1.0) * R, s = 0.0;",
-    "  for (int i = 0; i < 9; i++) { if (float(i) >= n) break; float k = float(i) + 0.5; vec2 o = vec2(cos(a + k * 2.39996), sin(a + k * 2.39996)) * sqrt(k / n) * p * t; s += luxPas(shadowMap, shadowMapSize, shadowCoord.xy + o, shadowCoord.z); }",
-    "  return s / n; }"
+    "  if (m > 0.5) { float p = clamp((shadowCoord.z - b / m) * 34.0, 0.16, 1.0) * R, s = 0.0;",
+    "  for (int i = 0; i < 12; i++) { if (float(i) >= n) break; float k = float(i) + 0.5; vec2 o = vec2(cos(a + k * 2.39996), sin(a + k * 2.39996)) * sqrt(k / n) * p * t; s += luxPas(shadowMap, shadowMapSize, shadowCoord.xy + o, shadowCoord.z); }",
+    "  ombre = s / n; } }",
+    /* moyenne de quatre pixels voisins : le grain disparaît sans une lecture de plus */
+    "  vec2 q = mod(floor(gl_FragCoord.xy), 2.0) - 0.5; ombre -= dFdx(ombre) * q.x; ombre -= dFdy(ombre) * q.y; return clamp(ombre, 0.0, 1.0); }"
   ].join("\n");
 
   var pret = false;
