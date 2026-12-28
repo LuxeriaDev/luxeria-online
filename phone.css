@@ -448,7 +448,8 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .draft-mid { grid-template-rows: minmax(0, 1fr) clamp(80px, 25vh, 116px); gap: 6px; }
   .phone .draft-focus { grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr); }
   .phone .draft-screen.gaucher .draft-focus { grid-template-columns: minmax(0, 1fr) minmax(0, 0.42fr); }
-  .phone .draft-sheet { padding: 4px 10px 6px; border-top-width: 3px; }
+  .phone .draft-sheet { align-self: end; max-height: 100%; box-sizing: border-box; padding: 4px 10px 6px; }      /* pas plus haute que son texte : le monde reste visible, les boutons ne bougent pas */
+  .phone .draft-screen .draft-sheet { display: grid; grid-template-rows: minmax(0, 1fr) 44px; }
   .phone .draft-info { grid-template: "a c" auto "t t" minmax(0, 1fr) / auto minmax(0, 1fr); gap: 0 12px; padding: 0; }
   .phone .draft-info h2 { grid-area: a; font-size: 24px; } .phone .draft-info .hero-role { display: none; }           /* la classe est écrite au-dessus de son visage */
   .phone .draft-screen .draft-info .hero-stats { grid-area: c; margin: 0; padding: 2px 0; }
@@ -1036,10 +1037,17 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 
 .phone .analyse-cases { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .phone .analyse .analyse-tete button, .phone .analyse .analyse-cases button { padding-inline: 10px; white-space: nowrap; }
+@media (orientation: landscape) and (max-width: 800px) {
+  .phone .draft-screen .dr-tile b { font-size: 10.5px; letter-spacing: -0.03em; }
+  .phone #starter-dialog .starter-stats { gap: 0 3px; } .phone #starter-dialog .starter-stats b { margin-right: 2px; font-size: 13px; }
+  .phone #starter-dialog .starter-stats i:nth-child(1)::after { font-size: 10.5px; }
+}
 .phone .role-ic { width: 24px; height: 24px; fill: var(--role, currentColor); }
 @media (orientation: landscape) and (max-width: 640px) {
   .phone .deck-slot:not(.full) .deck-who, .phone .decks-tabs button { letter-spacing: -0.06em; }
-  .phone .deck-slot:not(.full) .deck-who { display: none; }
+  .phone .deck-slot:not(.full) .deck-who, .phone .dr-tile b, .phone .draft-info h2 { display: none; }
+  .phone .draft-screen .draft-info .hero-stats { grid-column: 1 / -1; }
+  .phone .draft-actions .draft-ok { padding: 0 2px 4px; font-size: 15px; white-space: nowrap; } .phone .draft-actions .draft-soft { padding: 0 10px; font-size: 13px; }
   .phone .home-layout .champ-fav, .phone .home-layout .champ-fav:disabled { width: 42px; padding: 0; font-size: 0; }
   .phone .home-layout .champ-fav::before { content: "★"; font-size: 17px; }
 }
@@ -1059,6 +1067,8 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 /* bilan : les jauges des deux équipes se font face */
 .phone .win-duel i { height: 11px; clip-path: polygon(6px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
 .phone .win-duel i:nth-of-type(2) { clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 100%, 5px 100%); }
+
+.phone .home-layout .champ-sheet .tip-pals button { gap: 8px; padding: 3px 14px 3px 5px; border-width: 0; background: none; border-image: var(--nuit) 40 fill / 12px; }
 
 /* analyse d'un terrain, tiroirs de la partie : de grandes plaques qui sortent du bord */
 .phone .analyse-fiche, .phone .gaucher .analyse-fiche { border-width: 0; background: none; box-shadow: none; border-image: var(--plaque) 40 fill / 24px / 12px 12px 12px 0; }
