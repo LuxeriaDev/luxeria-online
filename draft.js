@@ -113,7 +113,8 @@
     var box = el("draft-screen"), open = !!(buildMode && buildMode.draft);
     box.classList.toggle("open", open);
     document.body.classList.toggle("drafting", open);
-    if (!open) { counts = {}; turnKey = ""; return; }
+    if (!open) { counts = {}; turnKey = ""; had = -1; return; }
+    if (window.LuxSound) sonne();
     team = buildMode.player;
     var key = team + taken();
     if (key !== turnKey) {
@@ -133,7 +134,15 @@
     head(); teams(); sheet(); tiles();
   }
 
-  function look(id) { if (charById(id)) { view = id; render(); } }
+  function look(id) { if (charById(id)) { if (id !== view && window.LuxSound) LuxSound.nomme(id); view = id; render(); } }
+  /* Un champion vient d'être pris : on l'entend, avec son motif. */
+  var had = -1, lists = {};
+  function sonne() {
+    var n = taken(), who = null;
+    activeTeams().forEach(function (p) { var l = state.decks[p]; if (l.length > (lists[p] || 0)) who = { p: p, id: l[l.length - 1] }; lists[p] = l.length; });
+    if (had >= 0 && n > had && who) { LuxSound.ui(isAiTeam(who.p) || onlineMode && who.p !== lanLocalTeam() ? "choix_autre" : "choix"); LuxSound.nomme(who.id, 0.6); }
+    had = n;
+  }
 
   function quit() {
     if (!taken() && !onlineMode) { cancelBuild(); return; }

@@ -101,6 +101,7 @@
     var home = document.getElementById("home-layout");
     box.querySelector(".vs-top").classList.toggle("gaucher", !!home && home.classList.contains("gaucher"));
     if (!box.open) box.showModal();
+    if (window.LuxSound) { LuxSound.jingle("versus"); LuxSound.prepare([].concat.apply([], o.teams.map(function (t) { return t.starters; }))); }
     /* entrée finie : tourner le téléphone ne la rejoue pas */
     stage.querySelectorAll(".vs-side").forEach(function (s) {
       s.addEventListener("animationend", function (e) { if (e.target === s && !leaving) s.classList.add("set"); });
@@ -114,6 +115,7 @@
   /* ready : équipes prêtes ; left : secondes avant le départ automatique (en ligne). */
   function update(ready, left) {
     if (!opts) return;
+    if (window.LuxSound && opts.ready && ready.length > opts.ready.length) LuxSound.ui("pret");
     opts.ready = ready;
     opts.teams.forEach(function (t) {
       var b = stage.querySelector('[data-ready="' + t.team + '"]'), on = ready.indexOf(t.team) >= 0;

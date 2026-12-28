@@ -20,10 +20,37 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "device.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js", "device.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
+});
+
+test("chaque son demandé par le jeu existe, et rien n'en dépend", () => {
+  const J = JSON.parse(read("audio/sons.json")), src = read("sound.js"), all = ["sound.js", "game3d.js", "hud3d.js", "draft.js", "showcase.js", "versus.js", "tuto.js", "story.js", "app.js"].map(read).join("\n");
+  const has = (sheet, n) => assert.ok(J[sheet][n] || J[sheet][n + "1"], `Son absent de la planche ${sheet} : ${n}`);
+  const names = (re) => [...all.matchAll(re)].map((m) => m[1]);
+  names(/(?:LuxSound\.|\b)ui\("([a-z_]+)\d?"/g).forEach((n) => has("interface", n));
+  names(/(?:\bson|\bjeu)\("([a-z_]+)\d?"/g).filter((n) => n !== "pas_").forEach((n) => has("jeu", n));
+  ["herbe", "pierre", "mousse"].forEach((s) => [1, 2, 3, 4].forEach((n) => has("jeu", "pas_" + s + n)));
+  names(/jingle\("([a-z]+)"/g).concat("victoire", "defaite").forEach((n) => assert.ok(J.jingles[n] > 1, `Pièce absente : ${n}`));
+  /* une palette par champion, et son fichier */
+  const context = vm.createContext({});
+  vm.runInContext(read("data.js") + "\nthis.ids = GAME.characters.map((c) => c.id);", context);
+  Array.from(context.ids).forEach((id) => {
+    ["nom", "elan", "coup1", "coup2", "cast", "aie", "ko"].concat(id === "xixz" ? "garde" : "pouvoir").forEach((n) => assert.ok(J[id] && J[id][n], `${id} n'a pas de son « ${n} »`));
+    assert.ok(fs.existsSync(file(`audio/champion-${id}.mp3`)), `Palette absente : ${id}`);
+  });
+  ["vallee", "royaume", "foret", "arene"].forEach((w) => {
+    assert.ok(J.ambiances[w] > 10 && fs.existsSync(file(`audio/ambiance-${w}.mp3`)), `Ambiance absente : ${w}`);
+    assert.equal(J.musiques[w], J.musiques[w + "_tension"], `Les deux pistes de ${w} doivent avoir la même longueur : elles jouent ensemble.`);
+  });
+  Object.keys(J.musiques).concat(Object.keys(J.jingles)).forEach((n) => assert.ok(fs.existsSync(file(`audio/${n}.mp3`)), `Piste absente : ${n}`));
+  /* une règle ne touche jamais au son : app.js tourne aussi sur le serveur */
+  assert.ok(!/LuxSound/.test(read("app.js")), "app.js ne doit pas dépendre du son.");
+  assert.match(read("server/static.js"), /\.mp3.*audio\/mpeg/);
+  assert.match(src, /visibilitychange/, "Le son se tait quand la page est cachée.");
+  assert.equal((read("index.html").match(/data-volumes/g) || []).length, 2, "Les volumes se règlent dans les Réglages et pendant la partie.");
 });
 
 test("le catalogue et les cartes officielles conservent leurs contrats", () => {
@@ -51,7 +78,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");

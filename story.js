@@ -391,9 +391,11 @@
   };
 
   var FREE = ["hub", "gifts", "secret"];          // les écrans qui ne demandent pas d'histoire commencée
+  var pages1 = 0;
   function render(next, turn) {
     var p = load(), run = now();
     stopFilm();
+    if (window.LuxSound && turn) LuxSound.ui(next === "gifts" || next === "joined" || next === "secret" ? "gagne" : "page" + (1 + pages1++ % 2));
     if (FREE.indexOf(next) < 0 && !run && !p.done[side]) next = "hub";
     view = next;
     body.innerHTML = VIEWS[view](run);
@@ -461,6 +463,7 @@
     var hall = body.querySelector(".st-hall");
     if (!hall || hall.classList.contains("over")) return;
     look(s);
+    if (window.LuxSound) LuxSound.ui("jouer");
     hall.classList.add("over");
     hall.querySelector(".st-camp." + s).classList.add("chosen");
     hall.querySelector(".st-cause").innerHTML = "<b>" + SIDES[s].cause + "</b><p>" + SIDES[s].leave + "</p>";
@@ -491,6 +494,7 @@
       clearTimeout(running);
       if (++n >= scenes.length) { end(); return; }
       var s = scenes[n];
+      if (window.LuxSound) LuxSound.ui(s.n ? "parole" + (1 + n % 2) : "page" + (1 + n % 2));
       Array.prototype.forEach.call(shots, function (e, i) { e.classList.toggle("on", i === n); });
       Array.prototype.forEach.call(dots, function (e, i) { e.classList.toggle("on", i <= n); });
       line.innerHTML = "<span>" + (s.n ? "<b>" + name(s.n) + "</b>«\u00a0" + esc(s.t) + "\u00a0»" : esc(s.t)) + "</span>";
@@ -740,6 +744,7 @@
       if (Date.now() < silent || V && (V.cine || V.acting || Date.now() < opened && V.loading().done < V.loading().total) || document.querySelector("dialog[open]")) { pump(); return; }
       var l = lines.shift(), tok = tokenById(l.tok), dur = 1.9 + l.text.length * 0.032;
       if (!tok) { pump(); return; }
+      if (window.LuxSound) LuxSound.nomme(tok.charId, 0.7);
       talk.innerHTML = mug(l.id) + "<p><b>" + name(l.id) + "</b>" + esc(l.text.replace(/ ([!?:;»])/g, "\u00a0$1")) + "</p>";
       talk.style.setProperty("--team", TEAM_COLORS[tok.player]);
       var shot = !!V && !isAiTeam(state.turn) && V.speak(l.tok, dur), until = Date.now() + dur * 1000;

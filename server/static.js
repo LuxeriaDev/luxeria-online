@@ -28,6 +28,7 @@ const MIME = {
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".glb": "model/gltf-binary",
+  ".mp3": "audio/mpeg",
   ".gltf": "model/gltf+json",
   ".webmanifest": "application/manifest+json",
   ".woff": "font/woff",

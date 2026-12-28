@@ -159,6 +159,7 @@
     if (!c) return;
     if (only.length && only.indexOf(c.role) < 0) only = [];   // choisi ailleurs que dans la bande
     LuxMenu.view(id);
+    if (window.LuxSound) LuxSound.nomme(id);
     LuxMenu.setSkin(skinOf(id));
     lay.style.setProperty("--tint", LuxWorlds.tint(id));
     colors();

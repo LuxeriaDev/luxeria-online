@@ -306,6 +306,7 @@
   /* ---------- messages ---------- */
 
   function toast(text, kind) {
+    if (window.LuxSound) LuxSound.ui(kind === "warn" ? "refus" : "avis");
     var box = $("hud-toasts"), last = box.lastElementChild;
     if (last && last.textContent === text) box.removeChild(last);
     var d = document.createElement("div"); d.className = "toast " + (kind || ""); d.textContent = text; box.appendChild(d);
@@ -356,6 +357,7 @@
       var box = $("hud-toasts"), c = document.createElement("div");
       box.querySelectorAll(".mod").forEach(function (o) { o.remove(); });
       c.className = "toast mod" + (d.soon ? " soon" : "");
+      if (window.LuxSound) LuxSound.ui("avis");
       c.innerHTML = "<small>" + (d.soon ? "À la prochaine manche" : "Maintenant") + "</small><b>" + MOD_NAMES[d.mod] + "</b><p>" + MOD_TEXT[d.mod][d.soon ? 0 : 1] + "</p>";
       box.appendChild(c);
       setTimeout(function () { replay(c, "out"); setTimeout(function () { c.remove(); }, 260); }, d.soon ? 6500 : 3400);

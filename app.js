@@ -6438,6 +6438,7 @@ function onlineOnRoom(msg) {
   if (before && before.code === msg.code) onlineTellPresence(before, msg);
   onlineRenderLobby();
   onlineRenderWin();
+  document.dispatchEvent(new CustomEvent("luxeria:online"));
   if (onBoardTab()) document.dispatchEvent(new CustomEvent("luxeria:state"));
 }
 

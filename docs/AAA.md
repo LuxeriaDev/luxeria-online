@@ -56,13 +56,13 @@ Mesure de départ (Vallée, 6 champions, 1600 × 900) : 35 objets dessinés, 85 
 | Lot | Contenu | Dépend de | Risque principal | État |
 | --- | --- | --- | --- | --- |
 | 0 | Audit, bible, feuille de route | — | — | fait |
-| 1 | Moteur de rendu et profils | 0 | appareils modestes | à faire |
-| 2 | Quatre mondes, éditeur, cartes des joueurs | 1 | poids à télécharger, lisibilité | à faire |
-| 3 | Plateau et retours de combat | 1, 2 | lisibilité | à faire |
-| 4 | Effets | 1 | surcharge | à faire |
+| 1 | Moteur de rendu et profils | 0 | appareils modestes | fait ; à mesurer sur de vrais appareils |
+| 2 | Quatre mondes, éditeur, cartes des joueurs | 1 | poids à télécharger, lisibilité | fait ; retouches en cours |
+| 3 | Plateau et retours de combat | 1, 2 | lisibilité | fait ; retouches en cours |
+| 4 | Effets | 1 | surcharge | fait |
 | 5 | Champions | 1 | abîmer ce qui est validé | à faire |
-| 6 | Son et musique | — | qualité, poids, licences | à faire |
-| 7 | Interface | 1, 2 | habitudes des joueurs | à faire |
+| 6 | Son et musique | — | qualité, poids, licences | fait ; mesuré, pas encore écouté par l'utilisateur |
+| 7 | Interface | 1, 2 | habitudes des joueurs | menu 3D vivant fait ; écrans à reprendre |
 | 8 | Caméras | 1, 2, 4 | temps perdu | à faire |
 | 9 | Multijoueur | — | équité | à faire |
 | 10 | Performances, contrôle, documentation | tous | — | à faire |

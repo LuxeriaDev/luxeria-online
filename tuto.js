@@ -147,6 +147,7 @@
   var OOPS = ["Ce n'est pas le bon endroit. Touche ce qui est entouré en doré."], oops = 0, quip = 0;
   function wrong() {
     var s = now(); if (!s || s.end) return;
+    if (window.LuxSound) LuxSound.ui("refus");
     speak(OOPS[oops++ % OOPS.length], "", "montre");
     clearTimeout(quip);
     quip = setTimeout(function () { if (now() === s) speak(s.say, s.note, moveFor(s)); }, 2600);
@@ -283,6 +284,7 @@
     next.hidden = !s.end && !s.ask;
     next.textContent = s.end && lesson === COUNT - 1 ? "Terminer" : "Continuer";
     if (s.ask) next.focus({ preventScroll: true });
+    if (window.LuxSound) LuxSound.ui(!s.end ? "parole1" : lesson === COUNT - 1 ? "gagne" : "etoile");
     if (!s.end) return;
     keep({ done: Math.max(progress().done, lesson + 1) });
     guide.style.setProperty("--done", (lesson + 1) / COUNT);

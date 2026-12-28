@@ -262,6 +262,11 @@
         </div>
       </div>
 
+      <div class="settings-group" id="settings-sound">
+        <h3>SON</h3>
+        <div class="volumes" data-volumes></div>
+      </div>
+
       <div class="settings-group" id="settings-image">
         <h3>QUALITÉ DE L'IMAGE</h3>
         <div class="settings-options" data-rendu-boutons></div>
@@ -394,6 +399,8 @@
             <label class="opt"><input type="checkbox" id="opt-cine"> Cinématiques des capacités</label>
             <label class="opt" title="Automatique : la finesse de l'image suit votre appareil pour rester fluide">Image <select data-rendu-liste aria-label="Qualité de l'image"></select></label>
             <button data-act="fullscreen">Plein écran <kbd>F</kbd></button>
+            <h4>Son</h4>
+            <div class="volumes" data-volumes></div>
             <button id="help-btn" data-act="drawer" data-n="help">Commandes du jeu <kbd>H</kbd></button>
             <button id="stop-timer">Arrêter le chronomètre pour ce tour</button>
             <h4>Terrain</h4>
@@ -704,6 +711,7 @@
   <script src="phone.js?v=1"></script>
   <script src="record.js?v=1"></script>
   <script src="options.js?v=1"></script>
+  <script src="sound.js?v=1"></script>
   <!-- Moteur 3D et chargeur de modèles, servis avec le jeu : un seul exemplaire, aucun site tiers. -->
   <script src="three.min.js?v=1" defer></script>
   <script type="module" src="vendor/boot.js?v=1"></script>

@@ -1082,7 +1082,7 @@
     if (noReserveMode()) return;
     activeTeams3d().forEach(function (p) {
       var was = shownObjectives[p], key = state.mapName + state.phase;
-      if (was && was.key === key && o[p] < was.hp && pos[p] && window.LuxHud) { var c = cellPos(pos[p].x, pos[p].y); LuxHud.floatAt(c.x, 1.7, c.z, o[p] - was.hp); }
+      if (was && was.key === key && o[p] < was.hp && pos[p] && window.LuxHud) { var c = cellPos(pos[p].x, pos[p].y); LuxHud.floatAt(c.x, 1.7, c.z, o[p] - was.hp); son(o[p] <= 0 ? "objectif_detruit" : "objectif", c.x, c.z, { flou: 0.2, poids: 8 }); if (o[p] > 0 && o[p] <= 5 && was.hp > 5) son("alerte", c.x, c.z, { t: 0.45, flou: 0, poids: 8 }); }
       shownObjectives[p] = { hp: o[p], key: key };
     });
   }
@@ -1737,6 +1737,7 @@
         var P = m.g.position, wait = 0.5 + 0.22 * i++, far = Math.hypot(to.x - P.x, to.z - P.z), dur = (0.9 + far * 0.05) * slow;
         m.glide = { t: -wait, dur: dur, x: P.x, z: P.z, tx: to.x, tz: to.z, up: calmMotion ? 0 : 0.9 + far * 0.09 };
         fxRingPulse(P.x, 0.14, P.z, teamColor3d(m.player), 0.8, 0.6, 0.04, wait - 0.35);
+        if (i === 1) son("portail", 0, 0, { flou: 0, t: 0.2, poids: 5 });
         fxRingPulse(to.x, 0.14, to.z, teamColor3d(m.player), 1.1, 0.6, 0.045, wait + dur - 0.05);
         changeEnd = Math.max(changeEnd, performance.now() + (wait + dur) * 1000);
       });
@@ -1751,6 +1752,7 @@
           if (u > 0 && !e.dust && !calmMotion) { e.dust = true; fxDust(w.x, w.z, 4, 0.3); }
         });
       };
+      son("terrain", 0, 0, { flou: 0, t: start, poids: 5 }); son("terrain", 0, 0, { flou: 0, t: start + rise * 0.7 + 0.2, k: 0.94, v: 0.8, ecart: 0, poids: 5 });
       d.gone.forEach(function (k, n) { move(k, start + n * step, false); });
       d.come.forEach(function (k, n) { move(k, start + rise * 0.7 + n * step, true); });
       changeEnd = performance.now() + total * 1000;
@@ -1762,7 +1764,7 @@
       list.forEach(function (c, n) {
         var p = cellPos(c[0], c[1]), wait = 0.05 * n, chute = function (u, v) { var q = u * u, dx = 1.5 * (1 - q); return v.set(p.x + dx, 5.2 * (1 - q) + 0.2, p.z - dx * 0.5); };
         if (!calmMotion) apres(wait + 0.05, function () { fxComete(chute, fall - 0.05, { c: 0xff5a14, c2: 0xffe6a0, taille: 0.13, vie: 0.24, large: 1.7 }); });
-        apres(wait + fall, function () { vfx.impact("feu", p.x, 0.3, p.z, 0, 0, 0.5); });
+        apres(wait + fall, function () { vfx.impact("feu", p.x, 0.3, p.z, 0, 0, 0.5); son("feu", p.x, p.z, { ecart: 0.07, flou: 1.5 }); });
       });
       changeEnd = performance.now() + (0.05 * list.length + fall) * 1000;
     }
@@ -1892,6 +1894,7 @@
         fxParticles(m.g.position.x, 0.7, m.g.position.z, 0x66ffa8, 8, 0.5, 1.6, 0.65, 0.045);
         fxRingPulse(m.g.position.x, 0.14, m.g.position.z, 0x66ffa8, 1.0, 0.5, 0.03);
       }
+      son("soin", m.g.position.x, m.g.position.z, { v: (d.amount || 1) > 1 ? 1 : 0.7, ecart: 0.14, poids: 3 });
     }
   }
 
@@ -1926,7 +1929,9 @@
       if (c && ch.cine && !cine) startCine(m, { x: m.tx, z: m.tz }, ch.cine, ch.cine.dur);
     }
     if (def.defeat) ch = def.defeat(KIT, m);
-    m.actor.play("defeat", { onMark: function (k) { if (ch && ch.marks[k]) ch.marks[k](); } });
+    m.actor.play("defeat", { onMark: function (k) { if (ch && ch.marks[k]) ch.marks[k](); if (k === "seed") cri(m, "pouvoir", { flou: 0, poids: 7 }); } });
+    cri(m, "ko", { t: 0.12, flou: 0, poids: 8 });
+    if (def.legacy) cri(m, "cast", { flou: 0, poids: 6 });
   }
 
   function yawTo(m, x, z) { return Math.atan2(x - m.g.position.x, z - m.g.position.z); }
@@ -2023,6 +2028,49 @@
   /* carapace encore en place (ABYSS) : le héros encaisse sans broncher */
   function hitClip(m) { return m.armor && m.actor.clips.block ? "block" : "hit"; }
 
+  /* ---- sons (sound.js) : entendus de là où ils se passent à l'écran ---- */
+  var oreille = null;
+  function place(x, z, o) {
+    oreille = oreille || new THREE.Vector3();
+    var d = Math.hypot(camera.position.x - x, camera.position.y, camera.position.z - z), v = oreille.set(x, 0.6, z).project(camera);
+    return Object.assign({ pan: v.z > 1 ? 0 : Math.max(-1, Math.min(1, v.x)) * 0.6, loin: clamp01((d - 12) / 30) }, o);
+  }
+  function son(nom, x, z, o) { if (window.LuxSound && camera && visible()) return LuxSound.jeu(nom, place(x, z, o)); }
+  function cri(m, nom, o) { if (window.LuxSound && camera && m && m.charId && visible()) return LuxSound.champion(m.charId, nom, place(m.g.position.x, m.g.position.z, o)); }
+  /* chaque geste a son souffle, composé sur les instants de l'animation (heroes3d.js) */
+  var GESTE = { far: "loin", slam: "bond", special: "cast", reflect: "reflet", slide: "glisse", slide2: "glisse2", strike: "lancer", bust: "cast", jackpot: "cast", guard: "garde", raise: "cast" };
+  /* l'instant où la capacité se voit : le son qui la signe */
+  var CLE = { braut: "roar", scrab: "contact", vini: "shine", jay: "bloom", ad: "push", abyss: "seal", prince: "rain", ark: "wall", fakie: "swap", guard: "dome", calix: "create", ranium: "contact", rapido: "storm", se7en: "stop", betta: "contact", moms: "give", dicrum: "contact" };
+  function gesteSon(m, a, ch) {
+    var S = window.LuxSound; if (!S) return;
+    var n = GESTE[ch.clip] || "elan", fort = a.kind === "special" || a.heavy;
+    if (!S.connait(m.charId, n)) n = a.kind === "special" ? "cast" : "elan";
+    if (S.connait(m.charId, n)) a.souffle = cri(m, n, { flou: fort ? 0 : 0.5, poids: fort ? 6 : 2 });
+  }
+  function marqueSon(m, a, k) {
+    if (a.kind === "special" && k === CLE[m.charId] && !a.signe) {
+      a.signe = true;
+      var r = a.roll || 0; cri(m, m.charId === "se7en" && r <= 2 && r ? "perdu" : m.charId === "se7en" && r >= 7 ? "gros_lot" : "pouvoir", { flou: 0, poids: 7 });
+    } else if (m.charId === "koga" && k === "bite") cri(m, "croque", { poids: 3 });
+    else if (m.charId === "koga" && k === "absorb") cri(m, "boit", { poids: 1 });
+  }
+  /* le coup porte : le timbre de qui frappe, puis la matière touchée */
+  function coupSon(a, x, z) {
+    var m = a.par; if (!m || a.kind === "special" && a.signe) return;
+    cri(m, a.heavy && window.LuxSound && LuxSound.connait(m.charId, "ecrase") ? "ecrase" : a.kind === "strike" && window.LuxSound && LuxSound.connait(m.charId, "de") ? "de" : "coup", { poids: a.heavy ? 8 : 5, flou: a.heavy ? 0 : 0.5, v: a.heavy ? 1.1 : 1 });
+    if (a.target || a.kind !== "attack") return;
+    var o = state.objectivePos || {}, but = Object.keys(o).some(function (p) { var c = o[p] && cellPos(o[p].x, o[p].y); return c && Math.abs(c.x - x) + Math.abs(c.z - z) < 0.2; });
+    if (!but) son("mur_casse", x, z, { poids: 3 });
+  }
+  /* un pas : la matière du sol, le poids de qui marche */
+  var SOL = { vallee: "herbe", foret: "mousse", royaume: "pierre", arene: "pierre" }, LOURD = { braut: 1, abyss: 1, xixz: 1, guard: 1, ark: 1, koga: 0.7, calix: 0.7, se7en: 0.7, ad: 0.5 }, pasN = 0;
+  function pasSon(m, vite) {
+    var l = LOURD[m.charId] || 0, lent = m.actor.def.glide;
+    son("pas_" + (lent ? "mousse" : SOL[LuxBoard.nameOf(state.mapName)] || "herbe") + (1 + pasN++ % 4), m.g.position.x, m.g.position.z, { v: (vite ? 0.85 : 0.62) * (0.8 + 0.5 * l) * (lent ? 0.45 : 1), k: 1.1 - 0.24 * l, flou: 1, ecart: 0.03 });
+    var c = Math.round(m.g.position.x - cur.ox), r = Math.round(m.g.position.z - cur.oz), cle = c + "," + r;
+    if (cle !== m.surCase) { m.surCase = cle; if (isSpeedCell(c, r)) son("vitesse", m.g.position.x, m.g.position.z, { v: 0.8, ecart: 0.6 }); }
+  }
+
   /* Matière des coups et des capacités de chaque champion (langues de vfx3d.js). */
   var LANGUE = { braut: "feu", scrab: "glace", vini: "lumiere", koga: "pasteque", jay: "nature", ad: "rose", cazou: "ombre", abyss: "eau", prince: "son", xixz: "plasma", ark: "terre", fakie: "plasma", guard: "metal", calix: "magie", ranium: "poison", rapido: "neige", se7en: "or", betta: "or", moms: "vie", dicrum: "poudre" };
   var LANGUE_CAP = { ad: "soin", fakie: "espace" };
@@ -2030,12 +2078,13 @@
     var l = a.par && LANGUE[a.par.charId]; if (!l) return;
     if (a.kind === "special" && LANGUE_CAP[a.par.charId]) l = LANGUE_CAP[a.par.charId];
     vfx.impact(l, x - a.dx * 0.2, h, z - a.dz * 0.2, a.dx, a.dz, a.heavy ? 1.5 : a.kind === "attack" ? 0.62 : 1);
+    coupSon(a, x, z);
   }
   /* Blessé sans attaquant : le feu de la case ou le poison. */
   function brule(m, id, x, z) {
     var t = tokenById(id) || { x: Math.round(x - cur.ox), y: Math.round(z - cur.oz) };
-    if (t.poisonStacks || t.poison) vfx.impact("poison", x, 0.8, z, 0, 0, 0.45);
-    else vfx.impact(isFire(t.x, t.y) ? "feu" : "metal", x, 0.7, z, 0, 0, 0.45);
+    if (t.poisonStacks || t.poison) { vfx.impact("poison", x, 0.8, z, 0, 0, 0.45); son("poison", x, z, { poids: 3 }); }
+    else { vfx.impact(isFire(t.x, t.y) ? "feu" : "metal", x, 0.7, z, 0, 0, 0.45); son("feu", x, z, { poids: 3 }); }
   }
 
   function reactHit(m, d) {
@@ -2044,6 +2093,7 @@
     var src = m.hitFrom || null;
     m.hitFrom = null;
     if (src && src.de && src.de.par) frappe(src.de, x, z, Math.min(1.1, heightOf(m) * 0.6)); else brule(m, d.id, x, z);
+    if (!m.dying) cri(m, "aie", { t: 0.07, v: big ? 0.95 : 0.75, poids: 4 });
     if (m.actor) {
       m.actor.u.uFlash.value = 0.5;
       if (m.dying) return;
@@ -2081,7 +2131,8 @@
       a.lunge = Math.max(0, ch.lunge || 0);
       if (a.kind === "special" && LANGUE[m.charId]) vfx.depart(LANGUE_CAP[m.charId] || LANGUE[m.charId], px, pz, Math.min(1.5, (ch.cine && ch.cine.at || 1) * 0.85), heightOf(m) * 0.55);
       if (ch.cine) startCine(m, a, ch.cine, ch.cine.dur || A.clips[ch.clip].dur);
-      A.play(ch.clip, { fade: ch.fade || 0.09, onMark: function (k) { if (ch.marks[k]) ch.marks[k](); } });
+      A.play(ch.clip, { fade: ch.fade || 0.09, onMark: function (k) { marqueSon(m, a, k); if (ch.marks[k]) ch.marks[k](); } });
+      gesteSon(m, a, ch);
     } else if (a.kind === "awake") {
       startCine(m, a, { title: "Transformation", color: AWAKE_CSS[m.charId] || "#ffb03a", at: 0.9, tall: BIG[m.charId] || 0.4 }, 3);
       A.play("victory", { fade: 0.2, restart: true });
@@ -2147,7 +2198,7 @@
       a.done += dist;
       m.stepAcc += dist;
       var half = A.def.stride[a.gait] / 2;
-      if (m.stepAcc > half) { m.stepAcc -= half; if (A.def.glide) fxWisp(g.position.x, 0.25, g.position.z, 3); else fxDust(g.position.x, g.position.z, a.gait === "run" ? 3 : 2, 0.18); }
+      if (m.stepAcc > half) { m.stepAcc -= half; if (A.def.glide) fxWisp(g.position.x, 0.25, g.position.z, 3); else fxDust(g.position.x, g.position.z, a.gait === "run" ? 3 : 2, 0.18); pasSon(m, a.gait === "run"); }
       if (!m.pathQueue.length) { m.pathQueue = null; m.act = a = null; m.stepAcc = 0; }
     } else if (!a) {
       /* hors événement (annulation, permutation, mise à jour réseau) */
@@ -2219,6 +2270,7 @@
       fxParticles(x, 0.6, z, C[1], 26, 1.6, 2.4, 1.1, 0.06, 0.5);
       shake(0.12);
       if (m.actor) m.actor.u.uFlash.value = 0.9;
+      son("releve", x, z, { flou: 0, poids: 8 }); cri(m, "nom", { t: 0.5, flou: 0, poids: 7 });
     }
     if (burst) { vfx.colonne({ x: x, z: z, r: 0.7, h: 3.2, dur: 1.8, c: C[0], c2: C[1], force: 1.2 }); vfx.calque("rune", { x: x, z: z, R: 1.5, dur: 2.2, c: C[0], c2: C[1], p: 6, tourne: 1, force: 1.2 }); vfx.choc(x, 1, z, 2.6, 0.6, 0.03); }
     vfx.gerbe("flamme", { x: x, y: 0.15, z: z, n: n, r: [0.2, 0.48], dy: [0, 0.5], haut: [0.7, 1.9], vie: [0.6, 1.1], retard: [0, burst ? 1 : 0.2], taille: [0.09, 0.17], fin: 0.5, agite: 0.1, droit: true, matiere: 0.3, c: C[0], c2: C[1] });
@@ -2577,6 +2629,7 @@
         d: f * 0.3 + Math.random() * 0.06, k: 0.075 + Math.random() * 0.055, w: 5 + Math.random() * 6 });
     }
     fxRingPulse(P.x, 0.14, P.z, team, 0.75, 0.6, 0.04);
+    son("arrivee", P.x, P.z, { ecart: 0.12, v: 0.8 });
     fxFacets(l, BUILD_S, function (p, o, u) {
       var q = clamp01((u - p.d) / 0.32), e = 1 - easeInCubic(q), gone = clamp01((u - BUILT) / 0.2);
       o.position.set(P.x + p.x + p.ox * e, p.y + p.oy * e, P.z + p.z + p.oz * e);
@@ -2595,6 +2648,7 @@
     if (finale && finale.step !== "blow") return;
     var P = m.g.position, x = P.x, z = P.z, h = heightOf(m), y = h * 0.6, team = teamColor3d(m.player), mine = castColor(m.charId);
     fxRingPulse(x, 0.15, z, team, 3.4, 0.7, 0.07);
+    son("ko", x, z, { flou: 0, poids: 8 });
     if (calmMotion) return;
     var size = (0.95 + h * 0.24) * Math.min(1.6, Math.max(1, camera.position.distanceTo(P) / 12));      // lisible aussi de loin
     vfx.calque("impact", { x: x, y: y, z: z, R: size * 1.2, dur: 0.46, c: 0xff8a1f, c2: 0xffe08a, face: true, p: 9, q: 0.12, matiere: 1, force: 1.1 });
@@ -2993,6 +3047,7 @@
       if (!undone) {
         A.parts.forEach(function (p, i) { p.me.getWorldPosition(P); fxShatter(P.x, P.y, P.z, i % 2 ? 4 : 5, 1.1, 0x4cc4ff); });
         fxRingPulse(m.g.position.x, 0.9, m.g.position.z, 0x5fd4ff, 2.6, 0.4, 0.05); vfx.choc(m.g.position.x, 0.9, m.g.position.z, 1.9, 0.45, 0.024);
+        cri(m, "brise", { poids: 7 });
         shake(0.08);
         if (t && !m.dying && !m.act && !m.queue.length) m.queue.push({ kind: "hit", clip: "block" });
       }
@@ -3102,7 +3157,7 @@
       /* lien discret entre ses propres mains et la main d'ombre */
       A.copy(H.position); A.y += 0.9; ["handL", "handR"].forEach(function (h, i) { B.lerpVectors(KIT.handPos(m, h), A, clamp01(t / 0.2)); T.set(5 + i, KIT.handPos(m, h), B); });
       T.fade(1 - clamp01((t - 1.84) / 0.18));
-      if (t >= 1.84 && !landed) { landed = true; if (tm.carry === K) tm.carry = null; onLand(); }
+      if (t >= 1.84 && !landed) { landed = true; if (tm.carry === K) tm.carry = null; onLand(); cri(m, "pouvoir", { flou: 0, poids: 7 }); }
     }, function () { if (!landed) { if (tm.carry === K) tm.carry = null; onLand(); } });
   }
 
@@ -3897,6 +3952,7 @@
     }
     cine = { duo: o.duo && a.target && a.dist > 0.1 ? duoPlan(m, a, o.duo) : null, m: m, t: 0, dur: dur, at: o.at, pan: o.pan || 0, tx: a.x, tz: a.z, w: 0, tall: o.tall || 0, follow: o.follow || null, leap: !!o.leap, lift: 0, an: best.an, y: best.y, side: Math.sign(Math.sin(best.an - m.yaw)) || 1 };
     var box = el("b3d-cine"), nm = el("b3d-cine-name"), host = el("board3d");
+    if (window.LuxSound) LuxSound.baisse(0.6, Math.min(3.5, dur || 2));
     if (nm) nm.textContent = o.title;
     if (cine.duo) cine.fill = borrowLamp(m.g.position, 0xffe2c4, 5);
     if (box) { box.style.setProperty("--cine", o.color); box.classList.toggle("veil", !!cine.duo); box.classList.add("on"); }
@@ -4075,6 +4131,7 @@
   function fightCry() {
     var c = el("b3d-fight"); if (!c) return;
     var host = el("board3d");
+    if (window.LuxSound && visible()) LuxSound.jingle("combat", { fond: 0.3, part: 0.6 });
     clearTimeout(cryTimer); c.classList.remove("on"); void c.offsetWidth; c.classList.add("on");
     if (host) host.classList.add("cry");      // l'interface revient quand le mot s'efface
     cryTimer = setTimeout(function () { cryTimer = 0; c.classList.remove("on"); if (host) host.classList.remove("cry"); }, 1150);
@@ -4089,6 +4146,7 @@
     };
     rig.setMode("tactical");
     play.refresh(true);
+    if (window.LuxSound) LuxSound.fin("blow", !!o.lose);
     if (o.quick || calmMotion || !opts.cine) finaleRest(true);
     return true;
   }
@@ -4096,6 +4154,7 @@
   function finaleGo(step) {
     var F = finale;
     F.step = step; F.t = 0;
+    if (window.LuxSound) LuxSound.fin(step, !!F.o.lose);
     F.from = { s: F.shift || { x: 0, y: 0 }, p: camera.position.clone(), l: F.aimed ? F.look.clone() : rig.look.clone(), f: camera.fov };
     if (F.o.on) F.o.on(step);
   }
@@ -4243,7 +4302,9 @@
           X.m.setColorAt(s * SPARKS + i, lin(i % 4 ? tint : 0xffffff));
         }
         X.m.instanceColor.needsUpdate = true;
+        son("fusee", b.x, b.z, { v: 0.5, ecart: 0.2, flou: 1.5 });
       }
+      if (b.t >= RISE && b.t - dt < RISE) son("artifice" + (1 + X.n % 3), b.x, b.z, { v: 0.8, ecart: 0.1, flou: 1.5 });
       var up = b.t < RISE, u = clamp01((b.t - RISE) / LIFE), k = 1 - Math.exp(-3 * u * LIFE);
       for (i = 0; i < SPARKS; i++) {
         var size = 0;
@@ -4719,6 +4780,8 @@
     },
     /* survol du plateau avant le premier tour : le chronomètre et l'ordinateur patientent */
     get opening() { return !!opening || !!cryTimer; },
+    /* la fin de partie est proche : le soir tombe, la musique se tend */
+    get soir() { return dusk.on && dusk.k > 0; },
     speak: speak, hush: cineSkip,
     /* le terrain est en train de changer (mode Histoire) : le chronomètre patiente */
     get changing() { return performance.now() < changeEnd; },
