@@ -895,4 +895,4 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .home-layout.decor3d::before, .phone .home-layout.decor3d > .menu-fx, .phone .draft-screen.decor3d > .menu-fx, .phone .home-layout.decor3d > .world { display: none; }
 .phone .home-layout.decor3d.on-main::after { background: linear-gradient(90deg, rgba(6, 24, 44, 0.42), transparent 44%), linear-gradient(rgba(6, 24, 44, 0.34), transparent 20%); }
 .phone .home-layout.decor3d.on-champs::after { background: linear-gradient(90deg, rgba(6, 18, 34, 0.30), transparent 22%), linear-gradient(270deg, rgba(6, 18, 34, 0.55) 20%, transparent 62%); }
-.phone .draft-screen.decor3d::before { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(rgba(6, 20, 38, 0.86), rgba(6, 20, 38, 0.42) 15%, transparent 32%, transparent 66%, rgba(6, 20, 38, 0.6)); pointer-events: none; }
+.phone .draft-screen.decor3d::after { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(rgba(6, 20, 38, 0.86), rgba(6, 20, 38, 0.42) 15%, transparent 32%, transparent 66%, rgba(6, 20, 38, 0.6)); pointer-events: none; }

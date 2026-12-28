@@ -9,7 +9,7 @@
 
    LuxFx.create({THREE, parent, camera, post, lampe}) -> fx
    fx.gerbe, fx.calque, fx.rayon, fx.traine, fx.bulle, fx.colonne, fx.choc
-   fx.impact(langue, x, y, z, dx, dz, force) ; fx.depart ; fx.nappe ; fx.tick(dt)
+   fx.impact(langue, x, y, z, dx, dz, force) ; fx.depart ; fx.plaque ; fx.voile ; fx.tick(dt)
    ========================================================================= */
 (function () {
   "use strict";

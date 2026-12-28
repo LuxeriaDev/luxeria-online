@@ -21,32 +21,32 @@
       soleil: [-0.55, 0.74, -0.38], sc: [1, 0.90, 0.72], si: 1.62, ciel: 0.69,
       haut: 0x2f86d8, milieu: 0x8fd0f5, bas: 0xdff2f2, halo: 0xfff0c8,
       brume: 0xa9d8ee, brumeS: 0xfff2d2, dens: 0.0048, depart: 58, base: -8, chute: 0.030,
-      vent: [0.10, 0.05], poudre: ["pollen", 90], oiseaux: 9, rayons: [6, 0.016]
+      vent: [0.10, 0.05], facettes: 0.17, poudre: ["pollen", 90], oiseaux: 9, rayons: [6, 0.016]
     },
     royaume: {
       soleil: [-0.62, 0.52, 0.42], sc: [1, 0.80, 0.55], si: 1.80, ciel: 0.80,
       haut: 0x4a5fb8, milieu: 0xe8a0a8, bas: 0xffd9a0, halo: 0xffe2a0,
       brume: 0xe2a6a4, brumeS: 0xffdf9e, dens: 0.0046, depart: 52, base: -10, chute: 0.028,
-      vent: [0.10, 0.04], poudre: ["petale", 70], oiseaux: 7, rayons: [6, 0.016]
+      vent: [0.10, 0.04], facettes: 0.045, poudre: ["petale", 70], oiseaux: 7, rayons: [6, 0.016]
     },
     foret: {
       soleil: [-0.42, 0.84, -0.34], sc: [1, 0.93, 0.66], si: 2.07, ciel: 0.69,
       haut: 0x1c5a50, milieu: 0x4fa08a, bas: 0x9fd8b8, halo: 0xf4ffc8,
       brume: 0x3f8f80, brumeS: 0xc4e8a4, dens: 0.0120, depart: 26, base: -4, chute: 0.040,
-      vent: [0.05, 0.03], poudre: ["luciole", 110], oiseaux: 0, rayons: [22, 0.045]
+      vent: [0.05, 0.03], facettes: 0.20, poudre: ["luciole", 110], oiseaux: 0, rayons: [22, 0.045]
     },
     arene: {
       soleil: [-0.50, 0.70, 0.50], sc: [1, 0.76, 0.66], si: 1.60, ciel: 0.70,
       haut: 0x180b34, milieu: 0x6a2a78, bas: 0xe8705a, halo: 0xffb27a,
       brume: 0x5a2a66, brumeS: 0xd86a6a, dens: 0.0085, depart: 34, base: -12, chute: 0.030,
-      vent: [0.08, 0.03], poudre: ["braise", 120], oiseaux: 0, lune: [0.52, 0.42, 0.74, 0.20], etoiles: 0.8
+      vent: [0.08, 0.03], facettes: 0.07, poudre: ["braise", 120], oiseaux: 0, lune: [0.52, 0.42, 0.74, 0.20], etoiles: 0.8
     },
     /* accueil du jeu : vu d'un seul côté, ses nuages se bercent au lieu de tourner */
     sanctuaire: {
       soleil: [-0.72, 0.52, 0.34], sc: [1, 0.84, 0.62], si: 1.70, ciel: 0.80, berce: true, serre: 4.5,
       haut: 0x2a5fc4, milieu: 0x7cc2f4, bas: 0xffe0c4, halo: 0xfff0cf,
       brume: 0x9fc6f0, brumeS: 0xffe0c0, dens: 0.0050, depart: 34, base: -8, chute: 0.045,
-      vent: [0.09, 0.05], poudre: ["eclat", 70], oiseaux: 6
+      vent: [0.09, 0.05], facettes: 0.07, poudre: ["eclat", 70], oiseaux: 6
     }
   };
 
@@ -59,7 +59,7 @@
     U = {
       uTemps: { value: 0 }, uSoleil: { value: new V3(0, 1, 0) }, uSC: { value: new V3(1, 1, 1) }, uCiel: { value: new V3(1, 1, 1) }, uEch: { value: 2.6 },
       uBrume: { value: new V3() }, uBrumeS: { value: new V3() }, uAir: { value: new V4(0.006, 40, -6, 0.03) },
-      uTable: { value: new V4(7.5, 5, 0.6, 0) }, uVent: { value: new THREE.Vector2(0.1, 0.05) }, uEclat: { value: 1 }, uFoule: { value: 0 }
+      uTable: { value: new V4(7.5, 5, 0.6, 0) }, uVent: { value: new THREE.Vector2(0.1, 0.05) }, uEclat: { value: 1 }, uFoule: { value: 0 }, uFac: { value: 0.1 }
     };
     return U;
   }
@@ -96,8 +96,10 @@
   ].join("\n");
 
   var FRAG = [
-    "varying vec3 vP; varying vec4 vT, vG; uniform vec3 uSC, uCiel; uniform float uEch, uTemps, uEclat;",
+    "varying vec3 vP; varying vec4 vT, vG; uniform vec3 uSC, uCiel; uniform float uEch, uTemps, uEclat, uFac;",
     BRUME, COUPE,
+    /* taille : petites facettes irrégulières, nettes de près, effacées au loin */
+    "float luxTri(vec2 p){ p += 0.24 * sin(p.yx * 1.3 + vec2(0.7, 2.1)); vec2 q = vec2(p.x + p.y * 0.577, p.y * 1.155), i = floor(q), f = q - i; return fract(sin(dot(i + step(1.0, f.x + f.y) * 0.5, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; }",
     "#ifdef FEUILLE\nvarying vec3 vN;\n#endif",
     "void main(){",
     "#ifdef COUPE\n  luxCoupe(vP);\n#endif",
@@ -108,6 +110,7 @@
     /* feuilles à contre-jour : la lumière les traverse */
     "  float tr = vT.a * pow(max(dot(-V, uSoleil), 0.0), 3.0) * 0.9 * _S; vec3 c = a * (uSC * d + g * (0.92 + 0.16 * M.y)) + a * vec3(1.15, 1.2, 0.5) * uSC * tr;",
     "#else",
+    "  vec3 nA = abs(N); vec2 pd = nA.y > 0.5 ? vP.xz : nA.x > nA.z ? vP.zy : vP.xy; a *= 1.0 + uFac * (luxTri(pd * 0.55) * 1.25 + luxTri(pd * 1.7 + 4.0) * 0.85) * smoothstep(64.0, 12.0, distance(cameraPosition, vP));",
     "  float d = vT.a * max(dot(N, uSoleil), 0.0); vec3 c = a * (uSC * d + g * (0.88 + 0.20 * N.y)); c += a * vG.a * uEclat * 5.0;",
     /* arêtes rasantes : un peu de ciel accroché à la pierre */
     "  c += g * pow(1.0 - max(dot(N, V), 0.0), 4.0) * 0.10;",
@@ -291,7 +294,7 @@
     var K = { soleil: new THREE.Vector3().fromArray(T.soleil).normalize(), sc: new THREE.Vector3().fromArray(T.sc).multiplyScalar(T.si), brume: lin(T.brume), brumeS: lin(T.brumeS) };
     function lumiere() {
       U.uSoleil.value.copy(K.soleil); U.uSC.value.copy(K.sc); U.uCiel.value.setScalar(T.ciel); U.uBrume.value.copy(K.brume); U.uBrumeS.value.copy(K.brumeS);
-      U.uAir.value.set(T.dens, T.depart, T.base, T.chute); U.uVent.value.fromArray(T.vent); U.uTable.value.set(W + 0.2, D + 0.2, 0.6, o.coupe === false ? 0 : 1); U.uEclat.value = 1;
+      U.uAir.value.set(T.dens, T.depart, T.base, T.chute); U.uVent.value.fromArray(T.vent); U.uTable.value.set(W + 0.2, D + 0.2, 0.6, o.coupe === false ? 0 : 1); U.uEclat.value = 1; U.uFac.value = T.facettes || 0.1;
     }
     lumiere();
     function mat(genre, coupe) { var k = genre + coupe; return mats[k] || (mats[k] = matiere(genre, coupe, genre === "eau" ? { uHaut: { value: lin(T.milieu) } } : null)); }

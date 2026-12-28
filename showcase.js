@@ -216,6 +216,7 @@
 
   /* Le héros se pose au-dessus du bouton, au milieu de la place laissée par la
      fiche et le deck : tout est mesuré, quel que soit l'écran. */
+  var peint = false;                                     // le monde peint est à jour
   function fit() {
     if (!open) return;
     var lay = layout(), W = lay.clientWidth, H = lay.clientHeight, o = lay.getBoundingClientRect();
@@ -228,6 +229,9 @@
     lay.style.setProperty("--hs", Math.max(0.1, Math.min((H - pod - top) / 730, wide / 900)) + "px");
     lay.style.setProperty("--spot", at * 100);
     var high = TALL.matches ? Math.min(H, foot + H * 0.06) : H;
+    /* derrière un décor 3D, le monde peint ne se voit pas : on ne le peint pas */
+    peint = !lay.classList.contains("decor3d");
+    if (!peint) { LuxMenu.resize(); return; }
     /* le décor est flou : peint à demi-taille, il se prépare quatre fois plus vite */
     [[el("world"), 0.5], [el("world-air"), 1]].forEach(function (c) {
       c[0].width = Math.round(W * c[1]);
@@ -242,7 +246,8 @@
     if (!open) { loop = 0; return; }
     loop = requestAnimationFrame(frame);
     if (document.hidden) { lastT = 0; return; }
-    LuxWorlds.air(el("world-air"), lastT ? Math.min(0.05, (now - lastT) / 1000) : 0);
+    if (layout().classList.contains("decor3d")) peint = false;
+    else { if (!peint) fit(); LuxWorlds.air(el("world-air"), lastT ? Math.min(0.05, (now - lastT) / 1000) : 0); }
     lastT = now;
     var a = LuxMenu.actor;
     if (waiting && a && a.id === LuxMenu.viewed.id) {

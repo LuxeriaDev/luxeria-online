@@ -43,7 +43,7 @@
   };
   var TERRAINS = { vallee: ["vallee", 30, 0xffe2a0], royaume: ["royaume", 60, 0xffc87a], foret: ["foret", 120, 0x8affd0], arene: ["arene", 90, 0xc07aff] };
 
-  var decor = null, vus = {}, plat = false, voile = { v: 0, sens: 0, apres: null }, cadre = null;      // monde affiché, mondes prêts, image peinte
+  var decor = null, vus = {}, plat = false, voile = { v: 0, sens: 0, t0: 0, apres: null }, NUIT = { x: 0.004, y: 0.018, z: 0.045 }, cadre = null;      // monde affiché, mondes prêts, image peinte
   function voulu() {
     if (drafted()) return TERRAINS[LuxBoard.nameOf(state.mapName)] || TERRAINS.vallee;
     return onChamps() ? LIEUX[view.id] || LIEUX.abyss : ACCUEIL;
@@ -503,8 +503,13 @@
     if (decor.lieu === ACCUEIL) { attente += dt; if (amis.some(function (m) { return m.id === fav.id; })) { amis.forEach(function (m) { rig.remove(m.g); }); amis = []; } if (attente > 1.2) inviter(); amis.forEach(function (m) { animer(m, dt); }); }
     /* léger mouvement de caméra : le décor glisse derrière le héros */
     var D = camera.userData; camera.position.set(lean * 0.34 + (CALM ? 0 : Math.sin(t * 0.21) * 0.10), D.y + (CALM ? 0 : Math.sin(t * 0.17 + 1) * 0.035), D.z); rig.updateMatrixWorld(); camera.lookAt(viseur.set(0, D.aim, 0).applyMatrix4(rig.matrixWorld));
-    if (voile.sens) { voile.v += dt * (voile.sens > 0 ? 7 : -2.6); if (voile.v >= 1) { voile.v = 1; voile.sens = -1; voile.apres(); voile.apres = null; } else if (voile.v <= 0) { voile.v = voile.sens = 0; } }
-    post.render(scene, camera, { vig: 0.16, focus: D.z, blur: decor.lieu === ACCUEIL ? 0.22 : 0.5, voile: voile.v, voileC: rim.color });
+    /* fondu bleu nuit en temps réel : une demi-seconde, même sur un appareil lent */
+    if (voile.sens) {
+      var ici = performance.now(); if (!voile.t0) voile.t0 = ici; var passe = ici - voile.t0;
+      if (voile.sens > 0) { voile.v = Math.min(1, passe / 140); if (voile.v === 1) { voile.sens = -1; voile.t0 = 0; voile.apres(); voile.apres = null; } }
+      else if (passe >= 360) voile.v = voile.sens = voile.t0 = 0; else voile.v = 1 - passe / 360;
+    }
+    post.render(scene, camera, { vig: 0.16, focus: D.z, blur: decor.lieu === ACCUEIL ? 0.22 : 0.5, voile: voile.v, voileC: NUIT });
   }
   var viseur = { set: function () { viseur = new THREE.Vector3(); return viseur.set.apply(viseur, arguments); } };
 
