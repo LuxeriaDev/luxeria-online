@@ -98,6 +98,25 @@
     amis = ids.map(function (id, n) { var g = new THREE.Group(); g.position.set(n ? 1.30 : -1.27, -0.457, n ? -2.9 : -2.7); g.rotation.y = n ? -0.42 : 0.40; g.visible = false; rig.add(g); return { id: id, g: g, a: null, n: 4 + n * 5 }; });
     amis.forEach(function (m) { load(m.id); });
   }
+  /* Où regarder : le doigt ou la souris s'ils viennent de bouger, sinon le joueur, et parfois un compagnon. */
+  var curseur = { x: 0, y: 0, t: -1e9 }, point = null, ailleurs = { fin: 0, m: null };
+  function regard(now) {
+    point = point || new THREE.Vector3();
+    var o = ailleurs;
+    if (now > o.fin) { var L = amis.filter(function (m) { return m.a && m.g.visible; }); o.m = Math.random() < 0.3 && L.length ? L[Math.floor(Math.random() * L.length)] : null; o.fin = now + (o.m ? 1600 : 3800) + Math.random() * 2200; }
+    if (now - curseur.t < 2600) {
+      var r = renderer.domElement.getBoundingClientRect(), D = camera.position.distanceTo(spin.position) * 0.6;
+      point.set((curseur.x - r.left) / r.width * 2 - 1, 1 - (curseur.y - r.top) / r.height * 2, 0.5).unproject(camera).sub(camera.position).setLength(D).add(camera.position);
+    } else if (o.m) { o.m.g.getWorldPosition(point); point.y += o.m.a.def.height * 0.85; }
+    else { point.copy(camera.position); point.y -= 0.25; }
+    return point;
+  }
+  function vivre(a, vers, dt, cap) {
+    var o = a.vie || (a.vie = { v: 0, cap: cap }), n = a.name;
+    o.vers = vers; o.libre = n === "idle" ? 1 : n === "solo" ? 0.7 : n === "tic" ? 0.25 : 0;
+    o.tour = dt ? (cap - o.cap) / dt : 0; o.cap = cap; o.effort = n === "victory" || n === "special" ? 0.3 : 0;
+    a.update(dt, 0);
+  }
   function animer(m, dt) {
     if (!m.a) {
       if (!models[m.id]) return;
@@ -106,9 +125,13 @@
     }
     if (!m.g.visible) return;
     m.k = Math.min(1, m.k + dt * 2.2); m.g.scale.setScalar(window.LuxAnim.ease.back(m.k));
-    m.a.update(dt, 0); var c = m.a.clips[m.a.name];
+    /* il regarde surtout le champion du podium, parfois le joueur */
+    m.vue = m.vue || new THREE.Vector3();
+    if ((m.o = (m.o || 0) - dt) < 0) { m.o = 2.5 + Math.random() * 4; m.lui = Math.random() < 0.65; }
+    if (m.lui && actor) { spin.getWorldPosition(m.vue); m.vue.y += actor.def.height * 0.8; } else m.vue.copy(camera.position);
+    vivre(m.a, m.vue, dt, 0); var c = m.a.clips[m.a.name];
     if (m.a.name !== "idle" && (m.a.done || c.loop && m.a.t + dt >= c.dur)) m.a.play("idle", { fade: 0.35 });
-    if ((m.n -= dt) < 0) { m.n = 9 + Math.random() * 9; if (m.a.name === "idle" && !CALM) m.a.play(Math.random() < 0.6 || m.id === "ad" ? "victory" : "special", { fade: 0.25 }); }
+    if ((m.n -= dt) < 0) { m.n = 9 + Math.random() * 9; if (m.a.name === "idle" && !CALM) { var d = Math.random(); m.a.play(d < 0.55 && m.a.clips.tic ? "tic" : d < 0.8 || m.id === "ad" ? "victory" : "special", { fade: 0.25 }); } }
   }
 
   /* ---------------- fiche courte ---------------- */
@@ -368,6 +391,7 @@
 
   /* Animation de repos : PRINCE joue de sa guitare, qu'il garde toujours en main ici. */
   function rest() { return actor.clips.solo ? "solo" : "idle"; }
+  var ticDans = 6;                             // secondes avant son prochain petit geste
   function equip() {
     if (!actor.clips.solo) return;
     var g = window.LuxAnim.guitar.mesh(THREE);
@@ -479,7 +503,9 @@
     spin.scale.setScalar(CALM ? 1 : 0.86 + 0.14 * window.LuxAnim.ease.back(pop));
 
     if (actor) {
-      actor.update(dt, 0);
+      vivre(actor, regard(now), dt, spin.rotation.y);
+      if (actor.name !== rest() || drag) ticDans = 7 + Math.random() * 6;
+      else if ((ticDans -= dt) < 0 && !CALM && actor.clips.tic && !actor.clips.solo) actor.play("tic", { fade: 0.3 });
       actor.u.uFlash.value = CALM ? 0 : Math.pow(1 - pop, 2) * 0.9;
       var c = actor.clips[actor.name];
       if (actor.name !== rest() && (actor.done || (c.loop && actor.t + dt >= c.dur))) actor.play(rest(), { fade: 0.35 });
@@ -569,6 +595,7 @@
     hit.addEventListener("pointercancel", function (e) { letGo(e); drag = null; });
 
     /* le héros suit légèrement le curseur */
+    if (!CALM) ["pointermove", "pointerdown"].forEach(function (n) { window.addEventListener(n, function (e) { curseur.x = e.clientX; curseur.y = e.clientY; curseur.t = performance.now(); }, { passive: true, capture: true }); });
     if (!CALM) window.addEventListener("pointermove", function (e) {
       if (e.pointerType === "mouse") lookT = e.clientX / window.innerWidth * 2 - 1;
     });

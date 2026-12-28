@@ -474,7 +474,7 @@
     bind();
     return {
       refresh: refresh, area: area, tick: tick, click: click, pick: pick, setFocus: setFocus, inspect: inspect, actionable: actionable, moves: moves, strikes: strikes,
-      get focus() { return focus; }, get inspected() { return inspected; }, get zones() { return zones; }, get targets() { return targets; },
+      get focus() { return focus; }, get hover() { return hover; }, get inspected() { return inspected; }, get zones() { return zones; }, get targets() { return targets; },
       get brush() { return brush; }, set brush(b) { brush = b; dirtyHover = true; }
     };
   }

@@ -1906,6 +1906,7 @@
 
   var hitStop = 0, jolt = null, shakeAmp = 0, cine = null, softTexture = null, crackTexture = null;
   var calmMotion = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  if (window.LuxVie) LuxVie.calme = calmMotion;
 
   function waiting(m) {
     if (!m.wait) return false;
@@ -2079,6 +2080,8 @@
     if (a.kind === "special" && LANGUE_CAP[a.par.charId]) l = LANGUE_CAP[a.par.charId];
     vfx.impact(l, x - a.dx * 0.2, h, z - a.dz * 0.2, a.dx, a.dz, a.heavy ? 1.5 : a.kind === "attack" ? 0.62 : 1);
     coupSon(a, x, z);
+    souffle(x, z, a.heavy ? 4.5 : 2.6, a.heavy ? 1.3 : 0.45, [a.par, a.target]);
+    attire(x, h, z, 1.1, a.target);
   }
   /* Blessé sans attaquant : le feu de la case ou le poison. */
   function brule(m, id, x, z) {
@@ -2098,7 +2101,7 @@
       m.actor.u.uFlash.value = 0.5;
       if (m.dying) return;
       if (m.act || m.queue.length) { m.queue.push({ kind: "hit" }); return; }
-      if (src) m.yaw = yawTo(m, src.x, src.z);
+      if (src) { m.yaw = yawTo(m, src.x, src.z); LuxVie.choc(m.actor, x - src.x, z - src.z, big ? 1.5 : 0.8); }
       m.actor.play(hitClip(m), { fade: 0.04, restart: true });
       m.act = { kind: "hit" };
     } else if (src) {
@@ -2115,7 +2118,6 @@
       a.len = 0; a.done = 0;
       for (var i = 1; i < a.pts.length; i++) a.len += Math.hypot(a.pts[i].x - a.pts[i - 1].x, a.pts[i].z - a.pts[i - 1].z);
       a.gait = a.cells >= A.def.runFrom ? "run" : "walk";
-      A.play(a.gait, { fade: 0.14 });
     } else if (a.kind === "charge") {
       m.charging = true;
       m.act = null;
@@ -2126,6 +2128,7 @@
       a.dist = dist;
       a.dx = dist ? (a.x - px) / dist : 0; a.dz = dist ? (a.z - pz) / dist : 0;
       if (dist > 0.01) m.yaw = yawTo(m, a.x, a.z);
+      attire(px, heightOf(m) * 0.75, pz, a.kind === "attack" ? 0.8 : 2.2, m);
       /* chorégraphie écrite par le héros : { clip, lunge, marks, cine } */
       var ch = A.def[a.kind](KIT, m, a);
       a.lunge = Math.max(0, ch.lunge || 0);
@@ -2151,6 +2154,85 @@
     resolveWait(a.wait);
     if (a.target) a.target.wait = null;
     lastSync = 0;
+  }
+
+  /* ---------------- vie des champions (vie3d.js) ----------------
+     Qui regarde quoi, qui peine, qui sursaute : affichage seulement. */
+  function ecartYaw(a, b) { return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
+  /* Ce qui attire les regards un instant : un geste, un impact, une chute. */
+  var foyer = null;
+  function attire(x, y, z, sec, de) { foyer = { x: x, y: y, z: z, de: de || null, fin: performance.now() + sec * 1000 }; }
+  /* Une explosion bouscule les voisins, sans les déplacer. */
+  function souffle(x, z, R, force, sauf) {
+    Object.keys(tokenMeshes).forEach(function (k) {
+      var m = tokenMeshes[k], dx = m.g.position.x - x, dz = m.g.position.z - z, d = Math.hypot(dx, dz);
+      if (m.actor && d < R && d > 0.05 && !m.dying && !m.iced && (sauf || []).indexOf(m) < 0) LuxVie.choc(m.actor, dx, dz, force * (1 - d / R));
+    });
+  }
+  /* Champion ou case à regarder ; null quand le geste commande la tête. */
+  function regarde(m, id, a, now) {
+    var v = m.vue || (m.vue = { x: 0, y: 0, z: 0, cle: "", neuf: "", des: 0, retard: 60 + Math.random() * 230, choix: null, fin: 0 }), P = m.g.position, cle = "", q = null, i, h;
+    if (a && a.kind !== "move" || m.dying || state.winner || finale || m.iced) return null;
+    if (a) {                                                 // où il va, une case d'avance
+      var L = m.pathQueue || [], reste = 1.3, x = P.x, z = P.z;
+      for (i = 0; i < L.length && reste > 0; i++) { var l = Math.hypot(L[i].x - x, L[i].z - z), u = l > reste ? reste / l : 1; x += (L[i].x - x) * u; z += (L[i].z - z) * u; reste -= l; }
+      if (Math.hypot(x - P.x, z - P.z) < 0.15) return null;
+      v.x = x; v.z = z; v.y = heightOf(m) * 0.62; v.cle = "route"; return v;
+    }
+    h = selectedTokenId === id && play && play.hover;
+    if (h && !(cellPos(h.x, h.y).x === m.tx && cellPos(h.x, h.y).z === m.tz)) { q = cellPos(h.x, h.y); cle = "case" + h.x + "," + h.y; i = (state.tokens || []).find(function (t) { return !t.dead && t.x === h.x && t.y === h.y; }); q = { x: q.x, y: i && tokenMeshes[i.id] ? heightOf(tokenMeshes[i.id]) * 0.7 : 0.3, z: q.z }; }
+    else if (foyer && now < foyer.fin && foyer.de !== m && Math.hypot(foyer.x - P.x, foyer.z - P.z) < 11) { q = foyer; cle = "foyer" + foyer.fin; }
+    else {
+      /* occupation : un adversaire proche le plus souvent, un allié parfois, ou rien */
+      if (now > v.fin) {
+        var R = Math.random(), best = null, bd = R < 0.62 ? 7.5 : 4.5;
+        if (R < 0.78) Object.keys(tokenMeshes).forEach(function (k) { var t = tokenMeshes[k], d = Math.hypot(t.g.position.x - P.x, t.g.position.z - P.z); if (t !== m && !t.dying && (t.player === m.player) === (R >= 0.62) && d < bd) { bd = d; best = k; } });
+        v.choix = best; v.fin = now + 2600 + Math.random() * 4200;
+      }
+      var c = v.choix && tokenMeshes[v.choix];
+      if (c && !c.dying) { i = c.body && c.body.position; q = { x: c.g.position.x + (i ? i.x : 0), y: heightOf(c) * 0.8, z: c.g.position.z + (i ? i.z : 0) }; cle = "pion" + v.choix; }
+    }
+    /* chacun met un instant à réagir : les têtes ne tournent pas toutes ensemble */
+    if (cle !== v.cle) {
+      if (cle !== v.neuf) { v.neuf = cle; v.des = now + (cle.indexOf("case") === 0 ? 0 : v.retard); }
+      if (now < v.des) return v.cle ? v : null;
+      v.cle = cle;
+    }
+    if (!q) return null;
+    v.x = q.x; v.y = q.y; v.z = q.z;
+    /* l'essentiel se passe dans son dos : il se retourne */
+    var an = Math.abs(ecartYaw(Math.atan2(v.x - P.x, v.z - P.z), m.yaw));
+    if (an > 1.75 && cle.indexOf("case") && !(rig.mode === "first" && follow === id)) { v.dos = (v.dos || now); if (now - v.dos > 350) { m.yaw = Math.atan2(v.x - P.x, v.z - P.z); v.dos = 0; } } else v.dos = 0;
+    return v;
+  }
+  /* Son état du moment, tel que la couche de vie le montre. */
+  function humeur(m, id, tok, a, dt, now) {
+    var A = m.actor, o = A.vie || (A.vie = {}), cap = m.body.rotation.y, k = a ? a.kind : "", h = play && play.hover;
+    o.v = k === "move" ? a.vit : 0;
+    o.tour = m.cap === undefined || !dt ? 0 : ecartYaw(cap, m.cap) / dt; m.cap = cap;
+    o.vers = regarde(m, id, a, now);
+    o.libre = k === "move" ? 0.75 : a ? 0 : A.name === "victory" || A.name === "tic" ? 0.25 : 1;
+    o.effort = k === "move" ? (A.name === "run" ? 0.55 : 0.24) : k === "attack" || k === "special" || k === "hit" ? 0.5 : 0;
+    o.fatigue = tok ? clamp01((0.46 - tok.hp / hpMax(tok)) / 0.3) : 0;
+    o.pret = selectedTokenId === id && !a ? 1 : 0;
+    o.inquiet = !a && h && tok && h.x === tok.x && h.y === tok.y && selectedTokenId && selectedTokenId !== id && play.actionable(h.x, h.y) && tokenById(selectedTokenId).player !== m.player ? 1 : 0;
+    o.sonne = tok && tok.stunned && !m.iced ? 1 : 0;
+    o.poison = tok && tok.poison > 0 ? Math.min(1, 0.45 + 0.25 * tok.poison) : 0;
+    o.fige = !!m.iced && !a;
+  }
+
+  /* De temps en temps, un champion au repos se laisse aller à un geste bien à lui (`tic`, heroes3d.js). */
+  var ticAt = 0, ticVu = "";
+  function petitGeste(now) {
+    if (now < ticAt) return;
+    var premier = !ticAt; ticAt = now + 5500 + Math.random() * 6500;
+    if (premier || calmMotion || cine || finale || state.winner || opening) return;
+    var L = Object.keys(tokenMeshes).filter(function (id) {
+      var m = tokenMeshes[id], t = tokenById(id);
+      return t && id !== ticVu && id !== selectedTokenId && m.actor && m.actor.clips.tic && m.actor.name === "idle" && !m.act && !m.queue.length && !m.iced && !m.dying && !m.vire && !t.stunned && !(t.poison > 0) && t.hp > hpMax(t) * 0.45;
+    });
+    if (!L.length) return;
+    ticVu = L[Math.floor(Math.random() * L.length)]; tokenMeshes[ticVu].actor.play("tic", { fade: 0.3 });
   }
 
   function animateHero(m, id, dt, now) {
@@ -2184,9 +2266,11 @@
     if (!a && m.queue.length) { startAct(m, m.queue.shift()); a = m.act; }
 
     if (a && a.kind === "move") {
-      /* départ et arrivée en douceur ; on presse le pas si une action attend */
-      var ramp = 0.45 + 0.55 * clamp01(Math.min(a.done + 0.05, a.len - a.done) / 0.4);
-      var rem = A.def.speed[a.gait] * ramp * (m.queue.length ? 1.5 : 1) * dt;
+      /* il lance sa masse puis la retient, sans durer plus qu'avant ; on presse le pas si une action attend */
+      var top = A.def.speed[a.gait] * (m.queue.length ? 1.5 : 1.06);
+      a.vit = top * Math.min(1, Math.sqrt(0.18 + 1.75 * a.done), Math.sqrt(0.13 + 1.9 * Math.max(0, a.len - a.done)));
+      var rem = a.vit * dt, allure = a.gait === "run" && a.vit > top * 0.6 ? "run" : "walk";
+      if (A.name !== allure) A.play(allure, { fade: 0.16, at: A.name === "walk" || A.name === "run" ? A.t / A.clips[A.name].dur % 1 * A.clips[allure].dur : 0 });
       while (rem > 0 && m.pathQueue.length) {
         var tg = m.pathQueue[0], dx = tg.x - g.position.x, dz = tg.z - g.position.z, L = Math.hypot(dx, dz);
         if (L > 1e-4) m.yaw = Math.atan2(dx, dz);
@@ -2197,7 +2281,7 @@
       }
       a.done += dist;
       m.stepAcc += dist;
-      var half = A.def.stride[a.gait] / 2;
+      var half = A.def.stride[A.name === "run" ? "run" : "walk"] / 2;
       if (m.stepAcc > half) { m.stepAcc -= half; if (A.def.glide) fxWisp(g.position.x, 0.25, g.position.z, 3); else fxDust(g.position.x, g.position.z, a.gait === "run" ? 3 : 2, 0.18); pasSon(m, a.gait === "run"); }
       if (!m.pathQueue.length) { m.pathQueue = null; m.act = a = null; m.stepAcc = 0; }
     } else if (!a) {
@@ -2211,15 +2295,23 @@
       }
     }
 
+    /* se tourner sur place : de petits pas, sans glisser */
+    var reste = a || m.iced ? 0 : ecartYaw(m.yaw, m.body.rotation.y);
+    if (Math.abs(reste) > 0.55) m.vire = true; else if (Math.abs(reste) < 0.06) m.vire = false;
+    if (m.vire && !a) dist = Math.max(dist, Math.min(7, 2.4 + 4 * Math.abs(reste)) * dt * 0.30);
+
     /* choix de l'animation de fond (un héros éliminé ne fête pas la victoire) */
     var tok0 = tokenById(id);
     if (!a) {
       if (state.winner && state.winner === m.player && tok0) A.play("victory", { fade: 0.3 });
       else {
         if (m.charging && !(typeof pendingAbility !== "undefined" && pendingAbility && pendingAbility.tokenId === id)) m.charging = false;
-        A.play(dist > 0.012 ? "walk" : m.charging && A.clips.cast ? "cast" : A.def.rest && A.def.rest(tok0) || "idle", { fade: 0.22 });
+        var fond = dist > 0.012 || m.vire ? "walk" : m.charging && A.clips.cast ? "cast" : A.def.rest && A.def.rest(tok0) || "idle", tic = A.name === "tic";
+        if (!tic || A.done || fond !== "idle" || selectedTokenId === id) A.play(fond, { fade: tic ? 0.35 : 0.22 });
       }
     }
+    humeur(m, id, tok0, a, dt, now);
+    A.ampli += ((m.vire && !a ? 0.45 : 1) - A.ampli) * Math.min(1, dt * 12); if (A.ampli > 0.99) A.ampli = 1;
     A.update(m.iced && !a ? 0 : dt, dist);      // gelé : l'animation se fige
     if (m.breath) {
       var br = m.breath, bw = Math.sin(Math.min(1, br.t / br.dur * 1.5) * Math.PI / 2) * (1 - easeInOutSine(clamp01(br.t / br.dur * 2 - 1)));
@@ -2236,6 +2328,7 @@
     var pv = m.body, dy = m.yaw - pv.rotation.y;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     if (!m.faced) { pv.rotation.y = m.yaw; m.faced = true; }
+    else if (m.vire && !a) pv.rotation.y += Math.sign(dy) * Math.min(Math.abs(dy), Math.min(7, 2.4 + 4 * Math.abs(dy)) * dt);
     else pv.rotation.y += dy * Math.min(1, dt * (a && a.wait ? 20 : 11));
 
     if (a && a.lunge) pv.position.set(a.dx * a.lunge * A.rootF, 0, a.dz * a.lunge * A.rootF);
@@ -2649,6 +2742,7 @@
     var P = m.g.position, x = P.x, z = P.z, h = heightOf(m), y = h * 0.6, team = teamColor3d(m.player), mine = castColor(m.charId);
     fxRingPulse(x, 0.15, z, team, 3.4, 0.7, 0.07);
     son("ko", x, z, { flou: 0, poids: 8 });
+    attire(x, 0.5, z, 1.8, m); souffle(x, z, 4, 0.7, [m]);
     if (calmMotion) return;
     var size = (0.95 + h * 0.24) * Math.min(1.6, Math.max(1, camera.position.distanceTo(P) / 12));      // lisible aussi de loin
     vfx.calque("impact", { x: x, y: y, z: z, R: size * 1.2, dur: 0.46, c: 0xff8a1f, c2: 0xffe08a, face: true, p: 9, q: 0.12, matiere: 1, force: 1.1 });
@@ -2785,7 +2879,7 @@
   }
   function fxPlateHit(x, y, z, yaw, r) {
     var g = plateMesh(r); g.position.set(x, y, z); g.rotation.y = yaw;
-    addEffect(g, 0.6, 0, function (e, u) { g.scale.setScalar(u < 0.25 ? 0.5 + 0.5 * easeOutBack(u * 4) : 1 + 0.2 * easeOutCubic((u - 0.25) / 0.75)); g.userData.fade(1.25 * (1 - easeInCubic(u)), u * 1.7); });
+    addEffect(g, 0.46, 0, function (e, u) { g.scale.setScalar(u < 0.25 ? 0.5 + 0.5 * easeOutBack(u * 4) : 1 + 0.2 * easeOutCubic((u - 0.25) / 0.75)); g.userData.fade(0.85 * (1 - easeInCubic(u)), u * 1.7); });
     fxParticles(x, y, z, 0x8a5cff, 14, 1.2, 1.1, 0.45, 0.045);
   }
   /* Bouclier lancé : part de la main gauche et file en tournoyant. */
@@ -4506,6 +4600,7 @@
   function animateTokens(dt, t) {
     var now = performance.now();
     tickOmens(now);
+    petitGeste(now);
     Object.keys(tokenMeshes).forEach(function (id) {
       var m = tokenMeshes[id];
       if (!m) return;

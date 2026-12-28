@@ -23,4 +23,9 @@ La page demande aussi la police *Cinzel* à Google Fonts (SIL Open Font License 
 
 ## Images, modèles, mondes et police
 
-Champions, planches et logo : créations de l'auteur du jeu. Modèles 3D, mondes (`mondes/`), figurines, continent et police (`tools/font/`) : fabriqués pour Luxeria par les outils de ce dépôt.
+Champions, planches et logo : créations de l'auteur du jeu. Mondes (`mondes/`), figurines, continent et police (`tools/font/`) : fabriqués pour Luxeria par les outils de ce dépôt.
+
+Modèles 3D des champions, deux origines :
+
+- **V1 et V1.X** (ARK, BETTA, CALIX, DICRUM, FAKIE, GUARD, MOM'S, RANIUM, RAPIDO, SE7EN) : sculptés et peints depuis leurs planches par `tools/rig/`.
+- **V0.1** (ABYSS, A.D., BRAUT, CAZOU, JAY, KOGA, PRINCE, SCRAB, VINI, XIXZ) : volumes générés avec **Tripo** depuis les planches de l'auteur, sur son compte (`*-tripo.glb`), puis repeints, articulés et animés par `tools/rig/`. Le droit de les vendre dépend de la formule Tripo active **le jour de leur création** : d'après Tripo, une formule gratuite donne des modèles publics sans usage commercial garanti, une formule payante donne des modèles privés et l'usage commercial. À vérifier par l'auteur avant toute vente du jeu.

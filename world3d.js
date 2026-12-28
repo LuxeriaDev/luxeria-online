@@ -59,7 +59,9 @@
     U = {
       uTemps: { value: 0 }, uSoleil: { value: new V3(0, 1, 0) }, uSC: { value: new V3(1, 1, 1) }, uCiel: { value: new V3(1, 1, 1) }, uEch: { value: 2.6 },
       uBrume: { value: new V3() }, uBrumeS: { value: new V3() }, uAir: { value: new V4(0.006, 40, -6, 0.03) },
-      uTable: { value: new V4(7.5, 5, 0.6, 0) }, uVent: { value: new THREE.Vector2(0.1, 0.05) }, uEclat: { value: 1 }, uFoule: { value: 0 }, uFac: { value: 0.1 }
+      uTable: { value: new V4(7.5, 5, 0.6, 0) }, uVent: { value: new THREE.Vector2(0.1, 0.05) }, uEclat: { value: 1 }, uFoule: { value: 0 }, uFac: { value: 0.1 },
+      /* couleurs du ciel, reflétées par les champions (anim3d.js) */
+      uHaut: { value: new V3(0.10, 0.28, 0.62) }, uMilieu: { value: new V3(0.42, 0.66, 0.86) }, uBas: { value: new V3(0.80, 0.78, 0.70) }
     };
     return U;
   }
@@ -291,10 +293,14 @@
     THREE = three; uniforms();
     var T = MONDES[nom] || MONDES.vallee, G = new THREE.Group(), vivants = [], morts = false, W = o.cols / 2, D = o.rows / 2, tourne = [], mats = [];
     var dome = ciel(T); G.add(dome);
-    var K = { soleil: new THREE.Vector3().fromArray(T.soleil).normalize(), sc: new THREE.Vector3().fromArray(T.sc).multiplyScalar(T.si), brume: lin(T.brume), brumeS: lin(T.brumeS) };
+    var K = { soleil: new THREE.Vector3().fromArray(T.soleil).normalize(), sc: new THREE.Vector3().fromArray(T.sc).multiplyScalar(T.si), brume: lin(T.brume), brumeS: lin(T.brumeS), uHaut: lin(T.haut), uMilieu: lin(T.milieu), uBas: lin(T.bas) };
     function lumiere() {
       U.uSoleil.value.copy(K.soleil); U.uSC.value.copy(K.sc); U.uCiel.value.setScalar(T.ciel); U.uBrume.value.copy(K.brume); U.uBrumeS.value.copy(K.brumeS);
       U.uAir.value.set(T.dens, T.depart, T.base, T.chute); U.uVent.value.fromArray(T.vent); U.uTable.value.set(W + 0.2, D + 0.2, 0.6, o.coupe === false ? 0 : 1); U.uEclat.value = 1; U.uFac.value = T.facettes || 0.1;
+      teinteCiel(0, 0);
+    }
+    function teinteCiel(k, nuit) {
+      [["uHaut", 0.06, 0.025, 0.12, 0.004, 0.006, 0.026], ["uMilieu", 0.45, 0.13, 0.09, 0.012, 0.018, 0.055], ["uBas", 0.85, 0.24, 0.07, 0.020, 0.030, 0.085]].forEach(function (q) { U[q[0]].value.copy(K[q[0]]).lerp(tmpA.set(q[1], q[2], q[3]), 0.85 * k).lerp(tmpA.set(q[4], q[5], q[6]), nuit); });
     }
     lumiere();
     function mat(genre, coupe) { var k = genre + coupe; return mats[k] || (mats[k] = matiere(genre, coupe, genre === "eau" ? { uHaut: { value: lin(T.milieu) } } : null)); }
@@ -331,7 +337,7 @@
         nuit = nuit || 0; var v = U.uSC.value;
         v.copy(K.sc).multiply(tmpA.set(1 - 0.05 * k, 1 - 0.35 * k, 1 - 0.55 * k)).multiplyScalar(1 - 0.9 * nuit); U.uCiel.value.set(1 - 0.12 * k, 1 - 0.30 * k, 1 - 0.22 * k).multiplyScalar(T.ciel).lerp(tmpA.set(0.20, 0.26, 0.52), nuit);
         U.uBrume.value.copy(K.brume).lerp(tmpA.set(0.55, 0.17, 0.09), 0.8 * k).lerp(tmpA.set(0.012, 0.017, 0.055), 0.95 * nuit); U.uBrumeS.value.copy(K.brumeS).lerp(tmpA.set(1.0, 0.42, 0.14), 0.8 * k).lerp(tmpA.set(0.02, 0.03, 0.08), 0.95 * nuit);
-        dome.userData.u.uSoir.value = k; dome.userData.u.uNuit.value = nuit; U.uEclat.value = 1 + 0.8 * k + 1.2 * nuit;
+        teinteCiel(k, nuit); dome.userData.u.uSoir.value = k; dome.userData.u.uNuit.value = nuit; U.uEclat.value = 1 + 0.8 * k + 1.2 * nuit;
       },
       dispose: function () { morts = true; vivants.forEach(function (p) { p.geometry.dispose(); p.material.dispose(); }); dome.geometry.dispose(); dome.material.dispose(); Object.keys(mats).forEach(function (k) { mats[k].dispose(); }); }
     };

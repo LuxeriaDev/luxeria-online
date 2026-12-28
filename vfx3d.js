@@ -394,8 +394,8 @@
         poussiere(x, z, 6 + 8 * f, 0.6 + 0.6 * f); if (f >= 0.8) calque("fissures", { x: x, z: z, R: 0.9 + 0.8 * f, dur: 0.9, c: L[0], c2: L[1] });
       },
       plasma: function (L, x, y, z, dx, dz, f) {
-        etoile(L, x, y, z, f * 0.9, 6);
-        calque("rune", { x: x, y: y, z: z, R: 0.5 + 0.35 * f, dur: 0.42, c: L[0], c2: L[1], face: true, p: 6, tourne: 3, force: 1.2 });
+        etoile(L, x, y, z, f * 0.6, 6);
+        calque("rune", { x: x, y: y, z: z, R: 0.36 + 0.26 * f, dur: 0.3, c: L[0], c2: L[0], face: true, p: 6, tourne: 3, force: 0.85 });
         gerbe("trait", jet({ x: x, y: y, z: z, n: 12 + 10 * f, v: [1.8, 4.6], haut: [-0.4, 2.6], vie: [0.2, 0.5], taille: [0.045, 0.085], frein: 2.2, etire: 0.8, c: L[0], c2: L[1], force: 1.8 }, dx, dz, 3));
         gerbe("halo", { x: x, y: y, z: z, n: 6 + 5 * f, v: [0.3, 1.2], haut: [0, 0.8], vie: [0.4, 0.8], taille: [0.08, 0.17], frein: 2, c: L[0], c2: L[1], force: 1.3 });
       },

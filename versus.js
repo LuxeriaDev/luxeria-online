@@ -115,8 +115,8 @@
   /* ready : équipes prêtes ; left : secondes avant le départ automatique (en ligne). */
   function update(ready, left) {
     if (!opts) return;
-    if (window.LuxSound && opts.ready && ready.length > opts.ready.length) LuxSound.ui("pret");
-    opts.ready = ready;
+    if (window.LuxSound && ready.length > opts.prets) LuxSound.ui("pret");
+    opts.ready = ready; opts.prets = ready.length;
     opts.teams.forEach(function (t) {
       var b = stage.querySelector('[data-ready="' + t.team + '"]'), on = ready.indexOf(t.team) >= 0;
       b.closest(".vs-side").classList.toggle("cheer", on);      // l'équipe se réjouit, son camp s'éclaire
