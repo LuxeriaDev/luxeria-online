@@ -501,9 +501,14 @@
 
     /* objectifs : socle, cristal flottant et éclats en orbite */
     var gems = [], labels = [], rays = [];
+    /* en partie, l'interface écrit les PV de l'objectif (étiquette nette) ; ailleurs, un simple nom flotte dans la scène */
+    function enseigne(o, nom, X, y, Z) {
+      if (ctx.enseignes) { labels.push({ team: o.team, nom: nom || "", power: o.power || "", hp: o.hp, x: X, y: y, z: Z }); return; }
+      var l = ctx.label(nom || "OBJECTIF " + o.team, o.css, o.hp + " PV"); l.position.set(X, y + 0.27, Z); group.add(l);
+    }
     ctx.objectives.forEach(function (o) {
       var X = o.x + ox, Z = o.y + oz, c = lin(o.color), st = shade(lin(T.w), 0.9), go = lin(0xf0c25a), eclat = Math.max(0.55, Math.min(1, 0.26 / (c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722)));
-      if (o.gate) { gate(X, Z, c, st, go); glows.push([X, Z, o.color, 0.22, 2]); lights.push({ x: X, y: 1.5, z: Z, c: o.color, i: 1.8, d: 4, p: 0 }); var gl = ctx.label("LA PORTE", o.css, o.hp + " PV"); gl.position.set(X, 2.3, Z); group.add(gl); return; }
+      if (o.gate) { gate(X, Z, c, st, go); glows.push([X, Z, o.color, 0.22, 2]); lights.push({ x: X, y: 1.5, z: Z, c: o.color, i: 1.8, d: 4, p: 0 }); enseigne(o, "La porte", X, 2.05, Z); return; }
       K.box(X, 0, Z, 0.7, 1.7, 0.7, kc);
       B.prism(X, 0.09, Z, 8, 0.46, 0.44, 0.12, st, { bot: shade(st, 0.6) }); B.prism(X, 0.21, Z, 8, 0.36, 0.33, 0.12, shade(st, 1.12)); B.prism(X, 0.33, Z, 8, 0.2, 0.15, 0.3, st); B.prism(X, 0.63, Z, 8, 0.17, 0.3, 0.12, go, { bot: shade(go, 0.7) });
       for (var i = 0; i < 4; i++) { var a = i * 1.571 + 0.785; B.prism(X + Math.sin(a) * 0.27, 0.72, Z + Math.cos(a) * 0.27, 4, 0.05, 0, 0.26, go, { tx: Math.sin(a) * 0.05, tz: Math.cos(a) * 0.05 }); G.box(X + Math.sin(a) * 0.345, 0.23, Z + Math.cos(a) * 0.345, 0.09, 0.07, 0.02, c, { ry: a }); }
@@ -515,7 +520,7 @@
       var orb = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.06), gemme(c, eclat), 4); orb.frustumCulled = false;
       gem.raycast = orb.raycast = function () {}; group.add(gem, orb); gems.push({ g: gem, o: orb, x: X, z: Z, p: gems.length * 2 });
       glows.push([X, Z, o.color, 0.26 * eclat, 2.2]); lights.push({ x: X, y: 1.5, z: Z, c: o.color, i: 2.2 * eclat, d: 4, p: 0 });
-      var lb = ctx.label(o.name || "OBJECTIF " + o.team, o.css, o.hp + " PV"); lb.position.set(X, 2.12, Z); group.add(lb); labels.push(lb);
+      enseigne(o, o.name, X, 1.85, Z);
     });
 
     group.add(B.mesh(solidMat(), true, true), G.mesh(glowMat()));

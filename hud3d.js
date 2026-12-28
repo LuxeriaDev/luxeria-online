@@ -168,7 +168,7 @@
     sides.forEach(function (S, i) {
       put(i ? "hud-right" : "hud-left", S.map(function (p) {
         var T = state.tokens.filter(function (t) { return t.player === p && !t.dead; }), R = noReserveMode() ? [] : state.reserve[p] || [];
-        var h = '<section class="team' + (state.turn === p && state.phase === "playing" ? " on" : "") + '" style="--team:' + TEAM[p] + '"><header><b>' + esc(teamLabel(p)) + "</b>" + absent(p) +
+        var h = '<section class="team' + (state.turn === p && state.phase === "playing" ? " on" : "") + '" data-p="' + p + '" style="--team:' + TEAM[p] + '"><header><b>' + esc(teamLabel(p)) + "</b>" + absent(p) +
           (noReserveMode() || storySiege() && p !== "A" ? "" : '<span class="obj" title="PV de ' + (storySiege() ? "la porte" : "l\'objectif") + '">◆ ' + Math.max(0, state.objectives[p]) + "</span>") + "</header>";
         T.forEach(function (t) {
           var c = charById(t.charId), hp = hpOf(t), E = effects(t);
@@ -383,14 +383,14 @@
       aimed[t.id] = !pendingAbility && s ? "−" + previewDamage(s, t) : t.player === state.turn ? "✚" : "◎";
     });
   }
-  function tags(at, spot, hp) {
+  function tags(at, spot, hp, signs) {
     var live = {}, box = $("hud-tags"), changed = false, spots = [];
     state.tokens.forEach(function (t) {
       if (t.dead) return;
       live[t.id] = true;
       var e = tagEls[t.id], v = hp(t.id), p = at(t.id), c;
       if (v !== null && shown[t.id] !== v) { shown[t.id] = v; changed = true; }
-      if (!e) { e = tagEls[t.id] = document.createElement("div"); e.className = "tag3"; e.style.setProperty("--team", TEAM[t.player]); box.appendChild(e); e.sig = ""; }
+      if (!e) { e = tagEls[t.id] = document.createElement("div"); e.className = "tag3"; e.dataset.p = t.player; e.style.setProperty("--team", TEAM[t.player]); box.appendChild(e); e.sig = ""; }
       if (!p) { if (!e.off) { e.off = true; e.style.display = "none"; } return; }
       if (e.off) { e.off = false; e.style.display = ""; }
       c = charById(t.charId);
@@ -399,6 +399,14 @@
       var k = Math.max(phone() ? 1 : 0.72, Math.min(1.15, 15 / p.d));
       /* une étiquette ne passe jamais sous le bandeau */
       spots.push({ e: e, x: p.x, y: Math.max(p.y, tagTop), k: k, d: p.d });
+    });
+    /* objectifs, porte, cristal : la même pierre, avec leurs PV */
+    (signs || []).forEach(function (o) {
+      var id = "sign" + o.team, e = tagEls[id], p = spot(o.x, o.y, o.z), sig = o.nom + o.hp; live[id] = true;
+      if (!e) { e = tagEls[id] = document.createElement("div"); e.className = "tag3 sign"; e.dataset.p = o.team; e.dataset.power = o.power; box.appendChild(e); e.sig = ""; }
+      e.style.display = p ? "" : "none"; if (!p) return;
+      if (e.sig !== sig) { e.sig = sig; e.innerHTML = (o.nom ? "<small>" + esc(o.nom) + "</small>" : "") + "<b>◆ " + Math.max(0, o.hp) + "</b>"; }
+      spots.push({ e: e, x: p.x, y: Math.max(p.y, tagTop), k: Math.max(phone() ? 1 : 0.72, Math.min(1.15, 15 / p.d)), d: p.d });
     });
     /* deux étiquettes ne se recouvrent jamais : la plus lointaine passe au-dessus */
     var half = phone() ? 17 : 31;

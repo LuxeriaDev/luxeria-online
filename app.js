@@ -2150,6 +2150,7 @@ function starterTeam(player) {
   const locked = isAiTeam(player);
   const col = document.createElement("section");
   col.className = "starter-col" + (locked ? " locked" : "");
+  col.dataset.p = player;
   col.style.setProperty("--team", `var(--team-${player.toLowerCase()})`);
   col.innerHTML = `<h3><span>${esc(teamLabel(player))}</span><em></em></h3><div class="starter-cards"></div>`;
   deck.forEach((id) => {

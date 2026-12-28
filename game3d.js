@@ -176,13 +176,16 @@
       var w = Math.min(244, Math.max(96, g.measureText(text).width + 30));
       var x0 = 128 - w / 2;
 
-      g.fillStyle = "rgba(8, 12, 18, 0.78)";
-      g.beginPath();
-      if (g.roundRect) g.roundRect(x0, 8, w, 46, 10); else g.rect(x0, 8, w, 46);
-      g.fill();
-      g.strokeStyle = "rgba(255,255,255,0.18)";
-      g.lineWidth = 1.5;
-      g.stroke();
+      /* une plaque de cristal à coins coupés, sertie de la couleur de l'équipe */
+      var taille = function (d, coin) {
+        var a = x0 + d, b = x0 + w - d, h = 8 + d, f = 54 - d;
+        g.beginPath(); g.moveTo(a + coin, h); g.lineTo(b - coin, h); g.lineTo(b, h + coin); g.lineTo(b, f - coin); g.lineTo(b - coin, f); g.lineTo(a + coin, f); g.lineTo(a, f - coin); g.lineTo(a, h + coin); g.closePath();
+      };
+      var nuit = g.createLinearGradient(0, 8, 0, 54); nuit.addColorStop(0, "rgba(20, 62, 98, 0.95)"); nuit.addColorStop(1, "rgba(6, 22, 40, 0.95)");
+      taille(0, 9); g.fillStyle = "#04101e"; g.fill();
+      taille(1.5, 8.4); g.fillStyle = cssColor || "#c9a24a"; g.fill();
+      taille(4.5, 7.2); g.fillStyle = nuit; g.fill();
+      g.save(); taille(4.5, 7.2); g.clip(); g.fillStyle = "rgba(255, 255, 255, 0.08)"; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + w * 0.6, 0); g.lineTo(x0, 40); g.closePath(); g.fill(); g.restore();
 
       g.fillStyle = cssColor;
       g.fillText(text, 128, 26);
@@ -599,7 +602,7 @@
     world.add(gStatic);
 
     var ctx = {
-      THREE: THREE, lin: lin, softTex: softTex, label: makeLabel, id: state.mapName, cols: cur.cols, rows: cur.rows,
+      THREE: THREE, lin: lin, softTex: softTex, label: makeLabel, enseignes: true, id: state.mapName, cols: cur.cols, rows: cur.rows,
       kind: function (x, y) {
         if (map.tiles && map.tiles[y] && map.tiles[y][x] === 1) return "rock";
         if ((map.voidCells || []).some(function (v) { return v[0] === x && v[1] === y; })) return "void";
@@ -619,7 +622,7 @@
       objectives: typeof noReserveMode === "function" && noReserveMode() ? [] : activeTeams3d().filter(function (p) { return state.objectivePos && state.objectivePos[p] && !(finale && finale.boom === p); }).map(function (p) {
         /* histoire : la porte à tenir, ou un cristal qui a la couleur de son pouvoir */
         var gate = p === "A" && !!storySiege(), power = p === "B" && state.story && state.story.crystal;
-        return { team: p, gate: gate, name: power ? CRYSTAL_NAMES[power].toUpperCase() : "", x: state.objectivePos[p].x, y: state.objectivePos[p].y, color: power ? { vie: 0x45e08a, feu: 0xff6a2a, pierre: 0xb9c7dc }[power] : teamColor3d(p), css: p === "A" ? "#ffe39a" : "#d9b8ff", hp: state.objectives && typeof state.objectives[p] === "number" ? state.objectives[p] : 20 };
+        return { team: p, gate: gate, power: power, name: power ? CRYSTAL_NAMES[power].toUpperCase() : "", x: state.objectivePos[p].x, y: state.objectivePos[p].y, color: power ? { vie: 0x45e08a, feu: 0xff6a2a, pierre: 0xb9c7dc }[power] : teamColor3d(p), css: p === "A" ? "#ffe39a" : "#d9b8ff", hp: state.objectives && typeof state.objectives[p] === "number" ? state.objectives[p] : 20 };
       })
     };
     var key = state.mapName + "," + cur.cols + "x" + cur.rows;
@@ -1115,7 +1118,7 @@
       var m = tokenMeshes[id];
       if (!m || m.dying || cine || opening || finale || !m.g.visible || m.g.userData.spawn < BUILT) return null;
       return project(m.g.position.x, heightOf(m) + 0.3, m.g.position.z, W, H);
-    }, function (x, y, z) { return project(x, y, z, W, H); }, function (id) { return tokenMeshes[id] ? tokenMeshes[id].hp : null; });
+    }, function (x, y, z) { return project(x, y, z, W, H); }, function (id) { return tokenMeshes[id] ? tokenMeshes[id].hp : null; }, cine || opening || finale || !board ? [] : board.labels);
   }
   function project(x, y, z, W, H) {
     var d = tagV.set(x, y, z).distanceTo(camera.position);
@@ -4134,7 +4137,6 @@
     if (calmMotion || !opts.cine) { fightCry(); return; }
     opening = { t: 0, wait: 0, on: false, i: -1, shots: null };
   }
-  function showLabels(on) { if (board && board.labels) board.labels.forEach(function (l) { l.visible = on; }); }
   function openingShots() {
     var teams = activeTeams3d(), each = teams.length > 2 ? 0.85 : 1.3, rc = new THREE.Raycaster();
     rc.camera = camera;
@@ -4187,7 +4189,6 @@
       if (window.LuxHud) LuxHud.refresh();
     }
     O.t += dt;
-    showLabels(false);
     var S = O.shots, i = Math.floor(O.t / S.each), t = O.t - i * S.each, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), w;
     rig.setFov(45);
     if (i < S.list.length) {
@@ -4211,7 +4212,6 @@
   function endOpening(quiet) {
     var O = opening; if (!O) return;
     opening = null;
-    showLabels(true);
     var box = el("b3d-cine"), host = el("board3d");
     if (O.on && !cine) {
       if (box) box.classList.remove("on");

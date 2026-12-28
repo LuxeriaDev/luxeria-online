@@ -49,6 +49,7 @@
     return onChamps() ? LIEUX[view.id] || LIEUX.abyss : ACCUEIL;
   }
   /* Image toujours lente au profil le plus léger : on revient à l'image peinte. */
+  var gauche = false;
   function aPlat() { plat = true; if (decor) scene.remove(decor.monde.group); decor = null; layers(); viser(); resize(); }
   function layers() { ["home-layout", "draft-screen"].forEach(function (id) { el(id).classList.toggle("decor3d", !!decor); }); }
 
@@ -482,7 +483,8 @@
       loader.setMeshoptDecoder(window.__MeshoptDecoder);
     }
     var paused = !lastT;                     // retour de Terrains ou d'une partie : rien à faire glisser
-    if (paused) resize();
+    var main = el("home-layout").classList.contains("gaucher"), tourne = main !== gauche; gauche = main;
+    if (paused || tourne) resize();          // droitier ou gaucher : le héros change de côté avec les commandes
     follow(!paused);
     pace(now, lastT ? now - lastT : 0);
     var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016, t = now / 1000;

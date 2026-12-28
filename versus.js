@@ -178,5 +178,6 @@
     if (e.key === "Escape") { e.preventDefault(); quit(); }
   });
 
-  window.LuxVersus = { show: show, update: update, leave: leave, close: close, get open() { return box.open && !leaving; } };
+  function role(r) { return '<svg class="role-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + ROLES[r] + '"/></svg>'; }
+  window.LuxVersus = { role: role, show: show, update: update, leave: leave, close: close, get open() { return box.open && !leaving; } };
 })();

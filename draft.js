@@ -57,7 +57,7 @@
       }
     }
     var name = esc(teamLabel(p)) + (onlineMode && p === lanLocalTeam() ? " · vous" : "");
-    return '<section class="dr-team' + (on ? " on" : "") + '" style="--team:var(--team-' + p.toLowerCase() + ')" aria-label="' + name + '"><h3><span>' + name + "</span><em>" + deck.length + "/" + size + '</em></h3><div class="dr-slots">' + html + "</div></section>";
+    return '<section class="dr-team' + (on ? " on" : "") + '" data-p="' + p + '" style="--team:var(--team-' + p.toLowerCase() + ')" aria-label="' + name + '"><h3><span>' + name + "</span><em>" + deck.length + "/" + size + '</em></h3><div class="dr-slots">' + html + "</div></section>";
   }
 
   function teams() {
