@@ -538,7 +538,6 @@
     }
     option("opt-assist", "luxeriaCamAssist", function (v) { LuxView.options.assist = v; }, true);
     option("opt-cine", "luxeriaCinematics", function (v) { LuxView.options.cine = v; }, true);
-    option("opt-quality", "luxeriaAutoQuality", LuxView.autoQuality, true);
 
     document.addEventListener("luxeria:anim", function (e) {
       if (!onBoardTab()) return;

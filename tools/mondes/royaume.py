@@ -40,7 +40,7 @@ for i in range(-10, 11):
         if rectangle(x, z, EX - .3, EZ - .3, ER) > -.45 or (abs(x) < 6.9 and abs(z) < 4.6): continue
         M.ajoute(quads([[(-.72, 0, .72), (.72, 0, .72), (.72, 0, -.72), (-.72, 0, -.72)]], (ROSE if (i + j) % 2 else lin(0xb98d80)) * R.uniform(.86, 1.05)) if LEGER else bloc(D - .05, .12, D - .05, (ROSE if (i + j) % 2 else lin(0xb48a80)) * R.uniform(.88, 1.05), .03), at=(x, -.02 if LEGER else -.13, z))
 def dalle(R, l, p, i, r):
-    c = MARBRE * R.uniform(.90, 1.04)
+    c = MARBRE * R.uniform(.74, .86)
     if r == 1: return groupe(bloc(l, .22, p, lin(0x7d5a94) * R.uniform(.92, 1.08), .035), bloc(l * .46, .05, p * .46, OR, .02).pose((0, .195, 0), math.pi / 4) if i % 2 == 0 else None)
     return bloc(l, .22, p, c, .035)
 def coin(R): return [("pierre", groupe(bloc(1.25, .34, 1.25, MARBRE, .06), vasque(R, MARBRE, 1.15).pose((0, .3, 0)))), ("feu", flamme(R, .82).pose((0, 1.62, 0)))]

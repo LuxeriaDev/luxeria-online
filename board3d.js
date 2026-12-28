@@ -573,5 +573,5 @@
     return keep.concat(rest).slice(0, n);
   }
 
-  window.LuxBoard = { scenery: scenery, cells: cells, wall: wall, edge: edgeAt, theme: themeOf, pickLights: pickLights };
+  window.LuxBoard = { scenery: scenery, cells: cells, wall: wall, edge: edgeAt, theme: themeOf, nameOf: nameOf, pickLights: pickLights };
 })();

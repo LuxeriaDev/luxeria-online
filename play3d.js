@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var COL = { move: 0x35d0a0, attack: 0xff4d4d, place: 0xf6c24b, zone: 0x9a7bff, ally: 0x5dff9e, danger: 0xff8a2a, path: 0xeafcff, foe: 0x8fb4d8 };
+  var COL = { move: 0x1fcf86, attack: 0xff4d4d, place: 0xf6c24b, zone: 0x9a7bff, ally: 0x5dff9e, danger: 0xff8a2a, path: 0xeafcff, foe: 0x8fb4d8 };
 
   /* g : outils de game3d.js (scène, conversions, vue, pions affichés) */
   function create(g) {
@@ -40,7 +40,7 @@
 
     /* Zones : un champ d'énergie d'un seul tenant. Seul son pourtour est tracé ; il s'ouvre depuis
        le champion et une onde le parcourt. fond, trait et onde : force de chaque couche. */
-    var ZONES = { fill: [0.30, 1.0, 0.16, 0], range: [0.13, 0.75, 0.07, 0], hatch: [0.10, 0.8, 0, 1] }, clock = { value: 0 };
+    var ZONES = { fill: [0.42, 1.0, 0.16, 0], range: [0.13, 0.75, 0.07, 0], hatch: [0.10, 0.8, 0, 1] }, clock = { value: 0 };
     function field(kind, color, opacity) {
       var Z = ZONES[kind], G = plane.clone();
       G.setAttribute("bord", new THREE.InstancedBufferAttribute(new Float32Array(256 * 4), 4)); G.setAttribute("coin", new THREE.InstancedBufferAttribute(new Float32Array(256 * 4), 4)); G.setAttribute("loin", new THREE.InstancedBufferAttribute(new Float32Array(256), 1));
@@ -55,7 +55,7 @@
           "  float f = fwidth(vU.x) + 0.002, trait = 1.0 - smoothstep(0.040, 0.040 + f * 1.5, abs(e - 0.058)), halo = exp(-e * 7.0) * step(0.02, e), q = min(min(g, d), min(h, b)), grille = 1.0 - smoothstep(0.012, 0.012 + f, q);",
           "  float onde = pow(0.5 + 0.5 * sin(vL * 1.15 - t * 3.1), 7.0), ouvre = smoothstep(0.0, 1.0, (t - ne) * 15.0 - vL * 0.72);",
           "  float hach = k.w * smoothstep(0.42, 0.5, abs(fract((vM.x + vM.y) * 2.0 - t * 0.5) - 0.5) * 2.0) * 0.42;",
-          "  float a = k.x + halo * 0.34 * k.y + onde * k.z + grille * 0.16 + hach; vec3 l = c * (1.0 + onde * 0.35); l = mix(l, c * 1.7 + 0.25, trait * k.y); a = max(a * step(0.018, e), trait * k.y); gl_FragColor = vec4(l, a * o * ouvre); }"
+          "  float a = k.x + halo * 0.34 * k.y + onde * k.z + grille * 0.16 + hach; vec3 l = c * (1.0 + onde * 0.35); l = mix(l, c * 1.30 + 0.07, trait * k.y); a = max(a * step(0.018, e), trait * k.y); gl_FragColor = vec4(l, a * o * ouvre); }"
         ].join("\n"), extensions: { derivatives: true }
       });
       return new THREE.InstancedMesh(G, mat, 256);

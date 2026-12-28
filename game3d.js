@@ -554,10 +554,6 @@
     prepared = key;
     perf.wait = 700;
   }
-  function setAutoQuality(on) {
-    opts.autoQuality = on;
-    if (renderer && !on && !chosen()) setStep(0);
-  }
 
   function resize() {
     if (!renderer || !hostEl) return;
@@ -5090,7 +5086,6 @@
     warm: function (ids) { ids.forEach(loadModel); },   // charge d'avance (leçons)
     loading: function () { var ids = neededModels(); return { total: ids.length, done: ids.filter(function (id) { return loadedModels[id] || failedModels[id]; }).length }; },
     show: function (id) { var t = tokenById(id); if (local(t)) setFollow(id); },
-    autoQuality: setAutoQuality,
     profile: setProfile,
     get quality() { return { step: perf.step, profile: STEPS[perf.step].p, chosen: chosen() || "auto", ratio: renderer ? renderer.getPixelRatio() : 0, triangles: post ? post.triangles : 0, calls: post ? post.objets : 0 }; }
   };

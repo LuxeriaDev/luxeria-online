@@ -40,6 +40,13 @@
       haut: 0x180b34, milieu: 0x6a2a78, bas: 0xe8705a, halo: 0xffb27a,
       brume: 0x5a2a66, brumeS: 0xd86a6a, dens: 0.0085, depart: 34, base: -12, chute: 0.030,
       vent: [0.08, 0.03], poudre: ["braise", 120], oiseaux: 0, lune: [0.52, 0.42, 0.74, 0.20], etoiles: 0.8
+    },
+    /* accueil du jeu : vu d'un seul côté, ses nuages se bercent au lieu de tourner */
+    sanctuaire: {
+      soleil: [-0.72, 0.52, 0.34], sc: [1, 0.84, 0.62], si: 1.70, ciel: 0.80, berce: true, serre: 4.5,
+      haut: 0x2a5fc4, milieu: 0x7cc2f4, bas: 0xffe0c4, halo: 0xfff0cf,
+      brume: 0x9fc6f0, brumeS: 0xffe0c0, dens: 0.0050, depart: 34, base: -8, chute: 0.045,
+      vent: [0.09, 0.05], poudre: ["eclat", 70], oiseaux: 6
     }
   };
 
@@ -72,7 +79,7 @@
     "#ifdef COUPE",
     "uniform vec4 uTable;",
     "void luxCoupe(vec3 P){ vec3 r = P - cameraPosition; if (uTable.w > 0.5 && r.y < -0.001) { float t = (uTable.z - cameraPosition.y) / r.y;",
-    "  if (t > 1.0) { vec2 q = abs(cameraPosition.xz + r.xz * t) - uTable.xy; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0), k = 1.0 - smoothstep(0.4, 2.6, d);",
+    "  if (t > 1.0) { vec2 q = abs(cameraPosition.xz + r.xz * t) - uTable.xy; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0), k = 1.0 - smoothstep(1.1, 1.9, d);",
     "    if (k > 0.02 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < k) discard; } } }",
     "#endif"
   ].join("\n");
@@ -193,7 +200,7 @@
       fragmentShader: [
         "varying vec3 vD; uniform vec3 uHaut, uMilieu, uBas, uHalo, uSoleil, uBrume; uniform float uNuit, uSoir, uTemps;",
         "float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }",
-        "void main(){ vec3 d = normalize(vD); float y = d.y; vec3 c = y > 0.0 ? mix(uMilieu, uHaut, pow(min(y * 1.25, 1.0), 0.62)) : uMilieu; c = mix(uBas, c, smoothstep(-0.02, 0.26, y)); c = mix(uBrume, c, smoothstep(-0.10, 0.05, y));",
+        "void main(){ vec3 d = normalize(vD); float y = d.y * SERRE; vec3 c = y > 0.0 ? mix(uMilieu, uHaut, pow(min(y * 1.25, 1.0), 0.62)) : uMilieu; c = mix(uBas, c, smoothstep(-0.02, 0.26, y)); c = mix(uBrume, c, smoothstep(-0.10, 0.05, y));",
         "  float s = max(dot(d, uSoleil), 0.0); c += uHalo * (pow(s, 7.0) * 0.20 + pow(s, 60.0) * 0.45 + smoothstep(0.9993, 0.9997, s) * 9.0) * (1.0 - uNuit);",
         "  LUNE",
         "  c = mix(c, mix(vec3(0.85, 0.24, 0.07), vec3(0.06, 0.025, 0.12), smoothstep(-0.05, 0.6, y)), uSoir * 0.85); c = mix(c, mix(vec3(0.020, 0.030, 0.085), vec3(0.004, 0.006, 0.026), smoothstep(0.0, 0.7, y)), uNuit);",
@@ -201,7 +208,7 @@
         "  gl_FragColor = vec4(c, 1.0);",
         "#include <tonemapping_fragment>\n#include <encodings_fragment>",
         "}"
-      ].join("\n").replace("ETOILES", (T.etoiles || 0).toFixed(1)).replace("LUNE", T.lune ? "vec3 L = normalize(vec3(" + T.lune.slice(0, 3).map(function (v) { return v.toFixed(3); }).join(",") + ")); vec3 lx = normalize(cross(L, vec3(0.0, 1.0, 0.0))), ly = cross(lx, L); vec2 m = vec2(dot(d, lx), dot(d, ly)) / " + T.lune[3].toFixed(3) + "; float r2 = dot(m, m), fr = m.x * 0.62 + m.y * 0.35 + 0.05 * sin(m.y * 9.0) - 0.34; if (dot(d, L) > 0.0) { c += vec3(0.75, 0.42, 0.95) * exp(-max(sqrt(r2) - 1.0, 0.0) * 3.2) * 0.16 * step(1.0, r2); if (r2 < 1.0 && (fr < -0.03 || fr > 0.05)) { vec3 n = vec3(m, sqrt(1.0 - r2)); float o = 0.5 + 0.5 * sin(m.x * 11.0 + sin(m.y * 7.0) * 2.0) * sin(m.y * 9.0 - m.x * 3.0), l = max(dot(n, normalize(vec3(-0.55, 0.35, 0.62))), 0.0); c = mix(c, vec3(1.0, 0.80, 0.86) * (0.16 + 0.95 * l) * (0.80 + 0.20 * o), 0.94 * (1.0 - uNuit * 0.4)); } }" : "")
+      ].join("\n").replace("SERRE", (T.serre || 1).toFixed(1)).replace("ETOILES", (T.etoiles || 0).toFixed(1)).replace("LUNE", T.lune ? "vec3 L = normalize(vec3(" + T.lune.slice(0, 3).map(function (v) { return v.toFixed(3); }).join(",") + ")); vec3 lx = normalize(cross(L, vec3(0.0, 1.0, 0.0))), ly = cross(lx, L); vec2 m = vec2(dot(d, lx), dot(d, ly)) / " + T.lune[3].toFixed(3) + "; float r2 = dot(m, m), fr = m.x * 0.62 + m.y * 0.35 + 0.05 * sin(m.y * 9.0) - 0.34; if (dot(d, L) > 0.0) { c += vec3(0.75, 0.42, 0.95) * exp(-max(sqrt(r2) - 1.0, 0.0) * 3.2) * 0.16 * step(1.0, r2); if (r2 < 1.0 && (fr < -0.03 || fr > 0.05)) { vec3 n = vec3(m, sqrt(1.0 - r2)); float o = 0.5 + 0.5 * sin(m.x * 11.0 + sin(m.y * 7.0) * 2.0) * sin(m.y * 9.0 - m.x * 3.0), l = max(dot(n, normalize(vec3(-0.55, 0.35, 0.62))), 0.0); c = mix(c, vec3(1.0, 0.80, 0.86) * (0.16 + 0.95 * l) * (0.80 + 0.20 * o), 0.94 * (1.0 - uNuit * 0.4)); } }" : "")
     });
     var s = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), m); s.frustumCulled = false; s.renderOrder = 10; s.raycast = function () {}; s.userData.u = u;
     return s;
@@ -213,6 +220,7 @@
     pollen: { c: [0xfff3c0, 0xffffff], t: 0.05, m: "p = vec3(a.x, mod(a.y + uTemps * 0.10 * v, 7.0) - 0.5, a.z) + vec3(sin(uTemps * 0.35 + s * 9.0), 0.4 * sin(uTemps * 0.5 + s * 5.0), cos(uTemps * 0.3 + s * 7.0)) * 0.8;", o: "0.75 * (0.6 + 0.4 * sin(uTemps * 1.5 + s * 40.0))" },
     petale: { c: [0xffc4d4, 0xfff0e0], t: 0.085, m: "p = vec3(a.x + uTemps * 0.35 * v, mod(a.y - uTemps * 0.45 * v, 9.0), a.z + sin(uTemps * 0.8 + s * 20.0) * 0.6); p.x = mod(p.x + 16.0, 32.0) - 16.0;", o: "0.9" },
     luciole: { c: [0xb8ffd0, 0xfff2a0], t: 0.075, m: "p = a + vec3(sin(uTemps * 0.42 * v + s * 31.0), 0.5 * sin(uTemps * 0.6 * v + s * 17.0), cos(uTemps * 0.36 * v + s * 23.0)) * 1.4;", o: "pow(0.5 + 0.5 * sin(uTemps * 1.6 * v + s * 60.0), 3.0) * 2.2" },
+    eclat: { c: [0x7fe8ff, 0xffffff], t: 0.05, m: "float h = mod(a.y + uTemps * 0.16 * v, 7.0); p = vec3(a.x * 0.5 + sin(uTemps * 0.3 + s * 30.0) * 0.5, h - 1.0, a.z * 0.55 - 2.0 + cos(uTemps * 0.26 + s * 20.0) * 0.5);", o: "1.5 * smoothstep(7.0, 3.0, h) * pow(0.5 + 0.5 * sin(uTemps * 2.2 * v + s * 60.0), 2.0)" },
     braise: { c: [0xff7a2a, 0xffd27a], t: 0.06, m: "float h = mod(a.y + uTemps * 0.8 * v, 13.0); p = vec3(a.x + sin(uTemps * 0.7 + s * 30.0 + h * 0.6) * 0.9, h - 2.5, a.z + cos(uTemps * 0.6 + s * 20.0 + h * 0.5) * 0.9);", o: "2.0 * (1.0 - h / 13.0) * (0.7 + 0.3 * sin(uTemps * 9.0 + s * 70.0))" }
   };
   function poudre(nom, n, W, D) {
@@ -264,13 +272,14 @@
   /* ---------------- un monde ---------------- */
 
   var garde = {}, vus = [];      // fichiers déjà lus : un monde revu s'affiche aussitôt
-  function fichier(nom) {
+  function fichier(monde) {
+    var nom = monde + (LuxWorld.leger() ? "-leger" : "");
     /* petit appareil : deux mondes au plus en mémoire */
     vus = vus.filter(function (n) { return n !== nom; }).concat(nom);
     if (LuxWorld.leger() && vus.length > 2) { var v = vus.shift(); if (garde[v]) garde[v].then(function (g) { g.scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); }, function () {}); delete garde[v]; }
     if (!garde[nom]) garde[nom] = new Promise(function (ok, non) {
       var L = new window.__GLTFLoader(); L.setMeshoptDecoder(window.__MeshoptDecoder);
-      L.load("mondes/" + nom + (LuxWorld.leger() ? "-leger" : "") + ".glb?v=" + VERSION, ok, undefined, non);
+      L.load("mondes/" + nom + ".glb?v=" + VERSION, ok, undefined, non);
     }).catch(function (e) { delete garde[nom]; throw e; });
     return garde[nom];
   }
@@ -286,7 +295,7 @@
     }
     lumiere();
     function mat(genre, coupe) { var k = genre + coupe; return mats[k] || (mats[k] = matiere(genre, coupe, genre === "eau" ? { uHaut: { value: lin(T.milieu) } } : null)); }
-    if (T.poudre && o.poudre !== false) { var p = poudre(T.poudre[0], Math.round(T.poudre[1] * (LuxWorld.leger() ? 0.5 : 1)), W, D); G.add(p); vivants.push(p); }
+    if (T.poudre && o.poudre !== false) { var p = poudre(T.poudre[0], Math.round(T.poudre[1] * LuxRender.actif.fx), W, D); G.add(p); vivants.push(p); }
     if (T.oiseaux) { p = oiseaux(T.oiseaux); G.add(p); vivants.push(p); }
     if (T.rayons && o.poudre !== false && !LuxWorld.leger()) { p = rayons(T, T.rayons[0], W, D); G.add(p); vivants.push(p); }
 
@@ -302,7 +311,7 @@
           var g0 = c.replace(/-1[05]$/, ""), genre = GENRES[g0] ? g0 : e.genre === "feuille" ? "feuille" : "pierre", m = new THREE.Mesh(src.geometry, mat(genre, (e.anneau || 0) < 2 && c !== "nuage"));
           m.position.copy(src.position); m.scale.copy(src.scale); m.raycast = function () {}; m.name = src.name; m.matrixAutoUpdate = false; m.updateMatrix();
           if (e.tourne) { var g = new THREE.Group(); g.position.fromArray(e.pivot); g.rotation.y = e.ry || 0; m.position.sub(g.position); m.updateMatrix(); g.add(m); G.add(g); tourne.push({ g: g, a: e.tourne, v: e.vitesse || 0.5, ry: e.ry || 0, h: e.houle || 0, y: e.pivot[1] }); return; }
-          if (c === "nuage") { m.matrixAutoUpdate = true; var n = new THREE.Group(); n.add(m); G.add(n); tourne.push({ g: n, a: "y", v: 0.0025 }); return; }
+          if (c === "nuage") { m.matrixAutoUpdate = true; var n = new THREE.Group(); n.add(m); G.add(n); tourne.push({ g: n, a: T.berce ? "berce" : "y", v: 0.0025 }); return; }
           G.add(m);
         });
         monde.pret = true;
@@ -312,7 +321,7 @@
       recul: function (d) { U.uAir.value.y = T.depart + Math.max(0, d - 18); },
       tick: function (t) {
         U.uTemps.value = t % 3600;
-        tourne.forEach(function (q) { if (q.a === "z") { q.g.rotation.set(0, q.ry, 0); q.g.rotateZ(t * q.v); } else q.g.rotation.y = q.a === "y" ? t * q.v : q.ry; if (q.h) q.g.position.y = q.y + Math.sin(t * 0.7 + q.g.position.x) * q.h; });
+        tourne.forEach(function (q) { if (q.a === "z") { q.g.rotation.set(0, q.ry, 0); q.g.rotateZ(t * q.v); } else q.g.rotation.y = q.a === "y" ? t * q.v : q.a === "berce" ? Math.sin(t * 0.02) * 0.05 : q.ry; if (q.h) q.g.position.y = q.y + Math.sin(t * 0.7 + q.g.position.x) * q.h; });
       },
       /* soir et nuit de fin de partie (0 à 1) */
       tint: function (k, nuit) {
@@ -336,7 +345,10 @@
     create: function (three, nom, o) { tmpA = tmpA || new three.Vector3(); return create(three, nom, o || {}); },
     uniforms: function (three) { THREE = THREE || three; return uniforms(); },
     /* téléphone ou appareil lent : version allégée du monde */
-    leger: function () { return LuxWorld.force !== undefined ? LuxWorld.force : !!(window.LuxDevice && LuxDevice.kind !== "pc"); },
+    leger: function () {
+      if (LuxWorld.force !== undefined) return LuxWorld.force;
+      var P = LuxRender.actif; return !P.monde || LuxDevice.kind !== "pc" && P !== LuxRender.PROFILS.ultra && P !== LuxRender.PROFILS.eleve;
+    },
     warm: function (three, nom) { THREE = THREE || three; return fichier(nom).catch(function () {}); }
   };
 })();

@@ -1,10 +1,12 @@
 /* =========================================================================
    Luxeria — champions du menu : le préféré à l'accueil, le catalogue 3D
    -------------------------------------------------------------------------
-   Purement visuel. Un seul rendu 3D sert aux deux podiums : celui de l'accueil
-   (menu-bg.webp) montre le champion préféré, celui du menu Champions
-   (showcase.js) le champion du carrousel, dans son monde (worlds.js).
-   Glisser le fait tourner, cliquer l'anime. Sans 3D, les fiches restent utilisables.
+   Purement visuel. Un seul rendu 3D, en plein écran derrière l'interface : à l'accueil
+   le champion préféré sur le podium du Sanctuaire, entouré de deux compagnons ; dans
+   Champions, le champion du carrousel dans un lieu du jeu qui lui ressemble ; pendant
+   la draft, sur le terrain du match (world3d.js, tools/mondes).
+   Glisser le fait tourner, cliquer l'anime. Appareil trop lent ou monde indisponible :
+   l'image peinte (menu-bg.webp, worlds.js) reprend sa place derrière le même héros.
    ========================================================================= */
 (function () {
   "use strict";
@@ -12,23 +14,102 @@
   var KEY = "luxeriaMenuHero", DEFAULT = "braut", SKIN_KEY = "luxeriaMenuSkin";
   /* Couleurs proposées par le bouton du menu Champions, dans l'ordre des appuis. */
   var COLORS = ["", "or", "magenta"], COLOR_NAMES = { "": "origine", or: "or", magenta: "magenta" };
-  /* Taille du cadre en pixels de menu-bg.webp : mêmes valeurs dans menu.css. */
-  var FRAME_H = 900, FEET = 90, PX = 372, FOV = 18, TILT = 0.185;
+  /* Taille du cadre en pixels de menu-bg.webp : mêmes valeurs dans menu.css.
+     TILT : plongée de la caméra, presque nulle dans un monde, celle du podium peint sinon. */
+  var FRAME_H = 900, FEET = 90, PX = 372, FOV = 18, TILT = 0.032, TILT_PLAT = 0.185;
   var CALM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  var THREE = null, loader = null, renderer = null, post = null, scene, camera, spin, rune, runeMat, beam, beamMat, dust, dustMat;
+  var THREE = null, loader = null, renderer = null, post = null, scene, camera, rig, key, rim, hemi, spin, rune, runeMat, beam, beamMat, dust, dustMat;
   var models = {}, actor = null, shown = "", failed = false;
   var fav = { id: DEFAULT, skin: "" }, view = null;      // { id, skin } : préféré, consulté
   var spot = null;                                       // podium affiché : centre, pieds, hauteur
   var early = null;                                      // { id, data } : préféré demandé avant le moteur 3D
-  var QUALITY = [2, 1.5, 1], quality = 0, slow = 0, seen = 0, steady = 0, firstT = 0, ready = false;
-  var yaw = 0, yawT = 0, pop = 1, burst = 0, lean = 0, lookT = 0, lastT = 0, drag = null;
+  var slow = 0, seen = 0, steady = 0, firstT = 0, born = performance.now(), ready = false;
+  var yaw = 0, yawT = 0, pop = 1, burst = 0, lean = 0, lookT = 0, lastT = 0, drag = null, glisse = 0;
 
   function el(id) { return document.getElementById(id); }
 
   /* Le même rendu sert aussi à la draft (draft.js) quand elle est ouverte. */
   function drafted() { return window.LuxDraft && window.LuxDraft.shown; }
   function stage() { return el(drafted() ? "draft-stage" : "menu-stage"); }
+
+  /* ---------------- décors ----------------
+     [monde, cap en degrés, lumière d'accent]. Le héros se tient au bord du plateau, dans la
+     direction du cap ; la caméra regarde vers le large. */
+  var ACCUEIL = ["sanctuaire", 0, 0x5fd8ff];
+  var LIEUX = {
+    abyss: ["arene", 30, 0x8f9bff], ad: ["vallee", 30, 0xffd27a], braut: ["arene", 150, 0xff8a4a], cazou: ["foret", 210, 0xb07aff], jay: ["foret", 120, 0x8dff7a], koga: ["foret", 240, 0x6affd8], prince: ["arene", 0, 0xc06bff], scrab: ["vallee", 300, 0x8fe3ff], vini: ["royaume", 330, 0xff9fc8], xixz: ["royaume", 270, 0xc8a8ff],
+    ark: ["royaume", 60, 0xffc05a], betta: ["vallee", 90, 0x5fe0d0], calix: ["foret", 210, 0xc06bff], dicrum: ["foret", 330, 0xa8d070], fakie: ["arene", 210, 0xb06bff], guard: ["royaume", 210, 0xff8a6a], ranium: ["foret", 60, 0xe8d05a], rapido: ["vallee", 0, 0x9fd8ff], se7en: ["arene", 330, 0xffc83a], moms: ["vallee", 120, 0xffa88a]
+  };
+  var TERRAINS = { vallee: ["vallee", 30, 0xffe2a0], royaume: ["royaume", 60, 0xffc87a], foret: ["foret", 120, 0x8affd0], arene: ["arene", 90, 0xc07aff] };
+
+  var decor = null, vus = {}, plat = false, voile = { v: 0, sens: 0, apres: null }, cadre = null;      // monde affiché, mondes prêts, image peinte
+  function voulu() {
+    if (drafted()) return TERRAINS[LuxBoard.nameOf(state.mapName)] || TERRAINS.vallee;
+    return onChamps() ? LIEUX[view.id] || LIEUX.abyss : ACCUEIL;
+  }
+  /* Image toujours lente au profil le plus léger : on revient à l'image peinte. */
+  function aPlat() { plat = true; if (decor) scene.remove(decor.monde.group); decor = null; layers(); viser(); resize(); }
+  function layers() { ["home-layout", "draft-screen"].forEach(function (id) { el(id).classList.toggle("decor3d", !!decor); }); }
+
+  /* Le monde voulu est préparé en coulisse ; il paraît derrière un éclat, déjà prêt. */
+  function suivre() {
+    var L = plat ? null : voulu();
+    if (!L || decor && decor.lieu === L || voile.apres) return;
+    var W = vus[L[0]];
+    if (!W) {
+      W = vus[L[0]] = LuxWorld.create(THREE, L[0], { cols: 15, rows: 10, coupe: false });
+      W.ready.catch(function (e) { console.error("Menu : décor indisponible (" + L[0] + ")", e); if (L === ACCUEIL) aPlat(); });
+      if (decor) decor.monde.lumiere();
+      return;
+    }
+    if (!W.pret) return;
+    if (!decor || CALM) { poser(L, W); voile.v = decor && !CALM ? 0 : voile.v; return; }
+    voile.sens = 1; voile.apres = function () { poser(L, W); };
+  }
+  function poser(L, W) {
+    if (decor && decor.monde !== W) scene.remove(decor.monde.group);
+    /* petit appareil : deux mondes gardés, pas plus */
+    if (LuxWorld.leger()) Object.keys(vus).forEach(function (n) { if (vus[n] !== W && n !== "sanctuaire" && vus[n].pret) { vus[n].dispose(); delete vus[n]; } });
+    decor = { lieu: L, monde: W }; scene.add(W.group); W.lumiere(); W.recul(0);
+    var a = L[1] * Math.PI / 180, s = Math.sin(a), c = Math.cos(a), k = L[0] === "sanctuaire" ? 0 : 1 / Math.max(Math.abs(s) / 8.7, Math.abs(c) / 6.2);
+    rig.position.set(s * k, k ? 0.05 : 0, c * k); rig.rotation.y = k ? a + Math.PI : 0;
+    var T = W.look; key.color.setRGB(T.sc[0], T.sc[1], T.sc[2]).lerp(new THREE.Color(1, 1, 1), 0.35); rim.color.set(L[2]).convertSRGBToLinear();
+    hemi.color.set(T.milieu).convertSRGBToLinear().lerp(new THREE.Color(1, 1, 1), 0.45);
+    amis.forEach(function (m) { m.g.visible = L === ACCUEIL; });
+    layers(); viser(); resize();
+  }
+  function viser() {
+    var t = plat ? TILT_PLAT : TILT, dist = FRAME_H / PX / 2 / Math.tan(FOV * Math.PI / 360), aim = (FRAME_H / 2 - FEET) / PX / Math.cos(t);
+    camera.userData = { y: aim + dist * Math.sin(t), z: dist * Math.cos(t), aim: aim };
+    camera.position.set(0, camera.userData.y, camera.userData.z); camera.lookAt(rig.localToWorld(new THREE.Vector3(0, aim, 0)));
+  }
+
+  /* ---------------- compagnons ---------------- */
+
+  var amis = [], attente = 0;
+  /* deux champions du deck (sinon du catalogue), en retrait sur la terrasse */
+  function inviter() {
+    if (plat || amis.length || !models[fav.id] || !loader) return;
+    var pool = GAME.characters.filter(function (c) { return window.LuxAnim.has(c.id) && c.id !== fav.id; }).map(function (c) { return c.id; }), deck = [];
+    if (typeof loadDecks === "function") deck = loadDecks().classic.team;
+    var i = pool.length ? fav.id.charCodeAt(0) % pool.length : 0;
+    var ids = deck.filter(function (id) { return pool.indexOf(id) >= 0; }).concat(pool.slice(i), pool.slice(0, i)).filter(function (id, n, l) { return l.indexOf(id) === n; }).slice(0, 2);
+    amis = ids.map(function (id, n) { var g = new THREE.Group(); g.position.set(n ? 1.30 : -1.27, -0.457, n ? -2.9 : -2.7); g.rotation.y = n ? -0.42 : 0.40; g.visible = false; rig.add(g); return { id: id, g: g, a: null, n: 4 + n * 5 }; });
+    amis.forEach(function (m) { load(m.id); });
+  }
+  function animer(m, dt) {
+    if (!m.a) {
+      if (!models[m.id]) return;
+      m.a = window.LuxAnim.create(THREE, models[m.id], m.id, ""); m.a.root.scale.setScalar(m.a.def.height); m.g.add(m.a.root); m.a.play("idle", { restart: true });
+      var o = new THREE.Mesh(new THREE.CircleGeometry(0.9, 24), new THREE.ShadowMaterial({ opacity: 0.34 })); o.rotation.x = -Math.PI / 2; o.receiveShadow = true; m.g.add(o); m.g.visible = !!decor && decor.lieu === ACCUEIL; m.k = 0;
+    }
+    if (!m.g.visible) return;
+    m.k = Math.min(1, m.k + dt * 2.2); m.g.scale.setScalar(window.LuxAnim.ease.back(m.k));
+    m.a.update(dt, 0); var c = m.a.clips[m.a.name];
+    if (m.a.name !== "idle" && (m.a.done || c.loop && m.a.t + dt >= c.dur)) m.a.play("idle", { fade: 0.35 });
+    if ((m.n -= dt) < 0) { m.n = 9 + Math.random() * 9; if (m.a.name === "idle" && !CALM) m.a.play(Math.random() < 0.6 || m.id === "ad" ? "victory" : "special", { fade: 0.25 }); }
+  }
 
   /* ---------------- fiche courte ---------------- */
 
@@ -108,7 +189,7 @@
     if (failed) return;
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.CustomToneMapping;
-    renderer.toneMappingExposure = 0.8;
+    renderer.toneMappingExposure = 1;
     post = LuxRender.create(THREE, renderer);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -116,35 +197,30 @@
     host.insertBefore(renderer.domElement, host.firstChild);
 
     scene = new THREE.Scene();
-    /* Même angle que le podium de l'image ; les pieds tombent à FEET du bas. */
-    camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 40);
-    var dist = FRAME_H / PX / 2 / Math.tan(FOV * Math.PI / 360);
-    var aim = (FRAME_H / 2 - FEET) / PX / Math.cos(TILT);
-    camera.position.set(0, aim + dist * Math.sin(TILT), dist * Math.cos(TILT));
-    camera.lookAt(0, aim, 0);
+    camera = new THREE.PerspectiveCamera(FOV, 1, 0.3, 620);
+    scene.fog = new THREE.Fog(0xffffff, 34, 62);             // active la brume, partagée avec le monde
+    rig = new THREE.Group(); scene.add(rig); rig.add(camera); viser();
 
-    scene.add(new THREE.HemisphereLight(0xbfe6ff, 0x1b3a5c, 0.85));
-    var key = new THREE.DirectionalLight(0xfff0d8, 1.75);
-    key.position.set(-2, 5, 3.6);
+    hemi = new THREE.HemisphereLight(0xcfe6ff, 0x3a4468, 0.66); rig.add(hemi);
+    key = new THREE.DirectionalLight(0xfff0d8, 1.9);
+    key.position.set(-2.4, 4.6, 3.8);
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
-    key.shadow.camera.left = key.shadow.camera.bottom = -1.6;
-    key.shadow.camera.right = key.shadow.camera.top = 2;
+    Object.assign(key.shadow.camera, { left: -3.4, right: 3.4, bottom: -2.4, top: 3.2, near: 0.5, far: 14 });
     key.shadow.bias = -0.0008;
     key.shadow.normalBias = 0.02;
-    key.shadow.radius = 4;
-    scene.add(key);
-    var rim = new THREE.DirectionalLight(0x4fdcff, 1.5);
-    rim.position.set(3.4, 2.6, -3);
-    scene.add(rim);
+    rig.add(key, key.target);
+    rim = new THREE.DirectionalLight(0x4fdcff, 2.1);
+    rim.position.set(3.0, 2.8, -3.2);
+    rig.add(rim, rim.target);
+    var bord = new THREE.DirectionalLight(0xffffff, 0.6); bord.position.set(-3.2, 2.2, -2.6); rig.add(bord, bord.target);
 
     spin = new THREE.Group();
-    scene.add(spin);
+    rig.add(spin);
 
-    var floor = new THREE.Mesh(new THREE.CircleGeometry(0.47, 40), new THREE.ShadowMaterial({ opacity: 0.38 }));
-    floor.rotation.x = -Math.PI / 2;
+    var floor = new THREE.Mesh(new THREE.CircleGeometry(1.02, 40), new THREE.ShadowMaterial({ opacity: 0.38 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = 0.004;
     floor.receiveShadow = true;
-    scene.add(floor);
+    rig.add(floor);
 
     /* cercle runique posé sur le podium, à la couleur du héros */
     runeMat = new THREE.MeshBasicMaterial({
@@ -165,8 +241,8 @@
     });
     rune = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.12), runeMat);
     rune.rotation.x = -Math.PI / 2;
-    rune.position.y = 0.006;
-    scene.add(rune);
+    rune.position.y = 0.008;
+    rig.add(rune);
 
     /* faisceau de lumière derrière le héros */
     beamMat = new THREE.SpriteMaterial({
@@ -185,7 +261,7 @@
     beam = new THREE.Sprite(beamMat);
     beam.scale.set(1.15, 1.9, 1);
     beam.position.set(0, 0.95, -0.5);
-    scene.add(beam);
+    rig.add(beam);
 
     /* poussière lumineuse qui monte du podium */
     var n = 46, pos = new Float32Array(n * 3);
@@ -205,32 +281,45 @@
     });
     dust = new THREE.Points(geo, dustMat);
     dust.frustumCulled = false;
-    scene.add(dust);
+    rig.add(dust);
 
-    resize();
+    regler(); resize();
     window.addEventListener("resize", resize);
   }
 
-  function place() { var s = stage(); return { x: s.offsetLeft, feet: s.offsetTop + s.offsetHeight * (1 - FEET / FRAME_H), h: s.offsetHeight }; }
-
-  /* Même champion d'un menu à l'autre : il glisse de son ancien podium au nouveau. */
-  function glide(a, b) {
-    if (CALM || !a || !a.h || !b.h || !stage().animate) return;
-    stage().animate([
-      { transform: "translateX(-50%) translate(" + (a.x - b.x) + "px," + (a.feet - b.feet) + "px) scale(" + a.h / b.h + ")" },
-      { transform: "translateX(-50%)" }
-    ], { duration: 650, easing: "cubic-bezier(0.45, 0, 0.15, 1)" });
+  /* Le rendu remplit la page ; le héros se tient dans la case de sa page (stage), quelle que soit sa place. */
+  function host() { return el(drafted() ? "draft-screen" : "home-layout"); }
+  function place() {
+    var s = stage(), x = s.offsetLeft, y = s.offsetTop, h = s.offsetHeight, w = s.offsetWidth, p = s.offsetParent, H = host();
+    while (p && p !== H) { x += p.offsetLeft; y += p.offsetTop; p = p.offsetParent; }
+    if (s.id === "menu-stage") return { x: x, feet: y + h * (1 - FEET / FRAME_H), h: h };          // case centrée par translateX(-50 %)
+    h = Math.min(h, w * 1.45); return { x: x + w / 2, feet: y + s.offsetHeight - h * FEET / FRAME_H, h: h };
+  }
+  function cadrer() {
+    var H = host(), W = H.clientWidth, h = H.clientHeight, c = cadre;
+    camera.aspect = 1; camera.setViewOffset(c.h, c.h, c.h / 2 - c.x, c.h * (1 - FEET / FRAME_H) - c.feet, W, h);
   }
 
   function resize() {
     if (!renderer) return;
-    spot = place();
-    var host = stage(), w = host.clientWidth, h = host.clientHeight;
-    if (!w || !h) return;
-    renderer.setPixelRatio(LuxDevice.ratio(QUALITY[quality]));
+    var H = host(), w = H.clientWidth, h = H.clientHeight;
+    if (!w || !h || !stage().offsetHeight) return;
+    spot = place(); if (!cadre || CALM) cadre = Object.assign({}, spot);
+    renderer.setPixelRatio(LuxDevice.ratio(post.profil.px));
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    cadrer();
+  }
+
+  /* ---------------- qualité ----------------
+     Choix du joueur, sinon le profil qui convient à l'appareil, abaissé tant que l'image traîne. */
+  function choisi() { try { var v = localStorage.getItem("luxeriaRendu"); return LuxRender.PROFILS[v] ? v : ""; } catch (e) { return ""; } }
+  function rang() {
+    var d = LuxDevice.kind === "phone" ? 3 : LuxDevice.kind === "tablet" ? 2 : 1, v = NaN;
+    try { v = parseInt(localStorage.getItem("luxeriaMenuRang"), 10); } catch (e) {}
+    return isNaN(v) ? d : Math.max(d, Math.min(LuxRender.ORDRE.length - 1, v));
+  }
+  function regler() {
+    post.regler(choisi() || LuxRender.ORDRE[rang()]); LuxRender.ombres(key, post.profil, renderer);
   }
 
   /* ---------------- héros ---------------- */
@@ -241,7 +330,8 @@
   /* Appelé à chaque image : charge puis montre le champion du menu affiché. */
   function follow(onStage) {
     var d = drafted(), champs = onChamps(), w = d || (champs ? view : fav), key = (d ? "d:" : champs ? "c:" : "h:") + w.id + ":" + w.skin;
-    if (renderer.domElement.parentNode !== stage()) { stage().insertBefore(renderer.domElement, stage().firstChild); resize(); }
+    if (renderer.domElement.parentNode !== host()) { host().insertBefore(renderer.domElement, host().firstChild); renderer.domElement.className = "decor"; renderer.toneMappingExposure = 1; regler(); if (decor) decor.monde.lumiere(); cadre = null; resize(); }
+    suivre();
     if (key === shown) return;
     if (!window.LuxAnim.has(w.id)) { clear(); shown = key; return; }
     if (!models[w.id]) { load(w.id); if (actor && actor.id !== w.id) clear(); return; }
@@ -250,11 +340,10 @@
     stage().classList.remove("loading");
     if (actor && actor.id === w.id && was[0] === key.charAt(0)) { actor.setSkin(w.skin); pop = Math.min(pop, 0.35); }
     else if (actor && actor.id === w.id && !d && was[0] !== "d") {
-      var from = spot;
       actor.setSkin(w.skin);
       yawT = 0;
       resize();
-      if (onStage) glide(from, spot); else if (champs) pop = 0;
+      if (!onStage) { cadre = Object.assign({}, spot); if (champs) pop = 0; }
     }
     else {
       clear();
@@ -268,7 +357,7 @@
       spin.add(actor.root);
       yaw = yawT = 0;
       pop = 0;
-      resize();                              // les deux podiums n'ont pas toujours la même taille
+      resize(); cadre = Object.assign({}, spot);       // les podiums n'ont pas toujours la même taille
     }
     applyGlow();
   }
@@ -291,7 +380,7 @@
   }
 
   function load(id) {
-    stage().classList.toggle("loading", models[id] !== null);
+    if (!amis.some(function (m) { return m.id === id; })) stage().classList.toggle("loading", models[id] !== null);
     if (models[id] !== undefined) return;    // en cours (false) ou indisponible (null)
     models[id] = false;
     var ok = function (gltf) { models[id] = gltf.scene; };
@@ -333,11 +422,15 @@
     if (!actor || !gap) return;
     firstT = firstT || now;
     steady = gap < 40 ? steady + 1 : 0;
-    if (steady >= 8 || now - firstT > 2000) ready = true;
+    if ((steady >= 8 || now - firstT > 2000) && (decor || plat || now - born > 9000)) ready = true;
     seen++;
     if (gap > 28) slow++;
     if (seen < 20) return;
-    if (slow > 12 && quality < QUALITY.length - 1 && (window.devicePixelRatio || 1) > QUALITY[quality + 1]) { quality++; resize(); }
+    if (slow > 12 && decor && !choisi() && now - firstT > 2500) {
+      var r = rang() + 1;
+      if (r >= LuxRender.ORDRE.length) { if (slow > 17) aPlat(); }
+      else { try { localStorage.setItem("luxeriaMenuRang", String(r)); } catch (e) {} regler(); resize(); }
+    }
     seen = slow = 0;
   }
 
@@ -371,6 +464,12 @@
     var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0.016, t = now / 1000;
     lastT = now;
 
+    /* même champion d'une page à l'autre : le cadre glisse vers sa nouvelle place */
+    if (spot && cadre && (Math.abs(cadre.x - spot.x) + Math.abs(cadre.feet - spot.feet) + Math.abs(cadre.h - spot.h) > 0.3)) {
+      var g = 1 - Math.exp(-dt * 7); ["x", "feet", "h"].forEach(function (k) { cadre[k] += (spot[k] - cadre[k]) * g; }); cadrer();
+    }
+    spin.position.x += (glisse - spin.position.x) * (drag ? 1 : 1 - Math.exp(-dt * 10));
+
     var ease = 1 - Math.exp(-dt * 9);
     yaw += (yawT - yaw) * ease;
     lean += (lookT - lean) * (1 - Math.exp(-dt * 3));
@@ -399,9 +498,15 @@
       }
       p.needsUpdate = true;
     }
-    renderer.toneMapping = THREE.CustomToneMapping;
-    renderer.render(scene, camera);
+    if (!decor) { renderer.toneMapping = THREE.CustomToneMapping; renderer.render(scene, camera); return; }
+    decor.monde.tick(t);
+    if (decor.lieu === ACCUEIL) { attente += dt; if (amis.some(function (m) { return m.id === fav.id; })) { amis.forEach(function (m) { rig.remove(m.g); }); amis = []; } if (attente > 1.2) inviter(); amis.forEach(function (m) { animer(m, dt); }); }
+    /* léger mouvement de caméra : le décor glisse derrière le héros */
+    var D = camera.userData; camera.position.set(lean * 0.34 + (CALM ? 0 : Math.sin(t * 0.21) * 0.10), D.y + (CALM ? 0 : Math.sin(t * 0.17 + 1) * 0.035), D.z); rig.updateMatrixWorld(); camera.lookAt(viseur.set(0, D.aim, 0).applyMatrix4(rig.matrixWorld));
+    if (voile.sens) { voile.v += dt * (voile.sens > 0 ? 7 : -2.6); if (voile.v >= 1) { voile.v = 1; voile.sens = -1; voile.apres(); voile.apres = null; } else if (voile.v <= 0) { voile.v = voile.sens = 0; } }
+    post.render(scene, camera, { vig: 0.16, focus: D.z, blur: decor.lieu === ACCUEIL ? 0.22 : 0.5, voile: voile.v, voileC: rim.color });
   }
+  var viseur = { set: function () { viseur = new THREE.Vector3(); return viseur.set.apply(viseur, arguments); } };
 
   /* ---------------- câblage ---------------- */
 
@@ -440,13 +545,13 @@
       var dx = e.clientX - drag.x;
       if (Math.abs(dx) > 6) drag.moved = true;
       if (!drag.moved) return;
-      if (drag.swipe) renderer && (renderer.domElement.style.transform = "translateX(" + dx * 0.6 + "px)");
+      if (drag.swipe) glisse = cadre ? dx * 0.6 / (PX / FRAME_H * cadre.h) : 0;
       else yawT = drag.yaw + dx * 0.012;
     });
     function letGo(e) {
       if (!drag) return;
       clearTimeout(drag.hold);
-      if (renderer) renderer.domElement.style.transform = "";
+      glisse = 0;
       var dx = e.clientX - drag.x;
       if (e.type === "pointerup" && drag.swipe && Math.abs(dx) > 45) window.LuxShowcase.step(dx < 0 ? 1 : -1);
     }
@@ -479,6 +584,8 @@
     get actor() { return actor; },
     get renderer() { return renderer; },
     get post() { return post; },
+    get decor() { return decor; },
+    profile: function () { if (renderer) { regler(); resize(); } },
     ensure: ensure,
     /* Lu par l'écran de chargement (app.js) ; vrai aussi quand la 3D est indisponible. */
     get ready() {

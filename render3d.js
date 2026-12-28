@@ -43,7 +43,7 @@
     "float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, float shadowRadius, vec4 shadowCoord ) {",
     "  shadowCoord.xyz /= shadowCoord.w; shadowCoord.z += shadowBias;",
     "  if (shadowCoord.x < 0.0 || shadowCoord.x > 1.0 || shadowCoord.y < 0.0 || shadowCoord.y > 1.0 || shadowCoord.z > 1.0) return 1.0;",
-    "  float n = floor(shadowRadius / 100.0), R = shadowRadius - n * 100.0, a = luxGrain(gl_FragCoord.xy) * 6.28318, b = 0.0, m = 0.0; vec2 t = 1.0 / shadowMapSize;",
+    "  float n = floor(shadowRadius / 100.0), R = shadowRadius - n * 100.0; if (n < 1.0) n = 5.0; float a = luxGrain(gl_FragCoord.xy) * 6.28318, b = 0.0, m = 0.0; vec2 t = 1.0 / shadowMapSize;",
     "  for (int i = 0; i < 5; i++) { float k = float(i) + 0.5; vec2 o = vec2(cos(a + k * 2.4), sin(a + k * 2.4)) * sqrt(k / 5.0) * R * 1.6 * t; float z = unpackRGBAToDepth(texture2D(shadowMap, shadowCoord.xy + o)); if (z < shadowCoord.z) { b += z; m += 1.0; } }",
     "  if (m < 0.5) return 1.0;",
     "  float p = clamp((shadowCoord.z - b / m) * 34.0, 0.16, 1.0) * R, s = 0.0;",
@@ -98,8 +98,8 @@
     /* recoins : part du ciel cachée autour de chaque point, mesurée sur la profondeur */
     function recoins(camera) {
       var m = mat("ao", [LOIN, "uniform sampler2D tD; uniform vec2 px, tn; uniform float R;",
-        "vec3 vp(vec2 p){ float z = dist(tD, p); return vec3((p * 2.0 - 1.0) * tn * z, -z); }",
-        "void main(){ vec3 p = vp(v); if (-p.z > 46.0) { gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); return; }",
+        "vec3 vp(vec2 p){ p = (floor(p / px) + 0.5) * px; float z = dist(tD, p); return vec3((p * 2.0 - 1.0) * tn * z, -z); }",
+        "void main(){ vec2 v = (floor(v / px + 0.25) + 0.5) * px; vec3 p = vp(v); if (-p.z > 46.0) { gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); return; }",
         "  vec3 a = vp(v + vec2(px.x, 0.0)) - p, b = p - vp(v - vec2(px.x, 0.0)), c = vp(v + vec2(0.0, px.y)) - p, d = p - vp(v - vec2(0.0, px.y));",
         "  vec3 N = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(c.z) < abs(d.z) ? c : d)); float g = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.28318, s = 0.0; vec2 r = R / (-p.z * tn);",
         "  for (int i = 0; i < PRISES; i++) { float k = (float(i) + 0.5) / float(PRISES), q = g + float(i) * 2.39996; vec3 e = vp(v + vec2(cos(q), sin(q)) * k * r * 0.5) - p; float L = dot(e, e); s += max(dot(e, N) - 0.02 - 0.0012 * -p.z, 0.0) / (L + 0.02) * smoothstep(R * R * 1.4, 0.0, L); }",
@@ -176,7 +176,7 @@
       if (chocs.children.length) { if (!onde) onde = cible(W >> 1, H >> 1); var ac = renderer.getClearAlpha(); renderer.setClearAlpha(0); renderer.setRenderTarget(onde); renderer.render(chocs, camera); renderer.setClearAlpha(ac); u.tO.value = onde.texture; }
       option(F, "CHOCS", chocs.children.length); option(F, "RECOINS", P.ao && o.ao !== false); option(F, "LISSE", !P.ms);
       u.tC.value = tex; u.tA.value = P.ao ? ao[1].texture : null; u.px.value.set(1 / W, 1 / H); u.expo.value = renderer.toneMappingExposure; u.haloK.value = (o.halo === undefined ? 1 : o.halo) * 0.92 / Math.sqrt(P.halo);
-      u.uT.value = (performance.now() / 1000) % 60; u.aber.value = o.aber || 0; u.vig.value = o.vig === undefined ? 0.20 : o.vig; u.voile.value = o.voile || 0; if (o.voileC) u.voileC.value.copy(o.voileC);
+      u.uT.value = (performance.now() / 1000) % 60; u.aber.value = o.aber || 0; u.vig.value = o.vig === undefined ? 0.20 : o.vig; u.voile.value = o.voile || 0; if (o.voileC) { if (o.voileC.isColor) u.voileC.value.set(o.voileC.r, o.voileC.g, o.voileC.b); else u.voileC.value.copy(o.voileC); }
       passe(F, vers); renderer.setRenderTarget(null);
     }
 
@@ -198,7 +198,7 @@
     var api = {
       render: render, photo: photo, chocs: chocs, triangles: 0, objets: 0,
       get profil() { return P; },
-      regler: function (nom) { var q = PROFILS[nom] || PROFILS.eleve; if (q !== P) { P = q; liberer(); } },
+      regler: function (nom) { var q = PROFILS[nom] || PROFILS.eleve; LuxRender.actif = q; if (q !== P) { P = q; liberer(); } },
       release: function () { rends(net); net = null; },
       dispose: function () { liberer(); Object.keys(M).forEach(function (k) { M[k].dispose(); }); g.dispose(); }
     };
@@ -211,5 +211,6 @@
     light.shadow.radius = P.doux * 100 + (P.carte >= 4096 ? 13 : P.carte >= 2048 ? 7 : 3.4);
   }
 
-  window.LuxRender = { patch: patch, create: create, air: air, ombres: ombres, PROFILS: PROFILS, ORDRE: ORDRE };
+  /* actif : profil en cours, lu par les mondes et les effets */
+  window.LuxRender = { patch: patch, create: create, air: air, ombres: ombres, PROFILS: PROFILS, ORDRE: ORDRE, actif: PROFILS.eleve };
 })();
