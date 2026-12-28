@@ -92,7 +92,8 @@
     "void main(){ vec2 q = vU; float u = vI.x, t = vI.y, F = floor(vI.z + 0.5), R = vI.w, g = floor(vD.w * 512.0 + 0.5) / 512.0, r = length(q), w = atan(q.y, q.x), a = 0.0, m = vC.w, al = -1.0; vec3 c = vC.rgb, d = vD.rgb, k = c; if (vR.w > 0.5) r = max(abs(q.x), abs(q.y)); vec2 hb = smoothstep(uB + 0.06, uB - 0.02, abs(vW)); float bd = hb.x * hb.y; if (r > 1.0 || bd < 0.01) discard;",
     "  if (F < 0.5) {",                                   // onde : front net, traîne qui se déchire
     "    float f = (1.0 - pow(1.0 - u, 2.6)) * 0.97, x = f - r, e = vR.z / R, n = br(vec2(w * 2.6 + g * 9.0, r * 5.0 - t * 2.0)) * 0.6 + br(vec2(w * 7.0 - g * 5.0, r * 9.0)) * 0.4;",
-    "    a = smoothstep(-0.012, 0.012, x) * exp(-max(x, 0.0) / (e * (1.0 + n * 1.6))) * (0.45 + 0.75 * n * smoothstep(0.0, e, x) + 0.55 * exp(-x * x / (e * e * 0.12))); float o = pow(1.0 - u, 1.35); a *= o; k = mix(c, d * 1.7, exp(-x * x / (e * e * 0.10)) * 0.85); }",
+    "    a = smoothstep(-0.012, 0.012, x) * exp(-max(x, 0.0) / (e * (1.0 + n * 1.6))) * (0.45 + 0.75 * n * smoothstep(0.0, e, x) + 0.55 * exp(-x * x / (e * e * 0.12))); float o = pow(1.0 - u, 1.35); a *= o; k = mix(c, d * 1.7, exp(-x * x / (e * e * 0.10)) * 0.85);",
+    "    if (vR.w > 0.2) a *= smoothstep(1.8 * e, 0.35 * e, x) * smoothstep(0.30, 0.80, 0.5 + 0.5 * cos(w * 3.0 + g * 18.85)); }",   // face caméra : trois arcs qui s'écartent, jamais une bulle devant le champion
     "  else if (F < 1.5) { a = pow(max(1.0 - r, 0.0), 1.7) * sin(min(1.0, u * 1.02) * 3.1416) ; k = mix(c, d, exp(-r * r * 9.0) * 0.7); }",
     "  else if (F < 2.5) {",                              // rune : cercle tracé, glyphes et polygone de l'élément
     "    float n = floor(vR.z + 0.5), l = 0.011 + 0.012 / R, z = min(min(abs(r - 0.95), abs(r - 0.895) + l * 0.45), abs(r - 0.60)), x = mod(w, 6.2832 / n) - 3.1416 / n, y = mod(w + 3.1416 / n, 6.2832 / n) - 3.1416 / n;",
@@ -184,7 +185,7 @@
       A[j] = s.x; A[j + 1] = face ? s.y : Math.max(s.y || 0, SOL) + 0.004 + (j / PASC % 9) * 0.0012; A[j + 2] = s.z; A[j + 3] = T.value + (s.retard || 0);
       A[j + 4] = s.R || 1; A[j + 5] = s.dur || 0.6; A[j + 6] = CALQUES[nom]; A[j + 7] = face ? 1 : 0;
       A[j + 8] = c.r * k; A[j + 9] = c.g * k; A[j + 10] = c.b * k; A[j + 11] = s.matiere === undefined ? CORPS[nom] || 0 : s.matiere; A[j + 12] = c2.r * k; A[j + 13] = c2.g * k; A[j + 14] = c2.b * k; A[j + 15] = Math.random();
-      A[j + 16] = s.angle === undefined ? Math.random() * 6.28 : s.angle; A[j + 17] = s.tourne || 0; A[j + 18] = s.p === undefined ? 0.16 : s.p; A[j + 19] = s.q || 0;
+      A[j + 16] = s.angle === undefined ? Math.random() * 6.28 : s.angle; A[j + 17] = s.tourne || 0; A[j + 18] = s.p === undefined ? 0.16 : s.p; A[j + 19] = s.q || (face && nom === "onde" ? 0.3 : 0);
     }
 
     /* ---------------- objets suivis ---------------- */

@@ -186,12 +186,12 @@
       } };
     },
     special: function (k, m, a) {
-      function beat() { k.shake(0.035); k.ring(a.px + sin(m.yaw) * 0.25, 1.0, a.pz + cos(m.yaw) * 0.25, 0xffb060, 0.55, 0.22, 0.02); }
-      return { clip: "special", fade: 0.12, cine: { title: "Frappe dévastatrice", color: "#ff7a22", at: 1.35 }, marks: {
+      function beat() { k.shake(0.035); k.ring(a.px + sin(m.yaw) * 0.35, 1.26, a.pz + cos(m.yaw) * 0.35, 0xffb060, 0.55, 0.22, 0.02); }
+      return { clip: "special", fade: 0.12, cine: { plan: "defi", title: "Frappe dévastatrice", color: "#ff7a22", at: 1.35 }, marks: {
         b1: beat, b2: beat, b3: beat, b4: beat,
         roar: function () {
           a.lit = true; k.shake(0.13);
-          for (var q = 0; q < 3; q++) k.ring(a.px, 0.9 - q * 0.05, a.pz, q % 2 ? 0xffd27a : 0xff6a1c, 2.4, 0.6, 0.03, q * 0.13);
+          for (var q = 0; q < 3; q++) k.ring(a.px, 1.3 - q * 0.05, a.pz, q % 2 ? 0xffd27a : 0xff6a1c, 2.8, 0.6, 0.03, q * 0.13);
           k.ring(a.px, 0.13, a.pz, 0xff7a22, 2.6, 0.8, 0.05); k.flames(m, 26, 1.1); k.dust(a.px, a.pz, 9, 0.9);
         }
       } };
@@ -362,7 +362,7 @@
       } } };
     },
     special: function (k, m, a) {
-      return { clip: "special", cine: { title: "Gel", color: "#46c4ff", at: 0.95, pan: 1.36 }, marks: {
+      return { clip: "special", cine: { plan: "glace", title: "Gel", color: "#46c4ff", at: 0.95, pan: 1.36 }, marks: {
         gather: function () { k.snow(a.px, 0.8, a.pz, 22, 0.8, 1.0); k.ring(a.px, 0.14, a.pz, 0x7fdcff, 1.4, 0.7, 0.03); },
         snap: function () { a.lit = true; var h = k.handPos(m, "handR"); k.ring(h.x, h.y, h.z, 0xeafcff, 0.5, 0.25, 0.03); k.frostZone(a.px, a.pz, 3, 1.5); k.shake(0.05); },
         contact: function () { k.land(a); k.spikes(a.x - a.dx * 0.5, a.z - a.dz * 0.5, a.x, a.z); k.iceBurst(a.x, 0.7, a.z, 18, 1.5); k.shake(0.14); }
@@ -528,7 +528,7 @@
       } };
     },
     special: function (k, m, a) {
-      return { clip: "special", fade: 0.14, cine: { title: "Reflet", color: "#ff8fd0", at: 1.3 }, marks: {
+      return { clip: "special", fade: 0.14, cine: { plan: "reflet", title: "Reflet", color: "#ff8fd0", at: 1.3 }, marks: {
         gather: function () { k.ring(a.px, 0.14, a.pz, 0xffb3e0, 1.3, 0.7, 0.03); k.stars(a.px, 0.25, a.pz, 8, 0.8, 0.9); },
         rise: function () { k.stars(a.px, 0.9, a.pz, 10, 0.9, 0.9); },
         shine: function () { a.lit = true; k.shake(0.05); k.ring(a.px, 0.14, a.pz, 0xc9a6ff, 1.9, 0.6, 0.04); k.stars(a.px, 1.3, a.pz, 18, 1.5, 1.0); }
@@ -700,7 +700,7 @@
     legacy: function (k, m, type) {
       var x = m.tx, z = m.tz, name = { fire: "case en feu", heal: "case soin", speed: "case de vitesse", block: "case vide" }[type];
       m.lastGlow = 0;
-      return { cine: { title: name ? "Saccage : " + name : "Saccage", color: "#ffc93a", at: 1.05, dur: 2.9 }, marks: {
+      return { cine: { plan: "semence", title: name ? "Saccage : " + name : "Saccage", color: "#ffc93a", at: 1.05, dur: 2.9 }, marks: {
         raise: function () { m.lastGlow = 1.2; },
         seed: function () { m.lastGlow = 0; k.reveal(m); k.burst(x, z, type); k.juice(x, 0.3, z, 16, 1.2); k.shake(0.18); k.stop(0.1); if (type === "block") m.sink = 1.5; }
       } };
@@ -854,7 +854,7 @@
     },
     special: function (k, m, a) {
       var x = m.g.position.x, z = m.g.position.z;
-      return { clip: "special", cine: { title: "Aura de soin", color: "#9dff4a", at: 1.5 }, marks: {
+      return { clip: "special", cine: { plan: "aura", title: "Aura de soin", color: "#9dff4a", at: 1.5 }, marks: {
         gather: function () { a.glow = 0.7; k.whirl(m, 16, 0.6, 0.85, 0.2, 1.4); k.eye(m, 1.0, 0.4); },
         plant: function () { a.glow = 1; k.dust(x, z, 5, 0.3); k.ring(x, 0.14, z, 0xb8ff5a, 1.2, 0.45, 0.04); k.shake(0.05); },
         bloom: function () { a.lit = true; a.glow = 0.5; k.bloom(x, z); k.shake(0.07); }
@@ -1037,7 +1037,7 @@
     special: function (k, m, a) {
       var self = a.dist < 0.01;
       a.gentle = true;
-      return { clip: "special", cine: { title: "Soin", color: "#4dff8c", at: 1.4, pan: self ? 0 : 1.8 }, marks: {
+      return { clip: "special", cine: { plan: "soin", title: "Soin", color: "#4dff8c", at: 1.4, pan: self ? 0 : 1.8 }, marks: {
         draw: function () { a.hold = { size: 1.1, dir: "up", color: SERUM }; },
         grow: function () { a.hold.size = 1.65; k.ring(a.px, 0.14, a.pz, SERUM, 1.2, 0.5, 0.035); var h = k.handPos(m, "handR"); k.sparks(h.x, h.y + 0.2, h.z, 0x9dffc0, 12, 0.9, 1.0, 0.5, 0.035); },
         flick: function () { k.squirt(m, SERUM, 12); },
@@ -1189,7 +1189,7 @@
       a.gentle = true;
       var F = a.from || { x: a.x, z: a.z };
       k.face(m, F.x, F.z);
-      return { clip: "special", cine: { title: "Manipulation", color: "#a855ff", at: 1.5, pan: 1.3, follow: a.target }, marks: {
+      return { clip: "special", cine: { plan: "fil", title: "Manipulation", color: "#a855ff", at: 1.5, pan: 1.3, follow: a.target }, marks: {
         grab: function () {
           k.wisp(a.px, 0.3, a.pz, 6); k.ring(F.x, 0.14, F.z, VIOLET, 1.1, 0.5, 0.035);
           var done = function () { k.land(a); k.dust(a.x, a.z, 9, 0.45); k.ring(a.x, 0.14, a.z, VIOLET, 1.7, 0.5, 0.045); k.ring(a.x, 0.2, a.z, 0xe9ccff, 1.1, 0.4, 0.03); k.wisp(a.x, 0.3, a.z, 7); k.shake(0.13); k.stop(0.07); };
@@ -1345,7 +1345,7 @@
       } };
     },
     special: function (k, m, a) {
-      return { clip: "special", fade: 0.12, cine: { title: "Solidification", color: "#22d3ee", at: 1.7, tall: 0.95 }, marks: {
+      return { clip: "special", fade: 0.12, cine: { plan: "armure", title: "Solidification", color: "#22d3ee", at: 1.7 }, marks: {
         stomp: function () { var p = k.handPos(m, "footL"); k.dust(p.x, p.z, 7, 0.5); k.ring(p.x, 0.14, p.z, 0x7fe9ff, 1.5, 0.45, 0.045); k.splash(p.x, 0.2, p.z, 8, 0.7); k.shake(0.1); },
         rise: function () { k.vortex(m, 1.15); },
         seal: function () { a.lit = true; k.stop(0.06); k.shake(0.12); k.ring(a.px, 1.0, a.pz, 0xb48bff, 1.3, 0.4, 0.04); k.sparks(a.px + sin(m.yaw) * 0.35, 1.1, a.pz + cos(m.yaw) * 0.35, 0xbff3ff, 14, 0.9, 1.2, 0.5, 0.04); },
@@ -1540,7 +1540,7 @@
     special: function (k, m, a) {
       function at() { return [a.px + sin(m.yaw) * 0.35, a.pz + cos(m.yaw) * 0.35]; }
       function lick() { var p = at(); k.notes(p[0], 1.0, p[1], 3, 0.6); k.ring(p[0], 0.95, p[1], 0xb45cff, 0.7, 0.3, 0.025); }
-      return { clip: "special", fade: 0.12, cine: { title: "Purple Rain", color: "#a83dff", at: 2.2, tall: 0.6 }, marks: {
+      return { clip: "special", fade: 0.12, cine: { plan: "concert", title: "Purple Rain", color: "#a83dff", at: 2.2 }, marks: {
         snap: function () { var h = k.handPos(m, "handR"); k.sparks(h.x, h.y, h.z, 0xffd45a, 7, 0.6, 0.6, 0.35, 0.035); },
         chord: function () { var p = at(); k.clouds(a.px, a.pz, 2.6); k.notes(p[0], 1.0, p[1], 6, 0.9); k.ring(p[0], 0.95, p[1], 0xffd45a, 1.2, 0.4, 0.035); k.ring(p[0], 0.95, p[1], 0xb45cff, 1.7, 0.5, 0.03, 0.06); k.shake(0.07); },
         lick1: lick, lick2: lick, lick3: lick,
@@ -1810,7 +1810,7 @@
     },
     special: function (k, m, a) {
       function front() { return [a.px + sin(m.yaw) * 0.4, a.pz + cos(m.yaw) * 0.4]; }
-      return { clip: "special", fade: 0.12, cine: { title: "Dôme de Verre", color: "#ffd27a", at: 1.2, tall: 0.75 }, marks: {
+      return { clip: "special", fade: 0.12, cine: { title: "Dôme de Verre", color: "#ffd27a", at: 1.2 }, marks: {
         raise: function () { a.lit = true; var p = k.at(m, "shield", [0, 0, 0.03]); k.ring(p.x, p.y, p.z, STEEL, 0.7, 0.35, 0.03); k.sparks(p.x, p.y, p.z, 0xffe9b8, 10, 0.7, 0.9, 0.5, 0.035); },
         plant: function () { var p = front(); k.dust(p[0], p[1], 12, 0.9); k.ring(p[0], 0.14, p[1], STEEL, 1.4, 0.4, 0.05); k.stop(0.08); k.shake(0.18); },
         dome: function () { k.dome(m, a.px, a.pz); k.shake(0.08); }
@@ -2226,7 +2226,7 @@
     },
     special: function (k, m, a) {
       a.gentle = true;
-      return { clip: "special", fade: 0.1, cine: { title: "Mur", color: "#ffc23a", at: 0.92, tall: 0.6 }, marks: {
+      return { clip: "special", fade: 0.1, cine: { title: "Mur", color: "#ffc23a", at: 0.92 }, marks: {
         whirl: function () { a.lit = true; k.dust(a.px, a.pz, 6, 0.7); },
         slam: function () { k.slam(a.px + a.dx * 0.42, a.pz + a.dz * 0.42); k.stop(0.1); k.shake(0.24); },
         wall: function () { k.land(a); k.wall(m, a.px, a.pz, a.dx, a.dz); k.shake(0.16); }
@@ -2668,7 +2668,7 @@
     /* a.roll : résultat déjà tiré par le jeu ; la tête et le dé ne font que l'afficher */
     special: function (k, m, a) {
       var r = a.roll || 4, c = luck(r), clip = r >= 7 ? "jackpot" : r <= 2 ? "bust" : "special";
-      return { clip: clip, fade: 0.12, cine: { title: "Le Dé", color: "#ffc83a", at: 1.0, tall: 0.6 }, marks: {
+      return { clip: clip, fade: 0.12, cine: { title: "Le Dé", color: "#ffc83a", at: 1.0 }, marks: {
         take: function () { k.die(m, r); },
         spin: function () { k.faces(m, r, 0.92); },
         stop: function () { a.lit = true; var h = k.at(m, "head", [0, 0.09, 0]); k.ring(h.x, h.y, h.z, c, 0.9, 0.35, 0.045); k.sparks(h.x, h.y, h.z, c, 14, 0.9, 1.0, 0.5, 0.04); k.stop(0.06); },
@@ -2840,7 +2840,7 @@
       } };
     },
     special: function (k, m, a) {
-      return { clip: "special", fade: 0.1, cine: { title: "Déferlement", color: "#8fd3ff", at: 0.95, tall: 0.5 }, marks: {
+      return { clip: "special", fade: 0.1, cine: { title: "Déferlement", color: "#8fd3ff", at: 0.95 }, marks: {
         draw: function () { k.powder(m.tx, 0.4, m.tz, 6, 0.5, 0, 0); },
         drop: function () { a.lit = true; k.powder(m.tx, 0.14, m.tz, 22, 1.4, 0, 0); k.ring(m.tx, 0.14, m.tz, ICE, 1.5, 0.45, 0.05); k.shake(0.12); },
         storm: function () { k.snow(m.tx, 0.6, m.tz, 26, 0.7, 1.1); k.ring(m.tx, 0.14, m.tz, SNOW, 2.0, 0.6, 0.04); }

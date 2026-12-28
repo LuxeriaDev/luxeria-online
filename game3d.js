@@ -558,6 +558,7 @@
     if (cine || L.done < L.total || !L.total || prepared === key || !Object.keys(tokenMeshes).length) return;
     prepared = key;
     perf.wait = 700;
+    if (scenery && scenery.plein) scenery.plein(0, 0, 0);      // relevé du décor pour les caméras : fait ici, pas au début d'une cinématique
     if (!vfxPret) { vfxPret = true; vfx.chauffe(); }
   }
 
@@ -1100,10 +1101,10 @@
     if (finale) finaleCam(dt);
     camera.updateMatrixWorld();
     /* un modèle collé à l'objectif s'efface : jamais de caméra dans un corps */
-    var C = camera.position, first = rig.mode === "first" && !cine;
+    var C = camera.position, first = rig.mode === "first" && !cine, sans = cine && cine.plans && cine.w > 0.5 ? LuxPlans.sans(cine.plans, cine.t) : null;
     Object.keys(tokenMeshes).forEach(function (id) {
       var m = tokenMeshes[id], P = m.g.position, off = m.body ? m.body.position : P0, d = Math.hypot(C.x - P.x - off.x, C.z - P.z - off.z);
-      m.g.visible = !(finale && finale.set) && !(C.y < heightOf(m) + 0.35 && d < (first && id === follow ? 0.95 : 0.46));
+      m.g.visible = !(finale && (finale.set || finale.step === "fall" && finale.t > 0.2 && finale.sans[id])) && !(sans && sans[id]) && !(C.y < heightOf(m) + 0.35 && d < (first && id === follow ? 0.95 : 0.46));
     });
   }
   var P0 = { x: 0, z: 0 };
@@ -2140,7 +2141,7 @@
       A.play(ch.clip, { fade: ch.fade || 0.09, onMark: function (k) { marqueSon(m, a, k); if (ch.marks[k]) ch.marks[k](); } });
       gesteSon(m, a, ch);
     } else if (a.kind === "awake") {
-      startCine(m, a, { title: "Transformation", color: AWAKE_CSS[m.charId] || "#ffb03a", at: 0.9, tall: BIG[m.charId] || 0.4 }, 3);
+      startCine(m, a, { title: "Transformation", color: AWAKE_CSS[m.charId] || "#ffb03a", at: 0.9, plan: "eveil" }, 3);
       A.play("victory", { fade: 0.2, restart: true });
       a.until = performance.now() + 2600;
       fxAwake(m, true);
@@ -2373,11 +2374,10 @@
   }
 
   /* Un champion prend la parole (story.js) : gros plan sur lui. Rend false si la caméra est prise. */
-  var BIG = { braut: 0.9, xixz: 0.9, abyss: 0.9, koga: 0.7, ad: 0.4 };
   function speak(id, dur) {
     var m = tokenMeshes[id];
     if (!m || m.dying || cine || opening || finale || calmMotion || !opts.cine || !visible() || rig.mode === "first") return false;
-    startCine(m, { x: m.g.position.x, z: m.g.position.z }, { title: "", color: "#fff", at: 9, tall: BIG[m.charId] || 0 }, dur);
+    startCine(m, { x: m.g.position.x, z: m.g.position.z }, { title: "", color: "#fff", at: 9, plan: "parole" }, dur);
     return !!cine;
   }
 
@@ -4020,38 +4020,32 @@
     return { P: { x: o.x, z: o.z }, ly: o.y, y: o.y + (o.py - o.y) * near, R: Math.hypot(o.px - o.x, o.pz - o.z) * near, an: Math.atan2(o.px - o.x, o.pz - o.z) };
   }
 
+  /* Le découpage d'une capacité (plans3d.js) : ses angles sont choisis d'avance, là où rien ne gêne. */
+  function decoupe(m, a, o, dur) {
+    var P = m.g.position, T = o.follow || a.target, C = Math.hypot(a.x - P.x, a.z - P.z) > 0.1 ? { id: T ? T.id : "", x: a.x, z: a.z, h: T ? heightOf(T) : 1.2 } : null;
+    function pres(x, z) { return Math.abs(x - P.x) < 7 && Math.abs(z - P.z) < 7 || C && Math.abs(x - C.x) < 5 && Math.abs(z - C.z) < 5; }
+    return LuxPlans.monter(o.plan, {
+      heros: { id: m.id, x: P.x, z: P.z, h: heightOf(m), yaw: m.yaw }, cible: C, at: o.at, pan: o.pan || 0, dur: dur, aspect: camera.aspect, oeil: camera.position, plein: scenery && scenery.plein,
+      boites: board ? board.boites.filter(function (b) { return pres((b[0] + b[3]) / 2, (b[2] + b[5]) / 2); }) : [],
+      pions: Object.keys(tokenMeshes).map(function (id) { return { id: id, x: tokenMeshes[id].g.position.x, z: tokenMeshes[id].g.position.z }; }).filter(function (q) { return pres(q.x, q.z); })
+    });
+  }
+
   function startCine(m, a, o, dur) {
     if (finale && finale.step !== "blow") return;      // éliminé en ligne : la partie continue derrière la scène
     if (calmMotion || !opts.cine) return;
-    var P = m.g.position, best = null;
-    var from = new THREE.Vector3(P.x, 0.95, P.z), dir = new THREE.Vector3(), rc = new THREE.Raycaster();
-    rc.camera = camera;   // requis par les étiquettes (sprites)
-    /* premier angle de face, à gauche puis à droite, sans mur ni pion devant */
-    [0.5, -0.5, 0.85, -0.85, 0.15, 1.25, -1.25, 1.7, -1.7].some(function (o) {
-      var an = m.yaw + o;
-      dir.set(Math.sin(an), 0, Math.cos(an));
-      rc.set(from, dir); rc.far = 2.9;
-      var blocked = (board ? rc.intersectObject(board.blockers, false).length > 0 : false);
-      Object.keys(tokenMeshes).forEach(function (k) {
-        var t = tokenMeshes[k]; if (t === m) return;
-        var tx = t.g.position.x - P.x, tz = t.g.position.z - P.z, al = tx * dir.x + tz * dir.z;
-        if (al > 0 && al < 3.1 && Math.abs(tx * dir.z - tz * dir.x) < 0.6) blocked = true;
-      });
-      if (!blocked) best = { an: an, y: 0 };
-      return !blocked;
-    });
-    /* tout est bouché : on passe par-dessus les murs */
-    if (!best) best = { an: m.yaw + 0.5, y: 1.5 };
-    /* plan large en hauteur, de côté : le lanceur et la cible emportée restent visibles */
-    if (o.follow) {
-      var F = o.follow.g.position, side = Math.atan2(F.x - P.x, F.z - P.z) + Math.PI / 2, now = Math.atan2(camera.position.x - P.x, camera.position.z - P.z);
-      best = { an: Math.cos(side - now) < 0 ? side + Math.PI : side, y: 0 };
+    var P = m.g.position, duo = o.duo && a.target && a.dist > 0.1 ? duoPlan(m, a, o.duo) : null, an = 0;
+    /* coup bondissant : plan large en hauteur, de côté, du côté où se trouve déjà la caméra */
+    if (o.leap) {
+      var F = o.follow.g.position, side = Math.atan2(F.x - P.x, F.z - P.z) + Math.PI / 2;
+      an = Math.cos(side - Math.atan2(camera.position.x - P.x, camera.position.z - P.z)) < 0 ? side + Math.PI : side;
     }
-    cine = { duo: o.duo && a.target && a.dist > 0.1 ? duoPlan(m, a, o.duo) : null, m: m, t: 0, dur: dur, at: o.at, pan: o.pan || 0, tx: a.x, tz: a.z, w: 0, tall: o.tall || 0, follow: o.follow || null, leap: !!o.leap, lift: 0, an: best.an, y: best.y, side: Math.sign(Math.sin(best.an - m.yaw)) || 1 };
+    if (cine) returnLamp(cine.fill);
+    cine = { m: m, t: 0, dur: dur, w: 0, tete: 0, repos: KIT.handPos(m, "head").y, duo: duo, leap: o.leap ? o.follow : null, plans: duo || o.leap ? null : decoupe(m, a, o, dur), an: an, lift: 0, follow: o.follow || null, vers: { x: a.x, y: 0, z: a.z } };
     var box = el("b3d-cine"), nm = el("b3d-cine-name"), host = el("board3d");
     if (window.LuxSound) LuxSound.baisse(0.6, Math.min(3.5, dur || 2));
     if (nm) nm.textContent = o.title;
-    if (cine.duo) cine.fill = borrowLamp(m.g.position, 0xffe2c4, 5);
+    if (!cine.leap) cine.fill = borrowLamp(m.g.position, 0xffe2c4, 5);
     if (box) { box.style.setProperty("--cine", o.color); box.classList.toggle("veil", !!cine.duo); box.classList.add("on"); }
     if (host) host.classList.add("cine");
     document.body.classList.add("b3d-cine-on");
@@ -4060,12 +4054,14 @@
   function cineSkip() { if (cine && cine.t < cine.dur - 0.55) cine.t = cine.dur - 0.55; }
 
   function cineStep(dt) {
-    shakeAmp = Math.max(0, shakeAmp - dt * 0.42);
+    shakeAmp = Math.max(0, shakeAmp - dt * 0.42); trembleT += dt;
     if (!cine) return;
     cine.t += dt;
+    /* accroupi, bondi ou en lévitation, sa tête reste dans le cadre */
+    if (cine.plans) cine.tete += (Math.max(-0.7, Math.min(2.5, KIT.handPos(cine.m, "head").y - cine.repos)) - cine.tete) * (1 - Math.exp(-9 * dt));
     var t = cine.t, D = cine.dur;
     cine.w = t < 0.4 ? easeInOutSine(t / 0.4) : t > D - 0.55 ? 1 - easeInOutSine(clamp01((t - D + 0.55) / 0.55)) : 1;
-    renderer.toneMappingExposure = EXPO * (1 - (cine.duo ? 0.38 : 0.26) * cine.w);
+    renderer.toneMappingExposure = EXPO * (1 - (cine.duo ? 0.38 : cine.leap ? 0.26 : 0.18) * cine.w);
     if (t > D - 0.6) {
       var box = el("b3d-cine"), host = el("board3d");
       if (box) box.classList.remove("on");
@@ -4075,45 +4071,44 @@
     if (t >= D) { returnLamp(cine.fill); cine = null; renderer.toneMappingExposure = EXPO; post.release(); }
   }
 
+  /* L'image voulue à cet instant : objectif, point visé, champ et mise au point. */
+  function cadre() {
+    var H = cine.m.g.position, t = cine.t, U, V, k, R;
+    if (cine.plans) return LuxPlans.pose(cine.plans, t, { heros: { x: H.x, y: cine.tete, z: H.z }, cible: cine.follow ? cine.follow.g.position : cine.vers });
+    if (cine.duo) { U = duoStep(H, t); return { x: U.P.x + Math.sin(U.an) * U.R, y: U.y, z: U.P.z + Math.cos(U.an) * U.R, vx: U.P.x, vy: U.ly, vz: U.P.z, fov: DUO_FOV, roulis: 0, flou: 1, fx: U.P.x, fy: 0.9, fz: U.P.z }; }
+    /* bond de BRAUT : la vue monte avec lui */
+    V = cine.leap.g.position; cine.lift += (clamp01(KIT.handPos(cine.m, "hips").y - 0.95) - cine.lift) * 0.25;
+    k = Math.hypot(V.x - H.x, V.z - H.z); R = 4.15 + 0.45 * k + 0.9 * cine.lift; U = { x: (H.x + V.x) / 2, z: (H.z + V.z) / 2 }; k = cine.an + 0.12 - t * 0.09;
+    return { x: U.x + Math.sin(k) * R, y: 2.15 + 0.2 * cine.lift, z: U.z + Math.cos(k) * R, vx: U.x, vy: 0.95 + 0.85 * cine.lift, vz: U.z, fov: 45, roulis: 0, flou: 0.5, fx: H.x, fy: 0.9, fz: H.z };
+  }
+
+  var trembleT = 0, baisse = 0;
   function applyCine() {
-    var look = null;
+    var look = null, Q = null, w = cine ? cine.w : 0;
     if (cine) {
-      rig.setFov(camera.fov + ((cine.duo ? DUO_FOV : 45) - camera.fov) * cine.w);
-      var H = cine.m.g.position, t = cine.t, roar = easeInOutSine(clamp01((t - cine.at) / 0.4));
-      /* certaines capacités montrent ensuite la cible */
-      var pan = cine.pan ? easeInOutSine(clamp01((t - cine.pan) / 0.3)) : 0;
-      var P = { x: H.x + (cine.tx - H.x) * pan, z: H.z + (cine.tz - H.z) * pan };
-      var R = 2.75 - 0.35 * clamp01(t / 1.4) + 0.35 * roar + 0.5 * pan + cine.tall, an = cine.an + cine.side * (0.12 - t * 0.09);
-      var pos = new THREE.Vector3(P.x + Math.sin(an) * R, 1.05 - 0.5 * roar * (1 - pan) + cine.y + 0.75 * pan, P.z + Math.cos(an) * R);
-      var ly = 0.9 + 0.08 * roar + cine.tall * 0.35;
-      /* grand gabarit : caméra plus loin, donc au-dessus des murs */
-      if (cine.tall) pos.y = 2.35 - 0.3 * roar;
-      if (cine.follow) {
-        var V = cine.follow.g.position, k = 0.5 + 0.3 * pan;
-        P = { x: H.x + (V.x - H.x) * k, z: H.z + (V.z - H.z) * k };
-        R = 4.9 + 0.45 * Math.hypot(V.x - H.x, V.z - H.z); ly = 1.5 + 0.5 * V.y; pos.y = 2.9 + 0.3 * V.y;
-        /* coup bondissant (BRAUT) : plus près, plus bas, et la vue monte avec lui */
-        if (cine.leap) {
-          cine.lift += (clamp01(KIT.handPos(cine.m, "hips").y - 0.95) - cine.lift) * 0.25;
-          P = { x: H.x + (V.x - H.x) * 0.5, z: H.z + (V.z - H.z) * 0.5 }; R += 0.9 * cine.lift - 0.75; ly = 0.95 + 0.85 * cine.lift; pos.y = 2.15 + 0.2 * cine.lift;
-        }
-      }
-      if (cine.duo) { var U = duoStep(H, t); P = U.P; R = U.R; an = U.an; ly = U.ly; pos.y = U.y; }
-      cine.eye = P;
-      look = rig.look.clone().lerp(new THREE.Vector3(P.x, ly, P.z), cine.w);
+      Q = cine.q = cadre();
+      rig.setFov(camera.fov + (Q.fov - camera.fov) * w);
+      look = rig.look.clone().lerp(new THREE.Vector3(Q.vx, Q.vy, Q.vz), w);
       /* on tourne autour du héros au lieu de le traverser */
-      var a0 = Math.atan2(camera.position.x - P.x, camera.position.z - P.z), da = Math.atan2(Math.sin(an - a0), Math.cos(an - a0));
-      var r0 = Math.hypot(camera.position.x - P.x, camera.position.z - P.z), rr = r0 + (R - r0) * cine.w, aa = a0 + da * cine.w;
-      camera.position.set(P.x + Math.sin(aa) * rr, camera.position.y + (pos.y - camera.position.y) * cine.w, P.z + Math.cos(aa) * rr);
+      var x = Q.x - Q.vx, z = Q.z - Q.vz, X = camera.position.x - Q.vx, Z = camera.position.z - Q.vz, a0 = Math.atan2(X, Z), da = Math.atan2(x, z) - a0;
+      var r0 = Math.hypot(X, Z), rr = r0 + (Math.hypot(x, z) - r0) * w, aa = a0 + Math.atan2(Math.sin(da), Math.cos(da)) * w;
+      camera.position.set(Q.vx + Math.sin(aa) * rr, camera.position.y + (Q.y - camera.position.y) * w, Q.vz + Math.cos(aa) * rr);
+      camera.lookAt(look);
+      if (Q.roulis) camera.rotateZ(Q.roulis * w);
+      /* visages lisibles : une lumière douce vient du côté de la caméra */
+      if (cine.fill) { cine.fill.position.set(Q.vx, 1.1, Q.vz).lerp(camera.position, 0.6); cine.fill.position.y += 0.35; cine.fill.intensity = (cine.duo ? 1.6 : 1.3) * w; }
     }
-    if (shakeAmp > 0) {
-      var amp = shakeAmp * (rig.mode === "first" && !cine ? 0.25 : 1);
-      camera.position.x += (Math.random() - 0.5) * amp;
-      camera.position.y += (Math.random() - 0.5) * amp;
-    }
-    if (look) camera.lookAt(look);
-    /* visages lisibles : une lumière douce vient du côté de la caméra */
-    if (cine && cine.fill) { cine.fill.position.set(cine.eye.x, 1.1, cine.eye.z).lerp(camera.position, 0.6); cine.fill.position.y += 0.35; cine.fill.intensity = 1.6 * cine.w; }
+    /* les murs placés devant le sujet s'enfoncent le temps du plan */
+    if (w || baisse) { baisse = w; var H = cine && cine.m.g.position, V = cine && (cine.follow ? cine.follow.g.position : cine.vers); LuxBoard.vue(camera.position, H, V, w); }
+    tremble();
+  }
+  /* secousse : un vrai tremblement de caméra tenue, pas un grésillement */
+  function tremble() {
+    if (shakeAmp <= 0 || calmMotion) return;
+    var amp = shakeAmp * (rig.mode === "first" && !cine ? 0.25 : 1), T = trembleT;
+    camera.translateX(amp * (0.34 * Math.sin(T * 61) + 0.22 * Math.sin(T * 97 + 2)));
+    camera.translateY(amp * (0.36 * Math.sin(T * 71 + 1) + 0.22 * Math.sin(T * 113 + 4)));
+    camera.rotateZ(amp * 0.10 * Math.sin(T * 53 + 3));
   }
 
 
@@ -4137,40 +4132,49 @@
     if (calmMotion || !opts.cine) { fightCry(); return; }
     opening = { t: 0, wait: 0, on: false, i: -1, shots: null };
   }
+  /* Trois temps, jamais plus longs que l'ancien survol : le monde et son grand décor, puis le visage de chaque équipe. */
   function openingShots() {
-    var teams = activeTeams3d(), each = teams.length > 2 ? 0.85 : 1.3, rc = new THREE.Raycaster();
-    rc.camera = camera;
-    return { each: each, back: 0.65, list: teams.map(function (p, i) {
-      var l = Object.keys(tokenMeshes).map(function (k) { return tokenMeshes[k]; }).filter(function (m) { return m.player === p && !m.dying; });
-      if (!l.length) return null;
-      var C = { x: 0, z: 0 }, wide = 0;
-      l.forEach(function (m) { C.x += m.tx / l.length; C.z += m.tz / l.length; });
-      l.forEach(function (m) { wide = Math.max(wide, Math.hypot(m.tx - C.x, m.tz - C.z)); });
-      var an = Math.hypot(C.x, C.z) > 0.6 ? Math.atan2(-C.x, -C.z) : i * Math.PI, R = Math.min(9.5, (3.3 + wide * 1.5) / Math.min(1, camera.aspect * 0.85)), y = 1.5 + R * 0.28;
-      /* l'angle où personne n'en cache un autre */
-      var best = null, face = an;
-      [0, 0.3, -0.3, 0.55, -0.55, 0.8, -0.8].forEach(function (off) {
-        var X = C.x + Math.sin(face + off) * R, Z = C.z + Math.cos(face + off) * R, near = 1;
+    var teams = activeTeams3d(), duel = teams.length < 3, L = [worldShot(duel ? 0.85 : 0.75)].concat(teams.map(function (p) { return teamShot(p, duel ? 1 : 0.72); }).filter(Boolean)), t = 0;
+    L.forEach(function (q, i) { q.t = t; q.side = i % 2 ? 1 : -1; t += q.dur; });
+    return { list: L, end: t, back: 0.4 };
+  }
+  function worldShot(dur) {
+    var g = scenery && scenery.grand || 3.9, s = Math.sin(g), c = Math.cos(g), k = Math.min(cur.cols / 2 / Math.max(0.01, Math.abs(s)), cur.rows / 2 / Math.max(0.01, Math.abs(c))), far = k + 3, map = GAME.maps[state.mapName];
+    while (far > k + 1.5 && scenery && scenery.plein && (scenery.plein(s * far, 3.4, c * far) || scenery.plein(s * (far - 1), 3, c * (far - 1)))) far -= 0.5;
+    return { dur: dur, name: map && map.name || "", tint: "#ffd968", fov: 50, pose: function (u, pos, look) {
+      var an = g + 0.13 - 0.2 * u, d = far - 1.4 * u;
+      pos.set(Math.sin(an) * d, 3.6 - 0.9 * u, Math.cos(an) * d); look.set(-s * 4, 4.5 - 1.6 * u, -c * 4);
+    } };
+  }
+  function teamShot(p, dur) {
+    var l = Object.keys(tokenMeshes).map(function (k) { return tokenMeshes[k]; }).filter(function (m) { return m.player === p && !m.dying; });
+    if (!l.length) return null;
+    var C = { x: 0, z: 0 }, wide = 0, best = null, S = { boites: board ? board.boites : [], plein: scenery && scenery.plein, pions: [], aspect: camera.aspect };
+    l.forEach(function (m) { C.x += m.tx / l.length; C.z += m.tz / l.length; });
+    l.forEach(function (m) { wide = Math.max(wide, Math.hypot(m.tx - C.x, m.tz - C.z)); });
+    var face = Math.hypot(C.x, C.z) > 0.6 ? Math.atan2(-C.x, -C.z) : 0, R = Math.min(9, (3 + wide * 1.4) / Math.min(1, camera.aspect * 0.85)), who = l.map(function (m) { return { x: m.tx, z: m.tz, h: heightOf(m) }; });
+    /* l'angle où personne n'en cache un autre, sans arbre devant ; les murs, eux, s'abaissent */
+    [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75].forEach(function (off) {
+      [0, 0.6, 1.3].forEach(function (up) {
+        var an = face + off, X = C.x + Math.sin(an) * R, Z = C.z + Math.cos(an) * R, near = 1, y = 1 + R * 0.1 + up;
         var seen = l.map(function (m) { return Math.atan2(m.tx - X, m.tz - Z); });
         seen.forEach(function (q, a) { for (var b = 0; b < a; b++) near = Math.min(near, Math.abs(Math.atan2(Math.sin(q - seen[b]), Math.cos(q - seen[b])))); });
-        var mark = Math.min(near * R, 0.9) - Math.abs(off) * 0.25;
-        if (!best || mark > best.mark) best = { mark: mark, an: face + off };
+        var cost = Math.abs(off) * 0.4 + up * 0.5 - Math.min(near * R, 1) * 1.6 + LuxPlans.gene({ x: X, y: y, z: Z, vx: C.x, vy: 0.9, vz: C.z, fov: 45 }, who, S, {}, true) / l.length;
+        if (!best || cost < best.cost) best = { cost: cost, an: an, y: y };
       });
-      an = best.an;
-      var from = new THREE.Vector3(C.x, 1, C.z), to = new THREE.Vector3(), d = new THREE.Vector3();
-      /* un mur gêne : passer au-dessus */
-      for (var k = 0; k < 4; k++) {
-        to.set(C.x + Math.sin(an) * R, y, C.z + Math.cos(an) * R); d.copy(to).sub(from); rc.far = d.length(); rc.set(from, d.normalize());
-        if (!board || !rc.intersectObject(board.blockers, false).length) break;
-        y += 0.8;
-      }
-      return { team: p, x: C.x, z: C.z, an: an, R: R, y: y, slide: (i % 2 ? -1 : 1) * (0.8 + wide * 0.25) };
-    }).filter(Boolean) };
+    });
+    var c = Math.cos(best.an), n = Math.sin(best.an), ends = who.slice().sort(function (a, b) { return a.x * c - a.z * n - b.x * c + b.z * n; });
+    return { dur: dur, name: teamIdentity(p).name, tint: "#" + new THREE.Color(teamColor3d(p)).getHexString(), fov: 45, ends: [ends[0], ends[ends.length - 1]], pose: function (u, pos, look, side) {
+      var k = side * (0.8 + wide * 0.25) * (0.5 - u), r = R - 0.45 * u;
+      pos.set(C.x + n * r + c * k * 1.6, best.y, C.z + c * r - n * k * 1.6); look.set(C.x + c * k * 0.5, 0.92, C.z - n * k * 0.5);
+    } };
   }
-  function openingPose(s, u, pos, look) {
-    var k = s.slide * (0.5 - u), c = Math.cos(s.an), n = Math.sin(s.an), R = s.R - 0.35 * u;
-    pos.set(s.x + n * R + c * k * 1.6, s.y, s.z + c * R - n * k * 1.6);
-    look.set(s.x + c * k * 0.5, 0.8, s.z - n * k * 0.5);
+  /* D'un cadre à l'autre en tournant la tête, comme un cadreur : viser un point entre les deux ferait plonger la vue vers le sol. */
+  function pan(p0, l0, p1, l1, w, arc, pos, look) {
+    var a = l0.clone().sub(p0), b = l1.clone().sub(p1), ha = Math.hypot(a.x, a.z), hb = Math.hypot(b.x, b.z), ya = Math.atan2(a.x, a.z), d = Math.atan2(b.x, b.z) - ya;
+    var an = ya + Math.atan2(Math.sin(d), Math.cos(d)) * w, sl = Math.atan2(a.y, ha) * (1 - w) + Math.atan2(b.y, hb) * w, r = a.length() * (1 - w) + b.length() * w;
+    pos.copy(p0).lerp(p1, w); pos.y += Math.sin(Math.PI * w) * arc;
+    look.set(pos.x + Math.sin(an) * Math.cos(sl) * r, pos.y + Math.sin(sl) * r, pos.z + Math.cos(an) * Math.cos(sl) * r);
   }
   function openingStep(dt) {
     var O = opening, box = el("b3d-cine"), nm = el("b3d-cine-name"), host = el("board3d");
@@ -4181,7 +4185,7 @@
       var late = Object.keys(tokenMeshes).some(function (k) { return tokenMeshes[k].g.userData.spawn < 1; });
       if (O.wait < 0.25 || late && O.wait < 1.6) return;
       O.shots = openingShots();
-      if (cine || !O.shots.list.length) { endOpening(); return; }
+      if (cine || O.shots.list.length < 2) { endOpening(); return; }
       O.on = true;
       if (box) box.classList.add("on");
       if (host) host.classList.add("cine");
@@ -4189,24 +4193,29 @@
       if (window.LuxHud) LuxHud.refresh();
     }
     O.t += dt;
-    var S = O.shots, i = Math.floor(O.t / S.each), t = O.t - i * S.each, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), w;
-    rig.setFov(45);
-    if (i < S.list.length) {
-      if (i !== O.i) { O.i = i; if (nm) { nm.textContent = teamIdentity(S.list[i].team).name; } if (box) box.style.setProperty("--cine", "#" + new THREE.Color(teamColor3d(S.list[i].team)).getHexString()); }
-      openingPose(S.list[i], t / S.each, a, b);
-      w = easeInOutSine(clamp01(t / 0.45));
+    var L = O.shots.list, i = L.length - 1, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), q, z, w, walls = null, k = 0;
+    while (i && O.t < L[i].t) i--;
+    q = L[i];
+    if (O.t < O.shots.end) {
+      if (i !== O.i) { O.i = i; if (nm) nm.textContent = q.name; if (box) box.style.setProperty("--cine", q.tint); }
+      q.pose((O.t - q.t) / q.dur, a, b, q.side);
+      rig.setFov(q.fov);
+      /* le premier plan s'ouvre d'un coup, les suivants s'enchaînent d'un mouvement */
+      w = i ? easeInOutSine(clamp01((O.t - q.t) / 0.42)) : 1; walls = q.ends; k = 1;
       if (w < 1) {
-        if (i) openingPose(S.list[i - 1], 1 + t / S.each, c, d); else { c.copy(camera.position); d.copy(rig.look); }
-        c.lerp(a, w); if (i) c.y += Math.sin(Math.PI * w) * 1.6;
-        d.lerp(b, w); a.copy(c); b.copy(d);
+        z = L[i - 1]; z.pose(1 + (O.t - q.t) / z.dur, c, d, z.side);
+        rig.setFov(z.fov + (q.fov - z.fov) * w); pan(c.clone(), d.clone(), a.clone(), b.clone(), w, 0.7, a, b);
+        if (w < 0.5) walls = z.ends; k = Math.abs(1 - 2 * w);
       }
     } else {
-      t = O.t - S.list.length * S.each; w = easeInOutSine(clamp01(t / S.back));
+      w = easeInOutSine(clamp01((O.t - O.shots.end) / O.shots.back));
       if (box && box.classList.contains("on")) box.classList.remove("on");
       if (w >= 1) { endOpening(); return; }
-      openingPose(S.list[S.list.length - 1], 1 + t / S.each, a, b);
-      a.lerp(camera.position, w); b.lerp(rig.look, w);
+      q.pose(1 + (O.t - O.shots.end) / q.dur, a, b, q.side);
+      rig.setFov(q.fov + (45 - q.fov) * w); pan(a.clone(), b.clone(), camera.position.clone(), rig.look.clone(), w, 0.8, a, b);
+      walls = q.ends; k = 1 - w;
     }
+    if (walls) { baisse = k; LuxBoard.vue(a, walls[0], walls[1], k, true); }
     camera.position.copy(a); camera.lookAt(b);
   }
   function endOpening(quiet) {
@@ -4260,34 +4269,30 @@
      près : seuls les objectifs et les rochers, qui dépasseraient, sont évités. */
   var STAGE = 1.08;
   function findStage() {
-    var map = GAME.maps[state.mapName] || GAME.map, tall = [], best = null;
+    var map = GAME.maps[state.mapName] || GAME.map, tall = [], best = null, vers = scenery && scenery.grand || 0;
     if (!noReserveMode()) activeTeams3d().forEach(function (p) { var q = (state.objectivePos || {})[p]; if (q) tall.push(cellPos(q.x, q.y)); });
     (map.tiles || []).forEach(function (row, y) { row.forEach(function (v, x) { if (v === 1) tall.push(cellPos(x, y)); }); });
-    for (var y = 1; y < cur.rows - 1; y++) for (var x = 1; x < cur.cols - 1; x++) for (var k = 0; k < 2; k++) {
-      var yaw = k * Math.PI / 2, P = cellPos(x, y), cost = Math.hypot(P.x, P.z) * 0.3 + k * 0.4;
+    for (var y = 1; y < cur.rows - 1; y++) for (var x = 1; x < cur.cols - 1; x++) for (var k = -1; k < 2; k++) {
+      var yaw = vers + k * 0.3, c = Math.cos(yaw), s = Math.sin(yaw), P = cellPos(x, y), cost = Math.hypot(P.x, P.z) * 0.3 + Math.abs(k) * 0.5;
       tall.forEach(function (q) {
-        var a = Math.abs(k ? q.z - P.z : q.x - P.x), b = k ? q.x - P.x : q.z - P.z;
+        var X = q.x - P.x, Z = q.z - P.z, a = Math.abs(X * c - Z * s), b = X * s + Z * c;
         if (a < 3.2 && b > -2.1 && b < 5) cost += Math.abs(b) < 2.1 ? 8 : 3;
       });
       if (!best || cost < best.cost) best = { cost: cost, x: P.x, z: P.z, yaw: yaw };
     }
-    return best || { x: 0, z: 0, yaw: 0 };
+    return best || { x: 0, z: 0, yaw: vers };
   }
 
-  /* Côté d'où l'on voit la case sans mur ni champion devant, au plus près de la vue actuelle. */
-  function clearSide(x, z) {
-    var now = Math.atan2(camera.position.x - x, camera.position.z - z), rc = new THREE.Raycaster(), from = new THREE.Vector3(x, 0.8, z), best = now, low = 1e9;
-    rc.camera = camera; rc.far = 3.4;
-    [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.2, -2.2, 3.1].forEach(function (o, i) {
-      var an = now + o, dx = Math.sin(an), dz = Math.cos(an), cost = i * 0.2;
-      rc.set(from, new THREE.Vector3(dx * 0.93, 0.36, dz * 0.93));
-      if (board && rc.intersectObject(board.blockers, false).length) cost += 2;
-      Object.keys(tokenMeshes).forEach(function (id) {
-        var g = tokenMeshes[id].g.position, tx = g.x - x, tz = g.z - z, al = tx * dx + tz * dz;
-        if (al > 0.2 && al < 3.6 && Math.abs(tx * dz - tz * dx) < 0.75) cost += 4;
-      });
+  /* Côté d'où l'on voit la case sans champion ni arbre devant, si possible face au grand décor (les murs s'abaissent). */
+  function clearSide(x, z, R) {
+    var now = Math.atan2(camera.position.x - x, camera.position.z - z), vers = scenery && scenery.grand || now, best = now, low = 1e9;
+    function ecart(a, b) { return Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); }
+    var S = { boites: board ? board.boites.filter(function (b) { return Math.hypot((b[0] + b[3]) / 2 - x, (b[2] + b[5]) / 2 - z) > 0.6; }) : [], plein: scenery && scenery.plein, aspect: camera.aspect,
+      pions: Object.keys(tokenMeshes).map(function (id) { var g = tokenMeshes[id].g.position; return { id: id, x: g.x, z: g.z }; }).filter(function (q) { return Math.hypot(q.x - x, q.z - z) > 0.4; }) };
+    for (var i = 0; i < 16; i++) {
+      var an = vers + i * Math.PI / 8, cost = ecart(an, vers) * 0.35 + ecart(an, now) * 0.15 + LuxPlans.gene({ x: x + Math.sin(an) * R, y: 1.4, z: z + Math.cos(an) * R, vx: x, vy: 0.7, vz: z, fov: 42 }, [{ x: x, z: z, h: 1.2 }], S, {}, true);
       if (cost < low) { low = cost; best = an; }
-    });
+    }
     return best;
   }
 
@@ -4321,15 +4326,10 @@
     while (F.side === F.o.team && F.todo.length) finaleMember(F.todo.shift());
     F.set = true;
     var n = Math.max(3, F.crew.length), wide = n * 0.52 + 0.75;
-    F.stand = new THREE.Group();
-    [[1, STAGE - 0.1, 0x16263d, 0], [1.05, 0.12, tint, STAGE - 0.24], [0.98, 0.1, 0x24395a, STAGE - 0.02], [1.13, 0.3, 0x0e1a2c, 0]].forEach(function (q) {
-      var geo = new THREE.CylinderGeometry(q[0], q[0] * 1.02, q[1], 8, 1); geo.rotateY(Math.PI / 8);
-      var d = new THREE.Mesh(geo, std(q[2], q[2] === tint ? { emissive: tint, emissiveIntensity: 0.55, roughness: 0.4, metalness: 0 } : { roughness: 0.7, metalness: 0.05 }));
-      d.position.y = q[3] + q[1] / 2; d.castShadow = d.receiveShadow = true; F.stand.add(d);
-    });
-    F.stand.scale.set(wide, 1, 1.55); F.stand.position.set(S.x, 0, S.z); F.stand.rotation.y = S.yaw;
+    F.stand = LuxBoard.estrade({ THREE: THREE, lin: lin, id: state.mapName, large: wide, long: 1.6, haut: STAGE, tint: tint });
+    F.stand.position.set(S.x, 0, S.z); F.stand.rotation.y = S.yaw; F.wide = wide;
     world.add(F.stand);
-    F.halo = new THREE.Mesh(new THREE.PlaneGeometry(wide * 1.9, 2.8), new THREE.MeshBasicMaterial({ map: softTex(), color: lin(tint), transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    F.halo = new THREE.Mesh(new THREE.PlaneGeometry(wide * 1.9, 2.8), new THREE.MeshBasicMaterial({ map: softTex(), color: lin(tint), transparent: true, opacity: 0.32, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
     F.halo.rotation.set(-Math.PI / 2, 0, S.yaw);
     F.halo.position.set(S.x, STAGE + 0.09, S.z);
     world.add(F.halo);
@@ -4354,7 +4354,7 @@
   /* 0 : à genoux, lumière basse ; 1 : debout, lumière revenue. */
   function finaleMood(k) {
     renderer.toneMappingExposure = EXPO * (0.56 + 0.44 * k);
-    finale.halo.material.opacity = 0.12 + 0.43 * k;
+    finale.halo.material.opacity = 0.08 + 0.24 * k;
   }
   function finaleUp(m) { if (!m.low) return; m.low = false; if (m.actor) m.actor.play("idle", { fade: 0.8 }); }
 
@@ -4456,7 +4456,9 @@
       });
       if (F.spot) {
         cineSkip();
-        F.spot.an = clearSide(F.spot.x, F.spot.z);
+        F.spot.an = clearSide(F.spot.x, F.spot.z, F.boom ? 4.2 : 3.2); F.sans = {};
+        var fr = F.boom ? 4.4 : 3.2, fq = { x: F.spot.x + Math.sin(F.spot.an) * fr, y: 1.5, z: F.spot.z + Math.cos(F.spot.an) * fr, vx: F.spot.x, vz: F.spot.z, fov: 42 };
+        ids.forEach(function (id) { var g = tokenMeshes[id].g.position; if (Math.hypot(g.x - F.spot.x, g.z - F.spot.z) > 0.4 && LuxPlans.devant(fq, g.x, g.z, { aspect: camera.aspect })) F.sans[id] = true; });
         if (F.boom) { staticSig = ""; dirty = true; shakeAmp = 0.12; fxParticles(F.spot.x, 0.8, F.spot.z, 0xffc46a, 26, 1.6, 2.6, 0.9, 0.07); fxRingPulse(F.spot.x, 0.16, F.spot.z, 0xffe2a8, 2.6, 0.7, 0.06); fxStars(F.spot.x, 1, F.spot.z, 18, 1.8, 0.9); }
         finaleGo("fall");
       } else if (!acting && F.t > 1 || F.t > 7) { if (lose) finaleTaunt(); else if (F.o.ids.length) finaleGo("fly"); else finaleRest(false); }
@@ -4529,15 +4531,19 @@
     if (F.step === "blow") return;
     F.aimed = true;
     if (F.step === "fall") {
-      an = F.spot.an + 0.12 * t; R = (F.boom ? 4.4 : 3.6) - 0.35 * t;
-      F.pos.set(F.spot.x + Math.sin(an) * R, 2.15 - 0.3 * t, F.spot.z + Math.cos(an) * R);
-      F.look.set(F.spot.x, 0.55, F.spot.z); F.fov = 42; k = easeInOutSine(clamp01(t / 0.45)); blur = 0.7 * k; F.range = R;
+      an = F.spot.an + 0.12 * t - 0.1; R = (F.boom ? 4.6 : 3.4) - 0.35 * t;
+      F.pos.set(F.spot.x + Math.sin(an) * R, 1.6 - 0.22 * t, F.spot.z + Math.cos(an) * R);
+      F.look.set(F.spot.x, F.boom ? 1.05 : 0.68, F.spot.z); F.fov = 42; k = easeInOutSine(clamp01(t / 0.45)); blur = 0.7 * k; F.range = R;
+      baisse = k; LuxBoard.vue(F.pos, F.spot, F.spot, k);
     } else if (F.step === "fly" || F.step === "hero") {
       H = Math.max(1.35, heightOf(F.crew[0] || { g: { userData: {} } }));
       var B = F.crew.length ? F.crew[0].g.position : S, h = F.step === "hero" ? t : 0;
-      an = S.yaw + 0.55 - 0.24 * h; R = Math.max(1.75 * H, 1.9 / Math.min(1, camera.aspect * 0.95)) - 0.1 * h;
+      an = S.yaw + 0.55 - 0.24 * h; R = Math.max(2.1 * H, 1.9 / Math.min(1, camera.aspect * 0.95)) - 0.1 * h;
       F.pos.set(B.x + Math.sin(an) * R, STAGE + 0.42 + 0.1 * h, B.z + Math.cos(an) * R);
-      F.look.set(B.x, STAGE + 0.62 * H, B.z); F.fov = 42;
+      F.look.set(B.x, STAGE + 0.5 * H, B.z); F.fov = 42;
+      /* s'il saute, la caméra saute avec lui */
+      var M = F.set && F.crew[0] && F.crew[0].actor ? F.crew[0] : null, up = M ? Math.max(0, KIT.handPos(M, "head").y - STAGE - 0.98 * H) : 0;
+      F.saut = (F.saut || 0) + (up - (F.saut || 0)) * Math.min(1, dt * 9); F.look.y += F.saut * 0.9; F.pos.y += F.saut * 0.4;
       if (F.step === "fly") k = easeInOutSine(clamp01(t / 1.6));
       blur = F.set ? 0.9 * k : 0; F.range = R;
       /* le héros laisse la place à son nom : à droite, ou plus haut sur un écran vertical */
@@ -4561,14 +4567,15 @@
       else k = easeInOutSine(clamp01(t / 1.1));
     }
     F.blur = blur;
+    /* les murs entre l'objectif et l'estrade s'enfoncent */
+    if (F.set && F.stand) { var sx = Math.cos(S.yaw) * F.wide * 1.25, sz = -Math.sin(S.yaw) * F.wide * 1.25, ax = S.x + Math.sin(S.yaw) * 1.2, az = S.z + Math.cos(S.yaw) * 1.2; baisse = 1; LuxBoard.vue(F.pos, { x: ax - sx, z: az - sz }, { x: ax + sx, z: az + sz }, 1, true); }
     if (F.from && k < 1) {
-      camera.position.lerpVectors(F.from.p, F.pos, k);
-      if (F.step === "fly") camera.position.y += Math.sin(Math.PI * k) * Math.min(4, 1 + F.from.p.distanceTo(F.pos) * 0.3);
-      var L = F.from.l.clone().lerp(F.look, k);
+      var L = new THREE.Vector3(), fly = F.step === "fly";
+      pan(F.from.p, F.from.l, F.pos, F.look, k, fly ? Math.min(2.4, 0.8 + F.from.p.distanceTo(F.pos) * 0.18) : 0, camera.position, L);
       rig.setFov(F.from.f + (F.fov - F.from.f) * k);
       camera.lookAt(L);
     } else { camera.position.copy(F.pos); rig.setFov(F.fov); camera.lookAt(F.look); }
-    if (F.step === "fall" && shakeAmp > 0 && !calmMotion) camera.position.y += (Math.random() - 0.5) * shakeAmp;
+    if (F.step === "fall") tremble();
     /* l'image se décale pour laisser la place au bilan */
     if (shift) {
       var W = hostEl.clientWidth, V = hostEl.clientHeight, s0 = F.from ? F.from.s : shift, q = F.from ? k : 1;
@@ -4796,9 +4803,9 @@
     placeTags();
 
     var look = {};
-    if (cine && cine.w > 0.02) {
-      var f = cine.duo && cine.eye || cine.m.g.position;
-      look.focus = Math.max(1.2, Math.hypot(camera.position.x - f.x, camera.position.y - 0.9, camera.position.z - f.z)); look.blur = cine.follow ? cine.w * 0.5 : cine.w; look.vig = 0.20 + 0.22 * cine.w;
+    if (cine && cine.w > 0.02 && cine.q) {
+      var q = cine.q;
+      look.focus = Math.max(1.2, Math.hypot(camera.position.x - q.fx, camera.position.y - q.fy, camera.position.z - q.fz)); look.blur = cine.w * q.flou; look.vig = 0.20 + 0.22 * cine.w;
     } else if (finale && finale.blur > 0.02) { look.focus = finale.range; look.blur = finale.blur; look.vig = 0.32; }
     look.aber = Math.min(0.05, shakeAmp * 0.22);
     post.render(scene, camera, look);

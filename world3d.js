@@ -16,27 +16,28 @@
 
   /* Lumière de chaque monde. `soleil` est la direction utilisée pendant la cuisson (tools/mondes) :
      la changer ici sans refaire le monde fausserait les ombres (un test le vérifie). */
+  /* grand : d'où regarder (angle depuis le centre du plateau) pour avoir son plus beau décor derrière les champions */
   var MONDES = {
     vallee: {
-      soleil: [-0.55, 0.74, -0.38], sc: [1, 0.90, 0.72], si: 1.62, ciel: 0.69,
+      grand: 3.9, soleil: [-0.55, 0.74, -0.38], sc: [1, 0.90, 0.72], si: 1.62, ciel: 0.69,
       haut: 0x2f86d8, milieu: 0x8fd0f5, bas: 0xdff2f2, halo: 0xfff0c8,
       brume: 0xa9d8ee, brumeS: 0xfff2d2, dens: 0.0048, depart: 58, base: -8, chute: 0.030,
       vent: [0.10, 0.05], facettes: 0.17, poudre: ["pollen", 90], oiseaux: 9, rayons: [6, 0.016]
     },
     royaume: {
-      soleil: [-0.62, 0.52, 0.42], sc: [1, 0.80, 0.55], si: 1.80, ciel: 0.80,
+      grand: 3.9, soleil: [-0.62, 0.52, 0.42], sc: [1, 0.80, 0.55], si: 1.80, ciel: 0.80,
       haut: 0x4a5fb8, milieu: 0xe8a0a8, bas: 0xffd9a0, halo: 0xffe2a0,
       brume: 0xe2a6a4, brumeS: 0xffdf9e, dens: 0.0046, depart: 52, base: -10, chute: 0.028,
       vent: [0.10, 0.04], facettes: 0.045, poudre: ["petale", 70], oiseaux: 7, rayons: [6, 0.016]
     },
     foret: {
-      soleil: [-0.42, 0.84, -0.34], sc: [1, 0.93, 0.66], si: 2.07, ciel: 0.69,
+      grand: 3.95, soleil: [-0.42, 0.84, -0.34], sc: [1, 0.93, 0.66], si: 2.07, ciel: 0.69,
       haut: 0x1c5a50, milieu: 0x4fa08a, bas: 0x9fd8b8, halo: 0xf4ffc8,
       brume: 0x3f8f80, brumeS: 0xc4e8a4, dens: 0.0120, depart: 26, base: -4, chute: 0.040,
       vent: [0.05, 0.03], facettes: 0.20, poudre: ["luciole", 110], oiseaux: 0, rayons: [22, 0.045]
     },
     arene: {
-      soleil: [-0.50, 0.70, 0.50], sc: [1, 0.76, 0.66], si: 1.60, ciel: 0.70,
+      grand: 3.85, soleil: [-0.50, 0.70, 0.50], sc: [1, 0.76, 0.66], si: 1.60, ciel: 0.70,
       haut: 0x180b34, milieu: 0x6a2a78, bas: 0xe8705a, halo: 0xffb27a,
       brume: 0x5a2a66, brumeS: 0xd86a6a, dens: 0.0085, depart: 34, base: -12, chute: 0.030,
       vent: [0.08, 0.03], facettes: 0.07, poudre: ["braise", 120], oiseaux: 0, lune: [0.52, 0.42, 0.74, 0.20], etoiles: 0.8
@@ -274,6 +275,32 @@
     var o = new THREE.Mesh(g, m); o.frustumCulled = false; o.raycast = function () {}; return o;
   }
 
+  /* Le décor solide autour du plateau, en cubes d'un demi-pas : une colonne par case, un bit par étage.
+     Les cinématiques s'en servent pour ne jamais placer l'objectif dans un arbre ni derrière une tour. */
+  function relever(maillages, W, D) {
+    var M = 8, X0 = -W - M, Z0 = -D - M, Y0 = -4, nx = Math.ceil(-X0 * 4), nz = Math.ceil(-Z0 * 4), C = new Uint32Array(nx * nz), v = new THREE.Vector3();
+    maillages.forEach(function (m) {
+      var g = m.geometry, p = g.attributes.position, I = g.index, n = I ? I.count : p.count, P = new Float32Array(p.count * 3), i, a, b, c;
+      for (i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrix); P[i * 3] = (v.x - X0) * 2; P[i * 3 + 1] = (v.y - Y0) * 2; P[i * 3 + 2] = (v.z - Z0) * 2; }
+      function pose(x, y, z) { x |= 0; z |= 0; y = Math.floor(y); if (x >= 0 && z >= 0 && x < nx && z < nz && y < 32) C[z * nx + x] |= 1 << Math.max(0, y); }
+      for (i = 0; i < n; i += 3) {
+        a = (I ? I.getX(i) : i) * 3; b = (I ? I.getX(i + 1) : i + 1) * 3; c = (I ? I.getX(i + 2) : i + 2) * 3;
+        if (Math.max(P[a], P[b], P[c]) < 0 || Math.min(P[a], P[b], P[c]) > nx || Math.max(P[a + 2], P[b + 2], P[c + 2]) < 0 || Math.min(P[a + 2], P[b + 2], P[c + 2]) > nz) continue;
+        /* points semés sur le triangle, assez serrés pour ne sauter aucun cube */
+        var ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], wx = P[c] - P[a], wy = P[c + 1] - P[a + 1], wz = P[c + 2] - P[a + 2];
+        var N = Math.min(60, Math.ceil(Math.max(Math.hypot(ux, uy, uz), Math.hypot(wx, wy, wz), Math.hypot(wx - ux, wy - uy, wz - uz)) / 0.9)) || 1;
+        for (var j = 0; j <= N; j++) for (var k = 0; k <= N - j; k++) { var s = j / N, t = k / N; pose(P[a] + ux * s + wx * t, P[a + 1] + uy * s + wy * t, P[a + 2] + uz * s + wz * t); }
+      }
+    });
+    return function (x, y, z) {
+      if (Math.abs(x) < W && Math.abs(z) < D) return false;                 // au-dessus du plateau : c'est board3d.js qui sait
+      var i = (x - X0) * 2 | 0, j = (z - Z0) * 2 | 0, k = Math.floor((y - Y0) * 2);
+      if (i < 0 || j < 0 || i >= nx || j >= nz || k > 31) return false;
+      var b = C[j * nx + i]; if (!b) return false;
+      return k < 0 || !!(b & 1 << k) || !(b & (1 << k) - 1);                // dans le décor, ou sous le sol
+    };
+  }
+
   /* ---------------- un monde ---------------- */
 
   var garde = {}, vus = [];      // fichiers déjà lus : un monde revu s'affiche aussitôt
@@ -291,7 +318,7 @@
 
   function create(three, nom, o) {
     THREE = three; uniforms();
-    var T = MONDES[nom] || MONDES.vallee, G = new THREE.Group(), vivants = [], morts = false, W = o.cols / 2, D = o.rows / 2, tourne = [], mats = [];
+    var T = MONDES[nom] || MONDES.vallee, G = new THREE.Group(), vivants = [], morts = false, W = o.cols / 2, D = o.rows / 2, tourne = [], mats = [], pres = [], carte = null;
     var dome = ciel(T); G.add(dome);
     var K = { soleil: new THREE.Vector3().fromArray(T.soleil).normalize(), sc: new THREE.Vector3().fromArray(T.sc).multiplyScalar(T.si), brume: lin(T.brume), brumeS: lin(T.brumeS), uHaut: lin(T.haut), uMilieu: lin(T.milieu), uBas: lin(T.bas) };
     function lumiere() {
@@ -322,10 +349,13 @@
           if (e.tourne) { var g = new THREE.Group(); g.position.fromArray(e.pivot); g.rotation.y = e.ry || 0; m.position.sub(g.position); m.updateMatrix(); g.add(m); G.add(g); tourne.push({ g: g, a: e.tourne, v: e.vitesse || 0.5, ry: e.ry || 0, h: e.houle || 0, y: e.pivot[1] }); return; }
           if (c === "nuage") { m.matrixAutoUpdate = true; var n = new THREE.Group(); n.add(m); G.add(n); tourne.push({ g: n, a: T.berce ? "berce" : "y", v: 0.0025 }); return; }
           G.add(m);
+          if ((g0 === "pierre" || g0 === "feuille") && (e.anneau || 0) < 2) pres.push(m);
         });
         monde.pret = true;
       }),
-      lumiere: lumiere,
+      lumiere: lumiere, grand: T.grand || 0,
+      /* le point (x, y, z) est-il dans le décor ? */
+      plein: function (x, y, z) { if (!monde.pret || morts) return false; if (!carte) carte = relever(pres, W, D); return carte(x, y, z); },
       /* caméra plus éloignée (petit écran, menu Terrains) : la brume recule d'autant */
       recul: function (d) { U.uAir.value.y = T.depart + Math.max(0, d - 18); },
       tick: function (t) {

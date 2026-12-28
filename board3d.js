@@ -67,6 +67,7 @@
     this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
     cb = cb || ca; cc = cc || ca;
     this.c.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b);
+    if (this.s) this.s.push(this.b[0], this.b[1], this.b[0], this.b[1], this.b[0], this.b[1]);
   };
   /* a b c d dans le sens trigonométrique, vus de face */
   Bag.prototype.quad = function (a, b, c, d, ca, cb, cc, cd) {
@@ -117,6 +118,7 @@
     var g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(this.c, 3));
+    if (this.s) g.setAttribute("pied", new THREE.Float32BufferAttribute(this.s, 2));
     g.computeVertexNormals();
     var m = new THREE.Mesh(g, mat);
     m.castShadow = !!cast; m.receiveShadow = !!receive; m.raycast = function () {};
@@ -128,10 +130,37 @@
   function solidMat() { return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, flatShading: true }); }
   /* Lueurs plus vives que le blanc : render3d.js les fait rayonner. */
   function glowMat(o, k) { var m = new THREE.MeshBasicMaterial(Object.assign({ vertexColors: true, toneMapped: false }, o || {})); m.color.setScalar(k || 1.7); return m; }
+
+  /* Pendant une cinématique, les murs placés entre l'objectif et le sujet s'enfoncent dans le sol.
+     Chaque sommet connaît le pied de son mur (`pied`) : le mur descend d'un bloc, son ombre avec lui. */
+  var vueU = null, VUE = "attribute vec2 pied; uniform vec4 uVueA, uVueB;\n" +
+    "float luxGene(vec2 b){ vec2 d = b - uVueA.xy, p = pied - uVueA.xy; float L = max(length(d), 0.01), al = dot(p, d) / L, la = abs(p.x * d.y - p.y * d.x) / L; return (1.0 - smoothstep(0.62, 0.92, la)) * (1.0 - smoothstep(L - 0.28, L - 0.12, al)) * smoothstep(-0.9, -0.5, al); }\n";
+  /* toute une équipe à dégager : ce qui se trouve entre l'objectif et la ligne qui joint ses deux extrémités */
+  VUE += "float luxEquipe(){ vec2 s = uVueB.xy - uVueA.xy, t = uVueB.zw - uVueA.xy, p = pied - uVueA.xy, m = (s + t) * 0.5; float L = max(length(m), 0.01), al = dot(p, m) / L, g = sign(t.x * s.y - t.y * s.x);\n" +
+    "float d = min((p.x * s.y - p.y * s.x) / max(length(s), 0.01) * g, (p.y * t.x - p.x * t.y) / max(length(t), 0.01) * g); return smoothstep(-0.95, -0.6, d) * (1.0 - smoothstep(L - 0.6, L - 0.3, al)) * smoothstep(-0.9, -0.5, al); }\n";
+  function vueUniformes() { return vueU || (vueU = { uVueA: { value: new THREE.Vector4() }, uVueB: { value: new THREE.Vector4() } }); }
+  function abaisse(m, cle) {
+    m.onBeforeCompile = function (s) {
+      if (window.LuxRender) LuxRender.air(s);
+      Object.assign(s.uniforms, vueUniformes());
+      s.vertexShader = VUE + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nif (uVueA.z > 0.0) transformed.y -= 1.05 * uVueA.z * (uVueA.w > 0.5 ? luxEquipe() : max(luxGene(uVueB.xy), luxGene(uVueB.zw)));");
+    };
+    m.customProgramCacheKey = function () { return cle; };
+    return m;
+  }
+  /* A : objectif, S et T : sujets à garder visibles, k : 0 (murs debout) à 1 ; equipe : S et T sont les deux bouts d'un groupe */
+  function vue(A, S, T, k, equipe) {
+    prise = k > 0.3 ? { x: A.x, z: A.z, S: { x: S.x, z: S.z }, T: { x: T.x, z: T.z }, equipe: equipe } : null;
+    if (!vueU) return;
+    vueU.uVueA.value.z = k || 0;
+    if (k) { vueU.uVueA.value.set(A.x, A.z, k, equipe && Math.hypot(S.x - T.x, S.z - T.z) > 0.3 ? 1 : 0); vueU.uVueB.value.set(S.x, S.z, T.x, T.z); }
+  }
+
   function disposeAll(root) {
     root.traverse(function (o) {
       if (o.geometry) o.geometry.dispose();
       if (o.isInstancedMesh) o.dispose();
+      if (o.customDepthMaterial) o.customDepthMaterial.dispose();
       if (o.material) { if (o.material.map && !(o.material.map.userData || {}).shared) o.material.map.dispose(); o.material.dispose(); }
     });
   }
@@ -170,7 +199,7 @@
     var M = LuxWorld.create(THREE, nameOf(ctx.id), { cols: ctx.cols, rows: ctx.rows, coupe: ctx.coupe }), I = null, g = new THREE.Group();
     g.add(M.group);
     var out = {
-      group: g, theme: themeOf(ctx.id), look: M.look, lights: [], ready: M.ready, lumiere: M.lumiere, recul: M.recul,
+      group: g, theme: themeOf(ctx.id), look: M.look, lights: [], ready: M.ready, lumiere: M.lumiere, recul: M.recul, plein: M.plein, grand: M.grand,
       tick: function (t) { M.tick(t); if (I) I.tick(t); },
       tint: function (k, night) { M.tint(k, night); if (I) I.tint(k, night); },
       dispose: function () { M.dispose(); if (I) I.dispose(); out = null; }
@@ -267,8 +296,11 @@
     };
   }
 
-  /* Un effet collé à l'objectif masquerait la cinématique : il s'abaisse. */
-  function near(eye, x, z) { return eye && eye.y < 2.6 ? Math.min(1, Math.max(0.02, (Math.hypot(eye.x - x, eye.z - z) - 1.3) / 1.0)) : 1; }
+  /* flammes et symboles placés devant l'objectif d'une cinématique : ils baissent pour ne rien cacher */
+  var prise = null;
+  function devant(x, z, S) { var dx = S.x - prise.x, dz = S.z - prise.z, L = Math.hypot(dx, dz) || 1, X = x - prise.x, Z = z - prise.z, al = (X * dx + Z * dz) / L; return al > -0.5 && al < L - 0.3 && Math.abs(X * dz - Z * dx) / L < 0.8; }
+  function entre(x, z) { var a = prise.S, b = prise.T, sx = a.x - prise.x, sz = a.z - prise.z, tx = b.x - prise.x, tz = b.z - prise.z, X = x - prise.x, Z = z - prise.z, mx = (sx + tx) / 2, mz = (sz + tz) / 2, L = Math.hypot(mx, mz) || 1, g = tx * sz - tz * sx < 0 ? -1 : 1; return (X * mx + Z * mz) / L < L - 0.4 && (X * sz - Z * sx) * g > 0 && (Z * tx - X * tz) * g > 0; }
+  function near(eye, x, z) { if (prise && (devant(x, z, prise.S) || devant(x, z, prise.T) || prise.equipe && entre(x, z))) return 0.02; return eye && eye.y < 2.6 ? Math.min(1, Math.max(0.02, (Math.hypot(eye.x - x, eye.z - z) - 1.3) / 1.0)) : 1; }
 
   /* ---------------- flammes (une seule forme répétée) ---------------- */
 
@@ -283,7 +315,7 @@
     var M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), low = list.map(function () { return 1; });
     function tick(t, eye) {
       list.forEach(function (f, i) {
-        var w = occupied && occupied(f[4], f[5]) ? 0.45 : 1; w *= near(eye, f[0], f[2]); low[i] += (w - low[i]) * 0.12;
+        var w = occupied && occupied(f[4], f[5]) ? 0.45 : 1; w *= near(eye, f[0], f[2]); low[i] += (w - low[i]) * (prise ? 0.35 : 0.12);
         for (var k = 0; k < 3; k++) {
           var ph = i * 1.7 + k * 2.1, s = f[3] * (k ? 0.58 : 1) * low[i], r = k ? 0.19 * f[3] : 0, y = 0.88 + 0.2 * Math.sin(t * 7 + ph) + 0.1 * Math.sin(t * 13 + ph * 2);
           mesh.setMatrixAt(i * 3 + k, M.compose(P.set(f[0] + Math.sin(k * 3.14 + i) * r, f[1], f[2] + Math.cos(k * 3.14 + i) * r), q.setFromEuler(e.set(Math.sin(t * 4 + ph) * 0.12, t * 0.6 + ph, Math.cos(t * 5 + ph) * 0.12)), S.set(s, s * y, s)));
@@ -435,19 +467,22 @@
     /* murs, avec un poteau à chaque extrémité */
     var posts = {};
     function edge(key) { return edgeAt(key, ox, oz); }
-    var K = new Bag(), kc = lin(0xffffff);     // volumes simples : la caméra des cinématiques les évite
+    /* volumes simples, pour les caméras : `boites` pour les cinématiques, `blockers` pour les rayons */
+    var K = new Bag(), kc = lin(0xffffff), boites = [], Mu = new Bag(), Ml = new Bag(); Mu.s = []; Ml.s = [];
+    function bloc(x, z, w, h, d, debout) { K.box(x, 0, z, w, h, d, kc); boites.push([x - w / 2, 0, z - d / 2, x + w / 2, h, z + d / 2, debout]); }
+    function pied(x, z) { Mu.b = Ml.b = [x, z]; }
     ctx.edges.forEach(function (k) {
       var w = edge(k); if (!w) return;
-      K.box(w.x, 0, w.z, w.along ? 0.2 : 1, 0.72, w.along ? 1 : 0.2, kc);
-      drawWall(B, G, rng(seedOf(k)), T, w.x, w.z, w.along);
+      bloc(w.x, w.z, w.along ? 0.2 : 1, 0.72, w.along ? 1 : 0.2); pied(w.x, w.z);
+      drawWall(Mu, Ml, rng(seedOf(k)), T, w.x, w.z, w.along);
       [-0.5, 0.5].forEach(function (o) { var px = w.along ? w.x : w.x + o, pz = w.along ? w.z + o : w.z; posts[px + "," + pz] = [px, pz]; });
     });
-    Object.keys(posts).forEach(function (k) { drawPost(B, G, R, T, posts[k][0], posts[k][1]); });
+    Object.keys(posts).forEach(function (k) { pied(posts[k][0], posts[k][1]); drawPost(Mu, Ml, R, T, posts[k][0], posts[k][1]); });
 
-    /* murs d'ARK : planches cerclées d'or, plus hauts que ceux du terrain */
+    /* murs d'ARK : planches cerclées d'or, plus hauts que ceux du terrain. Ils restent debout devant l'objectif : c'est sa capacité */
     ctx.ark.forEach(function (k) {
       var w = edge(k); if (!w) return;
-      K.box(w.x, 0, w.z, w.along ? 0.2 : 1, 0.95, w.along ? 1 : 0.2, kc);
+      bloc(w.x, w.z, w.along ? 0.2 : 1, 0.95, w.along ? 1 : 0.2, 1);
       var ry = w.along ? Math.PI / 2 : 0, wood = lin(0xa86a34), gold = lin(0xffb84a);
       for (var i = 0; i < 5; i++) { var o = -0.4 + i * 0.2; B.box(w.x + (w.along ? 0 : o), 0.02, w.z + (w.along ? o : 0), 0.19, 0.9 + (i % 2) * 0.05, 0.13, vary(wood, R, 0.25), { ry: ry, bevel: 0.03 }); }
       [0.24, 0.66].forEach(function (h) { B.box(w.x, h, w.z, 1.02, 0.08, 0.18, gold, { ry: ry, bevel: 0.015 }); });
@@ -456,10 +491,10 @@
 
     /* caisses destructibles */
     ctx.crates.forEach(function (c) {
-      K.box(c.x + ox, 0, c.y + oz, 0.76, 0.85, 0.76, kc);
+      bloc(c.x + ox, c.y + oz, 0.76, 0.85, 0.76); pied(c.x + ox, c.y + oz);
       var X = c.x + ox, Z = c.y + oz, w = lin(0xa9743f), d = lin(0x6e4526);
-      B.box(X, 0.1, Z, 0.76, 0.72, 0.76, w, { bevel: 0.03, bot: shade(w, 0.7) });
-      [-1, 1].forEach(function (s) { [-1, 1].forEach(function (q) { B.box(X + s * 0.36, 0.1, Z + q * 0.36, 0.12, 0.76, 0.12, d); }); B.box(X, 0.42, Z + s * 0.385, 0.7, 0.1, 0.03, d); B.box(X + s * 0.385, 0.42, Z, 0.03, 0.1, 0.7, d); });
+      Mu.box(X, 0.1, Z, 0.76, 0.72, 0.76, w, { bevel: 0.03, bot: shade(w, 0.7) });
+      [-1, 1].forEach(function (s) { [-1, 1].forEach(function (q) { Mu.box(X + s * 0.36, 0.1, Z + q * 0.36, 0.12, 0.76, 0.12, d); }); Mu.box(X, 0.42, Z + s * 0.385, 0.7, 0.1, 0.03, d); Mu.box(X + s * 0.385, 0.42, Z, 0.03, 0.1, 0.7, d); });
       var l = ctx.label("MUR", "#ffd9a0", c.hp + " PV"); l.position.set(X, 1.15, Z); l.scale.set(1.1, 0.4, 1); group.add(l);
     });
 
@@ -472,7 +507,7 @@
     /* siège de l'histoire : deux tours, une arche et une porte de bois ferrée, tournée vers les assiégeants */
     function gate(X, Z, c, st, go) {
       var wood = lin(0x8a5a30), dark = shade(wood, 0.62), iron = lin(0x3a4250);
-      K.box(X, 0, Z, 0.8, 1.9, 0.95, kc);
+      bloc(X, Z, 0.8, 1.9, 0.95, 1);
       B.box(X, 0.09, Z, 0.7, 0.1, 0.96, shade(st, 0.8));
       [-1, 1].forEach(function (s) {
         var z = Z + s * 0.36;
@@ -509,7 +544,7 @@
     ctx.objectives.forEach(function (o) {
       var X = o.x + ox, Z = o.y + oz, c = lin(o.color), st = shade(lin(T.w), 0.9), go = lin(0xf0c25a), eclat = Math.max(0.55, Math.min(1, 0.26 / (c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722)));
       if (o.gate) { gate(X, Z, c, st, go); glows.push([X, Z, o.color, 0.22, 2]); lights.push({ x: X, y: 1.5, z: Z, c: o.color, i: 1.8, d: 4, p: 0 }); enseigne(o, "La porte", X, 2.05, Z); return; }
-      K.box(X, 0, Z, 0.7, 1.7, 0.7, kc);
+      bloc(X, Z, 0.7, 1.7, 0.7, 1);
       B.prism(X, 0.09, Z, 8, 0.46, 0.44, 0.12, st, { bot: shade(st, 0.6) }); B.prism(X, 0.21, Z, 8, 0.36, 0.33, 0.12, shade(st, 1.12)); B.prism(X, 0.33, Z, 8, 0.2, 0.15, 0.3, st); B.prism(X, 0.63, Z, 8, 0.17, 0.3, 0.12, go, { bot: shade(go, 0.7) });
       for (var i = 0; i < 4; i++) { var a = i * 1.571 + 0.785; B.prism(X + Math.sin(a) * 0.27, 0.72, Z + Math.cos(a) * 0.27, 4, 0.05, 0, 0.26, go, { tx: Math.sin(a) * 0.05, tz: Math.cos(a) * 0.05 }); G.box(X + Math.sin(a) * 0.345, 0.23, Z + Math.cos(a) * 0.345, 0.09, 0.07, 0.02, c, { ry: a }); }
       ringFlat(G, X, Z, 0.445, 0.475, 0.108, c);
@@ -524,7 +559,9 @@
     });
 
     group.add(B.mesh(solidMat(), true, true), G.mesh(glowMat()));
-    rocks.forEach(function (q) { K.box(q[0], 0, q[1], 0.8, 0.75, 0.8, kc); });
+    if (Mu.p.length) { var murs = Mu.mesh(abaisse(solidMat(), "mur"), true, true); murs.customDepthMaterial = abaisse(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), "mur-ombre"); group.add(murs); }
+    if (Ml.p.length) group.add(Ml.mesh(abaisse(glowMat(), "mur-lueur")));
+    rocks.forEach(function (q) { bloc(q[0], q[1], 0.8, 0.75, 0.8, 1); });
     var blockers = K.mesh(new THREE.MeshBasicMaterial()); delete blockers.raycast; blockers.visible = false; group.add(blockers);
 
     var M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), ticks = [];
@@ -570,7 +607,7 @@
       });
     });
 
-    var out = { group: group, blockers: blockers, labels: labels, lights: lights, tick: function (t, eye) { ticks.forEach(function (f) { f(t, eye); }); }, dispose: function () { disposeAll(group); } };
+    var out = { group: group, blockers: blockers, boites: boites, labels: labels, lights: lights, tick: function (t, eye) { ticks.forEach(function (f) { f(t, eye); }); }, dispose: function () { disposeAll(group); } };
     out.tick(0);
     return out;
   }
@@ -587,5 +624,39 @@
     return keep.concat(rest).slice(0, n);
   }
 
-  window.LuxBoard = { scenery: scenery, cells: cells, wall: wall, edge: edgeAt, theme: themeOf, nameOf: nameOf, pickLights: pickLights };
+  /* ---------------- l'estrade des vainqueurs ----------------
+     Taillée dans la pierre du monde, sertie de cristaux à la couleur de l'équipe. Centre en (0, 0), face à +z.
+     o : { THREE, lin, id (carte), large, long (demi-côtés), haut, tint } */
+  var SOCLE = { vallee: [0xb9ad97, 0xd6cbb4, 0xe0a63c], royaume: [0xcabfd2, 0xeee3d2, 0xf0b941], foret: [0x75806f, 0x9aa88a, 0xc99a4a], arene: [0x54486e, 0x7a6c98, 0xe08a3c] };
+  function estrade(o) {
+    THREE = o.THREE; lin = o.lin;
+    var C = SOCLE[nameOf(o.id)].map(function (c) { return lin(c); }), st = C[0], clair = C[1], or = C[2], B = new Bag(), D = new Bag(), G = new Bag(), R = rng(77), q = Math.PI / 8, H = o.haut, L = o.large, P = o.long, g = new THREE.Group(), i, k;
+    function etage(b, y, r0, r1, h, col, x) { b.prism(0, y, 0, 8, r0, r1, h, col, Object.assign({ ry: q, sx: L, sz: P }, x || {})); }
+    function pt(a, r, y) { return [Math.sin(a) * r * L, y, Math.cos(a) * r * P]; }
+    etage(B, 0, 1.24, 1.24, 0.2, shade(st, 0.72), { bot: shade(st, 0.5) }); etage(B, 0.2, 1.24, 1.19, 0.06, shade(clair, 1.05), { top: shade(st, 0.9) });
+    etage(B, 0.26, 1.08, 1.04, H - 0.62, st, { bot: shade(st, 0.62) });
+    etage(D, H - 0.37, 1.075, 1.075, 0.07, or, { bot: shade(or, 0.7) });
+    etage(B, H - 0.3, 1.13, 1.13, 0.2, shade(clair, 0.85), { bot: shade(st, 0.7) }); etage(B, H - 0.1, 1.13, 1.06, 0.1, shade(clair, 1.0), { top: shade(st, 0.3) });
+    /* dessus : huit dalles rayonnantes, un filet d'or, l'étoile de l'équipe au centre */
+    for (i = 0; i < 8; i++) {
+      var a = i / 8 * PI2 - q, b = a + PI2 / 8, m = (a + b) / 2, e = 0.012, c = vary(shade(st, i % 2 ? 0.56 : 0.47), R, 0.05), y = H + 0.012;
+      B.quad(pt(a + e, 0.66, y), pt(a + e, 1.03, y), pt(b - e, 1.03, y), pt(b - e, 0.66, y), c);
+      B.tri([0, y, 0], pt(a, 0.6, y), pt(b, 0.6, y), shade(st, i % 2 ? 0.42 : 0.36));
+      D.quad(pt(a, 0.6, y + 0.004), pt(a, 0.655, y + 0.004), pt(b, 0.655, y + 0.004), pt(b, 0.6, y + 0.004), or);
+      G.tri([0, y + 0.01, 0], pt(m - 0.2, 0.2, y + 0.008), pt(m, i % 2 ? 0.36 : 0.54, y + 0.006), shade(o.col = lin(o.tint), 1.1)); G.tri([0, y + 0.01, 0], pt(m, i % 2 ? 0.36 : 0.54, y + 0.006), pt(m + 0.2, 0.2, y + 0.008), shade(o.col, 0.72));
+      /* une gemme sertie sur chaque face, un bouquet de cristaux à chaque angle */
+      var f = [Math.sin(m) * L * 1.0, Math.cos(m) * P * 1.0], t = Math.atan2(Math.sin(m) * P, Math.cos(m) * L), u = [Math.cos(t), -Math.sin(t)], n = [Math.sin(t), Math.cos(t)], h = H * 0.42;
+      var bout = function (dx, dy, dn) { return [f[0] * 0.985 + u[0] * dx + n[0] * dn, h + dy, f[1] * 0.985 + u[1] * dx + n[1] * dn]; }, s = [bout(-0.2, 0, 0.02), bout(0, -0.17, 0.02), bout(0.2, 0, 0.02), bout(0, 0.17, 0.02)], w = bout(0, 0, 0.12);
+      for (k = 0; k < 4; k++) G.tri(s[k], s[(k + 1) % 4], w, shade(o.col, [0.7, 0.95, 1.25, 1][k]));
+      var v = pt(a, 1.16, 0.26);
+      for (k = 0; k < 3; k++) { var z = [0.34, 0.22, 0.17][k], dx = [0, 0.13, -0.12][k], dz = [0, 0.06, 0.08][k]; G.prism(v[0] + dx, v[1] - 0.02, v[2] + dz, 5, 0.055, 0.075, z, shade(o.col, 0.8), { side: o.col, ry: k + i, tx: dx * 0.3, tz: dz * 0.3 }); G.prism(v[0] + dx * 1.3, v[1] - 0.02 + z, v[2] + dz * 1.3, 5, 0.075, 0, z * 0.5, shade(o.col, 1.3), { ry: k + i }); }
+    }
+    g.add(B.mesh(solidMat(), true, true));
+    var dore = solidMat(); dore.metalness = 0.65; dore.roughness = 0.34; g.add(D.mesh(dore, false, true));
+    var cristal = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: o.col.clone(), emissiveIntensity: 0.5, roughness: 0.14, metalness: 0.1, flatShading: true }); g.add(G.mesh(cristal, false, true));
+    g.userData.cristal = cristal;
+    return g;
+  }
+
+  window.LuxBoard = { scenery: scenery, cells: cells, vue: vue, estrade: estrade, wall: wall, edge: edgeAt, theme: themeOf, nameOf: nameOf, pickLights: pickLights };
 })();

@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js", "device.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js", "device.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -78,7 +78,7 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
   const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js"];
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -1441,4 +1441,24 @@ test("dialogues : l'écran s'assombrit autour de ce qui est montré, et Tab ne c
   assert.match(read("tuto.js"), /LuxHud\.dim\(/);
   assert.match(read("story.js"), /function spotlight[\s\S]*LuxHud\.dim\(null\)/, "La lumière revient quand la réplique est finie.");
   assert.ok(!/"tab"|<kbd>Tab/.test(hud) && !/<dt>Tab/.test(read("index.html")));
+});
+
+test("cinématiques : chaque découpage cité existe et donne toujours un cadre valable", () => {
+  const box = { window: {} };
+  vm.runInNewContext(read("plans3d.js"), box);
+  const { DECOUPAGES, monter, pose, sans } = box.window.LuxPlans;
+  const cites = [...(read("heroes3d.js") + read("game3d.js")).matchAll(/\bplan: "(\w+)"/g)].map((m) => m[1]);
+  assert.ok(cites.length >= 11);
+  for (const nom of cites) assert.ok(DECOUPAGES[nom], `découpage « ${nom} » absent de plans3d.js`);
+  const mur = [1, 0, -2, 1.2, 0.95, 2, 0], pions = [{ id: "a", x: 1, z: 1 }, { id: "b", x: -1, z: 2 }];
+  for (const nom of Object.keys(DECOUPAGES)) for (const cible of [null, { id: "c", x: 3, z: 1, h: 1.6 }]) {
+    const heros = { id: "h", x: 0, z: 0, h: 1.7, yaw: 0.6 }, M = monter(nom, { heros, cible, at: 1.2, pan: cible ? 1 : 0, dur: 3, aspect: 2, oeil: { x: 6, z: 8 }, boites: [mur], pions, plein: null });
+    M.plans.forEach((p, i) => assert.ok(p.t >= 0 && (!i || p.t > M.plans[i - 1].t) && p.lie < p.fin - p.t, `${nom} : plan ${i} mal calé`));
+    for (let t = 0; t <= 3; t += 0.05) {
+      const q = pose(M, t, { heros: { x: 0, y: 0, z: 0 }, cible: cible && { x: 3, y: 0, z: 1 } });
+      for (const c of ["x", "y", "z", "vx", "vy", "vz", "fov", "roulis", "flou"]) assert.ok(Number.isFinite(q[c]), `${nom} à ${t} : ${c}`);
+      assert.ok(q.y > 0.15 && Math.hypot(q.x - q.vx, q.z - q.vz) > 0.9 && q.fov > 30 && q.fov < 60, `${nom} à ${t.toFixed(2)} : cadre impossible`);
+      assert.ok(!sans(M, t).h, `${nom} : le héros ne s'efface jamais`);
+    }
+  }
 });

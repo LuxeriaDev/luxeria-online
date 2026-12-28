@@ -47,6 +47,7 @@ Mesure de départ (Vallée, 6 champions, 1600 × 900) : 35 objets dessinés, 85 
 | Magie | runes, rubans | gravite | poussière d'étoiles |
 | Choc | étoile, roches, poussière | explose à plat | fissures |
 
+- **Caméra.** Basse et presque de face, le champion en entier devant l'horizon. Un sujet par plan, coupe franche ou mouvement continu, jamais de vue qui plonge vers le sol entre deux sujets. Les murs s'enfoncent devant l'objectif, les pions gênants s'effacent.
 - **Typographie.** Police Luxeria pour les noms, titres et nombres ; toujours `var(--font)`. Une seule taille forte par écran.
 - **Son.** Orchestre de poche : cordes, bois, harpe, cor, percussions de peau, cristal. Un thème commun décliné par monde. Chaque champion a un timbre à lui.
 - **Transitions.** Courtes (moins de 500 ms), dans le sens du mouvement ; les éclats de cristal servent d'ouverture et de fermeture.
@@ -63,7 +64,7 @@ Mesure de départ (Vallée, 6 champions, 1600 × 900) : 35 objets dessinés, 85 
 | 5 | Champions | 1 | abîmer ce qui est validé | matières, couche de vie et petits gestes faits ; modèles d'origine gardés |
 | 6 | Son et musique | — | qualité, poids, licences | fait ; mesuré, pas encore écouté par l'utilisateur |
 | 7 | Interface | 1, 2 | habitudes des joueurs | menu 3D vivant fait ; tous les écrans en pierres taillées, chargement et avant-match refilmés |
-| 8 | Caméras | 1, 2, 4 | temps perdu | à faire |
+| 8 | Caméras | 1, 2, 4 | temps perdu | fait : un découpage par capacité, ouverture et victoire face au grand décor, sans une seconde de plus |
 | 9 | Multijoueur | — | équité | à faire |
 | 10 | Performances, contrôle, documentation | tous | — | à faire |
 
