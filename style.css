@@ -1706,11 +1706,11 @@ button:hover, .btn-random-inline:hover {
   left: 50%;
   transform: translateX(-50%);
   width: min(60vw, 360px);
-  --runner: min(110px, 21vh);
+  --runner: min(150px, 28vh);
   height: var(--runner);
   pointer-events: none;
 }
-/* loading-runner.png : 8 images carrées côte à côte, une foulée complète. */
+/* figurines/coureur.webp (tools/figurines/coureur.html) : 12 images carrées côte à côte, une foulée complète. */
 .loading-runner {
   position: absolute;
   bottom: 0;
@@ -1718,8 +1718,8 @@ button:hover, .btn-random-inline:hover {
   width: var(--runner);
   height: var(--runner);
   margin-left: calc(var(--runner) / -2);
-  background: url("loading-runner.png") 0 0 / 800% 100% no-repeat;
-  animation: loading-run 0.72s steps(8, jump-none) infinite;
+  background: url("figurines/coureur.webp") 0 0 / 1200% 100% no-repeat;
+  animation: loading-run 0.62s steps(12, jump-none) infinite;
   transition: left 0.25s ease;
 }
 @keyframes loading-run { to { background-position-x: 100%; } }

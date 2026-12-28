@@ -328,9 +328,9 @@ test("chaque équipe possède ses propres listes (réserve, deck, titulaires)", 
 });
 
 test("le personnage du chargement est léger et affiché dès l'ouverture", () => {
-  assert.match(read("index.html"), /rel="preload" as="image" href="loading-runner\.png"/);
-  assert.match(read("style.css"), /url\("loading-runner\.png"\)/);
-  assert.ok(fs.statSync(file("loading-runner.png")).size < 1e5, "loading-runner.png doit rester sous 100 Ko.");
+  assert.match(read("index.html"), /rel="preload" as="image" href="figurines\/coureur\.webp"/);
+  assert.match(read("style.css"), /url\("figurines\/coureur\.webp"\)/);
+  assert.ok(fs.statSync(file("figurines/coureur.webp")).size < 1e5, "figurines/coureur.webp doit rester sous 100 Ko.");
 });
 
 test("le décor animé du menu a ses deux emplacements", () => {

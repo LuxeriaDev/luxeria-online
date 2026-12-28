@@ -62,7 +62,7 @@ Mesure de départ (Vallée, 6 champions, 1600 × 900) : 35 objets dessinés, 85 
 | 4 | Effets | 1 | surcharge | fait |
 | 5 | Champions | 1 | abîmer ce qui est validé | matières, couche de vie et petits gestes faits ; modèles d'origine gardés |
 | 6 | Son et musique | — | qualité, poids, licences | fait ; mesuré, pas encore écouté par l'utilisateur |
-| 7 | Interface | 1, 2 | habitudes des joueurs | menu 3D vivant fait ; écrans à reprendre |
+| 7 | Interface | 1, 2 | habitudes des joueurs | menu 3D vivant fait ; tous les écrans en pierres taillées, chargement et avant-match refilmés |
 | 8 | Caméras | 1, 2, 4 | temps perdu | à faire |
 | 9 | Multijoueur | — | équité | à faire |
 | 10 | Performances, contrôle, documentation | tous | — | à faire |

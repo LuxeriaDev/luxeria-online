@@ -4231,9 +4231,12 @@
     cryTimer = setTimeout(function () { cryTimer = 0; c.classList.remove("on"); if (host) host.classList.remove("cry"); }, 1150);
   }
 
+  /* sur scène, seulement ceux dont le modèle est là : jamais une fiole à côté des champions */
+  function arrives(ids) { var L = ids.filter(function (id) { return loadedModels[id]; }); return L.length ? L : ids; }
   function startFinale(o) {
     if (!visible() || !THREE) return false;
     endFinale();
+    o.ids = arrives(o.ids); if (o.lose) o.lose.ids = arrives(o.lose.ids);
     finale = {
       o: o, side: o.team, down: [], late: o.lose ? o.lose.ids.slice() : [], step: "blow", t: 0, at: performance.now(), crew: [], todo: o.ids.slice(), set: false, blur: 0, range: 3, shift: null,
       from: null, pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 45, spot: null, home: findStage()

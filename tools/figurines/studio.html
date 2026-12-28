@@ -6,40 +6,18 @@
 <script src="/data.js"></script>
 <script src="/anim3d.js"></script>
 <script src="/heroes3d.js"></script>
+<script src="/render3d.js"></script>
+<script src="/world3d.js"></script>
+<script src="lumiere.js"></script>
 <script src="/three.min.js"></script>
 <script type="module" src="/vendor/boot.js"></script>
 <script>
 const say = (t) => { document.getElementById("log").textContent = t; };
-async function go() {
-  const T = window.__THREE_MOD, SIZE = 560, only = new URLSearchParams(location.search).get("id");   // ?id=prince : lui seul
-  const R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  R.outputEncoding = T.sRGBEncoding;
-  R.toneMapping = T.ACESFilmicToneMapping;
-  R.toneMappingExposure = 1.2;
-  R.setClearColor(0, 0);
-  R.setPixelRatio(1);
-  R.setSize(SIZE, SIZE, false);
-  document.body.append(R.domElement);
-  /* mêmes lumières que le menu (menu3d.js) */
-  const S = new T.Scene();
-  S.add(new T.HemisphereLight(0xbfe6ff, 0x1b3a5c, 0.85));
-  [[0xfff0d8, 1.75, -2, 5, 3.6], [0x4fdcff, 1.5, 3.4, 2.6, -3]].forEach(([c, i, x, y, z]) => {
-    const l = new T.DirectionalLight(c, i);
-    l.position.set(x, y, z);
-    S.add(l);
-  });
-  /* cadre de 2 unités de haut, centré à 0,9 */
-  const cam = new T.PerspectiveCamera(18, 1, 0.1, 40), d = 1 / Math.tan(9 * Math.PI / 180);
-  cam.position.set(0, 0.9 + d * Math.sin(0.12), d * Math.cos(0.12));
-  cam.lookAt(0, 0.9, 0);
-  const L = new window.__GLTFLoader();
-  L.setMeshoptDecoder(window.__MeshoptDecoder);
+async function go(T) {
+  const only = new URLSearchParams(location.search).get("id"), { R, S, cam, champion } = LuxStudio(T, 560);   // ?id=prince : lui seul
   for (const id of GAME.characters.map((c) => c.id).filter((c) => LuxAnim.has(c) && (!only || c === only))) {
     say(id);
-    const a = LuxAnim.create(T, (await L.loadAsync("/models/" + id + "-rig.glb")).scene, id, "");
-    a.root.scale.setScalar(a.def.height);
-    S.add(a.root);
-    if (a.clips.solo) { const g = LuxAnim.guitar.mesh(T); g.scale.setScalar(LuxAnim.guitar.hold(a, g, "play")); }   // PRINCE
+    const a = await champion(id); S.add(a.root);
     for (const skin of ["", "or", "magenta", "violet"]) {
       a.setSkin(skin);
       a.play(a.clips.solo ? "solo" : "idle", { restart: true });
@@ -52,9 +30,5 @@ async function go() {
   }
   say("FINI");
 }
-const wait = setInterval(() => {
-  if (!window.__THREE_MOD || !window.__GLTFLoader || !window.__MeshoptDecoder) return;
-  clearInterval(wait);
-  go().catch((e) => say("Erreur : " + e.message));
-}, 100);
+LuxStudio.pret(go, say);
 </script>

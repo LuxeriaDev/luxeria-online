@@ -1020,7 +1020,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .game-settings-screen .menu-fx { display: none; }
 .phone .settings-title, .phone .profile-dialog h2, .phone .online-box header { background: none; box-shadow: none; border-image: var(--plaque) 40 fill / 20px / 12px 12px 0 12px; }
 
-.phone :is(#home-screen, #game-settings-screen, #profile-dialog, #online-dialog, #draft-screen, #starter-dialog, #versus-dialog, #win-overlay, #tab-board, #ask-dialog, .tuto-guide, .tuto-dialog) button:focus-visible { outline: 2px solid #eafcff; outline-offset: 3px; border-radius: 10px; }
+.phone :is(#home-screen, #game-settings-screen, #profile-dialog, #online-dialog, #draft-screen, #starter-dialog, #versus-dialog, #win-overlay, #tab-board, #ask-dialog, .tuto-guide, .tuto-dialog) button:not(#_):focus-visible { outline: 2px solid #eafcff; outline-offset: 3px; border-radius: 10px; }
 
 /* JOUER et les petits écrans */
 .phone .home-play-main, .phone .home-play-main:hover, .phone .home-play-main:active { padding-bottom: 0; }
@@ -1048,6 +1048,17 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .home-layout .deck-column .deck-slot { height: 54px; }
   .phone .deck-column { gap: 4px; padding: 7px 7px 8px; }
 }
+
+/* chargement : le monde sort de la nuit à mesure que la barre d'or se remplit */
+.phone .loading-screen::before { background: linear-gradient(rgba(4, 20, 42, 0.45), rgba(4, 20, 42, 0.05) 45%, rgba(3, 13, 28, 0.88)), url("menu-bg.webp") center 40% / cover; }
+.phone .loading-bar { height: 18px; border-radius: 0; background: none; overflow: visible; border-image: var(--ecrin) 40 fill / 8px; }
+.phone .loading-bar-fill { border-radius: 0; background: none; box-shadow: none; border-image: var(--or) 40 fill / 8px; }
+.phone .loading-runner-wrap { bottom: calc(18% + 3px); }
+.phone:has(#hud-load.on) #hud-alerts { visibility: hidden; }
+
+/* bilan : les jauges des deux équipes se font face */
+.phone .win-duel i { height: 11px; clip-path: polygon(6px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.phone .win-duel i:nth-of-type(2) { clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 100%, 5px 100%); }
 
 /* analyse d'un terrain, tiroirs de la partie : de grandes plaques qui sortent du bord */
 .phone .analyse-fiche, .phone .gaucher .analyse-fiche { border-width: 0; background: none; box-shadow: none; border-image: var(--plaque) 40 fill / 24px / 12px 12px 12px 0; }
