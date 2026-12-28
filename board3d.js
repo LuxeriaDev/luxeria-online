@@ -451,7 +451,7 @@
       var ry = w.along ? Math.PI / 2 : 0, wood = lin(0xa86a34), gold = lin(0xffb84a);
       for (var i = 0; i < 5; i++) { var o = -0.4 + i * 0.2; B.box(w.x + (w.along ? 0 : o), 0.02, w.z + (w.along ? o : 0), 0.19, 0.9 + (i % 2) * 0.05, 0.13, vary(wood, R, 0.25), { ry: ry, bevel: 0.03 }); }
       [0.24, 0.66].forEach(function (h) { B.box(w.x, h, w.z, 1.02, 0.08, 0.18, gold, { ry: ry, bevel: 0.015 }); });
-      [-1, 1].forEach(function (s) { G.box(w.x + (w.along ? s * 0.095 : 0), 0.4, w.z + (w.along ? 0 : s * 0.095), 0.18, 0.18, 0.02, lin(0xffe28a), { ry: ry }); });
+      [-1, 1].forEach(function (s) { B.box(w.x + (w.along ? s * 0.095 : 0), 0.36, w.z + (w.along ? 0 : s * 0.095), 0.24, 0.24, 0.03, gold, { ry: ry, bevel: 0.02 }); B.box(w.x + (w.along ? s * 0.115 : 0), 0.42, w.z + (w.along ? 0 : s * 0.115), 0.1, 0.12, 0.03, shade(wood, 0.45), { ry: ry, bevel: 0.01 }); });
     });
 
     /* caisses destructibles */
@@ -464,11 +464,9 @@
     });
 
     /* dômes de GUARD : verre facetté */
+    var domes = [];
     ctx.domes.forEach(function (z) {
-      var X = z.x + ox, Z = z.y + oz, g = new THREE.SphereGeometry(1.52, 12, 5, 0, PI2, 0, Math.PI / 2), c = lin(z.color);
-      var m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.35, roughness: 0.1, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.2, depthWrite: false }));
-      var l = new THREE.LineSegments(new THREE.EdgesGeometry(g, 1), new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.55, toneMapped: false }));
-      [m, l].forEach(function (o) { o.position.set(X, 0.1, Z); o.raycast = function () {}; group.add(o); });
+      var d = LuxFx.verre(THREE, z.color, 0xfff6dc); d.scale.setScalar(1.52); d.position.set(z.x + ox, 0.1, z.y + oz); group.add(d); domes.push(d);
     });
 
     /* siège de l'histoire : deux tours, une arche et une porte de bois ferrée, tournée vers les assiégeants */
@@ -491,10 +489,20 @@
       ringFlat(G, X, Z, 0.445, 0.475, 0.108, c);
     }
 
+    /* Pierre taillée : facettes profondes de face, arêtes qui s'allument de biais. */
+    function gemme(c, eclat) {
+      var m = new THREE.MeshStandardMaterial({ color: c.clone().multiplyScalar(0.55), emissive: c, emissiveIntensity: 1.25 * eclat, roughness: 0.12, metalness: 0.1, flatShading: true });
+      m.onBeforeCompile = function (s) {
+        s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "vec3 nv = normalize(vViewPosition); float bi = 1.0 - abs(dot(normal, nv)), fa = fract(sin(dot(floor(normal * 6.0 + 0.5), vec3(12.9, 78.2, 37.7))) * 43758.5); totalEmissiveRadiance *= 0.26 + 1.35 * bi * bi + 0.55 * fa; totalEmissiveRadiance += vec3(0.9) * pow(bi, 7.0);");
+      };
+      m.customProgramCacheKey = function () { return "gemme"; };
+      return m;
+    }
+
     /* objectifs : socle, cristal flottant et éclats en orbite */
     var gems = [], labels = [], rays = [];
     ctx.objectives.forEach(function (o) {
-      var X = o.x + ox, Z = o.y + oz, c = lin(o.color), st = shade(lin(T.w), 0.9), go = lin(0xf0c25a);
+      var X = o.x + ox, Z = o.y + oz, c = lin(o.color), st = shade(lin(T.w), 0.9), go = lin(0xf0c25a), eclat = Math.max(0.55, Math.min(1, 0.26 / (c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722)));
       if (o.gate) { gate(X, Z, c, st, go); glows.push([X, Z, o.color, 0.22, 2]); lights.push({ x: X, y: 1.5, z: Z, c: o.color, i: 1.8, d: 4, p: 0 }); var gl = ctx.label("LA PORTE", o.css, o.hp + " PV"); gl.position.set(X, 2.3, Z); group.add(gl); return; }
       K.box(X, 0, Z, 0.7, 1.7, 0.7, kc);
       B.prism(X, 0.09, Z, 8, 0.46, 0.44, 0.12, st, { bot: shade(st, 0.6) }); B.prism(X, 0.21, Z, 8, 0.36, 0.33, 0.12, shade(st, 1.12)); B.prism(X, 0.33, Z, 8, 0.2, 0.15, 0.3, st); B.prism(X, 0.63, Z, 8, 0.17, 0.3, 0.12, go, { bot: shade(go, 0.7) });
@@ -503,10 +511,10 @@
       for (i = 0; i < 12; i++) { a = i * PI2 / 12; G.box(X + Math.sin(a) * 0.405, 0.106, Z + Math.cos(a) * 0.405, i % 3 ? 0.02 : 0.05, 0.005, 0.045, c, { ry: a }); }
       var ray = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.24, 4.6, 14, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: c.clone().multiplyScalar(0.85) }, t: { value: 0 } }, vertexShader: "varying vec2 v; varying float f; void main(){ v = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); f = abs(dot(normalize(normalMatrix * normal), normalize(-p.xyz))); gl_Position = projectionMatrix * p; }", fragmentShader: "uniform vec3 c; uniform float t; varying vec2 v; varying float f; void main(){ float a = pow(1.0 - v.y, 1.7) * pow(f, 1.6) * (0.55 + 0.12 * sin(v.y * 14.0 - t * 2.2)); gl_FragColor = vec4(c * a, 1.0); }" }));
       ray.position.set(X, 2.95, Z); ray.renderOrder = 6; ray.raycast = function () {}; group.add(ray); rays.push(ray);
-      var g = new THREE.OctahedronGeometry(0.27), mt = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.05, roughness: 0.15, metalness: 0.05, flatShading: true }), gem = new THREE.Mesh(g, mt); gem.scale.y = 1.55; gem.castShadow = true;
-      var orb = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.06), mt.clone(), 4); orb.frustumCulled = false;
+      var g = new THREE.OctahedronGeometry(0.27), mt = gemme(c, eclat), gem = new THREE.Mesh(g, mt); gem.scale.y = 1.55; gem.castShadow = true;
+      var orb = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.06), gemme(c, eclat), 4); orb.frustumCulled = false;
       gem.raycast = orb.raycast = function () {}; group.add(gem, orb); gems.push({ g: gem, o: orb, x: X, z: Z, p: gems.length * 2 });
-      glows.push([X, Z, o.color, 0.26, 2.2]); lights.push({ x: X, y: 1.5, z: Z, c: o.color, i: 2.2, d: 4, p: 0 });
+      glows.push([X, Z, o.color, 0.26 * eclat, 2.2]); lights.push({ x: X, y: 1.5, z: Z, c: o.color, i: 2.2 * eclat, d: 4, p: 0 });
       var lb = ctx.label(o.name || "OBJECTIF " + o.team, o.css, o.hp + " PV"); lb.position.set(X, 2.12, Z); group.add(lb); labels.push(lb);
     });
 
@@ -547,6 +555,7 @@
       var vs = V.mesh(glowMat({ side: THREE.DoubleSide })), vm = inst(vs.geometry, vs.material, voids.length);
       ticks.push(function (t) { voids.forEach(function (v, i) { vm.setMatrixAt(i, M.compose(P.set(v[0], -0.85, v[1]), Q.setFromEuler(E.set(0, -t * 0.7 + i, 0)), S.set(1, 1, 1))); }); vm.instanceMatrix.needsUpdate = true; });
     }
+    if (domes.length) ticks.push(function (t) { domes.forEach(function (d) { d.userData.tick(t); }); });
     if (gems.length) ticks.push(function (t) {
       rays.forEach(function (r) { r.material.uniforms.t.value = t; });
       gems.forEach(function (g) {

@@ -15,7 +15,7 @@
   "use strict";
 
   var FORMES = { halo: 0, trait: 1, fumee: 2, flamme: 3, etoile: 4, feuille: 5, cristal: 6, croix: 7, bulle: 8, goutte: 9, anneau: 10, coeur: 11, note: 12, roche: 13, rune: 14, ombre: 15 };
-  var CALQUES = { onde: 0, disque: 1, rune: 2, givre: 3, brulure: 4, flaque: 5, rides: 6, impact: 7, rayons: 8, fissures: 9, spirale: 10, fleur: 11, lame: 12 };
+  var CALQUES = { onde: 0, disque: 1, rune: 2, givre: 3, brulure: 4, flaque: 5, rides: 6, impact: 7, rayons: 8, fissures: 9, spirale: 10, fleur: 11, lame: 12, griffes: 13 };
   var SOL = 0.13, MAXP = 1400, MAXC = 72, PAS = 28, PASC = 20;
 
   /* Teinte vive, teinte claire et sombre de chaque élément. */
@@ -23,7 +23,8 @@
     feu: [0xff5a14, 0xffd27a, 0x2a0c04], glace: [0x4cc4ff, 0xf0fdff, 0x1c4f9a], soin: [0x35e98a, 0xf2ffc4, 0x0c5a3a], poison: [0x6fe02a, 0xe6ff7a, 0x32105a],
     ombre: [0x8a3dff, 0xe2c4ff, 0x12061f], eau: [0x28b8f5, 0xe4fcff, 0x0b3f8c], nature: [0x6fd42e, 0xf4ffa8, 0x1f5a1a], son: [0xb04dff, 0xffa8f4, 0x2a0a50],
     lumiere: [0xff7fc4, 0xfff2b8, 0x7a3aa0], foudre: [0x3fb8ff, 0xffffff, 0x14307a], or: [0xffb01e, 0xfff3c0, 0x6a3a08], terre: [0xc99a62, 0xffeccb, 0x3a2a1c],
-    plasma: [0x7a6bff, 0xe6e0ff, 0x1c1450], vie: [0xff4a7e, 0xffd6e4, 0x5a0a2a], espace: [0x9a4dff, 0xc8f4ff, 0x14062e], pasteque: [0xff3b46, 0xffd9c8, 0x1f6a24], serum: [0xffd02a, 0xf6ffd0, 0x4a5a10]
+    plasma: [0x7a6bff, 0xe6e0ff, 0x1c1450], vie: [0xff4a7e, 0xffd6e4, 0x5a0a2a], espace: [0x9a4dff, 0xc8f4ff, 0x14062e], pasteque: [0xff3b46, 0xffd9c8, 0x1f6a24], serum: [0xffd02a, 0xf6ffd0, 0x4a5a10],
+    rose: [0xff3d6e, 0xffdbe6, 0x5a0a2a], poudre: [0xffa03a, 0xfff2cc, 0x3a2a1c], neige: [0x8fd3ff, 0xffffff, 0x3a6aa8], magie: [0xb45cff, 0xffe9a8, 0x2a0a50], metal: [0xffc861, 0xfff8e0, 0x4a3a20]
   };
 
   var BRUIT = [
@@ -78,52 +79,57 @@
      b0 place, naissance · b1 rayon, durée, dessin, sens (0 au sol, 1 face caméra) · b2 teinte, matière
      b3 seconde teinte, hasard · b4 angle, rotation, réglages p et q */
   var CV = [
-    "attribute vec4 b0, b1, b2, b3, b4; uniform float uT; varying vec2 vU; varying vec4 vC, vD, vI, vR;",
+    "attribute vec4 b0, b1, b2, b3, b4; uniform float uT; varying vec2 vU, vW; varying vec4 vC, vD, vI, vR;",
     "void main(){ float age = uT - b0.w, u = age / b1.y; if (u < 0.0 || u >= 1.0) { gl_Position = vec4(3.0, 3.0, 3.0, 1.0); return; }",
     "  float w = b4.x + b4.y * age, s = sin(w), c = cos(w); vec2 q = position.xy, r = vec2(c * q.x - s * q.y, s * q.x + c * q.y) * b1.x; vec4 mv;",
-    "  if (b1.w < 0.5) mv = viewMatrix * modelMatrix * vec4(b0.xyz + vec3(r.x, 0.0, -r.y), 1.0); else { mv = viewMatrix * modelMatrix * vec4(b0.xyz, 1.0); mv.xy += r; float L = length(mv.xyz); mv.xyz *= max(0.2, 1.0 - 0.75 / L); }",
+    "  vW = vec2(0.0); if (b1.w < 0.5) { vW = b0.xz + vec2(r.x, -r.y); mv = viewMatrix * modelMatrix * vec4(b0.xyz + vec3(r.x, 0.0, -r.y), 1.0); } else { mv = viewMatrix * modelMatrix * vec4(b0.xyz, 1.0); mv.xy += r; float L = length(mv.xyz); mv.xyz *= max(0.2, 1.0 - 0.75 / L); }",
     "  vU = q; vC = b2; vD = b3; vI = vec4(u, age, b1.z, b1.x); vR = b4; gl_Position = projectionMatrix * mv; }"
   ].join("\n");
 
   var CF = [
-    "varying vec2 vU; varying vec4 vC, vD, vI, vR;", BRUIT,
+    "varying vec2 vU, vW; varying vec4 vC, vD, vI, vR; uniform vec2 uB;", BRUIT,
     "float seg(vec2 p, vec2 a, vec2 b){ vec2 e = b - a, w = p - a; return length(w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0)); }",
-    "void main(){ vec2 q = vU; float u = vI.x, t = vI.y, F = floor(vI.z + 0.5), R = vI.w, g = floor(vD.w * 512.0 + 0.5) / 512.0, r = length(q), w = atan(q.y, q.x), a = 0.0, m = vC.w, al = -1.0; vec3 c = vC.rgb, d = vD.rgb, k = c; if (r > 1.0) discard;",
+    "void main(){ vec2 q = vU; float u = vI.x, t = vI.y, F = floor(vI.z + 0.5), R = vI.w, g = floor(vD.w * 512.0 + 0.5) / 512.0, r = length(q), w = atan(q.y, q.x), a = 0.0, m = vC.w, al = -1.0; vec3 c = vC.rgb, d = vD.rgb, k = c; if (vR.w > 0.5) r = max(abs(q.x), abs(q.y)); vec2 hb = smoothstep(uB + 0.06, uB - 0.02, abs(vW)); float bd = hb.x * hb.y; if (r > 1.0 || bd < 0.01) discard;",
     "  if (F < 0.5) {",                                   // onde : front net, traîne qui se déchire
     "    float f = (1.0 - pow(1.0 - u, 2.6)) * 0.97, x = f - r, e = vR.z / R, n = br(vec2(w * 2.6 + g * 9.0, r * 5.0 - t * 2.0)) * 0.6 + br(vec2(w * 7.0 - g * 5.0, r * 9.0)) * 0.4;",
     "    a = smoothstep(-0.012, 0.012, x) * exp(-max(x, 0.0) / (e * (1.0 + n * 1.6))) * (0.45 + 0.75 * n * smoothstep(0.0, e, x) + 0.55 * exp(-x * x / (e * e * 0.12))); float o = pow(1.0 - u, 1.35); a *= o; k = mix(c, d * 1.7, exp(-x * x / (e * e * 0.10)) * 0.85); }",
     "  else if (F < 1.5) { a = pow(max(1.0 - r, 0.0), 1.7) * sin(min(1.0, u * 1.02) * 3.1416) ; k = mix(c, d, exp(-r * r * 9.0) * 0.7); }",
     "  else if (F < 2.5) {",                              // rune : cercle tracé, glyphes et polygone de l'élément
-    "    float n = vR.z, l = 0.011 + 0.012 / R, z = min(min(abs(r - 0.95), abs(r - 0.895) + l * 0.45), abs(r - 0.60)), x = mod(w, 6.2832 / n) - 3.1416 / n, y = mod(w + 3.1416 / n, 6.2832 / n) - 3.1416 / n;",
+    "    float n = floor(vR.z + 0.5), l = 0.011 + 0.012 / R, z = min(min(abs(r - 0.95), abs(r - 0.895) + l * 0.45), abs(r - 0.60)), x = mod(w, 6.2832 / n) - 3.1416 / n, y = mod(w + 3.1416 / n, 6.2832 / n) - 3.1416 / n;",
     "    z = min(z, min(abs(r * cos(x) - 0.60 * cos(3.1416 / n)), abs(r * cos(y) - 0.60 * cos(3.1416 / n))) + (r > 0.61 ? 1.0 : 0.0));",
     "    float N = 14.0, cw = floor((w + 3.1416) / 6.2832 * N), v = fract((w + 3.1416) / 6.2832 * N) - 0.5; vec2 b = vec2(v * 6.2832 / N * 0.75, r - 0.745) / 0.085; float s1 = h1(vec2(cw, g)), s2 = h1(vec2(cw, g + 3.0)), gl = min(seg(b, vec2(0.0, -0.9), vec2(0.0, 0.9)), min(seg(b, vec2(-0.55, s1 - 0.3), vec2(0.55, s2 - 0.3)), seg(b, vec2(0.0, 0.7 * s1), vec2(s2 - 0.5, -0.8 * s1)))) * 0.085;",
     "    z = min(z, abs(r - 0.745) < 0.10 ? gl : 1.0); float ap = smoothstep(0.0, 0.05, u * 3.4 - fract(w / 6.2832 + g)), ex = smoothstep(1.0, 0.62, u + 0.25 * h1(floor(q * 9.0)));",
-    "    a = (smoothstep(l, l * 0.35, z) + exp(-z * 24.0) * 0.30 + (1.0 - r) * 0.10) * ap * ex; k = mix(c, d * 1.5, smoothstep(l, 0.0, z)); }",
+    "    a = (smoothstep(l, l * 0.35, z) + exp(-z * 24.0) * 0.30 + (1.0 - r) * 0.10) * ap * ex; k = mix(c, mix(c, d, 0.45) * 1.6, smoothstep(l * 0.8, 0.0, z)); al = a * m; }",
     "  else if (F < 3.5) {",                              // givre : cristaux qui gagnent le sol
-    "    vec3 v = cel(q * R * 2.1 + g * 20.0), v2 = cel(q * R * 5.2 + g * 9.0); float f = (1.0 - pow(1.0 - min(1.0, u * 3.2), 3.0)) * 0.98, x = f - r - v.y * 0.16; float on = smoothstep(0.0, 0.03, x), ex = 1.0 - smoothstep(0.55, 1.0, u + v.y * 0.18);",
+    "    vec3 v = cel(q * R * 2.1 + g * 20.0), v2 = cel(q * R * 5.2 + g * 9.0); float f = (1.0 - pow(1.0 - min(1.0, u * 3.2), 3.0)) * (vR.w > 0.5 ? 1.2 : 0.98), x = f - r - v.y * 0.16; float on = smoothstep(0.0, 0.03, x), ex = 1.0 - smoothstep(0.55, 1.0, u + v.y * 0.18);",
     "    float l = smoothstep(0.10, 0.0, v.x) + 0.45 * smoothstep(0.08, 0.0, v2.x); a = on * ex * (0.40 + 0.22 * v.y + l * 0.75); k = mix(c, d, clamp(l * 0.9 + v.y * 0.35, 0.0, 1.0)) * (1.0 + 1.1 * exp(-abs(x) * 26.0) * (1.0 - u)); al = a * 0.72; a *= 1.0; }",
     "  else if (F < 4.5) {",                              // brûlure : sol noirci, braises dans les fentes
     "    vec3 v = cel(q * R * 1.9 + g * 20.0); float n = br(q * R * 1.6 + g * 7.0), b = smoothstep(1.0, 0.35, r + n * 0.45), on = smoothstep(0.0, 0.10, min(1.0, u * 9.0) - r), ch = pow(1.0 - u, 1.7) * (0.75 + 0.25 * sin(t * 9.0 + v.y * 20.0));",
-    "    float l = smoothstep(0.09, 0.0, v.x) * smoothstep(1.0, 0.25, r + v.y * 0.35); al = b * 0.74 * (1.0 - smoothstep(0.55, 1.0, u)) * on; k = vec3(0.020, 0.012, 0.010) * al + mix(c, d, l * ch) * (l * 2.6 + b * b * 0.35) * ch * on; gl_FragColor = vec4(k, al);", FIN, "    return; }",
+    "    float l = smoothstep(0.09, 0.0, v.x) * smoothstep(1.0, 0.25, r + v.y * 0.35); al = b * 0.74 * (1.0 - smoothstep(0.55, 1.0, u)) * on; k = vec3(0.020, 0.012, 0.010) * al + mix(c, d, l * ch) * (l * 2.6 + b * b * 0.35) * ch * on; gl_FragColor = vec4(k, al) * bd;", FIN, "    return; }",
     "  else if (F < 5.5) {",                              // flaque : nappe épaisse qui bouillonne
     "    float n = br(q * 3.0 + g * 11.0) * 0.55 + br(q * 6.5 - g * 7.0 + t * 0.25) * 0.25, f = min(1.0, u * 5.0) * (1.0 - 0.55 * smoothstep(0.6, 1.0, u)), x = f * 0.92 - r - n * 0.42 + 0.14; a = smoothstep(0.0, 0.03, x); vec3 v = cel(q * R * 2.4 + vec2(g * 9.0, floor(t * 2.2 + 0.5) * 3.1)); float bu = smoothstep(0.03, 0.0, abs(v.z - 0.26 * fract(t * 1.3 + v.y))) * step(0.55, v.y);",
     "    k = mix(d, c, smoothstep(0.0, 0.32, x)); k += c * bu * 1.4 + mix(c, vec3(1.0), 0.6) * smoothstep(0.045, 0.0, abs(x - 0.035)) * 0.8; al = a * 0.82 * (1.0 - smoothstep(0.8, 1.0, u)); a = al; }",
     "  else if (F < 6.5) { float f = 1.0 - pow(1.0 - u, 1.8), s = 0.0; for (int i = 0; i < 3; i++) { float x = r - f * (1.0 - float(i) * 0.24); s += exp(-x * x * (420.0 + float(i) * 260.0)) * (1.0 - float(i) * 0.26); } a = s * (1.0 - u) * smoothstep(1.0, 0.9, r); k = mix(c, d * 1.3, s * 0.7); }",
-    "  else if (F < 7.5) {",                              // impact : étoile qui s'ouvre puis se vide du cœur vers les pointes
-    "    float n = vR.z, x = w / 6.2832 * n + g * 5.0, i = floor(x), v = abs(fract(x) - 0.5) * 2.0, h = 0.62 + 0.38 * h1(vec2(i, g)), s = mix(0.30, h, pow(1.0 - v, 1.5)) , p = min(1.0, u / 0.16); p = p * (2.0 - p); float o = r / (s * p + 0.001), cx = smoothstep(0.28, 1.0, u); a = smoothstep(1.0, 0.95, o) * smoothstep(cx - 0.04, cx + 0.04, o + 0.02);",
-    "    k = mix(d * 2.6, mix(c, d, 0.55) * 1.8, smoothstep(0.30, 0.42, o)); k = mix(k, c * 1.35, smoothstep(0.62, 0.74, o)); a += exp(-r * r * 6.0) * 0.55 * (1.0 - u) * (1.0 - m); }",
-    "  else if (F < 8.5) { float n = vR.z, x = w / 6.2832 * n + g * 3.0, i = floor(x), h = h1(vec2(i, g)), v = abs(fract(x) - 0.5) * 2.0, f = 0.30 + 0.60 * (1.0 - pow(1.0 - u, 2.4)) * (0.65 + 0.35 * h), l = 0.12 + 0.30 * h * (1.0 - u), z = clamp((r - f) / l, 0.0, 1.0); a = step(f, r) * step(r, f + l) * smoothstep(0.0, 0.06, 0.34 * sin(z * 3.1416) * (1.0 - z * 0.5) - (v - 0.0) * r * 0.62) * step(0.42, h) * (1.0 - u * u) * 0.9; k = mix(c, d * 1.5, step(0.72, h)); }",
+    "  else if (F < 7.5) {",                              // impact : étoile qui s'ouvre puis se vide du cœur vers les pointes ; q : contour de dessin animé
+    "    float n = floor(vR.z + 0.5), x = w / 6.2832 * n + g * 5.0, i = floor(mod(floor(x), n) + 0.5), v = abs(fract(x) - 0.5) * 2.0, h = 0.62 + 0.38 * h1(vec2(i, g)), s = mix(0.30, h, pow(1.0 - v, 1.5)) * (1.0 - vR.w), p = min(1.0, u / 0.16); p = p * (2.0 - p); float o = r / (s * p + 0.001), cx = smoothstep(0.28, 1.0, u); a = smoothstep(1.0, 0.95, o) * smoothstep(cx - 0.04, cx + 0.04, o + 0.02);",
+    "    k = mix(d * 2.3, mix(c, d, 0.5) * 1.7, smoothstep(0.18, 0.30, o)); k = mix(k, c * 1.35, smoothstep(0.50, 0.62, o)); a += exp(-r * r * 6.0) * 0.55 * (1.0 - u) * (1.0 - m);",
+    "    if (vR.w > 0.01) { float b = smoothstep(1.0 + vR.w * 1.3, 0.97 + vR.w * 1.3, r / (s * p + 0.001) - 0.10 * step(0.5, v)) * smoothstep(cx - 0.10, cx - 0.02, o) * smoothstep(0.86, 0.62, u); b = max(b, min(a, 1.0)); k = (k * a + vec3(0.010, 0.022, 0.05) * max(b - a, 0.0)) / max(b, 0.001); a = b; al = b; } }",
+    "  else if (F < 8.5) { float n = floor(vR.z + 0.5), x = w / 6.2832 * n + g * 3.0, i = floor(mod(floor(x), n) + 0.5), h = h1(vec2(i, g)), v = abs(fract(x) - 0.5) * 2.0, f = 0.30 + 0.60 * (1.0 - pow(1.0 - u, 2.4)) * (0.65 + 0.35 * h), l = 0.16 + 0.44 * h * (1.0 - u), z = clamp((r - f) / l, 0.0, 1.0); a = step(f, r) * step(r, f + l) * smoothstep(0.0, 0.06, 0.21 * sin(pow(z, 0.7) * 3.1416) * (1.0 - z * 0.4) - v * r * 0.62) * step(0.42, h) * (1.0 - u * u) * 0.9; k = mix(c, d * 1.5, step(0.72, h)); }",
     "  else if (F < 9.5) { vec2 s = vec2(w * 2.2, log(r + 0.04) * 1.5) + g * 8.0; vec3 v = cel(vec2(q * R * 1.5 + g * 20.0)); float x = h1(vec2(floor(w * 1.9 + g * 4.0), g)), l = smoothstep(0.085 * (1.15 - r), 0.0, v.x + 0.03 * br(q * 14.0)) * smoothstep(0.55 + 0.45 * x, 0.1, r), on = smoothstep(0.0, 0.08, min(1.0, u * 8.0) - r); a = l * on * pow(1.0 - u, 1.2); k = mix(c, d * 1.6, (1.0 - u) * smoothstep(0.7, 0.0, r)); }",
-    "  else if (F < 10.5) { float s = sin(w * vR.z + log(r + 0.03) * 6.5 + t * 11.0), f = sin(min(1.0, u * 1.02) * 3.1416), n = br(q * 5.0 + g * 9.0); a = smoothstep(0.1, 0.9, s + n * 0.5) * smoothstep(1.0, 0.45, r) * smoothstep(0.02, 0.30, r) * pow(f, 0.6); k = mix(c, d * 1.4, smoothstep(0.55, 0.05, r) * 0.7); al = m > 0.0 ? max(a * 0.8, smoothstep(0.75, 0.0, r) * 0.7 * f) : a * 0.0; }",
+    "  else if (F < 10.5) { float s = sin(w * floor(vR.z + 0.5) + log(r + 0.03) * 6.5 + t * 11.0), f = sin(min(1.0, u * 1.02) * 3.1416), n = br(q * 5.0 + g * 9.0); a = smoothstep(0.1, 0.9, s + n * 0.5) * smoothstep(1.0, 0.45, r) * smoothstep(0.02, 0.30, r) * pow(f, 0.6); k = mix(c, d * 1.4, smoothstep(0.55, 0.05, r) * 0.7); al = m > 0.0 ? max(a * 0.8, smoothstep(0.75, 0.0, r) * 0.7 * f) : a * 0.0; }",
     "  else if (F < 11.5) {",                              // fleur : pétales et tiges qui poussent
-    "    float n = vR.z, f = 1.0 - pow(1.0 - min(1.0, u * 2.4), 3.0), v = w * n * 0.5, p = abs(cos(v)), s = (0.34 + 0.62 * pow(p, 0.7)) * f, p2 = abs(sin(v)), s2 = (0.20 + 0.42 * pow(p2, 0.8)) * f, l = 0.018 + 0.010 / R; float z = min(abs(r - s), min(abs(r - s2), abs(r - 0.16 * f))); a = (smoothstep(l, l * 0.3, z) + exp(-z * 26.0) * 0.28 + 0.13 * smoothstep(s, s * 0.3, r)) * (1.0 - smoothstep(0.55, 1.0, u)); k = mix(c, d * 1.4, smoothstep(l, 0.0, z)); }",
-    "  else {",                                           // lame : croissant balayé
-    "    float am = vR.z, x = w / am, o = 0.90, in1 = length(q - vec2(-0.30, 0.0)) , e = smoothstep(0.90, 0.86, r) * smoothstep(0.80 - 0.10 * (1.0 - x * x), 0.86 - 0.02 * (1.0 - x * x), in1 * 0.80 + 0.14); float hd = -1.15 + 2.6 * (1.0 - pow(1.0 - min(1.0, u * 2.6), 3.0)), tl = -1.2 + 2.6 * smoothstep(0.25, 1.0, u); a = e * step(abs(x), 1.0) * smoothstep(hd, hd - 0.12, x) * smoothstep(tl - 0.35, tl + 0.25, x); k = mix(c, d * 2.0, smoothstep(0.70, 0.88, r)); }",
-    "  if (al < 0.0) al = a * m; if (max(a, al) < 0.004) discard; gl_FragColor = vec4(k * a, al);", FIN, "}"
+    "    float n = floor(vR.z + 0.5), f = 1.0 - pow(1.0 - min(1.0, u * 2.4), 3.0), v = w * n * 0.5, p = abs(cos(v)), s = (0.34 + 0.62 * pow(p, 0.7)) * f, p2 = abs(sin(v)), s2 = (0.20 + 0.42 * pow(p2, 0.8)) * f, l = 0.018 + 0.010 / R; float z = min(abs(r - s), min(abs(r - s2), abs(r - 0.16 * f))); a = (smoothstep(l, l * 0.3, z) + exp(-z * 26.0) * 0.28 + 0.13 * smoothstep(s, s * 0.3, r)) * (1.0 - smoothstep(0.55, 1.0, u)); k = mix(c, d * 1.4, smoothstep(l, 0.0, z)); }",
+    "  else if (F < 12.5) {",                             // lame : croissant balayé ; p : demi-ouverture, q : épaisseur
+    "    float x = w / vR.z, th = max(vR.w, 0.05), h = th * pow(max(cos(x * 1.5708), 0.0), 0.75) + 0.001, y = r - 0.90 + th, hd = -1.1 + 2.4 * (1.0 - pow(1.0 - min(1.0, u * 2.8), 3.0)), tl = -1.3 + 2.6 * smoothstep(0.22, 1.0, u);",
+    "    float e = step(abs(x), 1.0) * smoothstep(hd, hd - 0.15, x) * smoothstep(tl - 0.5, tl + 0.3, x), b = smoothstep(h, h * 0.55, abs(y)); a = e * (b + exp(-abs(y) * 13.0) * 0.32 * h / th); k = mix(c * 1.2, d * 2.4, b * smoothstep(-0.55, 0.45, y / h)); }",
+    "  else {",                                           // griffes : trois lacérations parallèles
+    "    for (int i = 0; i < 3; i++) { float f = float(i) - 1.0, x = q.x / (0.93 - 0.13 * abs(f)), y = q.y - f * 0.34 + 0.20 * x * x - 0.07, h = 0.10 * pow(max(1.0 - x * x, 0.0), 0.8) * (abs(f) < 0.5 ? 1.2 : 0.85) + 0.001, hd = -1.1 + 2.4 * (1.0 - pow(1.0 - clamp(u * 3.0 - 0.22 * (f + 1.0), 0.0, 1.0), 3.0)), tl = -1.3 + 2.6 * smoothstep(0.35, 1.0, u);",
+    "      float e = step(abs(x), 1.0) * smoothstep(hd, hd - 0.15, x) * smoothstep(tl - 0.5, tl + 0.3, x), b = smoothstep(h, h * 0.6, abs(y)); a = max(a, e * (b + exp(-abs(y) * 13.0) * 0.45 * (1.0 - x * x))); k = mix(k, d * 2.2, e * smoothstep(h * 0.46, h * 0.16, abs(y))); } }",
+    "  if (al < 0.0) al = a * m; if (max(a, al) < 0.004) discard; gl_FragColor = vec4(k * a, al) * bd;", FIN, "}"
   ].join("\n");
 
   function create(o) {
-    var THREE = o.THREE, parent = o.parent, T = { value: 0 }, vivants = [], camera = o.camera, V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Vector3();
+    var THREE = o.THREE, parent = o.parent, T = { value: 0 }, BORD = { value: new THREE.Vector2(99, 99) }, vivants = [], camera = o.camera, V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Vector3();
     var libre = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, transparent: true, depthWrite: false, side: THREE.DoubleSide };
     function lin(h) { return h && h.isColor ? h : new THREE.Color(h).convertSRGBToLinear(); }
     function quantite(n) { return Math.max(1, Math.round(n * (o.calme && o.calme() ? 0.35 : LuxRender.actif.fx))); }
@@ -135,7 +141,7 @@
       G.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); G.setIndex([0, 1, 2, 0, 2, 3]); G.instanceCount = max;
       noms.forEach(function (k, i) { G.setAttribute(k, new THREE.InterleavedBufferAttribute(B, 4, i * 4)); });
       for (var i = 0; i < max; i++) { A[i * pas + 3] = -99; A[i * pas + (pas === PAS ? 7 : 5)] = 0.01; }
-      var me = new THREE.Mesh(G, new THREE.ShaderMaterial(Object.assign({ uniforms: { uT: T }, vertexShader: vs, fragmentShader: fs }, libre)));
+      var me = new THREE.Mesh(G, new THREE.ShaderMaterial(Object.assign({ uniforms: { uT: T, uB: BORD }, vertexShader: vs, fragmentShader: fs }, libre)));
       me.frustumCulled = false; me.renderOrder = ordre; me.visible = false; me.raycast = function () {}; me.fin = 0; parent.add(me);
       return {
         me: me,
@@ -166,16 +172,18 @@
         A[j + 12] = t; A[j + 13] = t * (s.fin === undefined ? 1 : s.fin); A[j + 14] = s.poids || 0; A[j + 15] = s.frein || 0;
         A[j + 16] = q.r * k; A[j + 17] = q.g * k; A[j + 18] = q.b * k; A[j + 19] = s.matiere || 0;
         A[j + 20] = q2.r * k; A[j + 21] = q2.g * k; A[j + 22] = q2.b * k; A[j + 23] = F;
-        A[j + 24] = s.droit ? 0 : Math.random() * 6.2832; A[j + 25] = s.droit ? 0 : (Math.random() - 0.5) * (s.tourne || 0); A[j + 26] = s.etire || 0; A[j + 27] = Math.random();
+        A[j + 24] = s.droit ? 0 : s.penche ? (Math.random() - 0.5) * s.penche : Math.random() * 6.2832; A[j + 25] = s.droit ? 0 : (Math.random() - 0.5) * (s.tourne || 0); A[j + 26] = s.etire || 0; A[j + 27] = Math.random();
       }
     }
 
     /* calque : un grand dessin au sol (ou face caméra). p, q : réglages du dessin (épaisseur, côtés, ouverture) */
+    /* part de matière par défaut : assombrit un peu le sol sous le motif, sa couleur se lit même sur une case claire */
+    var CORPS = { rune: 0.85, onde: 0.5, rides: 0.5, fissures: 0.7, fleur: 0.6, spirale: 0.8, rayons: 0.3, lame: 0.55, griffes: 0.55 };
     function calque(nom, s) {
       var j = C.prend((s.dur || 0.6) + (s.retard || 0)), A = C.A, c = lin(s.c), c2 = lin(s.c2 === undefined ? 0xffffff : s.c2), k = s.force === undefined ? 1 : s.force, face = !!s.face;
       A[j] = s.x; A[j + 1] = face ? s.y : Math.max(s.y || 0, SOL) + 0.004 + (j / PASC % 9) * 0.0012; A[j + 2] = s.z; A[j + 3] = T.value + (s.retard || 0);
       A[j + 4] = s.R || 1; A[j + 5] = s.dur || 0.6; A[j + 6] = CALQUES[nom]; A[j + 7] = face ? 1 : 0;
-      A[j + 8] = c.r * k; A[j + 9] = c.g * k; A[j + 10] = c.b * k; A[j + 11] = s.matiere || 0; A[j + 12] = c2.r * k; A[j + 13] = c2.g * k; A[j + 14] = c2.b * k; A[j + 15] = Math.random();
+      A[j + 8] = c.r * k; A[j + 9] = c.g * k; A[j + 10] = c.b * k; A[j + 11] = s.matiere === undefined ? CORPS[nom] || 0 : s.matiere; A[j + 12] = c2.r * k; A[j + 13] = c2.g * k; A[j + 14] = c2.b * k; A[j + 15] = Math.random();
       A[j + 16] = s.angle === undefined ? Math.random() * 6.28 : s.angle; A[j + 17] = s.tourne || 0; A[j + 18] = s.p === undefined ? 0.16 : s.p; A[j + 19] = s.q || 0;
     }
 
@@ -262,6 +270,24 @@
       });
     }
 
+    /* Alvéoles : distance au bord, puis repère de la cellule. */
+    var ALV = "vec3 hx(vec2 p){ vec2 s = vec2(1.0, 1.7320508); vec4 C = floor(vec4(p, p - vec2(0.5, 0.8660254)) / s.xyxy) + 0.5, h = vec4(p - C.xy * s, p - (C.zw + 0.5) * s); bool b = dot(h.xy, h.xy) < dot(h.zw, h.zw); vec2 g = abs(b ? h.xy : h.zw); return vec3(0.5 - max(dot(g, s * 0.5), g.x), b ? C.xy : C.zw + 0.5); }";
+    /* plaque : bouclier hexagonal de rayon r, face à +Z ; uniforms a (éclat) et o (onde du choc, 0 à 1) */
+    function plaque(r, c, c2) {
+      var me = new THREE.Mesh(new THREE.CircleGeometry(r, 6), matiere("plaque", { c: { value: lin(c) }, d: { value: lin(c2) }, a: { value: 1 }, o: { value: 2 }, R: { value: r } }, "varying vec2 v; uniform float R; void main(){ v = position.xy / R; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        ["varying vec2 v; uniform vec3 c, d; uniform float a, o, uT;", BRUIT, ALV,
+          "void main(){ vec2 q = abs(v); float b = max(q.y, q.x * 0.8660254 + q.y * 0.5) / 0.8660254, l, n, i, e = smoothstep(0.88, 0.91, b); vec3 h = hx(v * 3.3 + 7.0); n = h1(h.yz); l = smoothstep(0.11, 0.03, h.x);",
+          "  i = 0.16 + 0.16 * n * (0.5 + 0.5 * sin(uT * 5.0 + n * 6.3)) + l * 0.55 * (0.3 + 0.7 * b) + exp(-abs(b - 0.90) * 20.0) * 0.7 + e * 1.1 + exp(-pow((b - o) * 7.0, 2.0)) * 1.2; gl_FragColor = vec4(mix(c, d * 1.7, clamp(e + l * 0.35, 0.0, 1.0)) * i * a, i * a * 0.22);", FIN, "}"].join("\n")));
+      me.renderOrder = 13; me.raycast = function () {}; return me;
+    }
+    /* voile : mur de lumière alvéolé (uv, échelle prise sur l'instance), plus dense en bas */
+    function voile(c, c2) {
+      return matiere("voile", { c: { value: lin(c) }, d: { value: lin(c2) }, a: { value: 0 } }, "varying vec2 v, L; void main(){ v = uv; mat4 M = modelMatrix;\n#ifdef USE_INSTANCING\n M = modelMatrix * instanceMatrix;\n#endif\n L = vec2(length(M[0].xyz), length(M[1].xyz)); gl_Position = projectionMatrix * viewMatrix * M * vec4(position, 1.0); }",
+        ["varying vec2 v, L; uniform vec3 c, d; uniform float a, uT;", BRUIT, ALV,
+          "void main(){ vec3 h = hx(v * L * 4.6 + 3.0); float n = h1(h.yz), l = smoothstep(0.13, 0.03, h.x), s = smoothstep(0.12, 0.0, abs(fract(uT * 0.32) * 1.4 - v.y)), i = pow(1.0 - v.y, 1.6) * (0.26 + l * 0.8 + 0.3 * n * (0.5 + 0.5 * sin(uT * 2.0 + n * 6.3))) + s * l * 0.4 * (1.0 - v.y) + exp(-v.y * 24.0) * 1.2;",
+          "  gl_FragColor = vec4(mix(c, d * 1.4, clamp(exp(-v.y * 20.0) + s * l * 0.5, 0.0, 1.0)) * i * a, i * a * 0.15);", FIN, "}"].join("\n"));
+    }
+
     /* choc : l'air se déforme en anneau (rendu dans la passe de distorsion) */
     function choc(x, y, z, R, dur, force) {
       if (!o.post || !o.post() || o.calme && o.calme() || LuxRender.actif.fx < 0.7) return;
@@ -341,7 +367,7 @@
       son: function (L, x, y, z, dx, dz, f) {
         etoile(L, x, y, z, f * 0.7, 12);
         for (var i = 0; i < 3; i++) calque("onde", { x: x, y: y, z: z, R: 0.8 + 0.55 * f + i * 0.28, dur: 0.42 + i * 0.09, retard: i * 0.07, c: i % 2 ? L[1] : L[0], c2: L[1], face: true, p: 0.07, force: 1.1 });
-        gerbe("note", { x: x, y: y, z: z, n: 4 + 5 * f, r: [0.05, 0.25], v: [0.5, 1.5], haut: [0.6, 1.6], vie: [0.7, 1.2], taille: [0.10, 0.17], frein: 1.6, agite: 0.12, tourne: 1.2, matiere: 0.6, c: [L[0], 0xff6ad5, 0x5fd0ff], c2: L[1], force: 1.2 });
+        gerbe("note", { x: x, y: y, z: z, n: 4 + 5 * f, r: [0.05, 0.25], v: [0.5, 1.5], haut: [0.6, 1.6], vie: [0.7, 1.2], taille: [0.10, 0.17], frein: 1.6, agite: 0.12, penche: 0.8, tourne: 1.2, matiere: 0.7, c: [L[0], 0xffd45a, 0xff8fe0], c2: L[1], force: 1.15 });
         gerbe("trait", { x: x, y: y, z: z, n: 8 + 8 * f, v: [1.6, 3.6], haut: [-0.5, 2], vie: [0.2, 0.45], taille: [0.045, 0.08], frein: 2, etire: 0.8, c: L[0], c2: L[1], force: 1.6 });
       },
       lumiere: function (L, x, y, z, dx, dz, f) {
@@ -398,12 +424,37 @@
       }
     };
 
+    FRAPPES.rose = FRAPPES.serum;
+    FRAPPES.poudre = function (L, x, y, z, dx, dz, f) {
+      etoile(L, x, y, z, f * 0.8, 10);
+      gerbe("trait", jet({ x: x, y: y, z: z, n: 12 + 14 * f, v: [2.4, 5.8], haut: [-0.2, 3], vie: [0.2, 0.5], taille: [0.045, 0.08], poids: 7, frein: 1.8, etire: 0.9, c: L[0], c2: L[1], force: 1.9 }, dx, dz, 1.9));
+      gerbe("fumee", jet({ x: x, y: y, z: z, n: 5 + 5 * f, r: [0, 0.15], v: [0.5, 1.6], haut: [0.2, 0.9], vie: [0.5, 0.9], taille: [0.10, 0.18], fin: 2.2, frein: 3, matiere: 0.8, tourne: 2, c: 0xd8cfc4, c2: 0x7a6c60 }, dx, dz, 2.6));
+      if (f >= 0.8) calque("onde", { x: x, z: z, R: 1 + 0.7 * f, dur: 0.5, c: L[0], c2: L[1], p: 0.14 });
+    };
+    FRAPPES.neige = function (L, x, y, z, dx, dz, f) {
+      etoile(L, x, y, z, f * 0.8, 6);
+      gerbe("fumee", jet({ x: x, y: y - 0.2, z: z, n: 9 + 10 * f, r: [0, 0.2], v: [0.8, 3.2], haut: [0.4, 2.2], vie: [0.45, 0.85], taille: [0.10, 0.22], fin: 1.7, poids: 2.4, frein: 2.2, matiere: 0.95, tourne: 4, c: 0xffffff, c2: 0x9fcdf0 }, dx, dz, 2.6));
+      gerbe("etoile", { x: x, y: y, z: z, n: 7 + 7 * f, r: [0.1, 0.4], v: [0.3, 1.4], haut: [0, 1.4], vie: [0.4, 0.9], taille: [0.05, 0.11], poids: 1.4, frein: 1.6, c: L[0], c2: 0xffffff, force: 1.4 });
+      calque("onde", { x: x, z: z, R: 0.9 + 0.8 * f, dur: 0.5, c: L[0], c2: L[1], p: 0.22 });
+    };
+    FRAPPES.magie = function (L, x, y, z, dx, dz, f) {
+      etoile(L, x, y, z, f * 0.7, 6);
+      calque("rune", { x: x, y: y, z: z, R: 0.5 + 0.35 * f, dur: 0.5, c: L[0], c2: L[1], face: true, p: 6, tourne: -2.5, force: 1.2 });
+      gerbe("etoile", { x: x, y: y, z: z, n: 9 + 9 * f, r: [0, 0.3], v: [0.3, 1.7], haut: [0.2, 1.7], vie: [0.5, 1.0], taille: [0.07, 0.16], frein: 1.8, agite: 0.12, tourne: 5, c: [L[0], 0xffd86a, 0xff9ae0], c2: 0xffffff, force: 1.4 });
+      gerbe("halo", { x: x, y: y, z: z, n: 8 + 5 * f, v: [0.2, 1], haut: [0.1, 1], vie: [0.5, 0.9], taille: [0.05, 0.12], frein: 1.6, c: L[0], c2: L[1], force: 1.4 });
+    };
+    FRAPPES.metal = function (L, x, y, z, dx, dz, f) {
+      etoile(L, x, y, z, f, 8);
+      gerbe("trait", jet({ x: x, y: y, z: z, n: 12 + 14 * f, v: [1.8, 4.8], haut: [-0.2, 3.2], vie: [0.22, 0.55], taille: [0.045, 0.085], poids: 7, frein: 1.4, etire: 0.8, c: L[0], c2: L[1], force: 1.9 }, dx, dz, 3));
+      calque("onde", { x: x, y: y, z: z, R: 0.7 + 0.5 * f, dur: 0.36, c: L[0], c2: L[1], face: true, p: 0.10 }); poussiere(x, z, 4 + 5 * f, 0.7);
+    };
+
     /* Un coup porte. `langue` : nom de LANGUES ; dx, dz : sens du coup. */
     function impact(langue, x, y, z, dx, dz, f) { var L = LANGUES[langue] || LANGUES.terre; (FRAPPES[langue] || FRAPPES.terre)(L, x, y, z, dx || 0, dz || 0, f || 0.6); }
 
     /* Une capacité se prépare : cercle tracé au sol et énergie aspirée vers le champion. */
-    var COTES = { feu: 3, glace: 6, soin: 4, poison: 5, ombre: 3, eau: 4, nature: 5, son: 4, lumiere: 5, foudre: 3, or: 4, terre: 4, plasma: 6, vie: 4, espace: 4, pasteque: 5, serum: 4 };
-    var GRAINS = { feu: "flamme", glace: "cristal", soin: "croix", poison: "bulle", ombre: "ombre", eau: "goutte", nature: "feuille", son: "note", lumiere: "etoile", foudre: "trait", or: "etoile", terre: "roche", plasma: "halo", vie: "coeur", espace: "trait", pasteque: "goutte", serum: "bulle" };
+    var COTES = { feu: 3, glace: 6, soin: 4, poison: 5, ombre: 3, eau: 4, nature: 5, son: 4, lumiere: 5, foudre: 3, or: 4, terre: 4, plasma: 6, vie: 4, espace: 4, pasteque: 5, serum: 4, rose: 4, poudre: 4, neige: 6, magie: 6, metal: 4 };
+    var GRAINS = { feu: "flamme", glace: "cristal", soin: "croix", poison: "bulle", ombre: "ombre", eau: "goutte", nature: "feuille", son: "note", lumiere: "etoile", foudre: "trait", or: "etoile", terre: "roche", plasma: "halo", vie: "coeur", espace: "trait", pasteque: "goutte", serum: "bulle", rose: "coeur", poudre: "trait", neige: "etoile", magie: "etoile", metal: "trait" };
     function depart(langue, x, z, dur, h) {
       var L = LANGUES[langue] || LANGUES.or, g = GRAINS[langue] || "halo", but = { x: x, y: h || 0.95, z: z }, opaque = /cristal|feuille|roche|goutte/.test(g);
       calque("rune", { x: x, z: z, R: 1.05, dur: dur + 0.35, c: L[0], c2: L[1], p: COTES[langue] || 5, tourne: 0.9, force: 1.15 });
@@ -425,14 +476,33 @@
       }
       P.envoie(); C.envoie();
     }
+    /* Un exemplaire de chaque effet joué sous le sol : la carte graphique les a déjà préparés au premier vrai coup. */
+    function chauffe() {
+      var a = new THREE.Vector3(0, -60, 0), n = 0, B = { x: 0, y: -60, z: 0, r: 1, h: 1, R: 0.01, c: 0xffffff, dur: 0.12, vie: 0.12, taille: 0.01, n: 1, force: 0.01 };
+      rayon({ a: a, b: new THREE.Vector3(0, -59, 0), c: 0xffffff, dur: 0.12 }); traine({ c: 0xffffff, dur: 0.12, ou: function () { return a.clone().setX(n++ * 0.1); } });
+      bulle(B); colonne(B); gerbe("halo", B); calque("onde", Object.assign({}, B, { face: true })); choc(0, -60, 0, 0.1, 0.12, 0.0001);
+      var p = plaque(0.01, 0xffffff, 0xffffff); p.position.y = -60; ajoute(p, 0.12, function () {});
+    }
     function vide() { vivants.forEach(function (e) { e.t = e.dur; }); tick(0.0001); T.value += 9; tick(0.0001); }
 
     return {
-      gerbe: gerbe, calque: calque, rayon: rayon, traine: traine, bulle: bulle, colonne: colonne, choc: choc, lueur: lueur, impact: impact, depart: depart, poussiere: poussiere, tick: tick, vide: vide, LANGUES: LANGUES,
+      gerbe: gerbe, calque: calque, rayon: rayon, traine: traine, bulle: bulle, colonne: colonne, choc: choc, lueur: lueur, impact: impact, depart: depart, poussiere: poussiere, plaque: plaque, voile: voile, chauffe: chauffe, tick: tick, vide: vide, LANGUES: LANGUES,
+      bornes: function (x, z) { BORD.value.set(x, z); },
       get actifs() { return vivants.length; },
       dispose: function () { vide(); P.libere(); C.libere(); plan.dispose(); if (tube) tube.dispose(); Object.keys(M).forEach(function (k) { M[k].dispose(); }); }
     };
   }
 
-  window.LuxFx = { create: create, LANGUES: LANGUES, FORMES: FORMES, CALQUES: CALQUES };
+  /* Verre facetté : bord lumineux, reflets qui glissent, alvéoles gravées. Sert au dôme de GUARD posé sur le plateau. */
+  function verre(THREE, c, c2) {
+    var g = new THREE.IcosahedronGeometry(1, 3), u = { c: { value: new THREE.Color(c).convertSRGBToLinear() }, d: { value: new THREE.Color(c2).convertSRGBToLinear() }, uT: { value: 0 } };
+    var m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, extensions: { derivatives: true }, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: "varying vec3 vP, vO; void main(){ vO = position; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
+      fragmentShader: ["varying vec3 vP, vO; uniform vec3 c, d; uniform float uT;", BRUIT,
+        "void main(){ if (vO.y < 0.0) discard; vec3 N = normalize(cross(dFdx(vP), dFdy(vP))), V = normalize(cameraPosition - vP); float f = 1.0 - abs(dot(N, V)), k = h1(floor(N.xy * 37.0 + N.z * 11.0)), s = pow(max(0.0, 0.5 + 0.5 * sin(uT * 0.9 + vO.x * 4.0 + vO.y * 6.0 + k * 1.5)), 14.0);",
+        "  float e = pow(f, 3.0) * 0.95 + k * 0.05 + s * 0.35 * (0.3 + k) + exp(-vO.y * 14.0) * 0.55; gl_FragColor = vec4(mix(c, d * 1.3, clamp(pow(f, 6.0) + s * 0.8, 0.0, 1.0)) * e, e * 0.22);", FIN, "}"].join("\n") });
+    var me = new THREE.Mesh(g, m); me.raycast = function () {}; me.renderOrder = 12; me.userData.tick = function (t) { u.uT.value = t; }; return me;
+  }
+
+  window.LuxFx = { create: create, verre: verre, LANGUES: LANGUES, FORMES: FORMES, CALQUES: CALQUES };
 })();
