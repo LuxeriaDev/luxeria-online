@@ -416,10 +416,11 @@
     }
   }
   /* Outil hors jeu : l'image d'un terrain, prise avec la caméra décrite par PHOTO. */
-  function photo(id) {
+  async function photo(id) {
     if (open || !stage3d()) return null;
     var m = GAME.maps[id], s = shotOf(m), e = Math.cos(PHOTO.tilt);
     build(m, id);
+    await V.scenery.ready;
     R.setPixelRatio(1); R.setSize(PHOTO.w, PHOTO.h, false); R.toneMappingExposure = 1;
     camera.clearViewOffset(); camera.aspect = PHOTO.w / PHOTO.h; camera.fov = PHOTO.fov; camera.updateProjectionMatrix();
     camera.position.set(Math.sin(s.yaw) * e * s.d, Math.sin(PHOTO.tilt) * s.d, Math.cos(s.yaw) * e * s.d); camera.lookAt(0, 0, 0);

@@ -329,7 +329,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .draft-screen #draft-quit, .phone .draft-screen #draft-undo, .phone #starter-dialog #starter-quit { grid-area: 1 / 1; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; font-size: 0; }
 .phone .draft-screen #draft-undo { grid-column: 3; }
 .phone .draft-screen #draft-undo[hidden] { display: none; }
-.phone #draft-quit::before, .phone #starter-quit::before { content: "‹"; font: 700 38px/38px var(--font); }
+.phone #draft-quit::before, .phone #starter-quit::before, .phone #versus-quit::before { content: "‹"; font: 700 38px/38px var(--font); }
 .phone #draft-undo::before { content: "↩"; font: 700 23px/1 var(--font); }
 .phone .draft-screen .dr-team { padding: 5px 6px 6px; border-top-width: 3px; }
 .phone .draft-screen .dr-team h3 { margin: 0 0 4px; gap: 4px; font-size: 13.5px; line-height: 1.2; }
@@ -449,6 +449,11 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
    En bas : consigne, champion choisi, actions. Sa hauteur est la même avec ou
    sans champion choisi : le plateau (LuxHud.safe) ne bouge jamais.
    ========================================================== */
+/* le décor arrive : son image d'abord, puis le plateau et les commandes ensemble */
+.phone #board3d-canvas { background: linear-gradient(rgba(5, 16, 30, 0.2), rgba(5, 16, 30, 0.62)), var(--land, none) 50% 45% / cover no-repeat; }
+.phone #board3d-canvas canvas { transition: opacity 0.35s ease-out; }
+.phone #board3d-canvas.attente canvas { opacity: 0; transition: none; }
+.phone #board3d:has(#board3d-canvas.attente) #hud > :not(#hud-load) { opacity: 0; }
 .phone #hud { --cut: 9px; padding: 0; font-size: 14px; }
 .phone #hud button { border-radius: 0; }
 .phone #tab-board .panel { border-radius: 0; }

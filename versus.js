@@ -77,12 +77,13 @@
     img.onerror = then;
     img.src = "figurines/" + fig.dataset.film + "-" + move + ".webp";
   }
-  function liven() {
-    if (CALM) return;
+  /* fin : appelé une fois toutes les images arrivées */
+  function liven(fin) {
+    if (CALM) { fin(); return; }
     var pick = function (kind) { return Array.from(stage.querySelectorAll("." + kind + " .vs-fig")).filter(function (f) { return f.dataset.film; }); };
     var front = pick("front"), jobs = front.map(function (f) { return [f, "repos"]; })
       .concat(front.map(function (f) { return [f, "joie"]; }), pick("back").map(function (f) { return [f, "repos"]; }));
-    var next = function () { var j = jobs.shift(); if (j && j[0].isConnected) film(j[0], j[1], next); };
+    var actifs = 4, next = function () { var j = jobs.shift(); if (j && j[0].isConnected) film(j[0], j[1], next); else if (!--actifs) fin(); };
     for (var i = 0; i < 4; i++) next();
   }
 
@@ -94,7 +95,7 @@
     box.classList.remove("go");
     stage.className = o.teams.length > 2 ? "quad" : "duel";
     stage.style.setProperty("--n", o.teams[0].starters.length);
-    stage.style.setProperty("--land", LANDS[o.map] ? "url(terrain-" + LANDS[o.map] + ".webp)" : "none");
+    stage.style.setProperty("--land", LANDS[o.map] ? "url(vue-" + LANDS[o.map] + ".webp)" : "none");
     var map = GAME.maps[o.map];
     document.getElementById("versus-place").textContent = [map && map.name, MODES[o.mode]].filter(Boolean).join(" · ");
     stage.innerHTML = o.teams.map(side).join("") + (o.teams.length > 2 ? "" : bolt("tall", false) + bolt("flat", true)) + sparks() + '<strong class="vs-mark">VS</strong><div class="vs-flash" aria-hidden="true"></div>';
@@ -106,7 +107,8 @@
     stage.querySelectorAll(".vs-side").forEach(function (s) {
       s.addEventListener("animationend", function (e) { if (e.target === s && !leaving) s.classList.add("set"); });
     });
-    liven();
+    /* les champions du versus d'abord, puis les fichiers du plateau */
+    liven(function () { if (window.LuxView && LuxView.prepare) LuxView.prepare([].concat.apply([], o.teams.map(function (t) { return t.starters; })), o.map); });
     update(o.ready, o.left);
     var first = stage.querySelector(".vs-ready:not(:disabled)");
     if (first) first.focus({ preventScroll: true });

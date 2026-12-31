@@ -122,6 +122,7 @@
       /* nouveau tour : proposer un champion que cette équipe peut prendre */
       var pool = choices(), fav = window.LuxMenu && window.LuxMenu.favourite.id;
       if (pool.length && !(view && draftStatus(view).ok)) view = (pool.find(function (c) { return c.id === fav; }) || pool[0]).id;
+      if (window.LuxView && LuxView.prepare) LuxView.prepare(activeTeams().reduce(function (l, p) { return l.concat(state.decks[p]); }, []), GAME.activeMap);
       el("draft-head").classList.remove("turn");
       void box.offsetWidth;                            // relance l'animation du changement de tour
       el("draft-head").classList.add("turn");

@@ -445,6 +445,12 @@ test("fichiers : pages à empreintes, compression, revalidation et dossiers priv
   assert.ok(js.body.length < 120000);
   assert.doesNotMatch((await get("/app.js?v=ancien")).h["cache-control"], /immutable/);
   assert.strictEqual((await get("/app.js", { "if-none-match": js.h.etag })).code, 304);
+  /* décors 3D : compressés à l'envoi, identiques à l'arrivée, avec ou sans compression */
+  const zlib = require("node:zlib"), monde = require("node:fs").readFileSync(require("node:path").join(__dirname, "../mondes/sanctuaire.glb"));
+  const br = await get("/mondes/sanctuaire.glb?v=1", { "accept-encoding": "br" }), brut = await get("/mondes/sanctuaire.glb?v=1");
+  assert.strictEqual(br.h["content-encoding"], "br");
+  assert.ok(br.body.length < monde.length * 0.7, "un décor voyage compressé");
+  assert.ok(zlib.brotliDecompressSync(br.body).equals(monde) && brut.body.equals(monde) && !brut.h["content-encoding"]);
   for (const p of ["/server/rooms.js", "/server.js", "/tests/online.test.js", "/.git/config", "/%2e%2e/etc/passwd", "/package.json", "/CLAUDE.md", "/%00", "/%"]) assert.ok((await get(p)).code >= 400, p);
 });
 

@@ -311,7 +311,7 @@
     if (LuxWorld.leger() && vus.length > 2) { var v = vus.shift(); if (garde[v]) garde[v].then(function (g) { g.scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); }, function () {}); delete garde[v]; }
     if (!garde[nom]) garde[nom] = new Promise(function (ok, non) {
       var L = new window.__GLTFLoader(); L.setMeshoptDecoder(window.__MeshoptDecoder);
-      L.load("mondes/" + nom + ".glb?v=" + VERSION, ok, undefined, non);
+      L.load(LuxWorld.url(monde), ok, undefined, non);
     }).catch(function (e) { delete garde[nom]; throw e; });
     return garde[nom];
   }
@@ -383,11 +383,11 @@
     MONDES: MONDES, BRUME: BRUME,
     create: function (three, nom, o) { tmpA = tmpA || new three.Vector3(); return create(three, nom, o || {}); },
     uniforms: function (three) { THREE = THREE || three; return uniforms(); },
-    /* téléphone ou appareil lent : version allégée du monde */
-    leger: function () {
+    /* téléphone ou appareil lent : version allégée du monde. profil : celui de la scène qui s'en servira, sinon celui en cours */
+    leger: function (profil) {
       if (LuxWorld.force !== undefined) return LuxWorld.force;
-      var P = LuxRender.actif; return !P.monde || LuxDevice.kind !== "pc" && P !== LuxRender.PROFILS.ultra && P !== LuxRender.PROFILS.eleve;
+      var P = profil || LuxRender.actif; return !P.monde || LuxDevice.kind !== "pc" && P !== LuxRender.PROFILS.ultra && P !== LuxRender.PROFILS.eleve;
     },
-    warm: function (three, nom) { THREE = THREE || three; return fichier(nom).catch(function () {}); }
+    url: function (nom, profil) { return "mondes/" + nom + (LuxWorld.leger(profil) ? "-leger" : "") + ".glb?v=" + VERSION; }
   };
 })();

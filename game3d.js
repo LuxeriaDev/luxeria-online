@@ -85,7 +85,7 @@
   var mood = {}, lamps = [];          // lumières de la carte ; nombre fixe de lampes
   var gTokens = null;
   var rig = null, play = null, post = null;        // caméra, interaction, finition de l'image (render3d.js)
-  var hostEl = null;
+  var hostEl = null, attente = 0;                  // attente : depuis quand le décor se charge derrière son image
 
   var tokenMeshes = {};        // id -> { g, body, label, tx, tz, hp, phase, dying }
   var vfx = null, vfxPret = false;      // bibliothèque d'effets (vfx3d.js)
@@ -269,6 +269,7 @@
   }
 
   var loadTries = {};
+  var venus = {};      // fichiers demandés d'avance
   function loadModel(charId) {
     if (loadedModels[charId] || loadingModels[charId]) return;
     if (!MODEL_MAP[charId]) return;
@@ -629,7 +630,11 @@
     var key = state.mapName + "," + cur.cols + "x" + cur.rows;
     if (!scenery || scenery.key !== key) {
       if (scenery) { scene.remove(scenery.group); scenery.dispose(); }
+      LuxRender.actif = post.profil;
       scenery = LuxBoard.scenery(ctx); scenery.key = key; scene.add(scenery.group);
+      /* le grand décor, en image, tient la place jusqu'à la première image du plateau, qui apparaît en fondu */
+      hostEl.style.setProperty("--land", "url(vue-" + LuxBoard.nameOf(state.mapName) + ".webp)");
+      hostEl.classList.add("attente"); attente = performance.now();
       applyMood(scenery.theme);
     }
     board = LuxBoard.cells(ctx);
@@ -4776,6 +4781,7 @@
   function frame(now) {
     requestAnimationFrame(frame);
     if (!visible()) return;
+    if (post.attend()) { lastFrame = now; return; }      // la carte graphique prépare de nouvelles matières : le temps du plateau attend
 
     var dt = Math.max(0, Math.min((now - lastFrame) / 1000, 0.25)) || 0.016;
     govern(now - lastFrame);
@@ -4808,7 +4814,9 @@
       look.focus = Math.max(1.2, Math.hypot(camera.position.x - q.fx, camera.position.y - q.fy, camera.position.z - q.fz)); look.blur = cine.w * q.flou; look.vig = 0.20 + 0.22 * cine.w;
     } else if (finale && finale.blur > 0.02) { look.focus = finale.range; look.blur = finale.blur; look.vig = 0.32; }
     look.aber = Math.min(0.05, shakeAmp * 0.22);
+    if (post.neuf(scene, camera)) return;
     post.render(scene, camera, look);
+    if (attente && (scenery && scenery.pret || now - attente > 6000)) { attente = 0; hostEl.classList.remove("attente"); }
     if (portraits.length) drawPortrait();
     stepLod();
     prepare();
@@ -4895,6 +4903,15 @@
     get acting() { return Object.keys(tokenMeshes).some(function (k) { var m = tokenMeshes[k]; return !!m.act || m.queue.length > 0 || !!m.wait && !m.wait.done; }); },
     spot: spot,
     warm: function (ids) { ids.forEach(loadModel); },   // charge d'avance (leçons)
+    /* sélection et versus : les fichiers arrivent pendant que les joueurs choisissent, le plateau s'ouvre sans attendre */
+    prepare: function (ids, map) {
+      if (!window.fetch || !window.LuxWorld) return;
+      ids.map(function (id) { return MODEL_MAP[id] && !loadedModels[id] && __lux3d.modelUrl(id); }).concat(LuxWorld.url(LuxBoard.nameOf(map), LuxRender.PROFILS[STEPS[renderer ? perf.step : firstStep()].p])).forEach(function (u) {
+        if (!u || venus[u]) return;
+        venus[u] = 1;
+        fetch(u, { priority: "low" }).then(function (r) { return r.arrayBuffer(); }).catch(function () { delete venus[u]; });
+      });
+    },
     loading: function () { var ids = neededModels(); return { total: ids.length, done: ids.filter(function (id) { return loadedModels[id] || failedModels[id]; }).length }; },
     show: function (id) { var t = tokenById(id); if (local(t)) setFollow(id); },
     profile: setProfile,
@@ -4908,6 +4925,8 @@
     get mounted() { return mounted; },
     get scene() { return scene; },
     get renderer() { return renderer; },
+    get post() { return post; },
+    get scenery() { return scenery; },
     get camera() { return camera; },
     get cam() { return rig && rig.tac; },
     get rig() { return rig; },

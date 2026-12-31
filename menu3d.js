@@ -583,6 +583,7 @@
       loader = new window.__GLTFLoader();
       loader.setMeshoptDecoder(window.__MeshoptDecoder);
     }
+    if (post.attend()) { lastT = now; return; }
     var paused = !lastT;                     // retour de Terrains ou d'une partie : rien à faire glisser
     var main = el("home-layout").classList.contains("gaucher"), tourne = main !== gauche; gauche = main;
     if (paused || tourne) resize();          // droitier ou gaucher : le héros change de côté avec les commandes
@@ -629,7 +630,8 @@
     }
     if (!decor) { renderer.toneMapping = THREE.CustomToneMapping; renderer.render(scene, camera); return; }
     decor.monde.tick(t);
-    if (decor.lieu === ACCUEIL) { attente += dt; if (amis.some(function (m) { return m.id === fav.id; })) { amis.forEach(function (m) { rig.remove(m.g); }); amis = []; } if (attente > 1.2) inviter(); amis.forEach(function (m) { if (m.a) m.g.visible = !salle; animer(m, dt); }); if (fete) accueillir(dt, t, now); }
+    if (decor.lieu === ACCUEIL) { if (ready) attente += dt;      // le héros et l'accueil d'abord, ses compagnons ensuite
+      if (amis.some(function (m) { return m.id === fav.id; })) { amis.forEach(function (m) { rig.remove(m.g); }); amis = []; } if (attente > 1.2) inviter(); amis.forEach(function (m) { if (m.a) m.g.visible = !salle; animer(m, dt); }); if (fete) accueillir(dt, t, now); }
     /* léger mouvement de caméra : le décor glisse derrière le héros */
     var D = camera.userData; camera.position.set(lean * 0.34 + (CALM ? 0 : Math.sin(t * 0.21) * 0.10), D.y + (CALM ? 0 : Math.sin(t * 0.17 + 1) * 0.035), D.z); rig.updateMatrixWorld(); camera.lookAt(viseur.set(0, D.aim, 0).applyMatrix4(rig.matrixWorld));
     /* fondu bleu nuit en temps réel : une demi-seconde, même sur un appareil lent */
@@ -638,6 +640,7 @@
       if (voile.sens > 0) { voile.v = Math.min(1, passe / 140); if (voile.v === 1) { voile.sens = -1; voile.t0 = 0; voile.apres(); voile.apres = null; } }
       else if (passe >= 360) voile.v = voile.sens = voile.t0 = 0; else voile.v = 1 - passe / 360;
     }
+    if (post.neuf(scene, camera)) return;
     post.render(scene, camera, { vig: 0.16, focus: D.z, blur: decor.lieu === ACCUEIL ? 0.22 : 0.5, voile: voile.v, voileC: NUIT });
   }
   var viseur = { set: function () { viseur = new THREE.Vector3(); return viseur.set.apply(viseur, arguments); } };

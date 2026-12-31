@@ -816,7 +816,7 @@ test("le menu Terrains présente les cartes officielles et des champions de la V
   lieux.forEach((l) => {
     assert.ok(maps.includes(l.id), `Terrain inconnu : ${l.id}`);
     assert.ok(l.phrase && l.conseils.length === 3, `Fiche incomplète : ${l.id}`);
-    assert.ok(fs.existsSync(file(`terrain-${l.lieu}.webp`)), `Photo de secours absente : ${l.lieu}`);
+    ["terrain", "vue"].forEach((n) => assert.ok(fs.existsSync(file(`${n}-${l.lieu}.webp`)), `Photo absente : ${n}-${l.lieu}`));
     l.conseils.forEach(([id, why]) => assert.ok(roster.includes(id) && why, `Conseil hors V0.1 : ${id}`));
   });
   ["monde.webp", "monde-portrait.webp", "monde-nuages.webp"].forEach((f) => assert.ok(fs.existsSync(file(f)), `Image absente : ${f}`));
@@ -1461,4 +1461,23 @@ test("cinématiques : chaque découpage cité existe et donne toujours un cadre 
       assert.ok(!sans(M, t).h, `${nom} : le héros ne s'efface jamais`);
     }
   }
+});
+
+test("les mondes 3D sont là, complets et légers, et leur soleil est celui de la cuisson", () => {
+  const { MONDES } = vm.runInNewContext("var window = {}; " + read("world3d.js") + "; window.LuxWorld", { document: {} });
+  assert.deepEqual(Object.keys(MONDES).sort(), ["arene", "foret", "royaume", "sanctuaire", "vallee"]);
+  Object.keys(MONDES).forEach((nom) => ["", "-leger"].forEach((v) => {
+    const glb = fs.readFileSync(file(`mondes/${nom}${v}.glb`)), infos = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12))).extras;
+    assert.equal(infos.monde, nom);
+    /* une ombre cuite d'un côté et un soleil de l'autre se verraient tout de suite */
+    assert.deepEqual(Array.from(MONDES[nom].soleil), infos.soleil, `Soleil différent : ${nom}${v}`);
+  }));
+});
+
+test("les matières se compilent en parallèle et une seule fois : les retouches de three.min.js et l'attente sont en place", () => {
+  /* sans elle, la page se fige à l'ouverture du plateau (voir « neuf » et « attend » dans render3d.js) */
+  assert.match(read("three.min.js"), /defineProperty\(n,"uniformsList",\{configurable:!0,enumerable:!0,get\(\)/);
+  /* sans elle, chaque nouvelle partie ajoute une quinzaine de programmes, jamais rendus */
+  assert.match(read("three.min.js"), /for\(const t of e\)t\.usedTimes--;return this\.materialCache\.delete\(t\)/);
+  ["game3d.js", "menu3d.js"].forEach((f) => { assert.match(read(f), /if \(post\.attend\(\)\)/); assert.match(read(f), /if \(post\.neuf\(scene, camera\)\) return;/); });
 });

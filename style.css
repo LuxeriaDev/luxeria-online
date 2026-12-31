@@ -1566,8 +1566,6 @@ button:hover, .btn-random-inline:hover {
 .online-queue strong { font-size: 1.15rem; }
 .online-queue span { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; color: #ffcf4d; }
 .online-queue p { margin: 0; max-width: 42ch; color: #b5dcea; }
-.online-radar { width: 62px; height: 62px; margin-bottom: 6px; border-radius: 50%; border: 4px solid rgba(106, 221, 235, 0.25); border-top-color: #6addeb; animation: online-spin 1s linear infinite; }
-@keyframes online-spin { to { transform: rotate(1turn); } }
 .online-share { display: flex; align-items: flex-end; gap: 8px; }
 .online-share > div { display: grid; margin-right: auto; }
 .online-share small { font-size: 0.88rem; color: #b5dcea; }
@@ -1593,7 +1591,6 @@ button:hover, .btn-random-inline:hover {
   .online-share > div { flex-basis: 100%; }
   .online-share button { flex: 1; }
 }
-@media (prefers-reduced-motion: reduce) { .online-radar { animation-duration: 4s; } }
 .online-toast {
   position: fixed;
   left: 50%;

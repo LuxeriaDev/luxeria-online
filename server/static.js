@@ -5,7 +5,7 @@
  *   modifié change d'adresse tout seul, un fichier inchangé est gardé un an ;
  * - une version écrite à la main (modèles, polices) est gardée un jour ;
  * - le reste est revalidé par empreinte (304 si rien n'a bougé) ;
- * - les textes sont envoyés en Brotli ou gzip, compressés une seule fois.
+ * - les textes et les décors 3D sont envoyés en Brotli ou gzip, compressés une seule fois.
  */
 "use strict";
 const crypto = require("crypto");
@@ -39,9 +39,10 @@ const TEXT = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".webmani
 const FILE_DENY = new Set(["server.js", "package.json", "package-lock.json", "yarn.lock"]);
 const DIR_DENY = new Set(["node_modules", "server", "tests", "tools", "docs"]);
 
+const WORLD = /^mondes\/[\w-]+\.glb$/i;     /* décors : que de la géométrie, Brotli en retire encore 40 % */
 const SOURCE = /-tripo\.glb$/i;      /* modèles d'origine, très lourds : jamais chargés par le jeu */
 
-const cache = new Map();   /* chemin -> { mtime, size, etag, raw, br, gz } */
+const cache = new Map();   /* chemin -> { mtime, size, etag, raw, br, gz } ; un décor garde « file » au lieu de « raw » */
 
 function allowed(rel) {
   const parts = rel.split("/");
@@ -57,7 +58,8 @@ async function read(rel) {
   if (e && e.mtime === st.mtimeMs && e.size === st.size) return e;
   const raw = await fs.promises.readFile(file);
   e = { mtime: st.mtimeMs, size: st.size, etag: '"' + crypto.createHash("sha1").update(raw).digest("base64url").slice(0, 20) + '"', raw };
-  if (raw.length < 1.6e6) cache.set(rel, e);
+  if (WORLD.test(rel)) { delete e.raw; e.file = file; }      /* seule la version compressée reste en mémoire */
+  if (e.file || raw.length < 1.6e6) cache.set(rel, e);
   return e;
 }
 
@@ -79,15 +81,18 @@ async function page(rel) {
   return pageEntry;
 }
 
+const bytes = (e) => (e.raw ? Promise.resolve(e.raw) : fs.promises.readFile(e.file));
+
 /* Compression préparée une fois par fichier, hors du chemin des parties. */
 function packed(e, how) {
   if (!e[how]) {
-    e[how] = new Promise((done, fail) => {
+    e[how] = bytes(e).then((raw) => new Promise((done, fail) => {
       const cb = (err, buf) => (err ? fail(err) : done(buf));
       if (how === "br") {
-        zlib.brotliCompress(e.raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: e.raw.length } }, cb);
-      } else zlib.gzip(e.raw, { level: 8 }, cb);
-    });
+        zlib.brotliCompress(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: e.file ? 5 : 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } }, cb);
+      } else zlib.gzip(raw, { level: e.file ? 6 : 8 }, cb);
+    }));
+    e[how].catch(() => { delete e[how]; });
   }
   return e[how];
 }
@@ -113,14 +118,16 @@ async function serveStatic(req, res) {
       "Referrer-Policy": "same-origin"
     };
     if (ext === ".html") head["X-Frame-Options"] = "SAMEORIGIN";
-    if (TEXT.has(ext)) head.Vary = "Accept-Encoding";
+    const dense = TEXT.has(ext) || !!e.file;
+    if (dense) head.Vary = "Accept-Encoding";
     if ((req.headers["if-none-match"] || "").split(/\s*,\s*/).some((t) => t.replace(/^W\//, "") === e.etag)) { res.writeHead(304, head); return res.end(); }
-    let body = e.raw;
-    if (TEXT.has(ext) && body.length > 900) {
+    let body = null;
+    if (dense && (e.file || e.raw.length > 900)) {
       const accept = String(req.headers["accept-encoding"] || "");
       const how = /\bbr\b/.test(accept) ? "br" : /\bgzip\b/.test(accept) ? "gz" : null;
       if (how) { body = await packed(e, how); head["Content-Encoding"] = how === "br" ? "br" : "gzip"; }
     }
+    if (!body) body = await bytes(e);
     head["Content-Length"] = body.length;
     res.writeHead(200, head);
     res.end(req.method === "HEAD" ? undefined : body);
@@ -129,9 +136,11 @@ async function serveStatic(req, res) {
   }
 }
 
-/* Prépare les gros fichiers au démarrage : le premier visiteur n'attend pas. */
-function warm(files) {
-  return files.reduce((p, f) => p.then(() => read(f)).then((e) => packed(e, "br")).catch(() => {}), Promise.resolve());
+/* Prépare au démarrage la page et tout ce qu'elle appelle : le premier visiteur n'attend pas. */
+async function warm() {
+  const { raw } = await page("index.html"), html = raw.toString("utf8");
+  const files = ["index.html"].concat([...html.matchAll(/(?:src|href)="([\w./-]+\.(?:js|css))(?:\?[^"]*)?"/g)].map((m) => m[1]), "mondes/sanctuaire.glb");
+  for (const f of files) await read(f).then((e) => packed(e, "br")).catch(() => {});
 }
 
 module.exports = { serveStatic, warm, allowed };

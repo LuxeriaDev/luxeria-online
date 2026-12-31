@@ -204,7 +204,8 @@
       tint: function (k, night) { M.tint(k, night); if (I) I.tint(k, night); },
       dispose: function () { M.dispose(); if (I) I.dispose(); out = null; }
     };
-    M.ready.catch(function () { if (out && !I) { I = island(ctx); g.remove(M.group); g.add(I.group); } });
+    out.pret = false;
+    M.ready.catch(function () { if (out && !I) { I = island(ctx); g.remove(M.group); g.add(I.group); } }).then(function () { if (out) out.pret = true; });
     return out;
   }
 

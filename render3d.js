@@ -76,6 +76,9 @@
   var PLEIN = "varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
   var LOIN = "uniform float zn, zf; float dist(sampler2D t, vec2 p){ float z = texture2D(t, p).x * 2.0 - 1.0; return 2.0 * zn * zf / (zf + zn - z * (zf - zn)); }";
 
+  /* « luxeriaControle » à 1 dans le navigateur : chaque programme est vérifié un par un (plus lent, pour chercher une erreur) */
+  var controle = false; try { controle = localStorage.getItem("luxeriaControle") === "1"; } catch (e) {}
+
   function create(THREE, renderer) {
     var gl2 = renderer.capabilities.isWebGL2, P = PROFILS.eleve, W = 0, H = 0, rt = null, net = null, halos = [], ao = [], onde = null, tmp = new THREE.Vector2();
     var cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), sc = new THREE.Scene(), g = new THREE.BufferGeometry(), quad, M = {}, chocs = new THREE.Scene();
@@ -163,9 +166,34 @@
     }
     function option(m, k, on) { if (!!m.defines[k] !== !!on) { if (on) m.defines[k] = 1; else delete m.defines[k]; m.needsUpdate = true; } }
 
+    /* Une matière jamais dessinée doit d'abord être compilée. On demande toutes celles de la scène en même temps et
+       l'image d'avant reste à l'écran jusqu'à ce qu'elles soient prêtes : sinon toute la page se fige, plusieurs
+       secondes sur un PC qui découvre le jeu. neuf() juste avant de dessiner, puis attend() au début des images suivantes. */
+    var gl = renderer.getContext(), para = gl2 && !controle && gl.getExtension("KHR_parallel_shader_compile"), file = null;
+    renderer.debug.checkShaderErrors = controle;
+    function inconnue(m) { return !!m && !renderer.properties.get(m).currentProgram; }
+    function neuf(scene, camera) {
+      if (!para) return false;
+      var oui = false, n = renderer.info.programs ? renderer.info.programs.length : 0;
+      scene.traverseVisible(function (o) { if (!oui && o.material) oui = Array.isArray(o.material) ? o.material.some(inconnue) : inconnue(o.material); });
+      if (!oui) return false;
+      renderer.toneMapping = THREE.NoToneMapping; renderer.getDrawingBufferSize(tmp); taille(tmp.x, tmp.y);
+      renderer.setRenderTarget(rt); renderer.compile(scene, camera); renderer.setRenderTarget(null);
+      file = { L: renderer.info.programs.slice(n), t: performance.now() };
+      return attend();
+    }
+    function attend() {
+      if (!file) return false;
+      var L = file.L.filter(function (p) { return p.program; });      // un programme peut être jeté pendant l'attente
+      if (performance.now() - file.t < 4000 && !L.every(function (p) { return gl.getProgramParameter(p.program, para.COMPLETION_STATUS_KHR); })) return true;
+      L.forEach(function (p) { if (!gl.getProgramParameter(p.program, gl.LINK_STATUS)) console.error("Matière refusée par la carte graphique : " + p.name + " " + gl.getProgramInfoLog(p.program)); });
+      file = null;
+      return false;
+    }
+
     /* o : focus et blur (cinématique), aber (franges), voile et voileC (flash), vig, vue (portion d'écran) */
     function render(scene, camera, o) {
-      o = o || {}; renderer.info.autoReset = false; renderer.info.reset();
+      o = o || {}; LuxRender.actif = P; renderer.info.autoReset = false; renderer.info.reset();      // le menu et le plateau n'ont pas toujours le même profil
       if (!gl2) { renderer.toneMapping = THREE.CustomToneMapping; renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
       renderer.toneMapping = THREE.NoToneMapping; renderer.getDrawingBufferSize(tmp); taille(tmp.x, tmp.y);
       renderer.setRenderTarget(rt); renderer.render(scene, camera);
@@ -200,7 +228,7 @@
     }
 
     var api = {
-      render: render, photo: photo, chocs: chocs, triangles: 0, objets: 0,
+      render: render, neuf: neuf, attend: attend, photo: photo, chocs: chocs, triangles: 0, objets: 0,
       get profil() { return P; },
       regler: function (nom) { var q = PROFILS[nom] || PROFILS.eleve; LuxRender.actif = q; if (q !== P) { P = q; liberer(); } },
       release: function () { rends(net); net = null; },
