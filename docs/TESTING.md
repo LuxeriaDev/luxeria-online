@@ -274,6 +274,7 @@ Vérifier sur un vrai téléphone couché, et avec l'émulation tactile du navig
 - Accueil, Terrains et analyse, Champions (fiche et deck), Réglages, profil et statistiques, en ligne (accueil et salon), Mes créations et éditeur, Histoire : tout s'atteint au pouce, chaque page a son retour.
 - Partie : choisir un champion par sa vignette ou en le touchant, même collé à un autre ; toucher une case verte, une cible ; appui long pour voir trajet et dégâts sans jouer ; glisser, pincer, puis revenir par le bouton caméra ; annuler ; finir le tour ; faire entrer un remplaçant ; ☰ → Partie, Journal, Aide.
 - Aucune case de déplacement ou d'attaque n'est cachée par l'interface, à deux comme à quatre équipes.
+- Placement, sur un petit téléphone (667 × 375) et en mode gaucher : consigne en haut, visages en colonne sur le côté, aucune case couverte ;
 - Placement en ligne : les vignettes montrent sa propre équipe, même quand l'adversaire pose en même temps.
 - Les six leçons se jouent entièrement au doigt. Mode gaucher : actions à gauche une fois couché.
 - Encoche, barre d'accueil et clavier virtuel ne couvrent aucun bouton.

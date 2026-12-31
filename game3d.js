@@ -2145,6 +2145,7 @@
       for (var i = 1; i < a.pts.length; i++) a.len += Math.hypot(a.pts[i].x - a.pts[i - 1].x, a.pts[i].z - a.pts[i - 1].z);
       a.gait = a.cells >= A.def.runFrom ? "run" : "walk";
     } else if (a.kind === "charge") {
+      if (!m.charging) m.repos = KIT.handPos(m, "head").y;      // sa tête avant de viser : CAZOU s'élève déjà en choisissant sa cible
       m.charging = true;
       m.act = null;
     } else if (a.kind === "attack" || a.kind === "special" || a.kind === "strike" || a.kind === "reflect" || a.kind === "guard") {
@@ -4063,7 +4064,7 @@
       an = Math.cos(side - Math.atan2(camera.position.x - P.x, camera.position.z - P.z)) < 0 ? side + Math.PI : side;
     }
     if (cine) returnLamp(cine.fill);
-    cine = { m: m, t: 0, dur: dur, w: 0, tete: 0, repos: KIT.handPos(m, "head").y, duo: duo, leap: o.leap ? o.follow : null, plans: duo || o.leap ? null : decoupe(m, a, o, dur), an: an, lift: 0, follow: o.follow || null, vers: { x: a.x, y: 0, z: a.z } };
+    cine = { m: m, t: 0, dur: dur, w: 0, tete: 0, repos: m.repos || KIT.handPos(m, "head").y, duo: duo, leap: o.leap ? o.follow : null, plans: duo || o.leap ? null : decoupe(m, a, o, dur), an: an, lift: 0, follow: o.follow || null, vers: { x: a.x, y: 0, z: a.z } };
     var box = el("b3d-cine"), nm = el("b3d-cine-name"), host = el("board3d");
     if (window.LuxSound) LuxSound.baisse(0.6, Math.min(3.5, dur || 2));
     if (nm) nm.textContent = o.title;

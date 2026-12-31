@@ -704,6 +704,21 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone:has(#home-layout.gaucher) #hud :is(#hud-views.on, #hud-foe) { left: auto; right: calc(8px + var(--sar)); }
   .phone:has(#home-layout.gaucher) #hud-card .fx { left: auto; right: calc(8px + var(--sar)); }
   .phone:has(#home-layout.gaucher) .tuto-guide { left: auto; right: calc(8px + var(--sar)); }
+  /* placement : la consigne est en haut, la caméra et le menu d'un côté, une colonne de visages de l'autre ; aucune case n'est couverte */
+  .phone #hud.posing { --cote: min(54px, 12.6vh); }
+  .phone #hud.posing #hud-foot { grid-template: ". . squad" auto "say . turn" var(--cote) / 42px minmax(0, 1fr) var(--cote); }
+  .phone:has(#home-layout.gaucher) #hud.posing #hud-foot { grid-template: "squad . ." auto "turn . say" var(--cote) / var(--cote) minmax(0, 1fr) 42px; }
+  .phone #hud.posing #hud-say { grid-row: 2; }
+  .phone #hud.posing :is(#hud-turn, #hud-turnbtns #next-turn, #hud-squad .pick > span:last-child) { display: none; }
+  .phone #hud.posing #hud-turnbtns { height: 100%; }
+  .phone #hud.posing #hud-squad { grid-template-columns: minmax(0, 1fr); grid-auto-rows: var(--cote); gap: 6px; }
+  .phone #hud.posing .pick { position: relative; padding: 0; }
+  .phone #hud.posing #hud-squad .pick .face { width: 100%; height: 100%; margin: 0; }
+  .phone #hud.posing button.pick { opacity: 0.55; }      /* déjà sur le plateau */
+  .phone #hud.posing .pick.wait { opacity: 0.85; }
+  .phone #hud.posing .pick.now { opacity: 1; overflow: visible; box-shadow: 0 0 16px rgba(255, 200, 80, 0.75); }
+  .phone #hud.posing .pick::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-image: var(--cadre) 40 / 12px; }
+  .phone #hud.posing .pick.now::after { inset: -3px; border-image: var(--cadre-or) 40 / 16px; }
   .phone #hud { --page: calc(100% - 8px - var(--sat)); }
   .phone #hud.sheet #hud-tabs, .phone .drawer.on { left: auto; width: min(430px, 62vw); }
   .phone .settings-panel { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 14px 18px; }

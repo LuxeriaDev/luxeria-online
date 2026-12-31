@@ -272,14 +272,25 @@
 
     var ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), a0 = new THREE.Vector3(), a1 = new THREE.Vector3(), hitP = new THREE.Vector3(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.12);
 
-    /* champions que traverse le rayon en cours : q, écart à leur axe ; d, distance à l'œil */
+    /* Champions que traverse le rayon en cours : q, écart à leur axe ; d, distance à l'œil.
+       La plaque de PV compte pour son champion : caché derrière un autre, il ne reste qu'elle à toucher.
+       Le cristal d'un objectif compte dès qu'on peut le frapper, et non sa seule case. */
+    var plaque = "";
     function bodies(rad) {
       var out = [];
+      function vise(id, x, y, X, Z, haut) {
+        a0.set(X, 0.2, Z); a1.set(X, haut, Z);
+        var q = Math.sqrt(ray.ray.distanceSqToSegment(a0, a1, hitP));
+        if (id === plaque) out.push({ id: id, x: x, y: y, q: 0, d: -1 });
+        else if (q <= rad) out.push({ id: id, x: x, y: y, q: q, d: hitP.distanceTo(g.camera.position) });
+      }
       Object.keys(g.tokens).forEach(function (id) {
-        var m = g.tokens[id], t = tokenById(id), q; if (m.dying || !t || t.dead || !m.g.visible) return;
-        a0.set(m.g.position.x, 0.2, m.g.position.z); a1.set(m.g.position.x, g.heightOf(m) - 0.1, m.g.position.z);
-        q = ray.ray.distanceSqToSegment(a0, a1, hitP);
-        if (q <= rad * rad) out.push({ id: id, x: t.x, y: t.y, q: Math.sqrt(q), d: hitP.distanceTo(g.camera.position) });
+        var m = g.tokens[id], t = tokenById(id); if (m.dying || !t || t.dead || !m.g.visible) return;
+        vise(id, t.x, t.y, m.g.position.x, m.g.position.z, g.heightOf(m) - 0.1);
+      });
+      if (!noReserveMode()) ["A", "B"].forEach(function (p) {
+        var o = objectiveDef(p), c; if (!o || !actionable(o.x, o.y)) return;
+        c = g.cellPos(o.x, o.y); vise("sign" + p, o.x, o.y, c.x, c.z, 1.7);
       });
       return out;
     }
@@ -299,8 +310,9 @@
         }
       }
       if (editMode || g.rig.tac.topView && g.rig.mode === "tactical") return h;
-      /* viser le corps d'un champion choisit sa case, sans gêner les cases utiles */
+      /* viser un champion, ou sa plaque de PV, choisit sa case */
       var near = g.rig.mode !== "tactical", rad = near ? 0.36 : finger ? 0.33 : 0.27;
+      plaque = window.LuxHud ? LuxHud.tagAt(cx, cy) : ""; if (plaque === selectedTokenId) plaque = "";
       body = bodies(rad).sort(devant)[0];
       if (!body) return h;
       if (near || !h) return body;
@@ -308,8 +320,8 @@
       if (tutorial && window.LuxTuto && LuxTuto.wants(body.x, body.y)) return body;
       if (tutorial && window.LuxTuto && LuxTuto.wantsCell(h.x, h.y)) return h;
       var utile = actionable(h.x, h.y), derriere = tokenOn(h.x, h.y);
-      /* deux champions l'un derrière l'autre : celui que l'on voit sous la souris, s'il peut servir */
-      if (derriere && body.q < 0.2 && (actionable(body.x, body.y) || !utile || !pendingAbility && !canPlaceSpawn())) return body;
+      /* en plein dessus, c'est lui que l'on veut, et non la case ou le champion qu'il cache : la même règle qu'au doigt */
+      if (body.q < 0.2 && body.id !== selectedTokenId && (actionable(body.x, body.y) || !utile || !pendingAbility && !canPlaceSpawn() && state.phase !== "placement")) return body;
       return utile || derriere ? h : body;
     }
 
@@ -484,6 +496,7 @@
     bind();
     return {
       refresh: refresh, area: area, tick: tick, click: click, pick: pick, setFocus: setFocus, inspect: inspect, actionable: actionable, moves: moves, strikes: strikes,
+      resurvol: function () { dirtyHover = true; },          // les PV affichés ont changé : la bulle du bas aussi
       get focus() { return focus; }, get hover() { return hover; }, get inspected() { return inspected; }, get zones() { return zones; }, get targets() { return targets; },
       get brush() { return brush; }, set brush(b) { brush = b; dirtyHover = true; }
     };
