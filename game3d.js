@@ -4903,6 +4903,13 @@
     get acting() { return Object.keys(tokenMeshes).some(function (k) { var m = tokenMeshes[k]; return !!m.act || m.queue.length > 0 || !!m.wait && !m.wait.done; }); },
     spot: spot,
     warm: function (ids) { ids.forEach(loadModel); },   // charge d'avance (leçons)
+    height: function (id) { var m = tokenMeshes[id]; return m ? heightOf(m) : 1.6; },
+    /* un champion qu'on présente (leçons) se tourne vers le joueur et fait son geste */
+    salut: function (id) {
+      var m = tokenMeshes[id]; if (!m || !m.actor) return;
+      m.yaw = Math.atan2(camera.position.x - m.g.position.x, camera.position.z - m.g.position.z);
+      if (m.actor.clips.tic && !calmMotion) m.actor.play("tic", { fade: 0.3 });
+    },
     /* sélection et versus : les fichiers arrivent pendant que les joueurs choisissent, le plateau s'ouvre sans attendre */
     prepare: function (ids, map) {
       if (!window.fetch || !window.LuxWorld) return;

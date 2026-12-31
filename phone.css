@@ -499,6 +499,8 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone #hud-alerts .chip { padding: 2px 2px 3px; border-radius: 0; font-size: 12px; line-height: 1.1; letter-spacing: -0.02em; text-align: center; white-space: normal; }
 .phone #hud-toasts { top: calc(var(--teams, 84px) + 34px); width: calc(100vw - 24px); }
 .phone .toast { border-radius: 0; font-size: 15px; }
+.phone #hud > .toast.mod { position: absolute; z-index: 5; left: calc(4px + var(--sal)); top: calc(var(--teams, 84px) + 6px); box-sizing: border-box; width: max(176px, min(236px, 29vw)); max-width: none; padding: 9px 14px 11px; text-align: left; opacity: 1; }
+.phone #hud > .toast.mod.out { opacity: 0; }
 .phone #hud-load { top: calc(var(--teams, 84px) + 8px); font-size: 13px; border-radius: 0; }
 
 /* ---- Annonce du tour ---- */
@@ -735,6 +737,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .pick > span:last-child { grid-template-columns: minmax(0, 1fr) auto; gap: 5px; }
   .phone .pick .hp { order: 2; grid-column: 1 / -1; }
   .phone #hud-views.on, .phone #hud-foe { left: calc(8px + var(--sal)); right: auto; bottom: calc(118px + var(--sab)); }
+  .phone #hud:not(.bare) :is(#hud-views.on, #hud-foe) { bottom: calc(166px + var(--sab)); }      /* un champion est choisi : sa carte remonte les deux boutons */
   .phone #hud-foe { width: min(330px, 46vw); }
   .phone #hud { --page: calc(100% - 8px - var(--sat)); }
   .phone #hud.sheet #hud-tabs, .phone .drawer.on { left: auto; width: min(430px, 62vw); }
@@ -778,7 +781,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .st-talk .st-mug { width: 48px; }
 .phone .st-talk p { font-size: 16px; }
 .phone .st-talk b { font-size: 13px; }
-.phone .story-dialog .st-skip { top: calc(max(4.5%, 22px) - 22px + var(--sat)); right: calc(2% + var(--sar)); }
+.phone .story-dialog .st-skip { top: calc(max(4.5%, 30px) - 22px + var(--sat)); right: calc(2% + var(--sar)); }
 
 @media (orientation: portrait) {
   .phone .st-foot { bottom: calc(1.4cqh + var(--sab)); }
@@ -939,6 +942,11 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone [data-p="A"] { --g: var(--gemme-a); } .phone [data-p="B"] { --g: var(--gemme-b); } .phone [data-p="C"] { --g: var(--gemme-c); } .phone [data-p="D"] { --g: var(--gemme-d); }
 .phone #tab-board .team, .phone #draft-screen .dr-team { border-image: var(--plaque) 40 fill / 16px; }
 .phone #tab-board .team.on, .phone #draft-screen .dr-team.on { border-image: var(--g) 40 fill / 18px; }
+/* alertes de la manche : une pierre de la couleur du danger */
+.phone #hud-alerts { gap: 2px; }
+.phone #hud-alerts .chip { padding: 3px 12px 4px; border-width: 0; background: none; border-image: var(--g, var(--rubis)) 40 fill / 9px; }
+.phone #hud-alerts .chip.k-poison { --g: var(--gemme-b); } .phone #hud-alerts .chip.k-gold { --g: var(--gemme-a); }
+.phone #tab-board .team { padding: 4px 9px 3px; } .phone #tab-board .team.on .obj { color: #fff; }      /* rien ne touche le biseau, même quand la gemme de l'équipe s'allume */
 .phone #draft-screen .dr-slot { border-image: var(--ecrin) 40 fill / 12px; }
 .phone #draft-screen .dr-slot.full { border-image: var(--cadre) 40 / 12px; }
 
@@ -976,7 +984,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .game-settings-screen .menu-fx { display: none; }
 .phone .settings-title, .phone .profile-dialog h2 { background: none; box-shadow: none; border-image: var(--plaque) 40 fill / 20px / 12px 12px 0 12px; }
 
-.phone :is(#home-screen, #game-settings-screen, #profile-dialog, #online-dialog, #draft-screen, #starter-dialog, #versus-dialog, #win-overlay, #tab-board, #ask-dialog, .tuto-guide, .tuto-dialog) button:not(#_):focus-visible { outline: 2px solid #eafcff; outline-offset: 3px; border-radius: 10px; }
+.phone :is(#home-screen, #game-settings-screen, #profile-dialog, #online-dialog, #draft-screen, #starter-dialog, #versus-dialog, #win-overlay, #tab-board, #ask-dialog, .tuto-guide, .tuto-dialog, .st-hall, .st-film) button:not(#_):focus-visible { outline: 2px solid #eafcff; outline-offset: 3px; border-radius: 10px; }
 
 /* JOUER et les petits écrans */
 .phone .home-play-main, .phone .home-play-main:hover, .phone .home-play-main:active { padding-bottom: 0; }
@@ -1056,12 +1064,13 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone #version-confirm #version-confirm-ok { border-image: var(--or) 40 fill / 16px; color: #3a2206; }
 .phone #profile-dialog #banner-choices button { border-width: 0; background: none; box-shadow: none; border-image: var(--voile) 40 fill / 16px; }
 .phone #profile-dialog #banner-choices button[aria-pressed="true"], .phone #profile-dialog #banner-choices button[aria-checked="true"] { border-image: var(--choix) 40 fill / 16px; }
-.phone .story-dialog .st-hall :is(.st-go, .st-alt), .phone .story-dialog .st-skip { border-radius: 0; background: none; box-shadow: none; border-image: var(--gemme-b) 40 fill / 14px; color: #fff; }
+.phone .story-dialog .st-hall :is(.st-go, .st-alt), .phone .story-dialog .st-skip { padding-inline: 18px; border-radius: 0; background: none; box-shadow: none; border-image: var(--gemme-b) 40 fill / 14px; color: #fff; }
 .phone .story-dialog .st-hall .st-go { border-image: var(--or) 40 fill / 16px; color: #2a1804; }
 .phone #starter-dialog { background: linear-gradient(rgba(8, 34, 58, 0.66), rgba(6, 24, 42, 0.8)); }
 .phone body:has(#starter-dialog[open]) :is(.home-layout, .draft-screen).decor3d > :not(canvas.decor), .phone body:has(#starter-dialog[open]) .decor3d ~ #starter-dialog > .menu-fx { opacity: 0; }
 .phone #starter-dialog .starter-col { padding: 8px 12px 10px; }
 .phone .story-dialog, .phone .story-dialog .st-hall { border-radius: 0; }
+.phone .tuto-guide #tuto-quit { background: none; color: #fff; text-decoration: none; }
 .phone .tuto-mark b { border-width: 0; background: none; border-image: var(--or) 40 fill / 11px; padding: 4px 13px 5px; color: #2a1804; }
 .phone #tab-board .opt:has(> select) select { flex: 1; min-width: 0; }
 

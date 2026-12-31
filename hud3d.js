@@ -354,8 +354,8 @@
     var run = state.story;
     setTimeout(function () {
       if (!onBoardTab() || state.story !== run || state.winner) return;
-      var box = $("hud-toasts"), c = document.createElement("div");
-      box.querySelectorAll(".mod").forEach(function (o) { o.remove(); });
+      var box = $("hud"), c = document.createElement("div");      // à gauche, sous l'équipe : le milieu de l'écran montre les champions
+      box.querySelectorAll(".toast.mod").forEach(function (o) { o.remove(); });
       c.className = "toast mod" + (d.soon ? " soon" : "");
       if (window.LuxSound) LuxSound.ui("avis");
       c.innerHTML = "<small>" + (d.soon ? "À la prochaine manche" : "Maintenant") + "</small><b>" + MOD_NAMES[d.mod] + "</b><p>" + MOD_TEXT[d.mod][d.soon ? 0 : 1] + "</p>";

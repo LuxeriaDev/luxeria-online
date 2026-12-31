@@ -408,6 +408,8 @@
       var sheet = body.querySelector(".st-sheet"), spot = body.querySelector(".st-spot.now") || body.querySelector(".st-spot.fresh");
       if (spot) sheet.scrollLeft = spot.offsetLeft - sheet.clientWidth / 2;
       fresh = -1;
+      /* le joueur lit la page : pendant ce temps, le combat à venir se charge */
+      if (run && window.LuxView && LuxView.prepare) { var f = fightOf(run, side); LuxView.prepare([].concat.apply(run.group.slice(0, f.size), f.foes), f.map); }
     }
     var focus = view === "hub" ? null : body.querySelector(".st-go:not(:disabled)") || body.querySelector(".st-parts [aria-pressed=true]") || body.querySelector("button:not(:disabled)");
     /* Au trône, le livre garde les touches : sinon la partie cachée derrière les reçoit. */

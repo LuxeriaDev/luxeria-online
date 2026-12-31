@@ -171,10 +171,11 @@
     /* Zone qui sert maintenant : le champion choisi et les cases que son action peut
        viser, 7 × 7 au moins. null : tout le plateau ; undefined : ne rien changer. */
     function area() {
-      var sel = selected(), s = g.size(), x0, x1, y0, y1;
+      var sel = selected(), s = g.size(), x0, x1, y0, y1, vu = !sel && window.LuxTuto && LuxTuto.zone();
       if (busy) return undefined;
-      if (!sel || !mine() || state.phase !== "playing" || state.winner || editMode || pendingSpawn) return null;
-      [at(sel)].concat(zones ? zones.zone.concat(zones.target, zones.ally, zones.place) : moves().concat(strikes())).forEach(function (c, i) {
+      if (vu) { x0 = vu[0] - 2; x1 = vu[0] + 2; y0 = vu[1] - 2; y1 = vu[1] + 2; }
+      else if (!sel || !mine() || state.phase !== "playing" || state.winner || editMode || pendingSpawn) return null;
+      else [at(sel)].concat(zones ? zones.zone.concat(zones.target, zones.ally, zones.place) : moves().concat(strikes())).forEach(function (c, i) {
         x0 = i ? Math.min(x0, c[0]) : c[0]; x1 = i ? Math.max(x1, c[0]) : c[0]; y0 = i ? Math.min(y0, c[1]) : c[1]; y1 = i ? Math.max(y1, c[1]) : c[1];
       });
       function wide(a, b, n) { var m = Math.max(0, 7 - (b - a + 1)), lo = Math.max(0, Math.min(n - Math.min(n, b - a + 1 + m), a - Math.floor(m / 2))); return [lo, Math.min(n - 1, Math.max(b, lo + b - a + m))]; }
