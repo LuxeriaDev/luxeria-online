@@ -267,7 +267,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 Vérifier sur un vrai téléphone couché, et avec l'émulation tactile du navigateur (844×390, 750×342, 640×360, 568×320) :
 
-- Debout, téléphone et tablette : « Tourne ton écran » couvre tout, même une fenêtre ouverte, sur chaque écran et en pleine partie ; couché, on retrouve exactement ce qu'on avait. Sur Android, « Plein écran » couche le jeu. Une fenêtre étroite d'ordinateur n'est pas concernée.
+- Debout, téléphone et tablette : « Tournez votre écran » couvre tout, même une fenêtre ouverte, sur chaque écran et en pleine partie ; couché, on retrouve exactement ce qu'on avait. Sur Android, « Plein écran » couche le jeu. Une fenêtre étroite d'ordinateur n'est pas concernée.
 
 - Un téléphone pliant garde la partie en s'ouvrant et en se fermant.
 - Tourner le téléphone sur chaque écran, partie en cours comprise : rien ne se perd, rien ne dépasse, aucune page ne glisse sur le côté.
@@ -291,6 +291,6 @@ Vérifier sur un vrai téléphone couché, et avec l'émulation tactile du navig
 - Poser un champion : des éclats volent et le forment, puis il apparaît (moins d'une seconde) ; pareil pour un remplaçant.
 - Placement terminé : la caméra passe devant chaque équipe, tous ses champions visibles, puis « Combat ! ». Un clic coupe le survol ; le chronomètre ne démarre qu'après ; l'ordinateur attend. Reprendre une partie ou recharger ne le rejoue pas.
 - En ligne : même survol pour tous ; si l'adversaire joue avant la fin, la vue revient aussitôt.
-- Élimination : étoile d'impact et éclats, caméra fixe ; en Objectif, la fenêtre « Remplaçant » s'ouvre juste après.
+- Élimination : étoile d'impact et éclats, caméra fixe ; en Objectif, la fenêtre « … est éliminé » (choix du remplaçant, avec son visage) s'ouvre juste après.
 - Une équipe réduite à un champion, ou un objectif à 5 PV ou moins : le ciel vire à l'orange ; les cases restent lisibles. Victoire : nuit et feux d'artifice derrière les gagnants.
 - Mouvement réduit ou cinématiques coupées : « Combat ! » sans survol.

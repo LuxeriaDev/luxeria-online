@@ -67,7 +67,7 @@
     box.classList.toggle("quad", S.teams.length > 2);
     $("win-head").innerHTML = photo(L) + '<h2 id="win-title"><small>' + esc(L.name) + "</small> Défaite</h2>";
     box.querySelector(".win-text").innerHTML = esc(S.how) + "<b>" + (S.out ? "Les autres équipes jouent encore." : (W ? "Victoire " + (W.of || "de") + " " + esc(W.name) + ", " : "") + S.rounds + " manche" + (S.rounds > 1 ? "s" : "")) + "</b>";
-    $("win-star").innerHTML = hero ? "<small>Ton meilleur champion</small><strong>" + esc(hero.name) + sum : "";
+    $("win-star").innerHTML = hero ? "<small>Votre meilleur champion</small><strong>" + esc(hero.name) + sum : "";
     $("win-score").innerHTML = compare(S);
     $("win-hero").innerHTML = "<strong>Défaite</strong><p>" + (hero ? "<b>" + esc(hero.name) + " :</b> " : "") + esc(hero && AGAIN[hero.id] || "On se relève, et on recommence.") + "</p>";
     $("win-cry").innerHTML = W ? '<span style="' + color(W.team) + '"><small>' + (S.out ? "Éliminé par" : "Victoire " + (W.of || "de")) + "</small><strong" + (W.name.length > 9 ? ' class="long"' : "") + ">" + esc(W.name) + "</strong></span>" : "";

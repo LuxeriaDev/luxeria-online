@@ -368,7 +368,7 @@
         return '<section><div class="st-pic"><canvas data-world="' + id + '"></canvas>' + fig(id) + "</div><h3>" + name(id) + "<small>" + roleLabel(c.role) + " · " + c.hp + " PV · " + c.atk + " attaque</small></h3>" + button("choose", "Choisir " + name(id), "", on("id", id)) + "</section>";
       }).join("") + "</div>", '<p class="st-kick">Fin du chapitre ' + ((run.fight / 3 | 0) + 1) + "</p>" + head("Qui rejoint ton équipe ?") +
         para([late ? "Les deux gardiens de la Forêt veulent t'accompagner au tournoi. Tu ne peux en choisir qu'un." : "Deux adversaires battus veulent te suivre. Tu ne peux en choisir qu'un."]) +
-        list.map(function (id) { var c = charById(id); return '<p class="st-abi"><b>' + name(id) + " · " + esc(c.ability.name) + "</b> " + esc(c.ability.desc.replace(/^Cd \d+ — /, "")) + (rival(side, id) ? " <i>Champion rival : ce choix est une trahison de son camp.</i>" : "") + "</p>"; }).join(""));
+        list.map(function (id) { var c = charById(id); return '<p class="st-abi"><b>' + name(id) + " · " + esc(c.ability.name) + "</b> " + esc(abilitySheet(c).regle) + (rival(side, id) ? " <i>Champion rival : ce choix est une trahison de son camp.</i>" : "") + "</p>"; }).join(""));
     },
     joined: function (run) {
       var id = run.group[run.group.length - 1], traitor = rival(side, id), other = traitor ? stand(id, run.group) : "", J = LuxRecit.JOINS[side][id];

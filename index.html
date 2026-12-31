@@ -148,7 +148,7 @@
           <button type="button" data-side="zones" aria-pressed="false">Zones</button>
           <button type="button" data-side="tips" aria-pressed="false">Conseils</button>
         </div>
-        <div class="champ-power"><strong id="champ-ability"></strong></div>
+        <div class="champ-power"><strong id="champ-ability"></strong><small id="champ-rythme"></small></div>
         <div class="champ-text" id="champ-text" tabindex="0">
           <p id="champ-desc"></p>
           <div id="champ-passive-box"><strong id="champ-passive"></strong><p id="champ-passive-desc"></p></div>
@@ -293,7 +293,7 @@
   <div id="version-confirm" class="version-confirm" style="display:none;">
     <form id="version-form" class="version-confirm-box" autocomplete="off" novalidate>
       <h3>CHANGER DE VERSION ?</h3>
-      <p>Le jeu va se recharger pour appliquer la nouvelle version. Es-tu sûr de ton choix ?</p>
+      <p>Le jeu va se recharger pour appliquer la nouvelle version. Continuer ?</p>
       <div id="version-lock" class="version-lock" hidden>
         <label for="version-code">Version verrouillée : entre le code</label>
         <input id="version-code" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="version-code-error">
@@ -637,7 +637,7 @@
       <div id="career-body"></div>
       <div class="last-game" id="home-stats">
         <h3 class="bn-stats">Dernière partie</h3>
-        <p class="stats-empty">Joue ta première partie pour voir tes exploits ici.</p>
+        <p class="stats-empty">Jouez votre première partie pour voir vos exploits ici.</p>
         <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M6 3h10v2h3c0 4-1.500 6-4 6.500-.6 1.500-1.600 2.300-3 2.600V17h3v2H7v-2h3v-2.900c-1.400-.3-2.400-1.100-3-2.600C4.500 11 3 9 3 5h3z"/></svg><span>Vainqueur</span><span id="stat-winner">-</span></div>
         <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M19 3h-4L7 11l-1.500-1.500L4 11l2.500 2.500L3 17l2 2 3.500-3.500L11 18l1.500-1.500L11 15l8-8z"/></svg><span>Attaques faites</span><span id="stat-attacks">0</span></div>
         <div class="stat-row"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill-rule="evenodd" d="M9 3h4v6h6v4h-6v6H9v-6H3V9h6z"/></svg><span>Soins prodigués</span><span id="stat-heals">0</span></div>
@@ -686,10 +686,10 @@
   <!-- Téléphone ou tablette tenu debout : le jeu se joue à l'horizontale -->
   <div id="turn-screen" role="alert">
     <svg viewBox="0 0 120 120" aria-hidden="true"><rect x="38" y="18" width="44" height="84" rx="8"/><path d="M54 92h12"/></svg>
-    <b>Tourne ton écran</b>
+    <b>Tournez votre écran</b>
     <p>Luxeria se joue à l'horizontale.</p>
     <button type="button" id="turn-full" hidden>Plein écran</button>
-    <small>Rien ne bouge ? Active la rotation automatique de ton appareil.</small>
+    <small>Rien ne bouge ? Activez la rotation automatique de votre appareil.</small>
   </div>
 
   <script src="data.js?v=20261204e"></script>

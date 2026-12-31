@@ -58,15 +58,35 @@ Mesure de départ (Vallée, 6 champions, 1600 × 900) : 35 objets dessinés, 85 
 | --- | --- | --- | --- | --- |
 | 0 | Audit, bible, feuille de route | — | — | fait |
 | 1 | Moteur de rendu et profils | 0 | appareils modestes | fait ; à mesurer sur de vrais appareils |
-| 2 | Quatre mondes, éditeur, cartes des joueurs | 1 | poids à télécharger, lisibilité | fait ; retouches en cours |
-| 3 | Plateau et retours de combat | 1, 2 | lisibilité | fait ; retouches en cours |
+| 2 | Quatre mondes, éditeur, cartes des joueurs | 1 | poids à télécharger, lisibilité | fait : cartes officielles, terrains des joueurs et éditeur dans le même monde |
+| 3 | Plateau et retours de combat | 1, 2 | lisibilité | fait : vrais puits, départs lisibles dans chaque monde, vue de dessus nette |
 | 4 | Effets | 1 | surcharge | fait |
 | 5 | Champions | 1 | abîmer ce qui est validé | matières, couche de vie et petits gestes faits ; modèles d'origine gardés |
 | 6 | Son et musique | — | qualité, poids, licences | fait ; mesuré, pas encore écouté par l'utilisateur |
-| 7 | Interface | 1, 2 | habitudes des joueurs | menu 3D vivant fait ; tous les écrans en pierres taillées, chargement et avant-match refilmés |
+| 7 | Interface | 1, 2 | habitudes des joueurs | fait : menu 3D vivant, préparation, choix libre, titulaires, Mes créations et éditeur ; tous les écrans en pierres taillées, droitier et gaucher, combat compris |
 | 8 | Caméras | 1, 2, 4 | temps perdu | fait : un découpage par capacité, ouverture et victoire face au grand décor, sans une seconde de plus |
 | 9 | Multijoueur | — | équité | fait : joueurs mis en scène au salon et pendant la recherche, coupures et rafales éprouvées sur 24 parties à la fois, charge du serveur mesurée |
-| 10 | Performances, contrôle, documentation | tous | — | à faire |
+| 10 | Performances, contrôle, documentation | tous | — | fait ici : mesures ci-dessous, parties entières jouées par de vrais clics ; restent l'essai sur de vrais appareils et l'écoute |
+
+## Mesures
+
+Six champions en combat, vue tactique, à définition égale. « Avant » : version publiée `bd3f504`. La carte graphique de l'atelier est simulée : les images par seconde sont à mesurer sur de vrais appareils.
+
+| Vallée | Avant | Ultra | Élevé | Équilibré | Performance | Mobile |
+| --- | --- | --- | --- | --- | --- | --- |
+| Objets dessinés par image | 42 | 97 | 98 | 96 | 90 | 76 |
+| Triangles par image | 161 000 | 308 000 | 319 000 | 319 000 | 248 000 | 183 000 |
+| Calcul du processeur par image | 2,8 ms | 4,4 ms | 3,9 ms | 3,8 ms | 2,9 ms | 3,0 ms |
+
+Royaume est le plus riche (391 000 triangles en Ultra), Arène le plus léger. Une image à 60 par seconde laisse 16,6 ms.
+
+| Autres mesures | Avant | Après |
+| --- | --- | --- |
+| Téléchargé quand l'accueil s'ouvre | 1,9 Mo | 3,0 Mo sur PC, 2,6 Mo sur téléphone |
+| Téléchargé quand le plateau s'ouvre (gardé ensuite) | 11,4 Mo | 18,6 Mo sur PC, 17,9 Mo sur téléphone |
+| Arrêts cumulés à l'ouverture du plateau, sans carte graphique | 7,8 s | 3,7 s |
+| Douze parties à la suite | — | mémoire, textures et programmes stables |
+| Serveur, 25 parties à la fois | — | 0,9 Mo par partie, 31 % d'un cœur, 99 % des messages en moins de 27 ms |
 
 ## Règles du chantier
 

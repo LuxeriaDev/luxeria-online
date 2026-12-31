@@ -721,6 +721,17 @@
   /* Chaque équipe joue dans sa couleur : à quatre, on sait d'un regard qui est avec qui. */
   var TEAM_SKIN = { A: "or", B: "violet", C: "vert", D: "bleu" };
 
+  /* Vue de dessus : un disque sombre sous chaque champion, comme un jeton, le détache du sol
+     quelle que soit sa couleur. Une seule matière pour tous ; absent des autres vues. */
+  var jetonGeo = null, jetonMat = null;
+  function jeton(g) {
+    jetonGeo = jetonGeo || new THREE.CircleGeometry(0.45, 32);
+    jetonMat = jetonMat || new THREE.MeshBasicMaterial({ color: lin(0x120b26), transparent: true, opacity: 0, depthWrite: false });
+    var d = g.userData.jeton = new THREE.Mesh(jetonGeo, jetonMat);
+    d.rotation.x = -Math.PI / 2; d.position.y = 0.108; d.visible = false; d.userData.shared = true;
+    g.add(d);
+  }
+
   function makeHero(charId, team) {
     var g = new THREE.Group(), pivot = new THREE.Group();
     var actor = LuxAnim.create(THREE, loadedModels[charId], charId, TEAM_SKIN[team]);
@@ -856,7 +867,7 @@
           g.add(placeholder);
           g.userData.isPlaceholder = true;
         } else {
-          g = makeBottle(t.charId, t.player);
+          g = makeBottle(t.charId, t.player); jeton(g);
         }
         g.position.set(p.x, 0, p.z);
         g.scale.setScalar(0.01);
@@ -1120,11 +1131,16 @@
   function placeTags() {
     if (!window.LuxHud) return;
     tagV = tagV || new THREE.Vector3();
-    var W = hostEl.clientWidth, H = hostEl.clientHeight;
+    var W = hostEl.clientWidth, H = hostEl.clientHeight, haut = rig.mode === "tactical" && rig.tac.phi < 0.35;
+    if (jetonMat) jetonMat.opacity += ((haut ? 0.88 : 0) - jetonMat.opacity) * 0.14;
     LuxHud.tags(function (id) {
       var m = tokenMeshes[id];
+      if (m && m.g.userData.jeton) m.g.userData.jeton.visible = jetonMat.opacity > 0.02;
       if (!m || m.dying || cine || opening || finale || !m.g.visible || m.g.userData.spawn < BUILT) return null;
-      return project(m.g.position.x, heightOf(m) + 0.3, m.g.position.z, W, H);
+      /* vue de dessus : au bord de la case, pour ne pas cacher le champion */
+      var P = m.g.position, q = haut ? project(P.x + Math.sin(rig.tac.theta) * 0.3, 0.1, P.z + Math.cos(rig.tac.theta) * 0.3, W, H) : project(P.x, heightOf(m) + 0.3, P.z, W, H);
+      if (q && haut) { q.y += 13; q.petit = true; }
+      return q;
     }, function (x, y, z) { return project(x, y, z, W, H); }, function (id) { return tokenMeshes[id] ? tokenMeshes[id].hp : null; }, cine || opening || finale || !board ? [] : board.labels);
   }
   function project(x, y, z, W, H) {

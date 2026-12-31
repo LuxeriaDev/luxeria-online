@@ -171,14 +171,15 @@
     /* Zone qui sert maintenant : le champion choisi et les cases que son action peut
        viser, 7 × 7 au moins. null : tout le plateau ; undefined : ne rien changer. */
     function area() {
-      var sel = selected(), s = g.size(), x0, x1, y0, y1, vu = !sel && window.LuxTuto && LuxTuto.zone();
+      var sel = selected(), s = g.size(), x0, x1, y0, y1, vu = !sel && window.LuxTuto && LuxTuto.zone(), pose = canPlaceSpawn() ? freeSpawnCells(pendingSpawn.player) : [];
       if (busy) return undefined;
       if (vu) { x0 = vu[0] - 2; x1 = vu[0] + 2; y0 = vu[1] - 2; y1 = vu[1] + 2; }
-      else if (!sel || !mine() || state.phase !== "playing" || state.winner || editMode || pendingSpawn) return null;
-      else [at(sel)].concat(zones ? zones.zone.concat(zones.target, zones.ally, zones.place) : moves().concat(strikes())).forEach(function (c, i) {
+      else if (!pose.length && (!sel || !mine() || state.phase !== "playing" || state.winner || editMode || pendingSpawn)) return null;
+      else (pose.length ? pose : [at(sel)].concat(zones ? zones.zone.concat(zones.target, zones.ally, zones.place) : moves().concat(strikes()))).forEach(function (c, i) {
         x0 = i ? Math.min(x0, c[0]) : c[0]; x1 = i ? Math.max(x1, c[0]) : c[0]; y0 = i ? Math.min(y0, c[1]) : c[1]; y1 = i ? Math.max(y1, c[1]) : c[1];
       });
-      function wide(a, b, n) { var m = Math.max(0, 7 - (b - a + 1)), lo = Math.max(0, Math.min(n - Math.min(n, b - a + 1 + m), a - Math.floor(m / 2))); return [lo, Math.min(n - 1, Math.max(b, lo + b - a + m))]; }
+      /* au bord du plateau, la zone déborde un peu : le champion choisi reste au milieu de l'écran */
+      function wide(a, b, n) { var m = Math.max(0, 7 - (b - a + 1)) / 2; return [Math.max(-2, a - m), Math.min(n + 1, b + m)]; }
       var X = wide(x0, x1, s.cols), Y = wide(y0, y1, s.rows), A = g.cellPos(X[0], Y[0]), B = g.cellPos(X[1], Y[1]);
       return { x0: A.x - 0.7, x1: B.x + 0.7, z0: A.z - 0.7, z1: B.z + 0.7 };
     }
@@ -283,8 +284,11 @@
       return out;
     }
 
+    /* en plein sur plusieurs champions, le plus proche de l'œil ; sinon celui que l'on vise le mieux */
+    function devant(k, l) { return Math.max(0.13, k.q) - Math.max(0.13, l.q) || k.d - l.d; }
+
     function pick(cx, cy, finger) {
-      var r = g.canvas.getBoundingClientRect(), s = g.size(), h = null, body = null;
+      var r = g.canvas.getBoundingClientRect(), s = g.size(), h = null, body;
       if (!r.width || !r.height) return null;
       ndc.set(((cx - r.left) / r.width) * 2 - 1, 1 - ((cy - r.top) / r.height) * 2); ray.setFromCamera(ndc, g.camera);
       if (ray.ray.intersectPlane(ground, hitP)) {
@@ -297,13 +301,16 @@
       if (editMode || g.rig.tac.topView && g.rig.mode === "tactical") return h;
       /* viser le corps d'un champion choisit sa case, sans gêner les cases utiles */
       var near = g.rig.mode !== "tactical", rad = near ? 0.36 : finger ? 0.33 : 0.27;
-      bodies(rad).forEach(function (b) { if (!body || b.d < body.d) body = b; });
+      body = bodies(rad).sort(devant)[0];
       if (!body) return h;
       if (near || !h) return body;
       /* leçon : le champion demandé passe avant la case verte cachée derrière lui */
       if (tutorial && window.LuxTuto && LuxTuto.wants(body.x, body.y)) return body;
       if (tutorial && window.LuxTuto && LuxTuto.wantsCell(h.x, h.y)) return h;
-      return actionable(h.x, h.y) || tokenOn(h.x, h.y) ? h : body;
+      var utile = actionable(h.x, h.y), derriere = tokenOn(h.x, h.y);
+      /* deux champions l'un derrière l'autre : celui que l'on voit sous la souris, s'il peut servir */
+      if (derriere && body.q < 0.2 && (actionable(body.x, body.y) || !utile || !pendingAbility && !canPlaceSpawn())) return body;
+      return utile || derriere ? h : body;
     }
 
     /* Un doigt ne survole pas avant d'agir. Posé en plein sur un champion, il veut ce
@@ -313,7 +320,7 @@
       var h = pick(cx, cy, true), good = !!h && actionable(h.x, h.y), i, a, n, b;
       if (editMode || h && tutorial && window.LuxTuto && (LuxTuto.wants(h.x, h.y) || LuxTuto.wantsCell(h.x, h.y))) return h;
       if (g.rig.mode === "tactical" && !g.rig.tac.topView) {
-        b = bodies(0.33).filter(function (k) { return k.id !== selectedTokenId; }).sort(function (k, l) { return Math.max(0.12, k.q) - Math.max(0.12, l.q) || k.d - l.d; })[0];
+        b = bodies(0.33).filter(function (k) { return k.id !== selectedTokenId; }).sort(devant)[0];
         if (b && (b.q < 0.2 || !good) && (actionable(b.x, b.y) || !pendingAbility && !canPlaceSpawn() && state.phase !== "placement")) return b;
       }
       if (h && (good || tokenOn(h.x, h.y))) return h;
@@ -423,6 +430,9 @@
       }
       dom.addEventListener("pointerup", end);
       dom.addEventListener("pointercancel", end);
+      /* après un toucher, le navigateur rejoue un clic au même endroit : il tomberait sur le
+         bouton que ce toucher vient de faire apparaître (« Fiche », une capacité…) */
+      dom.addEventListener("touchend", function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
       dom.addEventListener("pointerleave", function () { if (!drag) setHover(null); });
       dom.addEventListener("wheel", function (e) {
         e.preventDefault();

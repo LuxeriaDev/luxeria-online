@@ -1187,7 +1187,7 @@ test("tenu debout, un téléphone ou une tablette demande à être tourné", () 
   assert.equal(deviceOf({ ua: "iPad", w: 820, h: 1180, coarse: true, points: 5, way: "portrait-primary" }).upright(), true);
   assert.equal(deviceOf({ ua: "iPad", w: 1180, h: 820, coarse: true, points: 5, way: "landscape-primary", view: 580 }).upright(), false, "Tablette couchée, écran partagé.");
   assert.equal(deviceOf({ ua: pc, w: 1920, h: 1080, fine: true, view: 420 }).upright(), false, "Une petite fenêtre d'ordinateur n'est pas concernée.");
-  assert.match(read("index.html"), /id="turn-screen"[\s\S]*Tourne ton écran/);
+  assert.match(read("index.html"), /id="turn-screen"[\s\S]*Tournez votre écran/);
   assert.match(read("style.css"), /html\.upright #turn-screen \{/);
 });
 
@@ -1285,6 +1285,10 @@ test("l'interface téléphone reste bien rangée dans ses fichiers", () => {
   })(css);
   assert.ok(rules > 300);
 
+  /* un écran entier ne doit pas pouvoir glisser vers un bouton encore hors de l'écran */
+  const stay = (css.match(/\.phone :is\(([^)]*)\) \{ overflow: clip; \}/) || [])[1] || "";
+  ["#versus-dialog", "#online-dialog", "#prepa-dialog", "#starter-dialog", ".story-dialog", ".draft-screen", ".monde", ".win-overlay"].forEach((k) => assert.ok(stay.includes(k), `Écran qui peut glisser : ${k}`));
+
   /* ce qui n'existe que sur téléphone est marqué dans la page */
   ["hud-shade", "hud-tabs", "hud-call", "hud-say", "hud-squad", "hud-round"].forEach((id) => assert.match(html, new RegExp(`id="${id}"[^>]*class="[^"]*p-only`), `#${id} doit rester propre au téléphone.`));
 });
@@ -1351,7 +1355,7 @@ test("deux champions tombés sur le même coup sont remplacés l'un après l'aut
   await g.settle();
   assert.deepEqual(g.run("return [asks.length, asks[0].o.must, waitingChoice().queue.length];"), [1, false, 1]);
   await g.answer(0); await g.place("A");
-  assert.deepEqual(g.run("return asks[0].o.options.map((o) => o.label);"), ["JAY (9 PV)"]);
+  assert.deepEqual(g.run("return asks[0].o.options.map((o) => [o.label, o.note, o.face, o.team]);"), [["JAY", "9/9 PV · Soutien", "jay", "A"]]);      // choisi sur son visage
   await g.answer(0); await g.place("A");
   assert.deepEqual(g.run("return state.tokens.filter((t) => t.player === 'A').map((t) => t.charId);"), ["cazou", "braut", "jay"]);
 });
@@ -1406,10 +1410,10 @@ test("Purple Rain bloque aussi le changement avec la réserve, jusqu'à une éli
     swapChampion("A", "Abraut", 0); out.push(!!pendingSpawn); return out;`), [true, false, true, false, false, true, true]);
 });
 
-/* La page d'un joueur hors ligne : mêmes fichiers, sans l'arbitre. */
-function localPage() {
+/* La page d'un joueur hors ligne : mêmes fichiers, sans l'arbitre. `kept` : ce que garde son appareil. */
+function localPage(kept) {
   const box = Object.assign({ console, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, addEventListener() {}, removeEventListener() {},
-    dispatchEvent: () => true, alert() {}, confirm: () => false }, require("../server/dom").createPage({ luxeriaVersion: "v0.1" }));
+    dispatchEvent: () => true, alert() {}, confirm: () => false }, require("../server/dom").createPage(Object.assign({ luxeriaVersion: "v0.1" }, kept)));
   box.window = box.self = box;
   const context = vm.createContext(box);
   ["data.js", "maps.js", "app.js"].forEach((f) => vm.runInContext(read(f), context));
@@ -1423,6 +1427,14 @@ test("« Annuler » rend la main au joueur, jamais à l'ordinateur, et rend la c
     return [foe, can, state.turn, state.turnCount, state.tokens[1].x, aiBlocksInput(), canUndo()];`), ["B", true, "A", 2, 12, false, false]);
   assert.deepEqual(run(`sc([["A", "ad", 3, 3, 3], ["B", "braut", 12, 3]]); afterStrike = (done) => done(); useAbility("Aad"); resolvePendingOnCell(9, 1); resolvePendingOnCell(9, 2); resolvePendingOnCell(3, 3);
     var healed = tokenById("Aad").hp; undoLast(); return [healed].concat(mark("Aad"), undoStack.length);`), [7, 3, 0, false, 0, false, 0]);
+});
+
+test("une partie sur un terrain personnel reprend sur ce terrain après un rechargement", () => {
+  const kept = localPage()(`const m = createBlankMap("Le gué", true); m.edgesWalls = ["4,4|5,4"]; m.voidCells = [[7, 5]]; addUserMap(m); setActiveMap(m.id);
+    sc([["A", "braut", 3, 3], ["B", "jay", 12, 3]]); state.mapName = m.id; state.session = { ai: ["B"], humans: ["A"] }; save();
+    return { boardgame_map_new_v1: localStorage.getItem("boardgame_map_new_v1"), boardgame_tracker_v2: localStorage.getItem("boardgame_tracker_v2") };`);
+  assert.deepEqual(localPage(kept)("return [GAME.map.name, GAME.activeMap === state.mapName, mapWalls(), canResumeGame()];").slice(0, 2), ["Le gué", true]);
+  assert.deepEqual(JSON.parse(kept.boardgame_tracker_v2).mapName.slice(0, 5), "user-");
 });
 
 test("choix libre : composer, remplacer, retirer, valider ; l'ordinateur complète et la partie s'ouvre", () => {
@@ -1443,6 +1455,13 @@ test("choix libre : composer, remplacer, retirer, valider ; l'ordinateur complè
     full("B"); validateBuild(); out.push(buildMode, !!window.vu); return out;`), [["C", "D"], "A", "B", true, "B", "A", 3, "B", null, true]);
   /* plus aucune fenêtre du navigateur : elles sont étrangères au jeu */
   assert.ok(!/(^|[^.\w])(prompt|confirm)\(/m.test(read("app.js").replace(/\/\*[\s\S]*?\*\//g, "")), "Employer askInput et askConfirm.");
+  for (const f of ["app.js", "hud3d.js", "tuto.js", "story.js"]) assert.doesNotMatch(read(f), /(tour|case|manche|couche|dégât|activation|enchantement|champion)\(s\)/, f + " : écrire le pluriel avec compter().");
+  /* les fenêtres de choix montrent visages et cases, en ligne aussi : le serveur transmet tout */
+  for (const k of ["label", "value", "note", "face", "team", "tile", "main", "danger"]) assert.match(read("server/host.js"), new RegExp(`${k}: x\\.${k}\\b`), k);
+  /* après un toucher, le clic rejoué par le navigateur ne doit rien déclencher */
+  assert.match(read("play3d.js"), /addEventListener\("touchend", function \(e\) \{ if \(e\.cancelable\) e\.preventDefault\(\); \}, \{ passive: false \}\)/);
+  /* gaucher : les commandes de la partie changent aussi de côté */
+  assert.match(read("phone.css"), /:has\(#home-layout\.gaucher\) #hud-foot \{ grid-template-areas/);
 });
 
 test("les PV ne se retouchent qu'entre amis sur le même écran, et un terrain se crée pour chaque mode", () => {

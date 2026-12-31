@@ -255,7 +255,8 @@
   function renderSheet() {
     var c = champ(view.id), p = c.passive && c.passive.name ? c.passive : null;
     fill("champ", el("champ-sheet"), c);
-    setText("champ-desc", c.ability ? c.ability.desc : "Aucune capacité spéciale.");
+    var A = abilitySheet(c);
+    setText("champ-desc", A.regle); setText("champ-rythme", A.rythme);
     el("champ-passive-box").hidden = !p;
     if (p) { setText("champ-passive", "Passif : " + p.name); setText("champ-passive-desc", p.desc); }
     el("champ-text").scrollTop = 0;

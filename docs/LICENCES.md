@@ -15,7 +15,7 @@ Licence lue dans chaque dépôt avant emploi (décembre 2026). Aucun échantillo
 
 | Fichier | Licence |
 | --- | --- |
-| `three.min.js`, `vendor/GLTFLoader*` (Three.js) | MIT |
+| `three.min.js` (Three.js r149, avec deux retouches notées en tête du fichier), `vendor/GLTFLoader*` | MIT |
 | `vendor/meshopt_*` (meshoptimizer) | MIT |
 | `ws` (serveur) | MIT |
 

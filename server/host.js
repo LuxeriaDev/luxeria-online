@@ -29,7 +29,6 @@ function updateHeartbeat() {}
 function showHome() {}
 function hideHome() {}
 function startTurnTimer() {}
-function aiStatus() {}
 function showAbilityBanner() {}
 function openCharDialog() {}
 window.openCharDialog = openCharDialog;
@@ -97,7 +96,7 @@ var LuxHost = (function () {
       kind: "choice",
       opts: {
         title: o.title, text: o.text, hint: o.hint, icon: o.icon, cancel: o.cancel, must: o.must, auto: o.auto, later: o.later,
-        options: (o.options || []).map(function (x) { return { label: x.label, value: x.value }; })
+        options: (o.options || []).map(function (x) { return { label: x.label, value: x.value, note: x.note, face: x.face, team: x.team, tile: x.tile, main: x.main, danger: x.danger }; })
       }
     }, o.team);
   };

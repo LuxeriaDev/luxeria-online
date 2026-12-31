@@ -426,6 +426,9 @@ applyFixedMaps();
 applyCustomMapFor(GAME.activeMap);
 loadUserMapsIntoGame();
 migrateFourZoneMaps();
+/* La partie est relue avant les terrains du joueur : sur l'un d'eux, elle reprend bien
+   sur le sien, et pas avec les murs de la Vallée. */
+if (state.mapName !== GAME.activeMap && GAME.maps[state.mapName]) setActiveMap(state.mapName);
 
 function defaultState() {
   return {
@@ -1618,16 +1621,23 @@ function renderDecks() {
 const dialog = document.getElementById("char-dialog");
 document.getElementById("dialog-close").addEventListener("click", () => dialog.close());
 
+/* Capacité prête à afficher : « Cd 5 — Crée… » devient « Recharge 5 tours » et « Crée… ». */
+function abilitySheet(c) {
+  const m = /^(?:Cd (\d+)|Passif[^—-]*) [—-] /.exec(c.ability.desc) || [""];
+  const passif = c.id === "koga" || c.id === "xixz";      // toujours actifs (abilityStatus)
+  return { nom: c.ability.name, rythme: passif ? "Passif" : +m[1] ? "Recharge " + compter(+m[1], "tour") : "", regle: c.ability.desc.slice(m[0].length) };
+}
+
 /* Fiche d'un champion pendant la partie, aux couleurs de son équipe. */
 function openCharDialog(c, currentHp, max = c.hp, player) {
   const stats = [["PV", currentHp == null ? c.hp : currentHp + "/" + max], ["Attaque", c.atk], ["Mobilité", c.mouvement], ["Portée", c.range]];
-  const text = (name, desc) => `<strong>${esc(name)}</strong><p>${esc(desc)}</p>`;
+  const A = abilitySheet(c), text = (name, desc, rythme) => `<strong>${esc(name)}${rythme ? ` <small>${rythme}</small>` : ""}</strong><p>${esc(desc)}</p>`;
   document.getElementById("char-dialog-content").innerHTML = `
     <div class="fiche-tete">${window.LuxDraft ? window.LuxDraft.face(c.id, player) : ""}
       <div><h2>${esc(c.name)}</h2><span class="hero-role" style="--role:${CHAMPION_ROLE_COLORS[c.role]}">${roleLabel(c.role)}</span>
       <dl class="hero-stats">${stats.map((s) => `<div><dt>${s[0]}</dt><dd>${s[1]}</dd></div>`).join("")}</dl></div>
     </div>
-    <div class="fiche-texte">${text(c.ability.name, c.ability.desc)}${c.passive && c.passive.name ? text("Passif : " + c.passive.name, c.passive.desc) : ""}</div>`;
+    <div class="fiche-texte">${text(A.nom, A.regle, A.rythme)}${c.passive && c.passive.name ? text("Passif : " + c.passive.name, c.passive.desc) : ""}</div>`;
   dialog.showModal();
 }
 
@@ -1651,6 +1661,7 @@ function askConfirm(opts) {
   askHint.style.display = o.hint ? "block" : "none";
   askYes.textContent = o.yes || "Oui";
   askNo.textContent = o.no || "Non";
+  askYes.classList.toggle("ask-danger", !!o.danger);      // efface pour de bon
   if (o.yes) askYes.style.display = "";
   else askYes.style.display = "none";
   askChoice.innerHTML = "";
@@ -1706,6 +1717,19 @@ function askChoicePrompt(opts) {
   return mine;
 }
 
+/* Un choix : un texte, un champion (face, team : son visage) ou une case (tile : son dessin).
+   main : l'action attendue · danger : ce qu'on ne peut pas reprendre */
+const TILE_BRUSH = { heal: "healCells", fire: "fireCells", speed: "speedCells", block: "voidCells" };
+function askButton(opt) {
+  const b = document.createElement("button"), icon = TILE_BRUSH[opt.tile] && document.querySelector(`#ed-pinceaux [data-brush="${TILE_BRUSH[opt.tile]}"] svg`);
+  b.type = "button";
+  b.className = "ask-btn ask-pick" + (opt.face ? " ask-heros" : icon ? " ask-case" : "") + (opt.main ? " ask-main" : "") + (opt.danger ? " ask-danger" : "");
+  b.innerHTML = (opt.face && window.LuxDraft ? window.LuxDraft.face(opt.face, opt.team) : icon ? icon.outerHTML : "") +
+    `<span><b>${esc(opt.label)}</b>${opt.note ? `<small>${esc(opt.note)}</small>` : ""}</span>`;
+  b.addEventListener("click", () => closeAsk(opt.value));
+  return b;
+}
+
 function askChoiceNow(o) {
   askTitle.textContent = o.title || "Choisissez";
   askText.textContent = o.text || "";
@@ -1717,13 +1741,7 @@ function askChoiceNow(o) {
   askMust = !!o.must;
   askChoice.innerHTML = "";
   askChoice.style.display = "flex";
-  (o.options || []).forEach((opt) => {
-    const b = document.createElement("button");
-    b.className = "ask-btn ask-btn-primary";
-    b.textContent = opt.label;
-    b.addEventListener("click", () => closeAsk(opt.value));
-    askChoice.appendChild(b);
-  });
+  (o.options || []).forEach((opt) => askChoice.appendChild(askButton(opt)));
   /* IA : si un choix est déjà préparé (transfusion de MOM'S), on l'applique
      sans ouvrir la fenêtre. */
   if (aiRunning && aiAutoChoice !== undefined && aiAutoChoice !== null) {
@@ -1798,22 +1816,13 @@ function applyCalixTypeChoice(pick) {
 function openCalixTypeDialog(tokenId, avail) {
   askTitle.textContent = "Création";
   askText.textContent = "Quelle case spéciale CALIX pose-t-il ?";
-  askHint.textContent = avail
-    .map((t) => `${CALIX_TYPE_LABEL[t]} : ${calixQuotaLeft(tokenId, t)} restante(s)`)
-    .join(" — ");
-  askHint.style.display = "block";
+  askHint.style.display = "none";
   askYes.style.display = "none";
   askNo.textContent = "Annuler";
   askNo.style.display = "";
   askChoice.innerHTML = "";
   askChoice.style.display = "flex";
-  avail.forEach((t) => {
-    const b = document.createElement("button");
-    b.className = "ask-btn ask-btn-primary";
-    b.textContent = CALIX_TYPE_LABEL[t];
-    b.addEventListener("click", () => closeAsk(t));
-    askChoice.appendChild(b);
-  });
+  avail.forEach((t) => askChoice.appendChild(askButton({ label: CALIX_TYPE_LABEL[t].charAt(0).toUpperCase() + CALIX_TYPE_LABEL[t].slice(1), note: "encore " + calixQuotaLeft(tokenId, t), value: t, tile: t })));
   if (aiRunning && aiAutoChoice !== undefined && aiAutoChoice !== null) {
     const v = aiAutoChoice;
     aiAutoChoice = undefined;
@@ -2222,14 +2231,14 @@ function quitVersus() {
    startGame() note dans state.session qui joue ; l'accueil propose alors de
    revenir à la partie, même après un rechargement de la page. */
 function canResumeGame() {
-  return !!state.session && !state.winner && !onlineMode && !lanMode && !tutorial;
+  return !!state.session && !state.winner && !onlineMode && !lanMode && !tutorial && !!GAME.maps[state.mapName];
 }
 /* Une seule partie est gardée : prévenir avant d'en effacer une. */
 function confirmDropGame() {
   if (!canResumeGame()) return Promise.resolve(true);
   return askConfirm({
     title: "Une partie est en cours", text: "Continuer efface cette partie : vous ne pourrez plus la reprendre.",
-    yes: "Effacer la partie", no: "Annuler"
+    yes: "Effacer la partie", no: "Annuler", danger: true
   });
 }
 /* JOUER avec une partie en cours : la reprendre ou en commencer une autre. */
@@ -2237,7 +2246,7 @@ function askNewGame() {
   if (!canResumeGame()) return Promise.resolve("new");
   return askChoicePrompt({
     title: "Une partie est en cours", text: "Voulez-vous la reprendre ?", hint: "Une nouvelle partie efface celle-ci.",
-    cancel: "Annuler", options: [{ label: "Reprendre la partie", value: "resume" }, { label: "Nouvelle partie", value: "new" }]
+    cancel: "Annuler", options: [{ label: "Reprendre la partie", value: "resume", main: true }, { label: "Nouvelle partie", value: "new" }]
   });
 }
 function resumeGame() {
@@ -2427,7 +2436,7 @@ function matchSummary() {
     ? (quick || state.objectives.A > 0 || state.objectives.B > 0 ? "Plus aucune équipe n'a de champion en jeu." : "Les deux objectifs ont été détruits par le feu au même moment.")
     : quick ? (isQuad() ? "Dernière équipe en vie." : "Tous les champions adverses sont éliminés.")
       : state.objectives[turnOfOther(state.winner)] <= 0 ? "L'objectif adverse est détruit." : "Tous les champions adverses sont éliminés.";
-  const lost = !lose || storySiege() ? how : !quick && state.objectives[lose] <= 0 ? "Ton objectif est détruit." : "Tous tes champions sont éliminés.";
+  const lost = !lose || storySiege() ? how : !quick && state.objectives[lose] <= 0 ? "Votre objectif est détruit." : "Tous vos champions sont éliminés.";
   return { winner, draw, lose, out, how: lost, fighters, rounds: state.turnCount || 1, teams, best };
 }
 
@@ -2669,6 +2678,11 @@ function toggleEditCell(list, x, y) {
 
 function canAttackAt(x, y) {
   return attackCells.some(([ax, ay]) => ax === x && ay === y);
+}
+
+/* « 1 tour », « 2 tours », « 3 cases spéciales » */
+function compter(n, mots) {
+  return n + " " + (n > 1 ? mots.split(" ").map((m) => m + "s").join(" ") : mots);
 }
 
 function handleTokenClick(t) {
@@ -3094,7 +3108,7 @@ function kogaDeathZone(x, y, player) {
     cancel: "Laisser une case vide",
     team: player,
     auto: "block",
-    options: order.slice(1).map((t) => ({ label: labels[t].charAt(0).toUpperCase() + labels[t].slice(1), value: t }))
+    options: order.slice(1).map((t) => ({ label: labels[t].charAt(0).toUpperCase() + labels[t].slice(1), value: t, tile: t }))
   })).then((pick) => {
     if (!pendingDeathTile) return;            /* partie relancée ou coup annulé entre-temps */
     pendingDeathTile = null;
@@ -3237,10 +3251,10 @@ function abilityStatus(tok) {
   if ((tok.stunned || 0) > 0) return no("Immobilisé : il ne peut pas agir ce tour.");
   if (inGuardDome(tok)) return no("Enfermé dans un Dôme de Verre.");
   if (championAlreadyActed(tok)) return no(activationLimitMessage());
-  if (tok.cd > 0) return no(`En recharge : encore ${tok.cd} tour(s).`);
+  if (tok.cd > 0) return no(`En recharge : encore ${compter(tok.cd, "tour")}.`);
   if (tok.buffs && tok.buffs.braut && tok.charId === "braut") return no("Déjà prête : la prochaine attaque sera dévastatrice.");
   if (tok.buffs && tok.buffs.vini && tok.charId === "vini") return no("Déjà prêt : la prochaine attaque reçue sera renvoyée.");
-  if (tok.charId === "jay" && tok.jayAura) return no(`Aura active : encore ${tok.jayAuraTurns || 0} tour(s).`);
+  if (tok.charId === "jay" && tok.jayAura) return no(`Aura active : encore ${compter(tok.jayAuraTurns || 0, "tour")}.`);
   if (tok.abilityUsed) return no("Capacité déjà utilisée ce tour.");
   if (tok.hasAttacked) return no("Impossible après une attaque.");
   if (tok.charId === "rapido" && tok.flurry) return no("Déferlement en cours.");
@@ -3261,7 +3275,7 @@ function swapStatus(tok) {
   if (state.phase !== "playing" || !isTurnOf(tok.player)) return no("Ce n'est pas son tour.");
   if (!(state.reserve[tok.player] || []).length) return no("Réserve vide.");
   if (state.healingBlocked) return no(RAIN_NO_SWAP);
-  if (swapCooldown(tok.player) > 0) return no(`Changement possible dans ${swapCooldown(tok.player)} tour(s).`);
+  if (swapCooldown(tok.player) > 0) return no(`Changement possible dans ${compter(swapCooldown(tok.player), "tour")}.`);
   if ((tok.stunned || 0) > 0) return no("Immobilisé : il ne peut pas sortir.");
   if (inGuardDome(tok)) return no("Enfermé dans un Dôme de Verre.");
   if (championAlreadyActed(tok)) return no(activationLimitMessage());
@@ -3276,7 +3290,7 @@ function clearPoison(tok, source) {
   tok.poison = 0;
   fxCell(tok.x, tok.y, "aura");
   log(
-    `${charById(tok.charId).name} est soigné : le poison de RANIUM se dissipe${source ? " (" + source + ")" : ""} (${layers} couche(s) retirée(s)).`
+    `${charById(tok.charId).name} est soigné : le poison de RANIUM se dissipe${source ? " (" + source + ")" : ""} (${compter(layers, "couche retirée")}).`
   );
 }
 
@@ -3284,7 +3298,7 @@ function clearPoison(tok, source) {
 function applyPoisonDamage(tok) {
   if (!tok || tok.dead || !(tok.poison > 0)) return;
   const layers = tok.poison;
-  log(`${charById(tok.charId).name} subit ${layers} dégât(s) de poison.`);
+  log(`${charById(tok.charId).name} subit ${compter(layers, "dégât")} de poison.`);
   applyDamageToToken(tok, layers, null, { poison: true });
 }
 
@@ -3399,7 +3413,7 @@ function moveToken(id, x, y) {
     left = left * 2;
     tok.movLeft = left;
     tok.hasMoved = false;
-    log(`${c.name} s'arrête sur une case de vitesse : sa mobilité restante est doublée (${left} case(s) restante(s) pour ce tour).`);
+    log(`${c.name} s'arrête sur une case de vitesse : sa mobilité restante est doublée (${compter(left, "case restante")} pour ce tour).`);
   } else {
     tok.movLeft = left;
     tok.hasMoved = true;
@@ -3676,19 +3690,15 @@ async function nextReplacement() {
   /* Plus personne sur le terrain : refuser ferait perdre la partie, le remplaçant est obligatoire. */
   const must = allDead(player);
   const opts = {
-    title: "Remplaçant",
-    text: `${fallen} (équipe ${player}) est éliminé. Choisissez le champion de la réserve qui le remplace.`,
-    hint: "Vous choisirez ensuite sa case d'arrivée dans votre zone de départ." +
-      (must ? " Vous n'avez plus personne sur le terrain : il faut un remplaçant." : " « Ne pas remplacer » laisse la place vide."),
+    title: `${fallen} est éliminé`,
+    text: humanTeams.length > 1 ? `${teamLabel(player)} : qui entre à sa place ?` : "Qui entre à sa place ?",
+    hint: must ? "Vous n'avez plus personne sur le terrain : il faut un remplaçant." : "Vous choisirez ensuite sa case d'arrivée.",
     cancel: "Ne pas remplacer",
     later: true,
     must,
     team: player,
     auto: 0,
-    options: reserve.map((r, i) => ({
-      label: `${charById(r.charId).name} (${r.hp} PV)`,
-      value: i
-    }))
+    options: reserve.map((r, i) => reserveOption(r, i, player))
   };
   const chosen = await askChoicePrompt(opts);
   if (pendingReplaceChoice !== dead) return;
@@ -3749,7 +3759,7 @@ function endReplacement() {
   if (deadToken.charId === "calix") {
     const removed = calixRemoveCells(deadToken.id);
     if (removed.length) {
-      log(`CALIX est éliminé : ses ${removed.length} case(s) spéciale(s) sont retirées du terrain.`);
+      log(`CALIX est éliminé : ${removed.length > 1 ? `ses ${removed.length} cases spéciales sont retirées` : "sa case spéciale est retirée"} du terrain.`);
     }
   }
   if (state.story && deadToken.player === "A") state.story.lost = (state.story.lost || 0) + 1;
@@ -4235,7 +4245,7 @@ async function useAbility(tokenId) {
       }
       luxAnim("special", { id: tokenId, charId: c.id });
       showAbilityBanner(c.id);
-      log(`Choisissez un allié à 2 cases max, en ligne horizontale ou verticale uniquement (aucune diagonale), avec ligne de vue dégagée : il récupérera 1 PV au début de chacun de ses tours pendant 8 manches. ${state.bettaCharges} enchantement(s) en stock.`);
+      log(`Choisissez un allié à 2 cases max, en ligne horizontale ou verticale uniquement (aucune diagonale), avec ligne de vue dégagée : il récupérera 1 PV au début de chacun de ses tours pendant 8 manches. Encore ${compter(state.bettaCharges, "enchantement")} en réserve.`);
       renderBoard();
       break;
     }
@@ -4335,7 +4345,7 @@ async function useAbility(tokenId) {
       tok.flurry = true;
       tok.flurrySecond = false;
       tok.cd = 6;
-      log("RAPIDO déclenche Déferlement (Cd 6) : 1ère attaque de 3 dégâts, puis il peut re-déplacer et porter une 2ème attaque de 3 dégâts qui paralyse la cible.");
+      log("RAPIDO déclenche Déferlement : 1ère attaque de 3 dégâts, puis il peut re-déplacer et porter une 2ème attaque de 3 dégâts qui paralyse la cible.");
       renderBoard();
       break;
     }
@@ -4349,7 +4359,7 @@ async function useAbility(tokenId) {
       tok.jayAura = true;
       tok.jayAuraTurns = 8;
       fxCell(tok.x, tok.y, "aura");
-      log("JAY active son Aura de soin pour 8 tours : chaque allié à 2 cases (diagonales incluses) récupère 1 PV au début de chaque tour de Jay. La capacité passe ensuite en recharge (Cd 3).");
+      log("JAY active son Aura de soin pour 8 tours : chaque allié à 2 cases (diagonales incluses) récupère 1 PV au début de chaque tour de Jay. La capacité se recharge ensuite pendant 3 tours.");
       renderBoard();
       break;
     }
@@ -4515,7 +4525,7 @@ async function resolvePendingOnCell(x, y) {
     target.bettaRoundsLeft = 8;
     state.bettaCharges = Math.max(0, (state.bettaCharges || 0) - 1);
     fxCell(target.x, target.y, "aura");
-    log(`BETTA pose un Enchantement sur ${charById(target.charId).name} (+1 PV au début de chacun de ses tours, pendant 8 manches). ${state.bettaCharges} enchantement(s) en stock.`);
+    log(`BETTA pose un Enchantement sur ${charById(target.charId).name} (+1 PV au début de chacun de ses tours, pendant 8 manches). Encore ${compter(state.bettaCharges, "enchantement")} en réserve.`);
     pendingAbility = null;
     save();
     renderBoard();
@@ -4598,7 +4608,7 @@ async function resolvePendingOnCell(x, y) {
     log(
       `CALIX pose une case ${CALIX_TYPE_LABEL[kind]} en (${x + 1}, ${y + 1}).` +
         (left
-          ? ` Il lui reste ${left} type(s) de case disponible(s).`
+          ? ` Il lui reste ${left} ${left > 1 ? "types" : "type"} de case à poser.`
           : " Tous ses quotas de cases sont utilisés.")
     );
     renderBoard();
@@ -4635,7 +4645,7 @@ async function resolvePendingOnCell(x, y) {
     busy = true;
     save();
     log(
-      `RANIUM empoisonne ${charById(target.charId).name} (${target.poison} couche(s) : ${target.poison} dégât(s) par tour).`
+      `RANIUM empoisonne ${charById(target.charId).name} (${compter(target.poison, "couche")} : ${compter(target.poison, "dégât")} par tour).`
     );
     afterStrike(() => {
       busy = false;
@@ -5056,9 +5066,9 @@ function endPlayerTurn() {
         if (t.jayAuraTurns <= 0) {
           t.jayAura = false;
           t.cd = 3;
-          log("L'Aura de soin de JAY prend fin : la capacité est en recharge (Cd 3).");
+          log("L'Aura de soin de JAY prend fin : la capacité se recharge pendant 3 tours.");
         } else {
-          log(`Aura de JAY : encore ${t.jayAuraTurns} tour(s) d'activation.`);
+          log(`Aura de JAY : encore ${compter(t.jayAuraTurns, "tour")}.`);
         }
       }
       if ((t.bettaRegen || 0) > 0) {
@@ -5142,7 +5152,7 @@ function endPlayerTurn() {
 document.getElementById("reset-board").addEventListener("click", async () => {
   if (lanMode) return;
   const ai = aiMode;
-  if (!await askConfirm({ title: "Nouvelle partie ?", text: "La partie en cours sera effacée.", yes: "Effacer et recommencer", no: "Continuer à jouer" })) return;
+  if (!await askConfirm({ title: "Nouvelle partie ?", text: "La partie en cours sera effacée.", yes: "Effacer et recommencer", no: "Continuer à jouer", danger: true })) return;
   setAiTeams([]);
   state = defaultState();
   undoStack = [];
@@ -5182,7 +5192,7 @@ async function openSwapDialog(player, token) {
   if (noReserveMode()) return;
   if (state.healingBlocked) { alert(RAIN_NO_SWAP); return; }
   if (swapCooldown(player) > 0) {
-    alert(`Changement indisponible : encore ${swapCooldown(player)} tour(s) avant de pouvoir refaire un changement.`);
+    alert(`Changement indisponible : encore ${compter(swapCooldown(player), "tour")} avant de pouvoir recommencer.`);
     return;
   }
   if (championAlreadyActed(token)) {
@@ -5198,14 +5208,19 @@ async function openSwapDialog(player, token) {
   const fieldChar = charById(token.charId);
   const entries = state.reserve[player];
   const idx = await askChoicePrompt({
-    title: "Remplacement",
-    text: `Qui remplace ${fieldChar.name} ?`,
-    hint: "Il gardera ses PV en réserve. Le prochain changement volontaire sera possible dans 5 tours.",
+    title: `Qui remplace ${fieldChar.name} ?`,
+    text: "Il garde ses PV en réserve. Prochain changement possible dans 5 tours.",
     cancel: "Annuler",
-    options: entries.map((r, i) => ({ label: `${charById(r.charId).name} · ${r.hp} PV`, value: i }))
+    options: entries.map((r, i) => reserveOption(r, i, player))
   });
   if (typeof idx !== "number") return;
   swapChampion(player, token.id, idx);
+}
+
+/* Un champion de la réserve, tel qu'on le choisit : visage, PV, classe. */
+function reserveOption(r, value, team) {
+  const c = charById(r.charId);
+  return { value, label: c.name, note: `${r.hp}/${hpMax({ charId: r.charId, player: team })} PV · ${roleLabel(c.role)}`, face: c.id, team };
 }
 
 function fieldFromReserve(player, reserveEntry) {
@@ -5419,7 +5434,8 @@ async function editTerrain(id) {
   if (isUserMap(id)) { enterEditorForMap(id); return; }
   const m = JSON.parse(JSON.stringify(GAME.maps[id]));
   m.id = "user-" + Date.now();
-  m.name = freeMapName("Ma version de " + m.name.charAt(0).toUpperCase() + m.name.slice(1));
+  const nom = m.name.charAt(0).toUpperCase() + m.name.slice(1);
+  m.name = freeMapName("Ma version " + ({ map1: "de la Vallée", map2: "du Royaume", map4: "de l'Arène", "user-1790786227257": "de la Forêt" }[id] || "de " + nom));
   if (window.LuxBoard) m.monde = LuxBoard.nameOf(id);
   addUserMap(m);
   enterEditorForMap(m.id);
@@ -5439,7 +5455,7 @@ async function deleteTerrain(id) {
   const m = GAME.maps[id], used = canResumeGame() && state.mapName === id;
   if (!m || !await askConfirm({
     title: "Supprimer ce terrain ?", text: "« " + m.name + " » sera effacé pour toujours.",
-    hint: used ? "La partie en cours se joue dessus : elle sera effacée aussi." : "", yes: "Supprimer", no: "Annuler"
+    hint: used ? "La partie en cours se joue dessus : elle sera effacée aussi." : "", yes: "Supprimer", no: "Annuler", danger: true
   })) return;
   deleteUserMap(id);
   delete GAME.maps[id];
@@ -6046,7 +6062,7 @@ function onlineAskLeave() {
     title: "Quitter la partie en ligne ?",
     text: "L'ordinateur jouera votre équipe à votre place. Vous ne pourrez pas revenir.",
     cancel: "Continuer à jouer",
-    options: [{ label: "Quitter la partie", value: "leave" }]
+    options: [{ label: "Quitter la partie", value: "leave", danger: true }]
   }).then((v) => { if (v === "leave" && onlineMode) onlineLeave(); });
 }
 document.getElementById("nav-home").addEventListener("click", (e) => {
@@ -6474,7 +6490,7 @@ function onlineOfferResume(msg) {
   if (saved.same) { go(); return; }
   askChoicePrompt({
     title: "Partie en cours", text: "Votre partie en ligne (" + (ONLINE_MODES[msg.mode] || "") + ", salon " + msg.code + ") vous attend.",
-    cancel: "Abandonner", options: [{ label: "Reprendre la partie", value: 1 }]
+    cancel: "Abandonner", options: [{ label: "Reprendre la partie", value: 1, main: true }]
   }).then((v) => { if (v) go(); else { onlineRemember(); } });
 }
 
@@ -8133,14 +8149,6 @@ function aiPause(ms) {
   return new Promise((res) => setTimeout(res, ms));
 }
 
-function aiStatus(text) {
-  const el = document.getElementById("ai-status");
-  if (!el) return;
-  if (!text) { el.classList.remove("show"); return; }
-  el.textContent = text;
-  el.classList.add("show");
-}
-
 function aiWaitIdle() {
   return new Promise((res) => {
     let t0 = Date.now();
@@ -8220,7 +8228,6 @@ async function aiRapidoFollowUp(id) {
 async function aiExecutePlan(plan) {
   const tok = tokenById(plan.tokenId);
   if (!tok || tok.dead) return;
-  aiStatus("🤖 " + teamLabel(tok.player) + " joue : " + charById(tok.charId).name);
   selectedTokenId = tok.id;
   reachable = [];
   attackCells = [];
@@ -8299,12 +8306,11 @@ async function aiTurnLoop() {
   const me = state.turn;
   try {
     if (!aiMode || !isAiTeam(me) || state.winner || state.phase !== "playing") {
-      aiStatus(null);
       return;
     }
     await aiWaitIdle();
     await openingPause();
-    if (state.winner) { aiStatus(null); return; }
+    if (state.winner) return;
 
     /* Mode 4J : l'IA dispose de 2 actions par tour. On enchaîne les plans
        jusqu'à épuisement des actions ou absence de plan jouable. La boucle
@@ -8329,7 +8335,7 @@ async function aiTurnLoop() {
       if (!plan) break;
       await aiExecutePlan(plan);
       await aiWaitIdle();
-      if (state.winner) { aiStatus(null); return; }
+      if (state.winner) return;
       acted++;
       if (currentActionsLeft() >= before) break;
       /* Pause entre deux actions (ou avant de rendre la main) pour que
@@ -8337,14 +8343,12 @@ async function aiTurnLoop() {
       await aiPause(AI_ACTION_PAUSE_MS);
       if (state.winner || state.turn !== me) break;
     }
-    if (state.winner) { aiStatus(null); return; }
+    if (state.winner) return;
 
-    aiStatus(null);
     pushUndo();
     endPlayerTurn(); // passe au tour suivant ; l'IA suivante sera replanifiée
   } catch (e) {
-    try { aiStatus(null); } catch (e2) {}
-    try { pendingAbility = null; } catch (e3) {}
+        try { pendingAbility = null; } catch (e3) {}
     try { if (state.turn === me && !state.winner) { aiRunning = false; endPlayerTurn(); } } catch (e4) {}
   } finally {
     aiRunning = false;
@@ -8468,12 +8472,10 @@ function aiPlacementStep() {
     const me = state.placingPlayer;
     if (!aiMode || state.phase !== "placement" || !isAiTeam(me) || state.placement[me]) {
       aiRunning = false;
-      aiStatus(null);
       return;
     }
-    aiStatus("🤖 Le bot place un champion…");
     const cell = aiChoosePlacementCell();
-    if (!cell) { aiRunning = false; aiStatus(null); return; }
+    if (!cell) { aiRunning = false; return; }
     placeAt(cell[0], cell[1]);
     aiRunning = false;
     const next = state.placingPlayer;
@@ -8481,12 +8483,10 @@ function aiPlacementStep() {
       aiRunning = true;
       setTimeout(aiPlacementStep, 280);
     } else {
-      aiStatus(null);
       aiMaybeSchedulePlacement();
     }
   } catch (e) {
     aiRunning = false;
-    aiStatus(null);
   }
 }
 
@@ -8661,14 +8661,6 @@ function aiChooseTeamAgainst(taken) {
     teamSizeTarget()
   );
 }
-
-/* Petit bandeau d'état de l'IA */
-(function initAIStatus() {
-  const el = document.createElement("div");
-  el.id = "ai-status";
-  document.body.appendChild(el);
-})();
-
 
 /* ---------- Chrono de tour (15 s) ---------- */
 

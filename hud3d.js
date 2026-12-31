@@ -56,7 +56,7 @@
     xixz: "M12 4a8 8 0 100 16 8 8 0 000-16zM12 4v16M12 12l5.7 5.7M12 12l-5.7 5.7"
   };
   /* petites icônes tracées (phone.css) : un caractère spécial change d'un appareil à l'autre */
-  var IC = {}; ["epee", "cible", "pas", "plus"].forEach(function (k) { IC[k] = '<u class="ic ic-' + k + '"></u>'; });
+  var IC = {}; ["epee", "cible", "pas", "plus"].forEach(function (k) { IC[k] = '<u class="glyphe glyphe-' + k + '"></u>'; });
   function icon(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + (ICON[n] || ICON.passive) + '"/></svg>'; }
 
   /* ---------- écriture : seulement ce qui change ---------- */
@@ -72,7 +72,7 @@
   function face(id, team) {
     var key = id + team;
     if (!faces[key] && !asked[key] && window.LuxView) { asked[key] = true; LuxView.portrait(id, team, function (url) { faces[key] = url; refresh(); }); }
-    return '<span class="face" style="--c:' + (CAST_COLORS[id] || "#4fd8e8") + '">' + (faces[key] ? '<img alt="" src="' + faces[key] + '">' : esc(charById(id).name.charAt(0))) + "</span>";
+    return '<span class="face" style="--c:' + (CAST_COLORS[id] || "#4fd8e8") + '">' + (faces[key] ? '<img alt="" src="' + faces[key] + '">' : window.LuxDraft ? LuxDraft.face(id, team) : esc(charById(id).name.charAt(0))) + "</span>";      // en attendant sa photo : son portrait du choix des champions
   }
 
   /* État d'un champion, en clair. */
@@ -84,8 +84,8 @@
     if (b.braut) add("k-fire", "Frappe prête", "Sa prochaine attaque inflige 6 dégâts, 7 contre un Colosse.");
     if (b.abyss) add("k-cold", "Solidifié", "La prochaine attaque reçue est réduite de moitié.");
     if (b.vini) add("k-gold", "Reflet", "La prochaine attaque reçue est renvoyée à l'attaquant.");
-    if (t.jayAura) add("k-heal", "Aura " + (t.jayAuraTurns || 0), "Soigne les alliés à 2 cases ou moins, encore " + (t.jayAuraTurns || 0) + " tour(s).");
-    if (t.bettaRegen > 0) add("k-heal", "Enchanté " + (t.bettaRoundsLeft || 0), "+1 PV au début de ses tours, encore " + (t.bettaRoundsLeft || 0) + " manche(s).");
+    if (t.jayAura) add("k-heal", "Aura " + (t.jayAuraTurns || 0), "Soigne les alliés à 2 cases ou moins, encore " + compter(t.jayAuraTurns || 0, "tour") + ".");
+    if (t.bettaRegen > 0) add("k-heal", "Enchanté " + (t.bettaRoundsLeft || 0), "+1 PV au début de ses tours, encore " + compter(t.bettaRoundsLeft || 0, "manche") + ".");
     if (t.awake) add("k-fire", "Transformé", "Ses attaques font 1 dégât de plus.");
     if (t.flurry) add("k-fire", "Déferlement", "Attaques de 3 dégâts en cours.");
     if (inGuardDome(t)) add("k-gold", "Sous dôme", "Aucune attaque ne traverse le Dôme de Verre.");
@@ -127,10 +127,10 @@
       sub = isAiTeam(team) ? "Place ses champions…" : state.placingStage === "objective" ? "Posez votre objectif" : !q.length && storySiege() ? "" : q.length ? "Posez " + charById(q[0]).name + (q.length > 1 ? " · encore " + q.length : "") : "En attente des autres équipes";
     } else {
       sub = "Manche " + (state.turnCount || 1);
-      if (isQuad()) sub += " · " + currentActionsLeft() + " activation(s)";
+      if (isQuad()) sub += " · " + compter(currentActionsLeft(), "activation");
       /* téléphone : la manche est en haut, cette ligne dit quoi faire */
       if (phone() && acting() && !state.winner) sub = isQuad() && !selected() ? "Encore " + currentActionsLeft() + (currentActionsLeft() > 1 ? " champions" : " champion") + " à jouer" : selected() ? todo() : "Choisissez un champion";
-      if (!acting()) sub = isAiTeam(state.turn) ? "Réfléchit…" : onlineClock && onlineClock.hold ? "Sa connexion revient…" : "En attente de son coup";      // la manche est déjà écrite en haut
+      if (!acting()) sub = isAiTeam(state.turn) ? (q = tokenById(selectedTokenId)) && q.player === state.turn ? charById(q.charId).name + " joue" : "Réfléchit…" : onlineClock && onlineClock.hold ? "Sa connexion revient…" : "En attente de son coup";      // la manche est déjà écrite en haut
     }
     /* hors tour, un joueur remplace un champion ou choisit une case */
     if (lanMode && onlineChoice && !state.winner) { name = onlineChoice === me ? "À vous de choisir" : teamLabel(onlineChoice); sub = onlineChoice === me ? "La partie vous attend" : "choisit son remplaçant…"; team = onlineChoice; }
@@ -175,7 +175,7 @@
           var c = charById(t.charId), hp = hpOf(t), E = effects(t);
           h += '<button class="mate' + (t.id === selectedTokenId ? " sel" : "") + (LuxView.play && LuxView.play.inspected === t.id ? " seen" : "") + (t.stunned > 0 ? " off" : "") + '" data-act="token" data-id="' + t.id + '" title="' + esc(c.name + " · " + hp + "/" + hpMax(t) + " PV" + E.map(function (e) { return " · " + e.s; }).join("") + (t.id === selectedTokenId ? " — cliquer de nouveau : sa fiche" : "")) + '">' + face(t.charId, t.player) +
             '<span class="who"><b>' + esc(c.name) + "</b>" + hpBar(hp, hpMax(t)) + "</span><em>" + hp + "</em>" +
-            (t.cd > 0 ? '<i class="cd" title="Capacité dans ' + t.cd + ' tour(s)">' + t.cd + "</i>" : "") + (E.length ? '<i class="dots">' + E.slice(0, 4).map(function (e) { return '<u class="' + e.c + '"></u>'; }).join("") + "</i>" : "") + "</button>";
+            (t.cd > 0 ? '<i class="cd" title="Capacité dans ' + compter(t.cd, "tour") + '">' + t.cd + "</i>" : "") + (E.length ? '<i class="dots">' + E.slice(0, 4).map(function (e) { return '<u class="' + e.c + '"></u>'; }).join("") + "</i>" : "") + "</button>";
         });
         if (R.length) {
           var room = roomFor(p, T);
@@ -247,10 +247,15 @@
     ark: "Choisissez le côté où dresser le mur", fakie: "Choisissez l'ennemi avec qui échanger de place", dicrum: "Choisissez une cible à exactement 5 cases", ad: "Choisissez l'allié à soigner", betta: "Choisissez l'allié à enchanter",
     moms: "Choisissez l'allié à transfuser", scrab: "Choisissez l'ennemi à geler", ranium: "Choisissez l'ennemi adjacent à empoisonner", se7en: "Choisissez la cible du dé"
   };
+  /* qui l'on pose : la réserve de l'équipe n'est vidée qu'une fois la case choisie */
+  function poser(s) {
+    var r = (state.reserve[s.player] || [])[s.reserveIdx];
+    return "Posez <b>" + (r ? esc(charById(r.charId).name) : "le remplaçant") + "</b> sur une case éclairée";
+  }
   function hint() {
     var P = pendingAbility, h = "", t = selected();
     if (editMode) h = "";
-    else if (pendingSpawn) { var mineToo = !lanMode || pendingSpawn.player === lanLocalTeam(); h = mineToo && !isAiTeam(pendingSpawn.player) ? "<span>Choisissez une case éclairée pour l'entrant</span>" + (pendingSpawn.mode === "replace" ? "" : '<button data-act="cancel">Annuler <kbd>Échap</kbd></button>') : "<span>L'autre équipe choisit une case…</span>"; }
+    else if (pendingSpawn) { var mineToo = !lanMode || pendingSpawn.player === lanLocalTeam(); h = mineToo && !isAiTeam(pendingSpawn.player) ? "<span>" + poser(pendingSpawn) + "</span>" + (pendingSpawn.mode === "replace" ? "" : '<button data-act="cancel">Annuler <kbd>Échap</kbd></button>') : "<span>L'autre équipe choisit une case…</span>"; }
     else if (P && acting()) {
       var T = tokenById(P.tokenId), c = T && charById(T.charId), Z = LuxView.play && LuxView.play.zones, none = Z && !Z.target.length && !Z.ally.length && !Z.place.length;
       var text = P.type === "cazou" ? (P.selected ? "Choisissez la case où déposer la cible" : "Choisissez l'ennemi à saisir") : P.type === "calix" ? "Choisissez la case à transformer" : ASK[P.type] || "Choisissez une cible";
@@ -271,7 +276,7 @@
     var c = charById(t.charId), hp = hpOf(t);
     put("hud-foe", '<button class="x" data-act="unsee" aria-label="Fermer">×</button><header>' + face(t.charId, t.player) + "<div><h3 style=\"--c:" + (CAST_COLORS[t.charId] || "#fff") + '">' + esc(c.name) + "<small>" + esc(roleLabel(c.role)) + (phone() ? "" : " · " + esc(teamLabel(t.player))) + "</small></h3>" + hpBar(hp, hpMax(t)) + "</div></header>" +
       '<p class="num"><b>' + hp + "</b> / " + hpMax(t) + " PV <span>" + IC.epee + previewDamage(t, null) + "</span><span>" + IC.cible + c.range + "</span><span>" + IC.pas + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p>" +
-      '<p class="abi">' + icon(t.charId) + "<b>" + esc(c.ability.name) + "</b>" + (t.cd > 0 ? "<em>dans " + t.cd + " tour(s)</em>" : "") + '</p><button class="more" data-act="card" data-c="' + t.charId + '" data-eq="' + t.player + '" data-hp="' + t.hp + '" data-max="' + hpMax(t) + '">' + (phone() ? "Fiche" : "Fiche complète") + "</button>", "panel on");
+      '<p class="abi">' + icon(t.charId) + "<b>" + esc(c.ability.name) + "</b>" + (t.cd > 0 ? "<em>dans " + compter(t.cd, "tour") + "</em>" : "") + '</p><button class="more" data-act="card" data-c="' + t.charId + '" data-eq="' + t.player + '" data-hp="' + t.hp + '" data-max="' + hpMax(t) + '">' + (phone() ? "Fiche" : "Fiche complète") + "</button>", "panel on");
     $("hud-foe").style.setProperty("--team", TEAM[t.player]);
   }
 
@@ -397,7 +402,7 @@
       c = charById(t.charId);
       var F = effects(t), sig = v + "|" + t.cd + "|" + F.map(function (f) { return f.c; }).join() + "|" + (aimed[t.id] || "");
       if (e.sig !== sig) { e.sig = sig; e.innerHTML = "<b>" + v + "</b>" + hpBar(v, hpMax(t)) + (F.length ? "<i>" + F.slice(0, 4).map(function (f) { return '<u class="' + f.c + '"></u>'; }).join("") + "</i>" : "") + (aimed[t.id] ? "<em>" + aimed[t.id] + "</em>" : ""); e.className = "tag3" + (aimed[t.id] ? t.player === state.turn ? " aim ally" : " aim" : ""); }
-      var k = Math.max(phone() ? 1 : 0.72, Math.min(1.15, 15 / p.d));
+      var k = p.petit ? 0.84 : Math.max(phone() ? 1 : 0.72, Math.min(1.15, 15 / p.d));
       /* une étiquette ne passe jamais sous le bandeau */
       spots.push({ e: e, x: p.x, y: Math.max(p.y, tagTop), k: k, d: p.d });
     });
@@ -444,7 +449,7 @@
       h = "<b>" + esc(n) + '</b><span class="cut">−' + info.hit + " PV</span><span>" + (info.awake ? "il va se transformer !" : info.left ? "reste " + info.left : info.token ? "éliminé !" : "détruit !") + "</span>" + (info.reflect ? '<span class="cut">renvoyé à l\'attaquant !</span>' : "");
       if (info.reflect) h = "<b>" + esc(n) + '</b><span class="cut">Reflet : le coup vous revient</span>';
     } else if (info && info.wall) h = "<b>Mur</b><span>l'attaquer le détruit</span>";
-    else if (info && info.path) h = "<b>" + info.steps + "</b><span>case(s) sur " + info.budget + "</span>" + (info.fire ? '<span class="cut">feu : −' + info.fire + " PV</span>" : "");
+    else if (info && info.path) h = "<b>" + info.steps + "</b><span>" + (info.steps > 1 ? "cases" : "case") + " sur " + info.budget + "</span>" + (info.fire ? '<span class="cut">feu : −' + info.fire + " PV</span>" : "");
     else if (info && info.token) { var t = info.token, c = charById(t.charId); h = "<b>" + esc(c.name) + "</b><span>" + hpOf(t) + "/" + hpMax(t) + " PV</span>" + chips(t); }
     else if (cell && !editMode) h = ground(cell);
     put("hud-tip", h, h ? "on" : "");
@@ -510,8 +515,9 @@
       return { top: bar.bottom / V + 0.02, bottom: 0.03, left: left ? side.right / W + 0.01 : 0.02, right: left ? 0.02 : (W - side.left) / W + 0.01 };
     }
     if (phone()) {
-      var tray = $("hud-foot").getBoundingClientRect(), sides = $("hud-left").getBoundingClientRect();
-      return W < V ? { top: Math.min(0.3, sides.bottom / V + 0.035), bottom: Math.min(0.4, (V - tray.top) / V + 0.005), left: 0.015, right: 0.015 } : LuxView.top ? { top: 0.14, bottom: 0.03, left: 0.02, right: 0.14 } : { top: 0.14, bottom: 0.03, left: 0.07, right: 0.07 };
+      var tray = $("hud-foot").getBoundingClientRect(), sides = $("hud-left").getBoundingClientRect(), G = $("home-layout").classList.contains("gaucher");
+      if (!LuxView.top && W >= V && !H.classList.contains("bare")) return { top: 0.14, bottom: 0.03, left: 0.06, right: 0.06 };      // un champion est choisi : les deux coins sont pris
+      return W < V ? { top: Math.min(0.3, sides.bottom / V + 0.035), bottom: Math.min(0.4, (V - tray.top) / V + 0.005), left: 0.015, right: 0.015 } : LuxView.top ? { top: 0.14, bottom: 0.03, left: G ? 0.14 : 0.02, right: G ? 0.02 : 0.14 } : { top: 0.14, bottom: 0.03, left: G ? 0.15 : 0, right: G ? 0 : 0.15 };      // le coin du plateau ne passe pas sous la liste des champions
     }
     /* bandeau et équipes en haut ; en bas, la place d'une consigne, affichée ou non ; actions et vues tiennent dans le coin gauche */
     var top = $("hud-banner").getBoundingClientRect().bottom / V, L = $("hud-left").getBoundingClientRect(), R = $("hud-right").getBoundingClientRect();
@@ -525,7 +531,7 @@
   var lastTurn = null;
   function refresh() {
     if (!onBoardTab() || !window.LuxView) return;
-    aim(); banner(); tagTop = Math.round(safe().top * $("hud").clientHeight) + 14; teams(); card(); squad(); hint(); foe(); sides();
+    aim(); banner(); tagTop = Math.max(Math.round(safe().top * $("hud").clientHeight) + 14, $("hud-alerts").childElementCount ? Math.round($("hud-alerts").getBoundingClientRect().bottom) + 15 : 0); teams(); card(); squad(); hint(); foe(); sides();
     if (state.phase === "playing" && !state.winner && lastTurn !== state.turn + state.turnCount) {
       if (lastTurn !== null) {
         var c = $("hud-call"); replay($("hud-banner"), "pop");

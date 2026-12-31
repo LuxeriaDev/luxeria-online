@@ -86,10 +86,10 @@
   }
 
   function sheet() {
-    var c = charById(view), p = c.passive && c.passive.name ? c.passive : null, st = draftStatus(view);
+    var c = charById(view), p = c.passive && c.passive.name ? c.passive : null, st = draftStatus(view), A = abilitySheet(c);
     put(el("draft-info"), "<h2>" + esc(c.name) + '</h2><span class="hero-role">' + roleLabel(c.role) + '</span><dl class="hero-stats">' +
       STATS.map(function (s) { return "<div><dt>" + s[0] + "</dt><dd>" + c[s[1]] + "</dd></div>"; }).join("") + '</dl><div class="dr-text" tabindex="0"><strong>' +
-      esc(c.ability.name) + "</strong><p>" + esc(c.ability.desc) + "</p>" + (p ? "<strong>Passif : " + esc(p.name) + "</strong><p>" + esc(p.desc) + "</p>" : "") + "</div>");
+      esc(A.nom) + (A.rythme ? " <small>" + A.rythme + "</small>" : "") + "</strong><p>" + esc(A.regle) + "</p>" + (p ? "<strong>Passif : " + esc(p.name) + "</strong><p>" + esc(p.desc) + "</p>" : "") + "</div>");
     el("draft-info").style.setProperty("--role", CHAMPION_ROLE_COLORS[c.role]);
     /* un bouton doré, et à côté ce que l'on peut faire d'autre du champion consulté */
     var ok = el("draft-ok"), alt = el("draft-random"), sent = !!buildMode.sent, all = full() && !sent, deck = free() && !sent && mine() && buildDeck();
