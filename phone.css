@@ -223,7 +223,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   overscroll-behavior: contain;
 }
 .phone .profile-dialog { padding: 0 calc(16px + var(--sar)) 0 calc(16px + var(--sal)); }
-.phone .profile-dialog h2, .phone .online-box header {
+.phone .profile-dialog h2 {
   position: sticky;
   top: 0;
   z-index: 3;
@@ -247,39 +247,6 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 }
 .phone .profile-actions button { flex: 1; min-height: 50px; padding: 0 8px; }
 
-.phone .online-box { display: flex; flex-direction: column; gap: 14px; min-height: 100dvh; box-sizing: border-box; padding: 0 calc(16px + var(--sar)) 0 calc(16px + var(--sal)); }
-.phone .online-box header { flex-wrap: nowrap; justify-content: space-between; margin-bottom: 0; }
-.phone .online-box h2 { font-size: min(20px, 4.9vw); letter-spacing: 0; white-space: nowrap; }
-.phone .online-link { flex: none; font-size: 12.5px; }
-.phone .online-box button, .phone .online-box select, .phone .online-box input:not([type="checkbox"]) { min-height: 50px; }
-.phone .online-box .online-modes button { min-height: 58px; padding: 6px 14px; }
-.phone .online-modes b { font-size: 17px; }
-.phone .online-modes small { font-size: 13px; }
-.phone .online-box .online-main { min-height: 60px; font-size: 20px; }
-.phone .online-box > footer { display: contents; }
-.phone .online-box > div { order: 2; }
-.phone .online-status { order: 1; min-height: 0; margin: -2px 0; font-size: 14px; line-height: 1.3; }
-.phone .online-status:empty { display: none; }
-.phone .online-box #online-back { order: 3; align-self: center; min-width: 200px; margin: 0 0 calc(14px + var(--sab)); }
-.phone .online-box:has(#online-home:not([hidden])) header { padding-left: calc(56px + var(--sal)); }
-.phone .online-box:has(#online-home:not([hidden])) #online-back { position: fixed; left: calc(8px + var(--sal)); top: calc(6px + var(--sat)); z-index: 4; width: 46px; min-width: 0; height: 44px; min-height: 0; margin: 0; padding: 0; border: 0; background: none; font-size: 0; }
-.phone .online-box:has(#online-home:not([hidden])) #online-back::before { content: "‹"; font: 700 38px/40px var(--font); }
-.phone .online-share { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: stretch; gap: 6px; }
-.phone .online-share > div { align-content: center; margin: 0; }
-.phone .online-share small { font-size: 13px; line-height: 1.15; }
-.phone .online-share strong { font-size: min(31px, 8vw); letter-spacing: 3px; }
-.phone .online-box .online-share button { min-width: 0; padding: 0 14px; font-size: 15px; }
-.phone .online-seats:has(li:nth-child(3)) { grid-template-columns: 1fr 1fr; }
-.phone .online-seats li { padding: 7px 10px; }
-.phone .online-options { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px 8px; }
-.phone .online-options > :nth-child(1), .phone .online-options > :nth-child(4) { grid-column: span 5; }
-.phone .online-options > :nth-child(2), .phone .online-options > :nth-child(3) { grid-column: span 7; }
-.phone .online-box .online-options select { padding: 0 6px; font-size: 13.5px; letter-spacing: -0.02em; text-overflow: ellipsis; }
-.phone .online-check { min-height: 46px; font-size: 14.5px; line-height: 1.15; }
-.phone .online-check input { flex: none; width: 24px; height: 24px; }
-.phone .online-box #online-start { position: sticky; bottom: calc(12px + var(--sab)); z-index: 2; }
-.phone .online-rooms { max-height: none; }
-.phone #online-queue { margin: auto 0; }
 
 /* ---- Composition libre, terrains du joueur ---- */
 .phone .quit-btn { display: none !important; }
@@ -772,15 +739,6 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .build-banner .build-picks { grid-column: 1 / -1; }
   .phone .settings-panel { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 14px 18px; }
   .phone .settings-group { margin: 0; }
-  .phone .online-box { gap: 10px; }
-  .phone .online-box > div { gap: 10px; }
-  .phone .online-modes, .phone .online-rooms { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
-  .phone .online-cols { grid-template-columns: 1fr 1fr; gap: 16px; }
-  .phone .online-cols section:first-child { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
-  .phone .online-cols section:first-child h3 { grid-column: 1 / -1; }
-  .phone .online-box .online-main { min-height: 54px; }
-  .phone #online-room:not([hidden]) { grid-template: "a c" auto "b c" 1fr "d d" auto / minmax(0, 1fr) minmax(0, 1fr); gap: 10px 16px; }
-  .phone #online-room .online-share { grid-area: a; } .phone #online-room .online-seats { grid-area: b; align-content: start; } .phone #online-room .online-options { grid-area: c; align-content: start; } .phone #online-room #online-start { grid-area: d; }
   .phone .profile-actions, .phone .career .profile-actions { padding-top: 10px; padding-bottom: calc(10px + var(--sab)); }
   .phone #career-body { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 3.4fr); gap: 0 16px; align-items: start; }
   .phone #career-body > * { order: 2; grid-column: 1 / -1; }
@@ -793,9 +751,6 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 /* très petits téléphones (320 px) : on garde les noms, on retire le reste */
 @media (max-width: 350px) {
 
-  .phone .online-link { font-size: 0; }
-  .phone .online-share { grid-template-columns: 1fr 1fr; }
-  .phone .online-share > div { grid-column: 1 / -1; }
   .phone .draft-info .hero-stats dt { font-size: 11px; }
   .phone .dr-tile b { font-size: 11.5px; letter-spacing: -0.03em; }
 }
@@ -869,7 +824,6 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone #banner-choices > div { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .phone #banner-choices:is([data-kind="back"], [data-kind="title"]) > div { grid-template-columns: 1fr 1fr; }
 }
-.phone .online-seats li.has-banner { padding: 0; }
 
 /* ---- Très petits téléphones debout (320 px) : rien ne se chevauche, rien n'est coupé ---- */
 @media (orientation: portrait) and (max-width: 374px) { .phone #hud-card .num { gap: 0 5px; font-size: 12.5px; } }
@@ -896,10 +850,6 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .show-tabs small { font-size: 12px; }
   .phone .home-more button, .phone .home-more button:hover { gap: 5px; padding: 0 6px; font-size: 12.5px; letter-spacing: -0.03em; }
   .phone .home-learn img { height: 38px; }
-  .phone .online-share { grid-template-columns: 1fr 1fr; }
-  .phone .online-share > div { grid-column: 1 / -1; }
-  .phone #online-room .online-seats:not(:has(li:nth-child(3))) { grid-template-columns: minmax(0, 1fr); }
-  .phone #online-room .online-seats:has(li:nth-child(3)) .bn-pic { display: none; }
   .phone .champ-sheet .hero-stats dt { font-size: 12px; letter-spacing: -0.05em; }
 }
 
@@ -946,7 +896,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 /* panneaux */
 .phone #home-screen :is(.champ-sheet, .deck-column, .play-modes), .phone #draft-screen .draft-sheet, .phone #tab-board :is(#hud-foe, #hud-views), .phone :is(#ask-dialog, #char-dialog), .phone #version-confirm .version-confirm-box, .phone .tuto-guide .tuto-bubble { border-image: var(--plaque) 40 fill / 22px; }
 .phone #home-screen .lieu span, .phone #tab-board :is(#hud-banner, #hud-turn, #hud-card, #hud-load, #hud-tip, .toast), .phone #win-overlay #win-star { border-image: var(--plaque) 40 fill / 16px; }
-.phone #profile-dialog .career-tiles > div, .phone #online-dialog :is(.online-seats li, .online-rooms li, .online-share > div), .phone #home-screen .analyse-geste { border-image: var(--voile) 40 fill / 16px; }
+.phone #profile-dialog .career-tiles > div, .phone #home-screen .analyse-geste { border-image: var(--voile) 40 fill / 16px; }
 
 /* boutons */
 .phone #home-screen :is(.home-more button, .play-mode, .play-modes button, .show-tabs button, .deck-add.remove, .decks-tabs button, .decks-foot button, .monde-creations, .analyse-tete button, .analyse-cases button),
@@ -966,7 +916,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 
 .phone #home-screen :is(.play-modes button[aria-checked="true"], .show-tabs button[aria-pressed="true"], .decks-tabs button[aria-pressed="true"], .analyse-cases button.on),
 .phone #game-settings-screen .setting-option.active, .phone #profile-dialog #banner-tabs button[aria-selected="true"],
-.phone #online-dialog .online-modes button[aria-pressed="true"], .phone #tab-board :is(.drawer button, #hud-say > button, #hud-views button)[aria-pressed="true"] { border-image: var(--choix) 40 fill / 15px; color: #fff; }
+.phone #tab-board :is(.drawer button, #hud-say > button, #hud-views button)[aria-pressed="true"] { border-image: var(--choix) 40 fill / 15px; color: #fff; }
 
 .phone #home-screen :is(.deck-add:disabled, .champ-fav:disabled), .phone #profile-dialog #profile-pseudo, .phone #online-dialog #online-code,
 .phone :is(#draft-screen, #starter-dialog) .draft-ok:disabled, .phone #versus-dialog .vs-ready:disabled, .phone #tab-board :is(#hud-turnbtns button, .slot):disabled { border-image: var(--ecrin) 40 fill / 14px; }
@@ -1016,10 +966,10 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 
 /* pages posées devant le menu : le Sanctuaire continue de vivre derrière */
 .phone body:has(:is(#game-settings-screen.open, #online-dialog[open], #profile-dialog[open])) .home-layout.decor3d > :not(canvas.decor) { opacity: 0; }
-.phone .game-settings-screen, .phone #online-dialog, .phone .profile-dialog { background: linear-gradient(rgba(12, 46, 74, 0.74), rgba(6, 24, 42, 0.86)); }
-.phone :is(#online-dialog, .profile-dialog)::backdrop { background: none; }
+.phone .game-settings-screen, .phone .profile-dialog { background: linear-gradient(rgba(12, 46, 74, 0.74), rgba(6, 24, 42, 0.86)); }
+.phone :is(#online-dialog, .profile-dialog, #starter-dialog)::backdrop { background: none; backdrop-filter: none; }
 .phone .game-settings-screen .menu-fx { display: none; }
-.phone .settings-title, .phone .profile-dialog h2, .phone .online-box header { background: none; box-shadow: none; border-image: var(--plaque) 40 fill / 20px / 12px 12px 0 12px; }
+.phone .settings-title, .phone .profile-dialog h2 { background: none; box-shadow: none; border-image: var(--plaque) 40 fill / 20px / 12px 12px 0 12px; }
 
 .phone :is(#home-screen, #game-settings-screen, #profile-dialog, #online-dialog, #draft-screen, #starter-dialog, #versus-dialog, #win-overlay, #tab-board, #ask-dialog, .tuto-guide, .tuto-dialog) button:not(#_):focus-visible { outline: 2px solid #eafcff; outline-offset: 3px; border-radius: 10px; }
 
@@ -1078,10 +1028,6 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone #hud.sheet #hud-tabs { border-top: 0; background: none; }
 .phone #hud-loglist:empty::after { content: "Les actions de la partie s'écriront ici."; color: #a9cbdc; }
 .phone #tab-board :is(#hud-views button:not([aria-pressed="true"]), #hud-foe button:not(.x)) { border-width: 0; background: none; border-image: var(--nuit) 40 fill / 13px; }
-.phone #online-dialog #online-back { border-width: 0; border-radius: 0; background: none; border-image: var(--nuit) 40 fill / 14px; }
-.phone .online-box:has(#online-home:not([hidden])) #online-back { border-image: none; }
-.phone #online-dialog .online-modes button[aria-checked="true"] { border-width: 0; background: none; box-shadow: none; border-image: var(--choix) 40 fill / 15px; }
-.phone #online-dialog :is(.online-share > div, .online-seats li) { padding-left: 12px; }
 
 /* listes à choisir : la flèche est posée sur l'étiquette, la pierre couvre le fond */
 .phone :is(#online-dialog, #tab-board) select { appearance: none; -webkit-appearance: none; padding-right: 30px; }
@@ -1108,7 +1054,6 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .story-dialog .st-hall :is(.st-go, .st-alt), .phone .story-dialog .st-skip { border-radius: 0; background: none; box-shadow: none; border-image: var(--gemme-b) 40 fill / 14px; color: #fff; }
 .phone .story-dialog .st-hall .st-go { border-image: var(--or) 40 fill / 16px; color: #2a1804; }
 .phone #starter-dialog { background: linear-gradient(rgba(8, 34, 58, 0.66), rgba(6, 24, 42, 0.8)); }
-.phone #starter-dialog::backdrop { background: none; }
 .phone body:has(#starter-dialog[open]) :is(.home-layout, .draft-screen).decor3d > :not(canvas.decor), .phone body:has(#starter-dialog[open]) .decor3d ~ #starter-dialog > .menu-fx { opacity: 0; }
 .phone #starter-dialog .starter-col { padding: 8px 12px 10px; }
 .phone .story-dialog, .phone .story-dialog .st-hall { border-radius: 0; }
@@ -1126,3 +1071,130 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .home-layout.decor3d.on-main::after { background: linear-gradient(90deg, rgba(6, 24, 44, 0.42), transparent 44%), linear-gradient(rgba(6, 24, 44, 0.34), transparent 20%); }
 .phone .home-layout.decor3d.on-champs::after { background: linear-gradient(90deg, rgba(6, 18, 34, 0.30), transparent 22%), linear-gradient(270deg, rgba(6, 18, 34, 0.55) 20%, transparent 62%); }
 .phone .draft-screen.decor3d::after { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(rgba(6, 20, 38, 0.86), rgba(6, 20, 38, 0.42) 15%, transparent 32%, transparent 66%, rgba(6, 20, 38, 0.6)); pointer-events: none; }
+
+/* ==========================================================
+   En ligne : les joueurs sur la terrasse (menu3d.js), les commandes au bord de la scène
+   ========================================================== */
+.phone #online-dialog { overflow: hidden; outline: none; background: linear-gradient(rgba(6, 22, 42, 0.62), transparent 26%, transparent 62%, rgba(5, 18, 36, 0.72)); }
+.phone #online-dialog[data-view="home"] { background: linear-gradient(90deg, rgba(6, 22, 42, 0.12) 24%, rgba(6, 22, 42, 0.76) 46%, rgba(5, 18, 36, 0.82)); }
+.phone body:has(.home-layout.gaucher) #online-dialog[data-view="home"] { background: linear-gradient(270deg, rgba(6, 22, 42, 0.12) 24%, rgba(6, 22, 42, 0.76) 46%, rgba(5, 18, 36, 0.82)); }
+.phone .online-box { position: relative; display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr) auto; gap: 8px 12px; box-sizing: border-box; width: 100%; height: 100dvh; padding: calc(8px + var(--sat)) calc(14px + var(--sar)) calc(10px + var(--sab)) calc(14px + var(--sal)); }
+.phone .online-box > :is(header, footer) { display: contents; }
+.phone .online-box > div { grid-area: 2 / 1 / 3 / 4; min-height: 0; }
+.phone #online-title { grid-area: 1 / 2; align-self: center; margin: 0; font-size: 21px; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+.phone #online-dialog:not([data-view="home"]) #online-title { visibility: hidden; }
+.phone .online-link { grid-area: 1 / 3; align-self: start; min-height: 40px; padding: 0 6px; font-size: 13px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }
+.phone .online-link::before { width: 10px; height: 10px; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.phone .online-box :is(button, select, input:not([type="checkbox"])) { min-height: 44px; padding: 0 14px; font-size: 15px; }
+.phone .online-box #online-back { grid-area: 1 / 1; align-self: start; min-height: 40px; border-width: 0; border-radius: 0; background: none; border-image: var(--nuit) 40 fill / 14px; }
+.phone .online-box #online-back::before { content: "‹"; margin-right: 8px; font: 700 22px/1 var(--font); }
+.phone #online-dialog .online-main { width: auto; min-height: 52px; padding: 0 22px; font-size: 19px; }
+.phone #online-dialog .online-main:disabled { border-image: var(--ecrin) 40 fill / 16px; color: #a9c4d8; opacity: 1; }
+.phone .online-check { gap: 8px; min-height: 44px; font-size: 14px; line-height: 1.1; }
+.phone .online-status { min-height: 0; font-size: 14px; line-height: 1.25; text-align: center; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.phone .online-status:empty { display: none; }
+.phone .online-status:is([data-kind="bad"], [data-kind="good"]) { padding: 6px 16px 8px; border-image: var(--plaque) 40 fill / 14px; }
+
+/* choisir : le champion d'un côté, les parties de l'autre */
+.phone .online-box #online-home:not([hidden]) { display: grid; align-content: center; gap: 10px; width: min(62%, 560px); margin-left: auto; }
+.phone .online-box:has(#online-home:not([hidden])) .online-status { grid-area: 2 / 1 / 3 / 4; place-self: end; z-index: 2; max-width: 60%; }
+.phone .online-me { position: relative; z-index: 0; place-self: end start; width: min(33%, 290px); }
+.phone .online-me .bn { --bn: 62px; }
+.phone body:has(.home-layout.gaucher) #online-dialog #online-home { margin: 0 auto 0 0; }
+.phone body:has(.home-layout.gaucher) #online-dialog[data-view="home"] .online-me { justify-self: end; }
+.phone .online-box:has(#online-room:not([hidden])) .online-me { display: none; }
+.phone .online-box .online-modes { gap: 10px; }
+.phone .online-box .online-modes button { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 118px; padding: 8px 10px 10px; text-align: center; opacity: 0.86; }
+.phone .online-box .online-modes button[aria-checked="true"] { border-width: 0; background: none; box-shadow: none; border-image: var(--choix) 40 fill / 16px; opacity: 1; }
+.phone .online-modes svg { width: 62px; height: 48px; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45)); }
+.phone .online-modes [aria-checked="true"] svg { filter: drop-shadow(0 0 7px rgba(140, 230, 255, 0.75)) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45)); }
+.phone .online-modes b { font-size: 17px; line-height: 1.1; }
+.phone .online-modes small { font-size: 12.5px; font-weight: 400; line-height: 1.15; }
+.phone .online-modes b + small { color: #ffdf9a; font-weight: 700; }
+.phone .online-box .online-cols { display: flex; gap: 10px; }
+.phone .online-cols section { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; }
+.phone .online-cols section > button { flex: 1; width: auto; white-space: nowrap; }
+.phone .online-cols section:last-child { flex: 1.45; }
+.phone .online-cols h3 { display: none; }
+.phone .online-join { flex: 1; min-width: 0; }
+.phone .online-box .online-join input { flex: 1; min-width: 84px; padding: 0 10px; font-size: 17px; }
+.phone .online-home-rooms h3 { margin: 0 0 5px; font-size: 13.5px; }
+.phone .online-rooms { display: flex; gap: 8px; max-height: none; padding-bottom: 2px; overflow: auto hidden; scrollbar-width: none; }
+.phone .online-box .online-room-item { flex: none; min-width: 172px; min-height: 50px; padding: 4px 16px 4px 9px; }
+.phone .online-room-item b { font-size: 15px; } .phone .online-room-item small { font-size: 12.5px; }
+
+/* chercher : le cristal s'emballe, des ombres défilent en face */
+.phone .online-box .online-queue:not([hidden]) { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 0; pointer-events: none; }
+.phone .online-queue strong { font-size: 19px; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); }
+.phone .online-queue span { font-size: 34px; line-height: 1.05; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); }
+.phone .online-queue p { max-width: 40ch; margin-top: auto; font-size: 14px; line-height: 1.25; text-shadow: 0 1px 3px #000; }
+
+/* le salon : le code en haut, une bannière sous chaque joueur, le départ en bas */
+.phone .online-box #online-room:not([hidden]) { display: grid; grid-area: 1 / 1 / 3 / 4; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) auto; gap: 8px 12px; pointer-events: none; }
+.phone #online-room > * { pointer-events: auto; }
+.phone .online-box .online-share { grid-area: 1 / 1 / 2 / 3; display: flex; align-items: center; justify-self: center; gap: 8px; }
+.phone .online-box .online-share > div { display: grid; justify-items: center; margin: 0; padding: 4px 24px 6px; border-image: var(--plaque) 40 fill / 16px; }
+.phone .online-share small { font-size: 12.5px; line-height: 1.1; white-space: nowrap; }
+.phone .online-share strong { font-size: 29px; line-height: 1; letter-spacing: 5px; text-indent: 5px; text-shadow: 0 0 14px rgba(255, 207, 77, 0.45); }
+.phone .online-box .online-share button { min-height: 42px; padding: 0 13px; font-size: 14.5px; }
+.phone .online-box:has(#online-room:not([hidden])) #online-back { z-index: 2; }
+.phone .online-box:has(#online-room:not([hidden])) .online-status { grid-area: 2 / 1 / 3 / 4; place-self: start center; z-index: 2; margin-top: 16px; pointer-events: none; }
+.phone .online-box:has(#online-room:not([hidden])) .online-status:is([data-kind=""], :not([data-kind])) { place-self: end center; margin: 0 0 13px; color: #fff; font-size: 17px; }
+.phone .online-box .online-seats { grid-area: 3 / 1 / 4 / 3; display: grid; grid-template-columns: 33% 33%; justify-content: space-between; gap: 8px; }
+.phone .online-box .online-seats:has(li:nth-child(3)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.phone .online-box .online-seats li { position: relative; z-index: 0; gap: 9px; min-height: 56px; box-sizing: border-box; padding: 5px 10px 5px 14px; border-width: 0; border-radius: 0; background: none; border-image: var(--voile) 40 fill / 14px; opacity: 1; }
+.phone .online-box .online-seats li.has-banner { padding: 0; border-image: none; }
+.phone .online-seats li[data-state="off"] .bn { filter: saturate(0.3) brightness(0.65); }
+.phone .online-seats .bn { --bn: 56px; }
+.phone .online-seats:has(li:nth-child(3)) :is(.bn-pic, .seat-pic) { display: none; }
+.phone .online-seats li > i { position: absolute; top: -14px; left: 50%; z-index: 2; display: grid; place-items: center; width: 34px; height: 26px; margin-left: -17px; color: #fff; font-size: 15px; font-style: normal; font-weight: 700; line-height: 1; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); border-image: var(--g) 40 fill / 11px; }
+.phone .online-seats .seat-pic { display: grid; flex: none; place-items: center; width: 34px; height: 34px; color: #dff6ff; font-size: 22px; font-weight: 700; line-height: 1; border-image: var(--ecrin) 40 fill / 11px; }
+.phone .online-seats li > span:nth-of-type(2) { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.phone .online-seats li b { font-size: 15.5px; } .phone .online-seats li small { overflow: hidden; font-size: 12.5px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.phone .online-box .online-seats li > button { position: absolute; inset: 0; min-height: 0; padding: 0; border: 0; background: none; }
+.phone .online-seats li[data-state="free"]:hover { filter: brightness(1.15); }
+.phone .online-box .online-options { grid-area: 4 / 1; display: flex; align-items: center; gap: 8px 12px; min-width: 0; }
+.phone .online-options label:not(.online-check) { flex: 1 1 0; display: block; min-width: 0; max-width: 210px; }
+.phone .online-options label:not(.online-check) > span { position: absolute; left: 14px; top: 6px; z-index: 1; color: #a9d6ea; font-size: 12px; line-height: 1; pointer-events: none; }
+.phone .online-options .online-check { flex: none; gap: 7px; font-size: 13px; }
+.phone .online-box .online-options select { width: 100%; min-height: 48px; padding: 14px 24px 0 13px; font-size: 13.5px; letter-spacing: -0.01em; text-overflow: ellipsis; }
+.phone #online-dialog #online-start { grid-area: 4 / 2; min-height: 48px; padding: 0 15px; font-size: 17.5px; white-space: pre; }
+
+/* sans la 3D du menu : un fond uni et l'image du champion */
+.phone .online-fig { position: absolute; bottom: calc(100% + 8px); left: 50%; z-index: -1; height: min(56dvh, 250px); transform: translateX(-50%); pointer-events: none; }
+.phone .online-seats:has(li:nth-child(3)) .online-fig { height: min(46dvh, 200px); }
+.phone body:has(.home-layout.decor3d) .online-fig { display: none; }
+.phone body:not(:has(.home-layout.decor3d)) #online-dialog { background: radial-gradient(90% 90% at 50% 70%, #1d6a94, #0c3454 55%, #071c30); }
+.phone .online-toast { max-width: 84vw; padding: 8px 20px 10px; border-width: 0; border-radius: 0; background: none; box-shadow: none; border-image: var(--plaque) 40 fill / 16px; color: #fff; font-size: 15px; }
+.phone .online-toast.urgent { color: #ffd2a6; }
+
+/* petits écrans : la flèche et la pastille suffisent, chaque mot garde sa place */
+@media (orientation: landscape) and (max-width: 760px) {
+  .phone .online-box:has(#online-room:not([hidden])) #online-back { width: 44px; padding: 0; font-size: 0; }
+  .phone .online-box:has(#online-room:not([hidden])) #online-back::before { margin: 0; }
+  .phone .online-box:has(#online-room:not([hidden])) .online-link { font-size: 0; }
+  .phone #online-start span { display: none; }
+  .phone .online-box #online-home:not([hidden]) { width: 64%; }
+  .phone .online-box .online-modes { gap: 7px; }
+  .phone .online-box .online-modes button { padding: 6px 7px 8px; }
+  .phone .online-box .online-options { gap: 6px 9px; }
+  .phone .online-box .online-options select { padding: 14px 20px 0 11px; font-size: 13px; letter-spacing: -0.02em; }
+  .phone .online-options label:not(.online-check) > span { left: 11px; }
+  .phone .online-options label:has(> select)::after { right: 9px; }
+  .phone .online-share strong { font-size: 26px; letter-spacing: 4px; }
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  .phone .online-box #online-home:not([hidden]) { gap: 8px; }
+  .phone .online-box .online-modes button { min-height: 100px; padding: 6px 8px 7px; gap: 2px; }
+  .phone .online-modes svg { width: 50px; height: 39px; }
+  .phone #online-dialog .online-main { min-height: 48px; font-size: 18px; }
+  .phone .online-home-rooms h3 { display: none; }
+}
+@media (orientation: landscape) and (max-height: 350px) {
+  .phone .online-box { gap: 6px 10px; padding-top: calc(6px + var(--sat)); padding-bottom: calc(7px + var(--sab)); }
+  .phone .online-box #online-home:not([hidden]) { gap: 7px; }
+  .phone .online-box .online-modes button { min-height: 84px; padding: 4px 7px 6px; gap: 1px; }
+  .phone .online-modes svg { width: 38px; height: 30px; }
+  .phone .online-modes small { font-size: 12px; line-height: 1.05; }
+  .phone #online-dialog .online-main { min-height: 44px; font-size: 17px; }
+}

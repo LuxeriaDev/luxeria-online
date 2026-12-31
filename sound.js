@@ -278,7 +278,7 @@
   /* du plus précis au plus général : [sélecteur, son ou null] */
   var TOUCHES = [
     ["[data-son]", ""], ["#home-play-main", "jouer"], [".home-tabs button, .home-gear, [data-tab-menu]", "onglet"],
-    ["[data-ready]", null], ["#draft-ok, [data-pick]", null], ["#draft-undo, .settings-back, #game-settings-back, #versus-quit, #draft-quit, #tuto-quit, .st-close, [data-close], .close", "retour"],
+    ["[data-ready]", null], ["#draft-ok, [data-pick]", null], ["#online-quick, #online-create, #online-join, #online-start", "valide"], ["#online-back, #draft-undo, .settings-back, #game-settings-back, #versus-quit, #draft-quit, #tuto-quit, .st-close, [data-close], .close", "retour"],
     ["input[type=range]", null], ["input[type=checkbox], input[type=radio], [role=switch]", "coche"], ["select, summary", "onglet"], [".setting-option", "oui"],
     ["[data-act=end], #end-turn, .primary, .tuto-gold, #tuto-next, .st-next, [type=submit]", "valide"],
     ["button, [role=button], [role=tab], a[href], .deck-card, .lib-card", "clic"]

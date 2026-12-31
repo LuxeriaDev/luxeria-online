@@ -4027,7 +4027,7 @@
     return LuxPlans.monter(o.plan, {
       heros: { id: m.id, x: P.x, z: P.z, h: heightOf(m), yaw: m.yaw }, cible: C, at: o.at, pan: o.pan || 0, dur: dur, aspect: camera.aspect, oeil: camera.position, plein: scenery && scenery.plein,
       boites: board ? board.boites.filter(function (b) { return pres((b[0] + b[3]) / 2, (b[2] + b[5]) / 2); }) : [],
-      pions: Object.keys(tokenMeshes).map(function (id) { return { id: id, x: tokenMeshes[id].g.position.x, z: tokenMeshes[id].g.position.z }; }).filter(function (q) { return pres(q.x, q.z); })
+      pions: Object.keys(tokenMeshes).map(function (id) { return { id: id, x: tokenMeshes[id].g.position.x, z: tokenMeshes[id].g.position.z, h: tokenMeshes[id].actor ? tokenMeshes[id].actor.def.height : 1.5 }; }).filter(function (q) { return pres(q.x, q.z); })
     });
   }
 

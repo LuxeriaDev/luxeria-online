@@ -167,6 +167,12 @@
     return Math.hypot(X, Z) < 1 || al > 0 && al < L - 0.4 && la < (tous ? 0.42 : al * Math.tan(q.fov * PI / 360) * (S.aspect || 2) + 0.45);
   }
 
+  /* un voisin dont la tête sort de l'image : mieux vaut personne qu'un corps sans tête */
+  function coupe(q, p, S) {
+    var dx = q.vx - q.x, dz = q.vz - q.z, L = Math.hypot(dx, dz) || 1, X = p.x - q.x, Z = p.z - q.z, al = (X * dx + Z * dz) / L, la = Math.abs(X * dz - Z * dx) / L, f = Math.tan(q.fov * PI / 360);
+    return al > 0.2 && al < L + 0.6 && la < al * f * (S.aspect || 2) + 0.3 && (p.h || 1.5) - q.y - (q.vy - q.y) * al / L > al * f * 0.98;
+  }
+
   /* ce qui gêne une image : plus c'est grand, moins on la veut. sauf : pions voulus dans le champ. */
   function gene(q, sujets, S, sauf, tous) {
     var g = q.y < 0.2 ? 3 : 0;
@@ -209,7 +215,7 @@
           });
         });
         p.d = top.d; p.dy = top.y; M.cout += top.g; p.sans = {};
-        [0, 0.33, 0.66, 1].forEach(function (u) { var q = image(p, p.t + (p.fin - p.t) * u, M, V); S.pions.forEach(function (o) { if (!sauf[o.id] && devant(q, o.x, o.z, S, p.tous)) p.sans[o.id] = true; }); });
+        [0, 0.33, 0.66, 1].forEach(function (u) { var q = image(p, p.t + (p.fin - p.t) * u, M, V); S.pions.forEach(function (o) { if (!sauf[o.id] && (devant(q, o.x, o.z, S, p.tous) || coupe(q, o, S))) p.sans[o.id] = true; }); });
       });
       if (!best || M.cout < best.cout) best = M;
     });

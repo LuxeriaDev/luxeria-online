@@ -135,6 +135,103 @@
     if ((m.n -= dt) < 0) { m.n = 9 + Math.random() * 9; if (m.a.name === "idle" && !CALM) { var d = Math.random(); m.a.play(d < 0.55 && m.a.clips.tic ? "tic" : d < 0.8 || m.id === "ad" ? "victory" : "special", { fade: 0.25 }); } }
   }
 
+  /* ---------------- salon en ligne ----------------
+     Les joueurs sur la terrasse : chacun est son champion préféré, aux couleurs de son équipe, tourné
+     vers le cristal qui les réunit. Place libre : un cercle qui attend ; recherche : des ombres qui
+     changent. Rien n'est décidé ici : la liste est lue dans l'état en ligne de app.js. */
+  var SOL = -0.457, HABIT = { A: "or", B: "violet" };
+  /* [place dans la largeur de l'écran, profondeur, cap] : les mêmes colonnes que les bannières (phone.css) */
+  var PLACES = { 1: [[0.19, 0.1, 0.34]], 2: [[0.17, 0.1, 0.36], [0.83, 0.1, -0.36]], 4: [[0.125, 0.7, 0.36], [0.375, 1.5, 0.12], [0.625, 1.5, -0.12], [0.875, 0.7, -0.36]] };
+  var salle = null, postes = [], coeur = null, elan = 0, mise = "", tapis = null;
+  function presents() {
+    var d = el("online-dialog"), L = null;
+    if (d && d.open) L = onlineRoom
+      ? TEAMS.slice(0, onlineRoom.size).map(function (t) {
+        var j = onlineRoom.players.find(function (q) { return q.team === t; });
+        return { team: t, id: j && j.star, n: teamIdentity(t).number, state: j ? (j.status === "on" ? "on" : "off") : onlineRoom.bots.indexOf(t) >= 0 ? "bot" : "free" };
+      })
+      : [{ id: fav.id, skin: fav.skin, state: "on" }].concat(onlineQueue ? [1, 2, 3].slice(0, onlineQueue.need - 1).map(function () { return { state: "seek" }; }) : []);
+    var avant = salle, m = L ? L.length + (hote() ? "h" : "") : ""; salle = L;
+    while (postes.length > (L ? L.length : 0)) ranger(postes.pop());
+    if (renderer && m !== mise) { resize(); if (!avant !== !L) cadre = Object.assign({}, spot); cadrer(); }
+    mise = m;
+    if (avant && !L) pop = 0;                     // le préféré retrouve son podium
+  }
+  function hote() { return !!onlineRoom && onlineRoom.leader === onlineTeam; }      // ses réglages prennent une rangée de plus
+  function ranger(p) { rig.remove(p.g); if (p.a) p.a.dispose(); p.rond.material.dispose(); p.jet.material.dispose(); }
+  function connu(id) { return id && champ(id) && window.LuxAnim.has(id); }
+  function dresser() {
+    tapis = tapis || glowTexture(function (c) {
+      c.translate(128, 128); c.fillStyle = c.strokeStyle = "#fff";
+      var d = c.createRadialGradient(0, 0, 20, 0, 0, 100); d.addColorStop(0, "rgba(255,255,255,.2)"); d.addColorStop(1, "rgba(255,255,255,.7)");
+      c.fillStyle = d; c.beginPath(); c.arc(0, 0, 100, 0, 7); c.fill(); c.fillStyle = "#fff";
+      [[100, 14], [80, 4]].forEach(function (r) { c.lineWidth = r[1]; c.beginPath(); c.arc(0, 0, r[0], 0, 7); c.stroke(); });
+      for (var i = 0; i < 8; i++) { c.save(); c.rotate(i * Math.PI / 4); c.beginPath(); c.moveTo(0, i % 2 ? 88 : 82); c.lineTo(i % 2 ? 6 : 11, 100); c.lineTo(0, i % 2 ? 114 : 124); c.lineTo(i % 2 ? -6 : -11, 100); c.fill(); c.restore(); }
+    });
+    var g = new THREE.Group(), p = { g: g, a: null, id: "", cle: "", k: 0, n: 5 + Math.random() * 6, o: 0, vue: new THREE.Vector3() };
+    p.rond = new THREE.Mesh(rune.geometry, runeMat.clone()); p.rond.material.map = tapis; p.rond.material.blending = THREE.NormalBlending; p.rond.rotation.x = -Math.PI / 2; p.rond.position.y = 0.012;      // sur la pierre claire, une lumière ajoutée ne se verrait pas
+    p.jet = new THREE.Sprite(beamMat.clone()); p.jet.position.set(0, 1.05, -0.3); p.jet.scale.set(1.1, 2.3, 1);
+    var o = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.ShadowMaterial({ opacity: 0.36 })); o.rotation.x = -Math.PI / 2; o.position.y = 0.006; o.receiveShadow = true;
+    g.add(p.rond, p.jet, o); rig.add(g); return p;
+  }
+  /* Les ombres d'une recherche : on charge en passant les champions que la partie demandera. */
+  function ombre(p, now, pool) {
+    if (p.id && now < p.fin) return p.id;
+    var pris = postes.map(function (q) { return q.id; }), L = pool.filter(function (id) { return models[id] && pris.indexOf(id) < 0; });
+    if (L.length < 6 && !pool.some(function (id) { return models[id] === false; })) { var id = pool.find(function (i) { return models[i] === undefined; }); if (id) load(id); }
+    p.fin = now + 1100 + Math.random() * 500; return L.length ? L[Math.floor(Math.random() * L.length)] : p.id;
+  }
+  function installer(p, s, id) {
+    if (p.a) { p.g.remove(p.a.root); p.a.dispose(); p.a = null; }
+    p.id = id; p.k = 0;
+    if (!id) return;
+    p.a = window.LuxAnim.create(THREE, models[id], id, s.team ? HABIT[s.team] || "" : s.skin || ""); p.g.add(p.a.root);
+    if (p.a.clips.solo) { var g = window.LuxAnim.guitar.mesh(THREE); g.scale.setScalar(window.LuxAnim.guitar.hold(p.a, g, "play")); }
+    p.a.play(s.state === "seek" || CALM ? repos(p.a) : "victory", { restart: true });          // il salue en arrivant
+    if (s.team) elan = 1;
+  }
+  function repos(a) { return a.clips.solo ? "solo" : "idle"; }
+  function accueillir(dt, t, now) {
+    var L = PLACES[salle.length] || PLACES[2], D = camera.userData.z, W = host().clientWidth, u = PX / FRAME_H * cadre.h, c = new THREE.Color();
+    var pool = GAME.characters.map(function (q) { return q.id; }).filter(connu);
+    salle.forEach(function (s, i) {
+      var p = postes[i] || (postes[i] = dresser()), S = L[i], sens = gauche && salle.length === 1 ? -1 : 1, cherche = s.state === "seek", coupe = s.state === "off";
+      var id = s.state === "free" ? "" : cherche ? ombre(p, now, pool) : connu(s.id) ? s.id : pool.length ? pool[(s.n || i) % pool.length] : "";
+      p.g.position.set((S[0] - 0.5) * sens * W / u * (1 - S[1] / D), SOL, S[1]);
+      if (id && models[id] === undefined) load(id);
+      var cle = id + "/" + (s.team || s.skin || "") + "/" + cherche;
+      if (cle !== p.cle && (!id || models[id])) { p.cle = cle; installer(p, s, id); }
+      p.k = Math.min(1, p.k + dt / (cherche ? 0.45 : 0.55));
+      c.set(s.team ? TEAM_COLORS[s.team] : p.a && !cherche ? p.a.glow || 0x7fd6ff : 0x7fd6ff).convertSRGBToLinear(); p.rond.material.color.copy(c); p.jet.material.color.copy(c);
+      var eclat = Math.pow(1 - p.k, 2), bat = 0.5 + 0.5 * Math.sin(t * (coupe ? 5 : 1.8) + i);
+      p.rond.rotation.z = CALM ? 0 : (i % 2 ? -1 : 1) * t * 0.16; p.rond.scale.setScalar(1.5 + eclat * 0.5);
+      p.rond.material.opacity = (p.a ? coupe ? 0.2 + 0.6 * bat : 0.95 : 0.4 + 0.5 * bat) + eclat * 0.6;
+      p.jet.material.opacity = (p.a ? 0.12 : 0.10 + 0.12 * bat) + (cherche ? 0.35 : 0.9) * eclat;
+      if (!p.a) return;
+      p.a.root.rotation.y = S[2] * sens;
+      p.a.root.scale.setScalar(p.a.def.height * (CALM || cherche ? 1 : 0.7 + 0.3 * window.LuxAnim.ease.back(p.k)));
+      p.a.u.uFlash.value = CALM || cherche ? 0 : eclat * 0.9;
+      p.a.mat.color.setScalar(cherche ? 0.004 : coupe ? 0.28 : 1); p.a.u.uGlow.value = cherche ? 0 : 1;
+      /* il regarde un autre joueur, ou celui qui tient l'écran */
+      if ((p.o -= dt) < 0) { p.o = 2 + Math.random() * 3.5; var autres = postes.filter(function (q) { return q !== p && q.a; }); p.lui = Math.random() < 0.6 && autres.length ? autres[Math.floor(Math.random() * autres.length)] : null; }
+      if (p.lui && p.lui.a) { p.lui.g.getWorldPosition(p.vue); p.vue.y += p.lui.a.def.height * 0.8; } else p.vue.copy(camera.position);
+      vivre(p.a, p.vue, coupe ? dt * 0.3 : dt, S[2] * sens);
+      var clip = p.a.clips[p.a.name], r = repos(p.a);
+      if (p.a.name !== r && (p.a.done || clip.loop && p.a.t + dt >= clip.dur)) p.a.play(r, { fade: 0.35 });
+      if ((p.n -= dt) < 0) { p.n = 8 + Math.random() * 8; if (p.a.name === "idle" && !CALM && !coupe && !cherche && p.a.clips.tic) p.a.play("tic", { fade: 0.3 }); }
+    });
+    /* le cristal du salon : il s'emballe pendant la recherche, s'éclaire à chaque arrivée */
+    if (!coeur) {
+      coeur = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshStandardMaterial({ color: 0x2f9fe8, emissive: 0x1c86d8, roughness: 0.12, metalness: 0.1, flatShading: true }));
+      coeur.scale.set(0.8, 1.55, 0.8); rig.add(coeur);
+    }
+    elan = Math.max(0, elan - dt / 0.9); var seul = salle.length === 1, quete = !!salle[1] && salle[1].state === "seek", la = salle.filter(function (s) { return s.state === "on" || s.state === "bot"; }).length / salle.length;
+    coeur.visible = !seul; beam.visible = rune.visible = !seul;
+    coeur.position.y = 0.78 + (CALM ? 0 : Math.sin(t * 1.3) * 0.04); coeur.rotation.y = CALM ? 0.4 : coeur.rotation.y + dt * (quete ? 3.2 : 0.7 + elan * 5);
+    coeur.material.emissiveIntensity = (quete ? 0.75 + 0.45 * Math.sin(t * 4) : 0.45 + la * 0.6) + elan * 2.2;
+    c.set(0x7fdcff).convertSRGBToLinear(); runeMat.color.copy(c); beamMat.color.copy(c); dustMat.color.copy(c); beamMat.opacity += elan * 0.4 + (quete ? 0.12 : 0);
+  }
+
   /* ---------------- fiche courte ---------------- */
 
   function setText(id, value) { var n = el(id); if (n) n.textContent = value; }
@@ -314,6 +411,10 @@
   /* Le rendu remplit la page ; le héros se tient dans la case de sa page (stage), quelle que soit sa place. */
   function host() { return el(drafted() ? "draft-screen" : "home-layout"); }
   function place() {
+    if (salle && !drafted()) {                   // salon : toute la largeur, pieds juste au-dessus des bannières
+      var B = host(), L = B.clientWidth, T = B.clientHeight, n = salle.length, bas = hote() ? 136 : 80, u = Math.min((T - bas - 40) / (n > 2 ? 2.2 : 1.95), L / (n > 2 ? 6.9 : 6.2));
+      return { x: L / 2, feet: T - bas - u * (n > 2 ? 0.8 : 0.5), h: u * FRAME_H / PX };
+    }
     var s = stage(), x = s.offsetLeft, y = s.offsetTop, h = s.offsetHeight, w = s.offsetWidth, p = s.offsetParent, H = host();
     while (p && p !== H) { x += p.offsetLeft; y += p.offsetTop; p = p.offsetParent; }
     if (s.id === "menu-stage") return { x: x, feet: y + h * (1 - FEET / FRAME_H), h: h };          // case centrée par translateX(-50 %)
@@ -405,7 +506,7 @@
   }
 
   function load(id) {
-    if (!amis.some(function (m) { return m.id === id; })) stage().classList.toggle("loading", models[id] !== null);
+    if (!salle && !amis.some(function (m) { return m.id === id; })) stage().classList.toggle("loading", models[id] !== null);
     if (models[id] !== undefined) return;    // en cours (false) ou indisponible (null)
     models[id] = false;
     var ok = function (gltf) { models[id] = gltf.scene; };
@@ -513,7 +614,7 @@
       if (actor.name !== rest() && (actor.done || (c.loop && actor.t + dt >= c.dur))) actor.play(rest(), { fade: 0.35 });
     }
 
-    rune.visible = beam.visible = !!actor;
+    var fete = salle && !drafted(); rune.visible = beam.visible = !!actor && !fete; spin.visible = !fete; if (coeur) coeur.visible = false;
     rune.rotation.z = CALM ? 0 : t * 0.16;
     rune.scale.setScalar(1 + burst * 0.22);
     runeMat.opacity = 0.62 + 0.14 * Math.sin(t * 1.7) + burst * 0.35;
@@ -528,7 +629,7 @@
     }
     if (!decor) { renderer.toneMapping = THREE.CustomToneMapping; renderer.render(scene, camera); return; }
     decor.monde.tick(t);
-    if (decor.lieu === ACCUEIL) { attente += dt; if (amis.some(function (m) { return m.id === fav.id; })) { amis.forEach(function (m) { rig.remove(m.g); }); amis = []; } if (attente > 1.2) inviter(); amis.forEach(function (m) { animer(m, dt); }); }
+    if (decor.lieu === ACCUEIL) { attente += dt; if (amis.some(function (m) { return m.id === fav.id; })) { amis.forEach(function (m) { rig.remove(m.g); }); amis = []; } if (attente > 1.2) inviter(); amis.forEach(function (m) { if (m.a) m.g.visible = !salle; animer(m, dt); }); if (fete) accueillir(dt, t, now); }
     /* léger mouvement de caméra : le décor glisse derrière le héros */
     var D = camera.userData; camera.position.set(lean * 0.34 + (CALM ? 0 : Math.sin(t * 0.21) * 0.10), D.y + (CALM ? 0 : Math.sin(t * 0.17 + 1) * 0.035), D.z); rig.updateMatrixWorld(); camera.lookAt(viseur.set(0, D.aim, 0).applyMatrix4(rig.matrixWorld));
     /* fondu bleu nuit en temps réel : une demi-seconde, même sur un appareil lent */
@@ -601,6 +702,8 @@
     if (!CALM) window.addEventListener("pointermove", function (e) {
       if (e.pointerType === "mouse") lookT = e.clientX / window.innerWidth * 2 - 1;
     });
+    document.addEventListener("luxeria:lobby", presents);
+    el("online-dialog").addEventListener("close", presents);
     requestAnimationFrame(frame);
   }
 

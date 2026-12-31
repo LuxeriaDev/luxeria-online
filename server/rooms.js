@@ -260,8 +260,12 @@ function createLobby(options) {
 
   /* ---------- recherche d'adversaire ---------- */
 
+  /* Chacun sait combien attendent avec lui : même mode, même version du jeu. */
+  function tellQueue(q) {
+    q.forEach((w) => send(w, { type: "queue", found: q.filter((v) => v.version === w.version).length, need: w.queueNeed }));
+  }
   function unqueue(ws) {
-    Object.values(queues).forEach((q) => { const i = q.indexOf(ws); if (i >= 0) { q.splice(i, 1); q.forEach((w) => send(w, { type: "queue", found: q.length, need: w.queueNeed })); } });
+    Object.values(queues).forEach((q) => { const i = q.indexOf(ws); if (i >= 0) { q.splice(i, 1); tellQueue(q); } });
   }
   function onQuick(ws, msg) {
     const mode = cleanMode(msg.mode), need = seatsFor(mode), q = queues[mode];
@@ -281,13 +285,13 @@ function createLobby(options) {
       const room = createRoom({ ip: ws.ip, mode, version: ws.version, difficulty: group[0].difficulty, quick: true });
       group.forEach((w) => seat(w, room));
       startGame(room, { mapName: "", map: null, method: "free" });
-      return;
     }
-    q.forEach((w) => send(w, { type: "queue", mode, found: q.length, need }));
+    tellQueue(q);
   }
 
+  /* Un salon dont l'hôte est coupé n'est pas proposé : personne ne pourrait lancer la partie. */
   function openRooms(ws) {
-    return [...rooms.values()].filter((r) => r.open && !r.engine && list(r).length < r.size && r.version === ws.version).slice(0, 20).map((r) => {
+    return [...rooms.values()].filter((r) => r.open && !r.engine && list(r).length < r.size && r.version === ws.version && r.seats[r.leader].status === "on").slice(0, 20).map((r) => {
       const host = r.seats[r.leader];
       return { code: r.code, mode: r.mode, size: r.size, count: list(r).length, host: host.profile ? host.profile.name : "Joueur", avatar: host.profile ? host.profile.avatar : null };
     });

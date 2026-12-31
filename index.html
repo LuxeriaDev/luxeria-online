@@ -532,7 +532,7 @@
     <div class="vs-top"><button type="button" id="versus-quit">← Quitter</button><b id="versus-place"></b><span id="versus-time" role="timer"></span></div>
   </dialog>
 
-  <dialog id="online-dialog" aria-labelledby="online-title">
+  <dialog id="online-dialog" aria-labelledby="online-title" tabindex="-1">
     <div class="online-box">
       <header>
         <h2 id="online-title">Jouer en ligne</h2>
@@ -541,16 +541,15 @@
 
       <div id="online-home">
         <div id="online-modes" class="online-modes" role="radiogroup" aria-label="Mode de jeu">
-          <button type="button" role="radio" data-mode="classic" aria-checked="true"><b>Objectif</b><small>2 joueurs · détruisez l'objectif adverse</small></button>
-          <button type="button" role="radio" data-mode="rampage" aria-checked="false" tabindex="-1"><b>Rampage</b><small>2 joueurs · 3 contre 3, sans réserve</small></button>
-          <button type="button" role="radio" data-mode="quad" aria-checked="false" tabindex="-1"><b>4 équipes</b><small>4 joueurs · le dernier debout gagne</small></button>
+          <button type="button" role="radio" data-mode="classic" aria-checked="true"><svg viewBox="0 0 72 56" aria-hidden="true"><path fill="#c98a1e" d="M16 46h40l-7 8H23z"/><path fill="#ffe08a" d="M20 41h32l4 5H16z"/><path fill="#d9f8ff" d="M36 1 48 15l-12 7-12-7z"/><path fill="#63cdfb" d="M24 15l12 7v21L26 34z"/><path fill="#2577cf" d="M48 15l-12 7v21l10-9z"/><path fill="#8fe6ff" d="M12 24l5 6-3 11-6-9zM60 24l-5 6 3 11 6-9z"/></svg><b>Objectif</b><small>2 joueurs</small><small>Détruisez son objectif</small></button>
+          <button type="button" role="radio" data-mode="rampage" aria-checked="false" tabindex="-1"><svg viewBox="0 0 72 56" aria-hidden="true"><path fill="#fff3c4" d="M11 2l33 31-5 5z"/><path fill="#f2ac2c" d="M11 2l28 36-7 3z"/><path fill="#d8c2ff" d="M61 2 28 33l5 5z"/><path fill="#8a45f0" d="M61 2 33 38l7 3z"/><path fill="#4b6f9b" d="M24 31l5-4 4 6-5 5zM48 31l-5-4-4 6 5 5z"/><path fill="#c98a1e" d="M25 38l5 5-9 11-5-5z"/><path fill="#5f2bb8" d="M47 38l-5 5 9 11 5-5z"/></svg><b>Rampage</b><small>2 joueurs</small><small>3 contre 3, sans réserve</small></button>
+          <button type="button" role="radio" data-mode="quad" aria-checked="false" tabindex="-1"><svg viewBox="0 0 72 56" aria-hidden="true"><path fill="#ffe9a3" d="M36 0l11 12H25z"/><path fill="#f2ac2c" d="M25 12h22L36 25z"/><path fill="#d8c2ff" d="M17 15l11 13H6z"/><path fill="#8a45f0" d="M6 28h22L17 41z"/><path fill="#bcd6ff" d="M55 15l11 13H44z"/><path fill="#3b78f2" d="M44 28h22L55 41z"/><path fill="#c4ffe6" d="M36 31l11 12H25z"/><path fill="#2fbd89" d="M25 43h22L36 56z"/></svg><b>4 équipes</b><small>4 joueurs</small><small>Le dernier debout gagne</small></button>
         </div>
         <button type="button" id="online-quick" class="online-main">Trouver un adversaire</button>
         <div class="online-cols">
           <section>
             <h3>Inviter des amis</h3>
             <button type="button" id="online-create">Créer un salon</button>
-            <label class="online-check"><input type="checkbox" id="online-public"> Visible par tous</label>
           </section>
           <section>
             <h3>Rejoindre un ami</h3>
@@ -560,18 +559,19 @@
             </div>
           </section>
         </div>
-        <section hidden>
+        <section class="online-home-rooms" hidden>
           <h3>Salons ouverts</h3>
           <div id="online-rooms" class="online-rooms"></div>
         </section>
       </div>
 
       <div id="online-queue" class="online-queue" hidden>
-        <div class="online-radar" aria-hidden="true"></div>
-        <strong id="online-queue-count">En attente d'un joueur</strong>
+        <strong id="online-queue-count">Recherche d'un adversaire</strong>
         <span id="online-queue-time">0:00</span>
         <p id="online-queue-tip" hidden>Personne pour l'instant. Gardez cette fenêtre ouverte, ou créez un salon et envoyez le lien à un ami.</p>
       </div>
+
+      <div id="online-me" class="online-me"></div>
 
       <div id="online-room" hidden>
         <div class="online-share">
@@ -581,16 +581,16 @@
         </div>
         <ul id="online-seats" class="online-seats"></ul>
         <div id="online-options" class="online-options">
-          <label>Terrain <select id="online-map"></select></label>
-          <label>Équipes <select id="online-method">
-            <option value="free">Composition libre</option>
+          <label><span>Terrain</span><select id="online-map"></select></label>
+          <label><span>Équipes</span><select id="online-method">
+            <option value="free">Choix libre</option>
             <option value="draft">Draft, chacun son tour</option>
             <option value="random">Tirées au hasard</option>
           </select></label>
-          <label class="online-check"><input type="checkbox" id="online-bots"> Places libres à l'ordinateur</label>
-          <label class="online-check"><input type="checkbox" id="online-open"> Visible par tous</label>
+          <label class="online-check"><input type="checkbox" id="online-bots"> <span>Places libres<br>à l'ordinateur</span></label>
+          <label class="online-check"><input type="checkbox" id="online-open"> <span>Visible<br>par tous</span></label>
         </div>
-        <button type="button" id="online-start" class="online-main">Lancer la partie</button>
+        <button type="button" id="online-start" class="online-main">Lancer<span> la partie</span></button>
       </div>
 
       <footer>

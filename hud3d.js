@@ -129,7 +129,7 @@
       if (isQuad()) sub += " · " + currentActionsLeft() + " activation(s)";
       /* téléphone : la manche est en haut, cette ligne dit quoi faire */
       if (phone() && acting() && !state.winner) sub = isQuad() && !selected() ? "Encore " + currentActionsLeft() + (currentActionsLeft() > 1 ? " champions" : " champion") + " à jouer" : selected() ? todo() : "Choisissez un champion";
-      if (!acting()) sub += isAiTeam(state.turn) ? " · réfléchit…" : onlineClock && onlineClock.hold ? " · sa connexion revient…" : " · en attente de son coup";
+      if (!acting()) sub = isAiTeam(state.turn) ? "Réfléchit…" : onlineClock && onlineClock.hold ? "Sa connexion revient…" : "En attente de son coup";      // la manche est déjà écrite en haut
     }
     /* hors tour, un joueur remplace un champion ou choisit une case */
     if (lanMode && onlineChoice && !state.winner) { name = onlineChoice === me ? "À vous de choisir" : teamLabel(onlineChoice); sub = onlineChoice === me ? "La partie vous attend" : "choisit son remplaçant…"; team = onlineChoice; }

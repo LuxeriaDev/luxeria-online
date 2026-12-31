@@ -65,7 +65,7 @@ Mesure de départ (Vallée, 6 champions, 1600 × 900) : 35 objets dessinés, 85 
 | 6 | Son et musique | — | qualité, poids, licences | fait ; mesuré, pas encore écouté par l'utilisateur |
 | 7 | Interface | 1, 2 | habitudes des joueurs | menu 3D vivant fait ; tous les écrans en pierres taillées, chargement et avant-match refilmés |
 | 8 | Caméras | 1, 2, 4 | temps perdu | fait : un découpage par capacité, ouverture et victoire face au grand décor, sans une seconde de plus |
-| 9 | Multijoueur | — | équité | à faire |
+| 9 | Multijoueur | — | équité | fait : joueurs mis en scène au salon et pendant la recherche, coupures et rafales éprouvées sur 24 parties à la fois, charge du serveur mesurée |
 | 10 | Performances, contrôle, documentation | tous | — | à faire |
 
 ## Règles du chantier

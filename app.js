@@ -6250,7 +6250,10 @@ function onlineStatus(text, kind) {
   if (!el) return;
   el.textContent = text || "";
   el.dataset.kind = kind || "";
+  clearTimeout(onlineStatusTimer);
+  if (kind === "good") onlineStatusTimer = setTimeout(onlineRenderLobby, 2600);
 }
+let onlineStatusTimer = 0;
 
 function onlineChosenMode() {
   const on = document.querySelector('#online-modes [aria-checked="true"]');
@@ -6269,7 +6272,7 @@ function openOnlineLobby() {
   const dlg = document.getElementById("online-dialog");
   if (!dlg) return;
   if (!onlineRoom) onlineStatus("");
-  if (!dlg.open) dlg.showModal();
+  if (!dlg.open) { dlg.showModal(); dlg.focus(); }      // rien n'est présélectionné à l'ouverture
   onlineRenderLobby();
   if (onlineWs && onlineWs.readyState === 1) onlineSend(Object.assign({ type: "hello" }, onlineHello()));
   else onlineConnect();
@@ -6290,11 +6293,24 @@ function onlineAvatar(avatar) {
   return svg;
 }
 
+/* Sans la 3D du menu, l'image du champion prend sa place au-dessus de la bannière. */
+function onlineFigure(id, team) {
+  const img = document.createElement("img");
+  img.className = "online-fig";
+  img.alt = "";
+  img.loading = "lazy";
+  img.src = "figurines/" + id + ({ A: "-or", B: "-violet" }[team] || "") + ".webp";
+  return img;
+}
+
 function onlineSeat(team) {
   const p = onlinePlayer(team), bot = onlineRoom.bots.indexOf(team) >= 0;
   const li = document.createElement("li");
   li.style.setProperty("--team", TEAM_COLORS[team]);
   li.dataset.state = p ? p.status : bot ? "bot" : "free";
+  const gem = document.createElement("i");
+  gem.dataset.p = gem.textContent = team;
+  gem.setAttribute("aria-label", "Équipe " + team);
   const pic = document.createElement("span");
   pic.className = "seat-pic";
   if (p) pic.appendChild(onlineAvatar(p.avatar)); else pic.textContent = bot ? teamIdentity(team).number || "?" : "?";
@@ -6309,11 +6325,23 @@ function onlineSeat(team) {
   sub.textContent = bits.join(" · ");
   if (p && window.LuxBanner) {
     li.className = "has-banner";
-    li.innerHTML = LuxBanner.html(teamIdentity(team), bits.join(" · "));
+    li.innerHTML = LuxBanner.html(teamIdentity(team), bits.slice(1).join(" · "));
+    li.prepend(gem);
+    if (p.star && charById(p.star)) li.prepend(onlineFigure(p.star, team));
     return li;
   }
   text.append(name, sub);
-  li.append(pic, text);
+  li.append(gem, pic, text);
+  if (bot) sub.textContent = "Ordinateur";
+  if (!p && !bot) {                     // une place libre invite : la toucher envoie le lien
+    const ask = document.createElement("button");
+    ask.type = "button";
+    ask.setAttribute("aria-label", "Équipe " + team + " : inviter un ami");
+    ask.addEventListener("click", () => document.getElementById("online-share").click());
+    pic.textContent = "+";
+    sub.textContent = "Inviter un ami";
+    li.append(ask);
+  }
   return li;
 }
 
@@ -6323,12 +6351,19 @@ function onlineRenderLobby() {
   const el = (id) => document.getElementById(id);
   const view = onlineRoom ? "room" : onlineQueue ? "queue" : "home";
   ["home", "queue", "room"].forEach((v) => { el("online-" + v).hidden = v !== view; });
-  el("online-back").textContent = view === "room" ? "Quitter le salon" : view === "queue" ? "Arrêter la recherche" : "Fermer";
+  dlg.dataset.view = view;
+  document.dispatchEvent(new CustomEvent("luxeria:lobby"));
+  if (view !== "room" && window.LuxBanner) {
+    const me = playerLook();
+    el("online-me").innerHTML = LuxBanner.html(me, view === "queue" ? "Prêt à jouer" : "");
+    if (me.star) el("online-me").prepend(onlineFigure(me.star));
+  }
+  el("online-back").textContent = view === "room" ? "Quitter" : view === "queue" ? "Arrêter la recherche" : "Fermer";
   const ready = onlineLinkState === "on";
   ["online-quick", "online-create", "online-join"].forEach((id) => { el(id).disabled = !ready; });
   if (view === "queue") {
     el("online-queue-count").textContent = onlineQueue.need > 2
-      ? onlineQueue.found + " joueur(s) sur " + onlineQueue.need : "En attente d'un joueur";
+      ? onlineQueue.found + (onlineQueue.found > 1 ? " joueurs" : " joueur") + " sur " + onlineQueue.need : "Recherche d'un adversaire";
   }
   if (view !== "room") return;
   const lead = onlineRoom.leader === onlineTeam;
@@ -6348,9 +6383,9 @@ function onlineRenderLobby() {
     map.dataset.mode = onlineRoom.mode;
     map.replaceChildren(...[["", "Au hasard"]].concat(mapIdsForMode(onlineRoom.mode).map((id) => [id, GAME.maps[id].name])).map(([v, t]) => new Option(t, v)));
   }
-  onlineStatus(missing > 0
-    ? (lead ? "Partagez le code ou le lien : la partie se lance dès que les places sont prises." : "En attente d'autres joueurs…")
-    : lead ? "Tout le monde est là." : "En attente du lancement par " + teamLabel(onlineRoom.leader) + "…");
+  if (!ready) { onlineStatus("Connexion perdue, on vous reconnecte…", "bad"); return; }
+  /* L'hôte lit tout sur les bannières ; l'invité, lui, attend quelqu'un. */
+  onlineStatus(lead ? "" : missing > 0 ? "En attente d'autres joueurs…" : teamIdentity(onlineRoom.leader).name + " va lancer la partie…");
 }
 
 function onlineRenderRooms(rooms) {
@@ -6373,7 +6408,7 @@ function onlineRenderRooms(rooms) {
 }
 
 function onlineCreate() {
-  onlineRequest(Object.assign({ type: "create", mode: onlineChosenMode(), open: document.getElementById("online-public").checked }, onlineHello()));
+  onlineRequest(Object.assign({ type: "create", mode: onlineChosenMode(), open: false }, onlineHello()));
 }
 
 function onlineJoin(asked) {
