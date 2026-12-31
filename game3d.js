@@ -718,8 +718,8 @@
 
   function isHero(charId) { return !!(window.LuxAnim && LuxAnim.has(charId)); }
 
-  /* L'équipe A joue en or, la B en violet ; C et D gardent les couleurs d'origine. */
-  var TEAM_SKIN = { A: "or", B: "violet" };
+  /* Chaque équipe joue dans sa couleur : à quatre, on sait d'un regard qui est avec qui. */
+  var TEAM_SKIN = { A: "or", B: "violet", C: "vert", D: "bleu" };
 
   function makeHero(charId, team) {
     var g = new THREE.Group(), pivot = new THREE.Group();

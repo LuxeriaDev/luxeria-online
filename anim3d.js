@@ -129,6 +129,14 @@
     violet: {
       tone: [[0.018, 0.004, 0.07], [0.075, 0.013, 0.3], [0.19, 0.036, 0.7], [0.34, 0.12, 0.98], [0.64, 0.46, 1]],
       rim: [0.45, 0.28, 0.95], glow: 0x9b55ff
+    },
+    vert: {
+      tone: [[0.002, 0.024, 0.014], [0.006, 0.115, 0.058], [0.018, 0.37, 0.17], [0.09, 0.68, 0.36], [0.5, 0.95, 0.68]],
+      rim: [0.2, 0.75, 0.5], glow: 0x43d9a3
+    },
+    bleu: {
+      tone: [[0.002, 0.01, 0.06], [0.006, 0.045, 0.26], [0.014, 0.15, 0.68], [0.06, 0.36, 0.97], [0.42, 0.72, 1]],
+      rim: [0.25, 0.5, 0.95], glow: 0x4f8cff
     }
   };
   /* ---- yeux vivants ----
@@ -427,7 +435,7 @@
     this.update(0);
   }
 
-  /* skin : "or", "violet" (équipes), "magenta" (menu Champions), ou rien pour les couleurs d'origine. */
+  /* skin : "or", "violet", "vert", "bleu" (équipes A à D), "magenta" (menu Champions), ou rien pour les couleurs d'origine. */
   Actor.prototype.setSkin = function (skin) {
     var s = SKINS[skin], look = this.def.look || {}, u = this.u;
     this.skin = s ? skin : null;

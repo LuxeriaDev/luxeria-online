@@ -6299,7 +6299,7 @@ function onlineFigure(id, team) {
   img.className = "online-fig";
   img.alt = "";
   img.loading = "lazy";
-  img.src = "figurines/" + id + ({ A: "-or", B: "-violet" }[team] || "") + ".webp";
+  img.src = "figurines/" + id + ({ A: "-or", B: "-violet", C: "-vert", D: "-bleu" }[team] || "") + ".webp";
   return img;
 }
 

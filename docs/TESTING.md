@@ -133,7 +133,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - En partie, « Quitter » demande confirmation puis revient à l'accueil, où « Reprendre la partie » la rend ; en ligne, il prévient que l'ordinateur jouera.
 - Espace, U ou F sur le menu n'agissent pas sur la partie en arrière-plan.
 - Contrôler PC, téléphone horizontal, puis le réglage Gaucher.
-- En partie 3D : champions de l'équipe A en or, de l'équipe B en violet (pas en rose), avec anneaux, barres de PV, zones et légende assortis, même si les deux équipes ont le même champion.
+- En partie 3D : champions de l'équipe A en or, de l'équipe B en violet (pas en rose), C en vert, D en bleu, avec anneaux, barres de PV, zones et légende assortis, même si les deux équipes ont le même champion.
 
 ## Menu Champions : le carrousel et les decks
 

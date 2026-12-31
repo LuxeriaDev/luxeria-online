@@ -14,11 +14,12 @@
 <script>
 const say = (t) => { document.getElementById("log").textContent = t; };
 async function go(T) {
-  const only = new URLSearchParams(location.search).get("id"), { R, S, cam, champion } = LuxStudio(T, 560);   // ?id=prince : lui seul
+  const Q = new URLSearchParams(location.search), only = Q.get("id"), teintes = Q.get("teinte");      // ?teinte=vert,bleu : ces couleurs seulement
+  const { R, S, cam, champion } = LuxStudio(T, 560);   // ?id=prince : lui seul
   for (const id of GAME.characters.map((c) => c.id).filter((c) => LuxAnim.has(c) && (!only || c === only))) {
     say(id);
     const a = await champion(id); S.add(a.root);
-    for (const skin of ["", "or", "magenta", "violet"]) {
+    for (const skin of teintes ? teintes.split(",") : ["", "or", "magenta", "violet", "vert", "bleu"]) {
       a.setSkin(skin);
       a.play(a.clips.solo ? "solo" : "idle", { restart: true });
       for (let i = 0; i < 30; i++) { if (a.eyes) a.eyes.blink = 9; a.update(1 / 30, 0); }      // jamais pris en plein clignement

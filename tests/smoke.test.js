@@ -101,11 +101,11 @@ test("le point d'entrée conserve l'ordre de chargement et les interfaces critiq
   /* le versus : une figurine à la couleur de l'équipe pour chaque héros peint, un départ par app.js */
   const versus = read("versus.js"), figures = JSON.parse(versus.match(/var FIGURES = (\[.*?\]);/)[1]);
   assert.deepEqual(figures, JSON.parse(read("draft.js").match(/var FACES = (\[.*?\]);/)[1]));
-  figures.forEach((id) => ["or", "violet"].forEach((skin) => assert.ok(fs.existsSync(file(`figurines/${id}-${skin}.webp`)), `Figurine absente : ${id} ${skin}`)));
+  figures.forEach((id) => ["or", "violet", "vert", "bleu"].forEach((skin) => assert.ok(fs.existsSync(file(`figurines/${id}-${skin}.webp`)), `Figurine absente : ${id} ${skin}`)));
   /* champions filmés : tous ceux de la V0.1, dans chaque couleur d'équipe, en images vraiment animées et légères */
   const filmed = JSON.parse(versus.match(/var FILMED = (\[.*?\]);/)[1]);
   assert.deepEqual(filmed.slice().sort(), JSON.parse(read("app.js").match(/VERSION_V01_CHAMPIONS = (\[.*?\]);/)[1]).sort());
-  filmed.forEach((id) => ["", "-or", "-violet"].forEach((skin) => ["repos", "joie"].forEach((move) => {
+  filmed.forEach((id) => ["", "-or", "-violet", "-vert", "-bleu"].forEach((skin) => ["repos", "joie"].forEach((move) => {
     const image = fs.readFileSync(file(`figurines/${id}${skin}-${move}.webp`));
     assert.ok(image.includes("ANMF") && image.length < 700000, `Boucle invalide ou trop lourde : ${id}${skin}-${move}`);
   })));
@@ -185,6 +185,11 @@ test("les versions de couleur du menu existent dans la matière des héros", () 
   assert.match(read("index.html"), /id="champ-colors"/);
   assert.deepEqual(offered, ["", "or", "magenta"]);
   offered.filter(Boolean).forEach((skin) => assert.match(anim, new RegExp(`\\n    ${skin}: \\{`)));
+  /* chaque équipe garde la même tenue du draft au plateau */
+  const habit = (name, v) => [...read(name).match(new RegExp(`${v} = (\\{ A: [^}]*\\})`))[1].matchAll(/([A-D]): "-?([a-z]+)"/g)].map((m) => m[1] + m[2]).join(" ");
+  assert.equal(habit("game3d.js", "TEAM_SKIN"), "Aor Bviolet Cvert Dbleu");
+  [["draft.js", "SKIN"], ["versus.js", "SKIN"], ["menu3d.js", "HABIT"]].forEach(([f, v]) => assert.equal(habit(f, v), habit("game3d.js", "TEAM_SKIN"), `Tenue différente : ${f}`));
+  ["vert", "bleu", "violet"].forEach((skin) => assert.match(anim, new RegExp(`\\n    ${skin}: \\{`)));
 });
 
 test("les couleurs d'équipe sont identiques dans le moteur, la 3D et l'interface", () => {
@@ -352,7 +357,7 @@ test("l'écran de draft a ses éléments, ses portraits et suit la règle d'app.
   assert.ok(app.includes("window.LuxDraft.render()") && app.includes("function draftStatus("));
   assert.ok(!/state\.decks\[[^\]]+\]\.(push|pop|splice)/.test(draft), "draft.js ne doit jamais modifier une équipe.");
   const faces = JSON.parse(draft.match(/var FACES = (\[.*?\]);/)[1]);
-  ["", "-or", "-violet"].forEach((skin) => {
+  ["", "-or", "-violet", "-vert", "-bleu"].forEach((skin) => {
     const png = fs.readFileSync(path.join(ROOT, `portraits${skin}.png`));
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [192 * faces.length, 192]);
   });

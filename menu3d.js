@@ -139,7 +139,7 @@
      Les joueurs sur la terrasse : chacun est son champion préféré, aux couleurs de son équipe, tourné
      vers le cristal qui les réunit. Place libre : un cercle qui attend ; recherche : des ombres qui
      changent. Rien n'est décidé ici : la liste est lue dans l'état en ligne de app.js. */
-  var SOL = -0.457, HABIT = { A: "or", B: "violet" };
+  var SOL = -0.457, HABIT = { A: "or", B: "violet", C: "vert", D: "bleu" };
   /* [place dans la largeur de l'écran, profondeur, cap] : les mêmes colonnes que les bannières (phone.css) */
   var PLACES = { 1: [[0.19, 0.1, 0.34]], 2: [[0.17, 0.1, 0.36], [0.83, 0.1, -0.36]], 4: [[0.125, 0.7, 0.36], [0.375, 1.5, 0.12], [0.625, 1.5, -0.12], [0.875, 0.7, -0.36]] };
   var salle = null, postes = [], coeur = null, elan = 0, mise = "", tapis = null;

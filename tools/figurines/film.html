@@ -18,7 +18,7 @@ const say = (t) => { document.getElementById("log").textContent = t; };
 /* les dix champions de la V0.1, seuls jouables */
 const IDS = ["abyss", "ad", "braut", "cazou", "jay", "koga", "prince", "scrab", "vini", "xixz"];
 const FPS = 12, SIZE = 380, QUALITY = 0.6, PACE = { repos: 1.4, joie: 1 }, WIDE = { repos: 1, joie: 1.4 },   // cadre élargi vers le haut et les côtés : même valeur dans versus.css
-  TURN = { "": 0, or: 0.28, violet: -0.28 };   // chacun regarde un peu l'adversaire
+  TURN = { "": 0, or: 0.28, violet: -0.28, vert: 0.28, bleu: -0.28 };   // chacun regarde un peu l'adversaire
 /* Assemble des images WebP en une seule, animée : chaque image ne garde que la zone utile. */
 function movie(shots, ms, side) {
   const parts = [], text = (s) => [...s].map((c) => c.charCodeAt(0)), n24 = (v) => [v & 255, v >> 8 & 255, v >> 16 & 255], n32 = (v) => [...n24(v), v >>> 24];
@@ -54,11 +54,12 @@ async function shot(from) {
 
 const report = window.report = [];
 async function go(T) {
-  const only = new URLSearchParams(location.search).get("id"), { R, S, cam, champion } = LuxStudio(T, SIZE);      // mêmes lumières et même cadre que studio.html
+  const Q = new URLSearchParams(location.search), only = Q.get("id"), teintes = Q.get("teinte");      // ?teinte=vert,bleu : ces couleurs seulement
+  const { R, S, cam, champion } = LuxStudio(T, SIZE);      // mêmes lumières et même cadre que studio.html
   const spin = new T.Group(); S.add(spin);
   for (const id of IDS.filter((c) => !only || c === only)) {
     const a = await champion(id); spin.add(a.root);
-    for (const skin of ["", "or", "violet"]) for (const move of ["repos", "joie"]) {
+    for (const skin of teintes ? teintes.split(",") : ["", "or", "violet", "vert", "bleu"]) for (const move of ["repos", "joie"]) {
       say(id + " " + skin + " " + move);
       const clip = move === "joie" ? "victory" : a.clips.solo ? "solo" : "idle";
       const side = Math.round(SIZE * WIDE[move]), more = side - SIZE;

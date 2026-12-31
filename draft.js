@@ -11,7 +11,7 @@
 
   /* Ordre des visages dans portraits*.png (192 × 192 px chacun, sur une ligne). */
   var FACES = ["abyss", "ad", "ark", "betta", "braut", "calix", "cazou", "dicrum", "fakie", "guard", "jay", "koga", "moms", "prince", "ranium", "rapido", "scrab", "se7en", "vini", "xixz"];
-  var SKIN = { A: "or", B: "violet" };                // comme TEAM_SKIN en partie
+  var SKIN = { A: "or", B: "violet", C: "vert", D: "bleu" };                // comme TEAM_SKIN en partie
   var STATS = [["PV", "hp"], ["Attaque", "atk"], ["Mobilité", "mouvement"], ["Portée", "range"]];
 
   var view = null, team = "", turnKey = "", counts = {}, roster = "";
