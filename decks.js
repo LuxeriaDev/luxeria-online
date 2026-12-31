@@ -112,7 +112,7 @@
     el("decks-fill").addEventListener("click", function () { fillDeck(mode); LuxShowcase.filter([]); });
     el("decks-play").addEventListener("click", function () { var go = play; setHomeMenu(1); if (go) go(); });
     el("decks-clear").addEventListener("click", function () {
-      askConfirm({ icon: "🗑️", title: "Vider le deck", text: "Retirer tous les champions du deck " + MODES[mode] + " ?", yes: "Vider", no: "Annuler" })
+      askConfirm({ title: "Vider le deck", text: "Retirer tous les champions du deck " + MODES[mode] + " ?", yes: "Vider", no: "Annuler" })
         .then(function (yes) { if (yes) { clearDeck(mode); render(); } });
     });
     el("decks-team").parentNode.addEventListener("click", function (e) {

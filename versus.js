@@ -12,7 +12,6 @@
   /* Champions filmés (tools/figurines/film.html) : « repos » en boucle, « joie » quand l'équipe est prête. */
   var FILMED = ["abyss", "ad", "braut", "cazou", "jay", "koga", "prince", "scrab", "vini", "xixz"];
   /* Le terrain du combat en fond (photos du menu Terrains) ; une carte de joueur n'en a pas. */
-  var LANDS = { map1: "vallee", map2: "royaume", "user-1790786227257": "foret", map4: "arene" };
   var MODES = { classic: "Objectif", rampage: "Rampage", quad: "4 équipes" };
   var ROLES = {                                       // petits signes des classes, sur 24
     colosse: "M12 2l9 3v7c0 5-4 8-9 10-5-2-9-5-9-10V5z", expert: "M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z", assassin: "M21 2l-2 8-8 8-2-2-3 6-3-3 6-3-2-2 8-8z",
@@ -95,7 +94,7 @@
     box.classList.remove("go");
     stage.className = o.teams.length > 2 ? "quad" : "duel";
     stage.style.setProperty("--n", o.teams[0].starters.length);
-    stage.style.setProperty("--land", LANDS[o.map] ? "url(vue-" + LANDS[o.map] + ".webp)" : "none");
+    stage.style.setProperty("--land", GAME.maps[o.map] ? "url(vue-" + LuxBoard.nameOf(o.map) + ".webp)" : "none");
     var map = GAME.maps[o.map];
     document.getElementById("versus-place").textContent = [map && map.name, MODES[o.mode]].filter(Boolean).join(" · ");
     stage.innerHTML = o.teams.map(side).join("") + (o.teams.length > 2 ? "" : bolt("tall", false) + bolt("flat", true)) + sparks() + '<strong class="vs-mark">VS</strong><div class="vs-flash" aria-hidden="true"></div>';

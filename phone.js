@@ -14,11 +14,10 @@
   /* ---------- menus ---------- */
 
   function menus() {
-    /* bibliothèque et terrains du joueur : un en-tête avec retour, comme les autres pages */
-    [["tab-library", "Champions"], ["tab-maps", "Mes créations"]].forEach(function (k) {
-      $(k[0]).insertAdjacentHTML("afterbegin", '<div class="p-head p-only"><button type="button" class="p-back" aria-label="Retour à l\'accueil"></button><b>' + k[1] + "</b></div>");
-      $(k[0]).querySelector(".p-back").addEventListener("click", function () { $("nav-home").click(); });
-    });
+    /* « Mes créations » : un en-tête avec retour, comme les autres pages */
+    $("tab-maps").insertAdjacentHTML("afterbegin", '<div class="p-head p-only"><button type="button" class="p-back" aria-label="Retour à l\'accueil"></button><b>Mes créations</b></div>');
+    $("tab-maps").querySelector(".p-back").addEventListener("click", function () { $("nav-home").click(); });
+    $("tab-maps").querySelector(".p-head").appendChild($("maps-import"));
   }
 
   /* Ce qui change de place d'un appareil à l'autre (téléphone pliant). */

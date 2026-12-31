@@ -20,7 +20,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js", "device.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "creations.js", "prepa.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js", "device.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
@@ -77,8 +77,8 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
-  const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js"];
+  const position = (needle) => html.indexOf(`src="${needle}`);
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "creations.js", "prepa.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -667,8 +667,7 @@ test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statist
 
 test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) => {
   const { createEngine } = require("../server/engine");
-  const app = read("app.js");
-  assert.deepEqual([...app.matchAll(/label: "[^"]+", value: "(facile|intermediaire|normal|difficile|expert|confirme)"/g)].map((m) => m[1]), ["intermediaire", "confirme"]);
+  assert.deepEqual([...read("prepa.js").match(/var LEVELS = \{([\s\S]*?)\n  \};/)[1].matchAll(/^\s*(\w+): \{ name:/gm)].map((m) => m[1]), ["intermediaire", "confirme"], "Niveaux proposés avant la partie.");
   const game = createEngine({ mode: "rampage", version: "v0.1", turnSeconds: 15, send() {} });
   t.after(() => game.dispose());
   const run = (code) => JSON.parse(vm.runInContext("JSON.stringify((function () {" + code + "})())", game.context));
@@ -1424,6 +1423,26 @@ test("« Annuler » rend la main au joueur, jamais à l'ordinateur, et rend la c
     return [foe, can, state.turn, state.turnCount, state.tokens[1].x, aiBlocksInput(), canUndo()];`), ["B", true, "A", 2, 12, false, false]);
   assert.deepEqual(run(`sc([["A", "ad", 3, 3, 3], ["B", "braut", 12, 3]]); afterStrike = (done) => done(); useAbility("Aad"); resolvePendingOnCell(9, 1); resolvePendingOnCell(9, 2); resolvePendingOnCell(3, 3);
     var healed = tokenById("Aad").hp; undoLast(); return [healed].concat(mark("Aad"), undoStack.length);`), [7, 3, 0, false, 0, false, 0]);
+});
+
+test("choix libre : composer, remplacer, retirer, valider ; l'ordinateur complète et la partie s'ouvre", () => {
+  const run = localPage(), start = (ai, mode, more) => `presentMatch = () => { window.vu = true; }; launchGame({ ai: ${ai}, mode: "${mode}", map: "${mode === "quad" ? "map4" : "map1"}", method: "free", level: "confirme"${more || ""} });
+    var full = (p) => { ["braut", "koga", "xixz", "jay", "prince"].slice(0, teamSizeTarget()).forEach((id) => { if (!state.decks[p].includes(id)) pickForBuild(id); }); };`;
+  /* même classe : l'un prend la place de l'autre ; le reprendre le retire ; rien ne passe tant que l'équipe est incomplète */
+  assert.deepEqual(run(start(true, "classic") + `var out = [aiTeams.slice(), aiDifficulty];
+    pickForBuild("braut"); pickForBuild("koga"); out.push(draftStatus("scrab").swap); pickForBuild("scrab"); out.push(state.decks.A.slice());
+    pickForBuild("scrab"); out.push(state.decks.A.slice()); validateBuild(); out.push(!!buildMode); return out;`),
+    [["B"], "confirme", "koga", ["braut", "scrab"], ["braut"], true]);
+  /* contre l'ordinateur : il compose une équipe permise, puis viennent les titulaires */
+  assert.deepEqual(run(start(true, "classic") + `full("A"); validateBuild(); var b = state.decks.B;
+    return [buildMode, b.length, new Set(b.map(charRole)).size, teamComplete("A"), !!window.vu];`), [null, 5, 5, true, false]);
+  assert.deepEqual(run(start(true, "rampage") + `full("A"); validateBuild(); return [buildMode, state.starters.A.length, state.starters.B.length, !!window.vu];`), [null, 3, 3, true]);
+  /* deux joueurs à quatre équipes : chacun la sienne, on peut revenir sur la première, les deux autres sont à l'ordinateur */
+  assert.deepEqual(run(start(false, "quad", ", players: 2") + `var out = [aiTeams.slice(), buildMode.player]; full("A"); validateBuild(); out.push(buildMode.player, teamComplete("C") && teamComplete("D"));
+    editBuild("C"); out.push(buildMode.player); editBuild("A"); out.push(buildMode.player); removeFromBuild("jay"); out.push(state.decks.A.length); full("A"); validateBuild(); out.push(buildMode.player);
+    full("B"); validateBuild(); out.push(buildMode, !!window.vu); return out;`), [["C", "D"], "A", "B", true, "B", "A", 3, "B", null, true]);
+  /* plus aucune fenêtre du navigateur : elles sont étrangères au jeu */
+  assert.ok(!/(^|[^.\w])(prompt|confirm)\(/m.test(read("app.js").replace(/\/\*[\s\S]*?\*\//g, "")), "Employer askInput et askConfirm.");
 });
 
 test("les PV ne se retouchent qu'entre amis sur le même écran, et un terrain se crée pour chaque mode", () => {

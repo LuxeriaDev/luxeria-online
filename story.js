@@ -558,7 +558,7 @@
     "new": function (b) { pledge(b.dataset.side); },
     hard: function (b) { pledge(b.dataset.side, true); },
     restart: function (b) {
-      askConfirm({ icon: "📖", title: "Recommencer l'histoire", text: "Tu repartiras du premier combat avec cette équipe.", hint: "Tes récompenses et les pages déjà lues sont gardées.", yes: "Recommencer", no: "Annuler" }).then(function (yes) { if (yes) pledge(b.dataset.side); });
+      askConfirm({ title: "Recommencer l'histoire", text: "Tu repartiras du premier combat avec cette équipe.", hint: "Tes récompenses et les pages déjà lues sont gardées.", yes: "Recommencer", no: "Annuler" }).then(function (yes) { if (yes) pledge(b.dataset.side); });
     },
     go: function (b) { side = b.dataset.side; lost = false; again = null; render("map"); },
     resume: function () { dialog.close(); resumeGame(); },
@@ -583,7 +583,7 @@
     },
     fight: function () {
       if (!again || !canResumeGame()) { fight(); return; }
-      askConfirm({ icon: "📖", title: "Une partie est en cours", text: "Rejouer ce combat abandonne la partie en cours.", hint: "Ta progression dans l'histoire est gardée.", yes: "Rejouer", no: "Annuler" }).then(function (yes) { if (yes && again) launch(); });
+      askConfirm({ title: "Une partie est en cours", text: "Rejouer ce combat abandonne la partie en cours.", hint: "Ta progression dans l'histoire est gardée.", yes: "Rejouer", no: "Annuler" }).then(function (yes) { if (yes && again) launch(); });
     },
     recruit: function () { render("recruit", true); },
     choose: function (b) {

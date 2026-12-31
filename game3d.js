@@ -627,7 +627,7 @@
         return { team: p, gate: gate, power: power, name: power ? CRYSTAL_NAMES[power].toUpperCase() : "", x: state.objectivePos[p].x, y: state.objectivePos[p].y, color: power ? { vie: 0x45e08a, feu: 0xff6a2a, pierre: 0xb9c7dc }[power] : teamColor3d(p), css: p === "A" ? "#ffe39a" : "#d9b8ff", hp: state.objectives && typeof state.objectives[p] === "number" ? state.objectives[p] : 20 };
       })
     };
-    var key = state.mapName + "," + cur.cols + "x" + cur.rows;
+    var key = LuxBoard.nameOf(state.mapName) + "," + state.mapName + "," + cur.cols + "x" + cur.rows;
     if (!scenery || scenery.key !== key) {
       if (scenery) { scene.remove(scenery.group); scenery.dispose(); }
       LuxRender.actif = post.profil;
@@ -940,6 +940,7 @@
   function computeStaticSig() {
     return [
       state.mapName,
+      LuxBoard.nameOf(state.mapName),
       state.phase,
       state.shrinkStep,
       late && late.n || "",

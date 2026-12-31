@@ -68,7 +68,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Il s'affiche avant chaque partie, revanche comprise : local, IA, en ligne, Objectif, Rampage et 4 équipes ; titulaires devant, réserve derrière, à la couleur de l'équipe.
 - Même écran : un « Prêt » par équipe. Contre l'IA : l'ordinateur est prêt seul, le pseudo et la photo du joueur s'affichent. En ligne : chacun n'a que le sien, départ automatique après 20 s.
 - Les champions bougent (repos), puis font la fête quand leur équipe est prête et que son camp s'éclaire ; sans réseau rapide, la photo respire en attendant. Mouvement réduit : photos fixes.
-- Vedette (champion préféré s'il est titulaire) au milieu et plus grande ; classe sous chaque nom ; terrain du combat en fond, rien pour une carte de joueur.
+- Vedette (champion préféré s'il est titulaire) au milieu et plus grande ; classe sous chaque nom ; monde du combat en fond, celui choisi dans l'éditeur pour une carte de joueur.
 - « Quitter » et Échap demandent confirmation. Un rechargement en ligne pendant le versus y ramène.
 - Pseudo de 16 lettres, téléphone horizontal, animations réduites.
 
@@ -159,6 +159,20 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - En ligne : chacun voit les choix de l'autre, ne peut rien choisir hors de son tour, et l'écran disparaît chez tous au début de la partie ou si un joueur part.
 - Objectif, Rampage et 4 équipes, sur PC, téléphone horizontal, et en mode gaucher.
 
+## Préparation et choix libre
+
+- JOUER ouvre un seul écran : mode, niveau (contre l'ordinateur) ou nombre de joueurs (4 équipes), terrain, façon de choisir. Les terrains et les façons changent avec le mode ; le dernier choix est repris la fois suivante.
+- Choix libre : reprendre un champion le retire, un autre de la même classe prend sa place, « Annuler » enlève le dernier. « Valider l'équipe » n'apparaît qu'équipe complète ; contre l'ordinateur, il compose alors la sienne.
+- Deux joueurs ou plus sur le même écran : après la première équipe, « Modifier » permet d'y revenir tant que tout n'est pas validé.
+- En ligne : l'équipe adverse reste cachée (« ? ») jusqu'à ce que tout le monde ait validé ; après validation, l'écran attend.
+- 844×390, 667×375 et 568×320, droitier et gaucher : aucun bouton ni nom coupé.
+
+## Mes créations et éditeur
+
+- Créer (deux tailles), renommer, copier un terrain du jeu (l'original ne change pas), exporter, importer (un faux texte est refusé avec une explication), supprimer.
+- Murs, feu, soin, vitesse, vide : toucher de nouveau efface, une case en remplace une autre, « Miroir » pose en double, « Annuler » revient geste par geste. Changer de monde garde le tracé.
+- « Jouer » depuis l'éditeur ouvre la préparation avec ce terrain. Un terrain injouable dit pourquoi.
+
 ## Titulaires (mode Objectif)
 
 - Toucher un champion le passe de la réserve aux titulaires ; à 3, les autres sont bloqués tant qu'on n'en retire pas un. Le bouton annonce combien il en manque.
@@ -186,7 +200,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Menu Champions, à côté du champion : choisir le mode, composer, remplacer un champion de même classe, vider, compléter au hasard ; recharger la page, les decks restent.
 - « Mon deck » en local, contre l'IA et à 4 : l'équipe est prête, les autres joueurs humains composent la leur. Deck incomplet : le menu Champions s'ouvre, puis « Jouer avec ce deck ».
 - Objectif : les 3 titulaires du deck sont déjà cochés et modifiables.
-- En ligne, composition libre : « Mon deck » dans le bandeau envoie l'équipe.
+- En ligne, choix libre : « Mon deck », proposé tant que l'équipe est vide, la remplit ; « Valider l'équipe » l'envoie.
 - Un soin affiche son origine (JAY, BETTA, Case soin…). À 2 joueurs, l'arène n'est proposée nulle part.
 - Objectif contre l'IA : quand un bot élimine un de vos champions, choisir le remplaçant et le poser pendant le tour du bot ; le bot finit ensuite son tour.
 
@@ -240,7 +254,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - « ← Continent », Échap et l'onglet Terrains ramènent au continent ; ‹ › et les flèches changent de terrain.
 - Changer d'onglet pendant la plongée, puis revenir : aucun nuage ne reste, le champion de l'accueil est à sa place.
 - Navigateur sans accélération graphique : la photo du terrain remplace la 3D, sans déformation ; la fiche éclaire les bonnes cases et toucher une case l'explique.
-- « Mes créations » ouvre la galerie (créer, modifier, importer, exporter).
+- « Mes créations » ouvre la page des terrains du joueur (voir plus haut).
 
 ## Même affichage partout
 

@@ -55,6 +55,8 @@
     se7en: "M4 4h16v16H4zM8 8h.01M16 8h.01M8 12h.01M16 12h.01M8 16h.01M16 16h.01M12 12h.01",
     xixz: "M12 4a8 8 0 100 16 8 8 0 000-16zM12 4v16M12 12l5.7 5.7M12 12l-5.7 5.7"
   };
+  /* petites icônes tracées (phone.css) : un caractère spécial change d'un appareil à l'autre */
+  var IC = {}; ["epee", "cible", "pas", "plus"].forEach(function (k) { IC[k] = '<u class="ic ic-' + k + '"></u>'; });
   function icon(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + (ICON[n] || ICON.passive) + '"/></svg>'; }
 
   /* ---------- écriture : seulement ce qui change ---------- */
@@ -120,7 +122,6 @@
     var placing = state.phase === "placement", team = placing && !lanMode ? state.placingPlayer : placing ? lanLocalTeam() : state.turn, me = localTeam(), sub;
     var name = me === team && (lanMode || aiMode) && !placing ? "À vous de jouer" : teamLabel(team);
     if (state.winner) { name = state.winner === "draw" ? "Match nul" : "Victoire : " + teamLabel(state.winner); sub = "Partie terminée"; }
-    else if (editMode) { name = "Édition du terrain"; sub = phone() ? tap() + " les cases à peindre" : "Choisissez un pinceau puis cliquez les cases"; }
     else if (placing) {
       var q = state.placingQueue[team] || [];
       sub = isAiTeam(team) ? "Place ses champions…" : state.placingStage === "objective" ? "Posez votre objectif" : !q.length && storySiege() ? "" : q.length ? "Posez " + charById(q[0]).name + (q.length > 1 ? " · encore " + q.length : "") : "En attente des autres équipes";
@@ -137,7 +138,7 @@
     var fire = left >= 0 && left <= 2 ? '<span class="chip k-fire">' + (phone() ? (left <= 1 ? "Feu à la fin de la manche" : "Feu dans " + left + " manches") : left <= 1 ? "Le feu avance à la fin de la manche" : "Le feu avance dans " + left + " manches") + "</span>" : "";
     var rain = state.healingBlocked ? '<span class="chip k-poison">' + (phone() ? "Soins et changements bloqués" : "Purple Rain : soins et remplacements bloqués") + "</span>" : "";
     put("hud-turn", "<strong>" + esc(name) + "</strong><small>" + esc(sub) + "</small>");
-    put("hud-round", editMode ? "<small>Édition</small>" : state.phase === "playing" ? "<small>Manche</small> " + (state.turnCount || 1) : state.phase === "placement" ? "<small>Placement</small>" : "");
+    put("hud-round", state.phase === "playing" ? "<small>Manche</small> " + (state.turnCount || 1) : state.phase === "placement" ? "<small>Placement</small>" : "");
     var mod = storyOn() && state.phase === "playing" && !state.winner && state.story.next;
     var storm = mod ? '<span class="chip k-fire">' + MOD_NAMES[mod.kind] + " à la prochaine manche</span>" : "";
     var siege = storySiege() && storyOn() && !state.winner && state.phase !== "setup" ? '<span class="chip k-gold">' + (state.phase === "placement" ? "Protège la porte" : siegeLeft() > 1 ? "Porte : encore " + siegeLeft() + " manches" : "Porte : dernière manche") + "</span>" : "";
@@ -216,8 +217,8 @@
     put("hud-slots", (S.ready && acting() ? slot("swap", "swap", "Remplacer", { tip: "Échanger avec un champion de la réserve (R)" }) : "") + special(t, c, A));
     /* fiche courte : téléphone seulement */
     if (!phone()) { put("hud-card", ""); return; }
-    put("hud-card", '<button class="big" data-act="card" data-c="' + t.charId + '" title="Ouvrir la fiche">' + face(t.charId, t.player) + "</button><div><h3 style=\"--c:" + (CAST_COLORS[t.charId] || "#fff") + '">' + esc(c.name) + "<small>" + esc(roleLabel(c.role)) + "</small></h3>" +
-      hpBar(hp, hpMax(t)) + '<p class="num"><b>' + hp + "</b>/" + hpMax(t) + " <span title=\"Dégâts d'attaque\">⚔ " + previewDamage(t, null) + '</span><span title="Portée">◎ ' + c.range + '</span><span title="Déplacement">➤ ' + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p></div>");
+    put("hud-card", '<button class="big" data-act="card" data-c="' + t.charId + '" data-eq="' + t.player + '" title="Ouvrir la fiche">' + face(t.charId, t.player) + "</button><div><h3 style=\"--c:" + (CAST_COLORS[t.charId] || "#fff") + '">' + esc(c.name) + "<small>" + esc(roleLabel(c.role)) + "</small></h3>" +
+      hpBar(hp, hpMax(t)) + '<p class="num"><b>' + hp + "</b>/" + hpMax(t) + " <span title=\"Dégâts d'attaque\">" + IC.epee + previewDamage(t, null) + '</span><span title="Portée">' + IC.cible + c.range + '</span><span title="Déplacement">' + IC.pas + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p></div>");
   }
 
   /* Téléphone, aucun champion choisi : les siens, à portée de pouce. */
@@ -269,8 +270,8 @@
     if (!t || t.dead) { put("hud-foe", "", "panel"); return; }
     var c = charById(t.charId), hp = hpOf(t);
     put("hud-foe", '<button class="x" data-act="unsee" aria-label="Fermer">×</button><header>' + face(t.charId, t.player) + "<div><h3 style=\"--c:" + (CAST_COLORS[t.charId] || "#fff") + '">' + esc(c.name) + "<small>" + esc(roleLabel(c.role)) + (phone() ? "" : " · " + esc(teamLabel(t.player))) + "</small></h3>" + hpBar(hp, hpMax(t)) + "</div></header>" +
-      '<p class="num"><b>' + hp + "</b> / " + hpMax(t) + " PV <span>⚔ " + previewDamage(t, null) + "</span><span>◎ " + c.range + "</span><span>➤ " + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p>" +
-      '<p class="abi">' + icon(t.charId) + "<b>" + esc(c.ability.name) + "</b>" + (t.cd > 0 ? "<em>dans " + t.cd + " tour(s)</em>" : "") + '</p><button class="more" data-act="card" data-c="' + t.charId + '" data-hp="' + t.hp + '" data-max="' + hpMax(t) + '">' + (phone() ? "Fiche" : "Fiche complète") + "</button>", "panel on");
+      '<p class="num"><b>' + hp + "</b> / " + hpMax(t) + " PV <span>" + IC.epee + previewDamage(t, null) + "</span><span>" + IC.cible + c.range + "</span><span>" + IC.pas + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p>" +
+      '<p class="abi">' + icon(t.charId) + "<b>" + esc(c.ability.name) + "</b>" + (t.cd > 0 ? "<em>dans " + t.cd + " tour(s)</em>" : "") + '</p><button class="more" data-act="card" data-c="' + t.charId + '" data-eq="' + t.player + '" data-hp="' + t.hp + '" data-max="' + hpMax(t) + '">' + (phone() ? "Fiche" : "Fiche complète") + "</button>", "panel on");
     $("hud-foe").style.setProperty("--team", TEAM[t.player]);
   }
 
@@ -294,11 +295,11 @@
     $("undo-btn").disabled = !canUndo() || lanMode && lanRole === "client" || aiBlocksInput();
     $("next-turn").classList.toggle("go", LuxView.play && acting() && state.phase === "playing" && !LuxView.play.moves().length && !LuxView.play.targets.length && (state.activatedTokenIds || []).length > 0 && !busy);
     if (!acting() || busy) $("next-turn").disabled = true;
-    $("hud-edit").classList.toggle("on", !!editMode);
-    Array.prototype.forEach.call(document.querySelectorAll("#hud-edit [data-brush]"), function (b) { b.setAttribute("aria-pressed", String(LuxView.play && LuxView.play.brush === b.dataset.brush)); });
+    $("hud").classList.toggle("editing", !!editMode);      // l'éditeur a sa propre barre (creations.js)
+    if (editMode && window.LuxCreations) LuxCreations.editor();
     var e = state.phase === "playing" && !state.winner && !lanMode && selected();
     $("hud-fix").hidden = !e || !canFixBoard();
-    $("reserve-block").hidden = !canFixBoard();
+    $("hud-fixes").hidden = !canFixBoard();
     var L = LuxView.loading ? LuxView.loading() : { total: 0, done: 0 };
     put("hud-load", L.done < L.total ? "Entrée des champions " + L.done + "/" + L.total + '<i style="transform:scaleX(' + (L.done / L.total).toFixed(2) + ')"></i>' : "", L.done < L.total ? "on" : "");
   }
@@ -380,7 +381,7 @@
     var P = LuxView.play, s = selected(); if (!P || !acting()) return;
     P.targets.forEach(function (c) {
       var t = state.tokens.find(function (k) { return !k.dead && k.x === c[0] && k.y === c[1]; }); if (!t) return;
-      aimed[t.id] = !pendingAbility && s ? "−" + previewDamage(s, t) : t.player === state.turn ? "✚" : "◎";
+      aimed[t.id] = !pendingAbility && s ? "−" + previewDamage(s, t) : t.player === state.turn ? IC.plus : IC.cible;
     });
   }
   function tags(at, spot, hp, signs) {
@@ -481,12 +482,12 @@
       var t = tokenById(d.id); if (!t || !LuxView.play) return;
       if (t.player === state.turn && acting() && state.phase === "playing" && !pendingAbility && !busy) {
         if (t.id !== selectedTokenId) LuxView.play.click({ x: t.x, y: t.y, edge: [1, 0] });
-        else if (!phone() && !tutorial) openCharDialog(charById(t.charId), t.hp, hpMax(t));
+        else if (!phone() && !tutorial) openCharDialog(charById(t.charId), t.hp, hpMax(t), t.player);
       }
       else { LuxView.play.inspect(LuxView.play.inspected === t.id ? null : t.id); LuxView.show(t.id); }
     },
     enter: function (d) { var e = (state.reserve[d.p] || [])[+d.i]; if (e) fieldFromReserve(d.p, e); },
-    card: function (d) { openCharDialog(charById(d.c), d.hp ? +d.hp : undefined, +d.max || undefined); },
+    card: function (d) { openCharDialog(charById(d.c), d.hp ? +d.hp : undefined, +d.max || undefined, d.eq); },
     unsee: function () { LuxView.play.inspect(null); },
     view: function (d) { eye = false; LuxView.set(d.view); },
     drawer: function (d) { drawer(d.n); },
@@ -495,7 +496,6 @@
     views: function () { eye = !eye; },
     close: function () { open = null; },
     home: function () { open = null; quitGame(); },
-    brush: function (d) { LuxView.play.brush = d.brush; refresh(); },
     hp: function (d) { var t = selected(); if (t && !lanMode && acting()) changeHP(t.id, +d.n); },
     fullscreen: function () { toggleFullscreen(); }
   };
@@ -504,6 +504,11 @@
     var H = $("hud"), W = H.clientWidth || 1, V = H.clientHeight || 1, wide = W > 900;
     /* téléphone : tout ce qui est hors de la barre du haut et du plateau de commandes ;
        couché, les commandes tiennent dans les coins que le plateau laisse libres */
+    if (editMode) {
+      H.classList.add("editing");      // le premier cadrage a lieu avant refresh()
+      var bar = document.querySelector("#hud-edit .ed-haut").getBoundingClientRect(), side = document.querySelector("#hud-edit .ed-cote").getBoundingClientRect(), left = side.left < W / 2;
+      return { top: bar.bottom / V + 0.02, bottom: 0.03, left: left ? side.right / W + 0.01 : 0.02, right: left ? 0.02 : (W - side.left) / W + 0.01 };
+    }
     if (phone()) {
       var tray = $("hud-foot").getBoundingClientRect(), sides = $("hud-left").getBoundingClientRect();
       return W < V ? { top: Math.min(0.3, sides.bottom / V + 0.035), bottom: Math.min(0.4, (V - tray.top) / V + 0.005), left: 0.015, right: 0.015 } : LuxView.top ? { top: 0.14, bottom: 0.03, left: 0.02, right: 0.14 } : { top: 0.14, bottom: 0.03, left: 0.07, right: 0.07 };

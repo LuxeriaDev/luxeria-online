@@ -403,27 +403,40 @@
             <div class="volumes" data-volumes></div>
             <button id="help-btn" data-act="drawer" data-n="help">Commandes du jeu <kbd>H</kbd></button>
             <button id="stop-timer">Arrêter le chronomètre pour ce tour</button>
-            <h4>Terrain</h4>
-            <select id="map-select" aria-label="Choisir le terrain"></select>
-            <button id="edit-toggle">Édition terrain</button>
-            <button id="save-map" title="Enregistrer le contenu actuel de ce terrain comme contenu par défaut et lui donner un nom">Enregistrer ce terrain</button>
-            <button id="export-map" title="Copier le JSON du terrain actif (pour l'envoyer ou le réimporter sur un autre appareil)">Exporter JSON</button>
-            <h4>Corrections manuelles</h4>
-            <div id="hud-fix" hidden><span>PV du champion choisi</span><button data-act="hp" data-n="-1" aria-label="Retirer 1 PV">−1</button><button data-act="hp" data-n="1" aria-label="Ajouter 1 PV">+1</button></div>
-            <button id="reserve-block">Activer le blocage des soins</button>
             <button id="reset-board" class="danger">Nouvelle partie</button>
+            <details id="hud-fixes">
+              <summary>Corrections manuelles</summary>
+              <div id="hud-fix" hidden><span>PV du champion choisi</span><button data-act="hp" data-n="-1" aria-label="Retirer 1 PV">−1</button><button data-act="hp" data-n="1" aria-label="Ajouter 1 PV">+1</button></div>
+              <button id="reserve-block">Activer le blocage des soins</button>
+            </details>
           </div>
 
           <div id="hud-foe" class="panel"></div>
           <div id="hud-tip"></div>
           <div id="hud-load"></div>
 
-          <div id="hud-edit" class="panel">
-            <button data-act="brush" data-brush="wall">Mur</button>
-            <button data-act="brush" data-brush="fire">Feu</button>
-            <button data-act="brush" data-brush="healCells">Soin</button>
-            <button data-act="brush" data-brush="speedCells">Vitesse</button>
-            <button data-act="brush" data-brush="voidCells">Vide</button>
+          <!-- Éditeur de terrain (creations.js) -->
+          <div id="hud-edit" role="group" aria-label="Éditeur de terrain">
+            <div class="ed-haut">
+              <button type="button" id="ed-retour" class="p-back" aria-label="Retour à mes créations"></button>
+              <button type="button" id="ed-nom" title="Renommer le terrain"></button>
+              <div id="ed-mondes" role="radiogroup" aria-label="Monde du terrain"><button type="button" role="radio" data-monde="vallee" aria-checked="false" aria-label="Vallée" title="Vallée" style="background-image:url(vignette-vallee.webp)"></button><button type="button" role="radio" data-monde="royaume" aria-checked="false" aria-label="Royaume" title="Royaume" style="background-image:url(vignette-royaume.webp)"></button><button type="button" role="radio" data-monde="foret" aria-checked="false" aria-label="Forêt" title="Forêt" style="background-image:url(vignette-foret.webp)"></button><button type="button" role="radio" data-monde="arene" aria-checked="false" aria-label="Arène" title="Arène" style="background-image:url(vignette-arene.webp)"></button></div>
+              <button type="button" id="ed-jouer">Jouer</button>
+            </div>
+            <div class="ed-cote">
+              <div id="ed-pinceaux" role="radiogroup" aria-label="Pinceau">
+                <button type="button" role="radio" data-brush="wall" aria-checked="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#8fb4cf" d="M4 13h40v11H4z"/><path fill="#dff1fb" d="M4 13l5-5h30l5 5z"/><path fill="#5d86a6" d="M4 25h40v13H4z"/><path fill="#b9d6e8" d="M4 13h13v11H4zM31 13h13v11H31zM10 25h18v13H10z"/><path fill="#36566f" d="M4 38h40l-4 4H8z"/></svg><b>Mur</b></button>
+                <button type="button" role="radio" data-brush="fireCells" aria-checked="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#ff7a1f" d="M24 3l13 17-2 17-11 8-11-8-2-15 7 4z"/><path fill="#ffb347" d="M24 3l5 17-5 25-11-8-2-15 7 4z"/><path fill="#ffe9a0" d="M25 19l6 10-3 10-4 5-6-5-1-8 5 2z"/></svg><b>Feu</b></button>
+                <button type="button" role="radio" data-brush="healCells" aria-checked="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#2fc27a" d="M17 4h14v13h13v14H31v13H17V31H4V17h13z"/><path fill="#8ff0bd" d="M17 4h14l-7 13H4l13 0z"/><path fill="#d8ffe9" d="M17 4h7v20H4v-7h13z"/><path fill="#1c8f57" d="M31 31h13V24H24v20h7z"/></svg><b>Soin</b></button>
+                <button type="button" role="radio" data-brush="speedCells" aria-checked="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4fb4ff" d="M24 4l18 18v9L24 14 6 31v-9z"/><path fill="#d3efff" d="M24 4v10L6 31v-9z"/><path fill="#2a79d8" d="M24 22l18 18v4L24 28 6 44v-4z"/><path fill="#8fd2ff" d="M24 22v6L6 44v-4z"/></svg><b>Vitesse</b></button>
+                <button type="button" role="radio" data-brush="voidCells" aria-checked="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#5a35a0" d="M24 3l19 11v20L24 45 5 34V14z"/><path fill="#0b0618" d="M24 11l12 7v12l-12 7-12-7V18z"/><path fill="#a98bff" d="M24 3v8l-12 7-7-4z"/><path fill="#2c1657" d="M24 45v-8l12-7 7 4z"/></svg><b>Vide</b></button>
+              </div>
+              <div class="ed-outils">
+                <button type="button" id="ed-miroir" role="switch" aria-checked="true" title="Chaque équipe reçoit la même chose en face"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#dff1fb" d="M20 6v36L4 36V16z"/><path fill="#6fa3c4" d="M28 6v36l16-6V16z"/><path fill="#ffd98a" d="M23 3h2v42h-2z"/></svg><b>Miroir</b></button>
+                <button type="button" id="ed-annuler" aria-label="Annuler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6L4 11l5 5M4 11h10a5 5 0 010 10h-3" fill="none" stroke="currentColor" stroke-width="2.400"/></svg><b>Annuler</b></button>
+                <button type="button" id="ed-vue" aria-label="Recentrer la vue" title="Recentrer la vue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v4M12 18v4M2 12h4M18 12h4" fill="none" stroke="currentColor" stroke-width="2.200"/></svg></button>
+              </div>
+            </div>
           </div>
 
           <div id="hud-foot">
@@ -459,27 +472,12 @@
       </div>
     </section>
 
-    <section id="tab-library" class="tab">
-      <div id="build-banner" class="build-banner" style="display:none"></div>
-      <div class="library-filters">
-        <input type="text" id="lib-search" placeholder="Rechercher un Champion…">
-        <select id="lib-role">
-          <option value="">Tous les rôles</option>
-        </select>
-      </div>
-      <div id="library-list"></div>
-    </section>
+    <!-- Vide : met le plateau au repos pendant la sélection des équipes (#draft-screen, par-dessus) -->
+    <section id="tab-library" class="tab"></section>
 
     <section id="tab-maps" class="tab">
-      <div class="maps-toolbar">
-        <h2>Terrains disponibles</h2>
-        <div class="maps-toolbar-actions">
-          <button id="maps-random" class="btn-random-inline" title="Tirer un terrain au hasard parmi tous les terrains disponibles et charger une partie dessus">🎲 Terrain au hasard</button>
-          <button id="maps-import" class="btn-random-inline" title="Importer un terrain à partir de son JSON (exporté depuis un autre appareil)">📥 Importer</button>
-          <button id="maps-create" class="btn-random">Créer un terrain</button>
-        </div>
-      </div>
-      <div id="map-gallery" class="map-gallery"></div>
+      <button type="button" id="maps-import">Importer</button>
+      <div id="map-gallery"></div>
     </section>
   </main>
 
@@ -493,7 +491,7 @@
         <h1 id="draft-turn" role="status" aria-live="polite"></h1>
         <div class="draft-pips" id="draft-pips" aria-hidden="true"></div>
       </div>
-      <button type="button" class="draft-soft" id="draft-undo" title="Revenir au choix précédent (U)">↩ Annuler le choix</button>
+      <button type="button" class="draft-soft" id="draft-undo" title="Revenir au choix précédent (U)" aria-label="Annuler le dernier choix"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5 4 9l5.5 5.5M4.5 9H14a5.5 5.5 0 0 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     <div class="draft-side" id="draft-left"></div>
     <div class="draft-mid">
@@ -602,15 +600,28 @@
 
   <div id="online-toast" class="online-toast"></div>
 
+  <!-- Mode, terrain, équipes, adversaire : tout ce qui précède une partie (prepa.js) -->
+  <dialog id="prepa-dialog" aria-labelledby="prepa-titre">
+    <div id="prepa-fond" aria-hidden="true"><i class="on"></i><i></i></div>
+    <header><button type="button" id="prepa-retour" class="p-back" aria-label="Retour"></button><h2 id="prepa-titre"></h2><div id="prepa-contre" class="pr-rangee" role="radiogroup" data-g="contre" aria-label="Adversaire"></div></header>
+    <div id="prepa-regles"></div>
+    <div id="prepa-lieu">
+      <div id="prepa-nom" aria-live="polite"></div>
+      <div id="prepa-lieux" role="radiogroup" data-g="map" aria-label="Terrain"></div>
+      <button type="button" id="prepa-go"></button>
+    </div>
+  </dialog>
+
   <dialog id="ask-dialog">
-    <div class="ask-icon">🎲</div>
-    <h2 id="ask-title">Terrain au hasard</h2>
-    <p id="ask-text">Voulez-vous jouer sur un terrain tiré au hasard ?</p>
-    <p id="ask-hint" class="ask-hint">Non = garder le terrain actuel.</p>
+    <h2 id="ask-title"></h2>
+    <p id="ask-text"></p>
+    <p id="ask-hint" class="ask-hint"></p>
+    <input type="text" id="ask-input" aria-labelledby="ask-title" maxlength="40" autocomplete="off" hidden>
+    <textarea id="ask-area" aria-labelledby="ask-title" rows="4" spellcheck="false" hidden></textarea>
     <div id="ask-choice" class="ask-choice"></div>
     <div class="ask-actions">
       <button id="ask-no" class="ask-btn ask-btn-ghost">Non</button>
-      <button id="ask-yes" class="ask-btn ask-btn-primary">Oui, au hasard</button>
+      <button id="ask-yes" class="ask-btn ask-btn-primary">Oui</button>
     </div>
   </dialog>
 
@@ -701,6 +712,8 @@
   <script src="worlds.js?v=1"></script>
   <script src="showcase.js?v=1"></script>
   <script src="terrains.js?v=1"></script>
+  <script src="creations.js?v=1"></script>
+  <script src="prepa.js?v=1"></script>
   <script src="menufx.js?v=4"></script>
   <script src="draft.js?v=2"></script>
   <script src="decks.js?v=1"></script>

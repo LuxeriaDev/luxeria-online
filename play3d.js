@@ -331,8 +331,7 @@
 
     function paint(h) {
       if (brush === "wall") toggleEditWall(h.x, h.y, h.x + h.edge[0], h.y + h.edge[1]);
-      else if (brush === "fire") toggleEditFire(h.x, h.y);
-      else toggleEditCellList(brush, h.x, h.y);
+      else toggleEditCell(brush, h.x, h.y);
     }
 
     function click(h) {

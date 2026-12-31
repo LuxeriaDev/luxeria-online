@@ -303,22 +303,6 @@ function applyFixedMaps() {
   });
 }
 
-function saveFixedMapFor(mapId, name) {
-  const m = GAME.maps[mapId];
-  if (!m || !name) return;
-  const all = loadFixedMaps();
-  all[mapId] = {
-    name,
-    edges: m.edgesWalls.slice(),
-    fire: m.fireCells.map((p) => p.slice()),
-    heal: (m.healCells || []).map((p) => p.slice()),
-    speed: (m.speedCells || []).map((p) => p.slice()),
-    void: (m.voidCells || []).map((p) => p.slice()),
-    startZones: m.startZones
-  };
-  localStorage.setItem(FIXED_MAPS_KEY, JSON.stringify(all));
-}
-
 function loadCustomMaps() {
   try {
     return JSON.parse(localStorage.getItem(CUSTOM_MAP_KEY)) || {};
@@ -348,21 +332,6 @@ function applyCustomMapFor(name) {
     GAME.startZones = m.startZones;
     GAME.objectives = m.objectives;
   }
-}
-
-function saveCustomMapFor(name) {
-  const m = GAME.maps[name];
-  if (!m) return;
-  const all = loadCustomMaps();
-  all[name] = {
-    edges: m.edgesWalls.slice(),
-    fire: m.fireCells.map((p) => p.slice()),
-    heal: (m.healCells || []).map((p) => p.slice()),
-    speed: (m.speedCells || []).map((p) => p.slice()),
-    void: (m.voidCells || []).map((p) => p.slice()),
-    startZones: m.startZones
-  };
-  localStorage.setItem(CUSTOM_MAP_KEY, JSON.stringify(all));
 }
 
 const NEW_MAPS_KEY = "boardgame_map_new_v1";
@@ -431,7 +400,8 @@ function saveUserMap(id) {
     speedCells: (m.speedCells || []).map((p) => p.slice()),
     voidCells: (m.voidCells || []).map((p) => p.slice()),
     startZones: m.startZones,
-    objectives: m.objectives
+    objectives: m.objectives,
+    monde: m.monde
   };
   localStorage.setItem(NEW_MAPS_KEY, JSON.stringify(store));
   return true;
@@ -450,13 +420,6 @@ function loadUserMapsIntoGame() {
   Object.keys(store).forEach((id) => {
     GAME.maps[id] = store[id];
   });
-}
-
-function persistActiveMapEdits() {
-  if (isUserMap(GAME.activeMap)) saveUserMap(GAME.activeMap);
-  else saveCustomMapFor(GAME.activeMap);
-  const problem = mapProblem(GAME.map);
-  if (problem) alert(problem);
 }
 
 applyFixedMaps();
@@ -615,6 +578,7 @@ function aiHasHand() {
 function canUndo() { return undoStack.some((u) => u.human); }
 
 function undoLast() {
+  if (editMode) { undoEdit(); return; }
   if (lanMode && lanRole === "client") return;
   if (busy) return;
   if (aiBlocksInput()) return;
@@ -632,8 +596,7 @@ function undoLast() {
       buildMode.player = last.prevPlayer;
     } while (isAiTeam(last.player));
     save();
-    renderLibrary();
-    renderDecks();
+    renderBuild();
     return;
   }
   /* Annulation pendant la sélection des titulaires : déselectionne le dernier chip. */
@@ -645,17 +608,11 @@ function undoLast() {
     if (confirmBtn && typeof updateStarterConfirm === "function") updateStarterConfirm();
     return;
   }
-  /* Annulation pendant la construction (non-draft) : retire le dernier champion ajouté. */
-  if (buildMode && !buildMode.draft) {
-    const cur = buildMode.player;
-    const deck = state.decks[cur];
-    if (deck && deck.length) {
-      deck.pop();
-      save();
-      renderDecks();
-      renderLibrary();
-      return;
-    }
+  /* Équipe composée librement : retire le dernier champion pris. */
+  if (buildMode) {
+    const deck = state.decks[buildMode.player] || [];
+    if (!buildMode.draft && deck.length) removeFromBuild(deck[deck.length - 1]);
+    return;
   }
   if (!canUndo()) {
     alert("Rien à annuler.");
@@ -956,11 +913,6 @@ function fillDeck(mode) {
 
 function clearDeck(mode) { writeDeck(mode, { team: [], starters: [] }); }
 
-function deckOption(mode) {
-  return { label: savedDeck(mode) ? "⭐ Mon deck" : "⭐ Mon deck (à composer)", value: "deck" };
-}
-
-/* Un deck incomplet s'ouvre d'abord pour être terminé. */
 function withDeck(mode, play) {
   if (savedDeck(mode)) play(); else LuxDecks.open(mode, play);
 }
@@ -970,14 +922,8 @@ function startWithDeck() {
   const host = activeTeams().find((p) => !isAiTeam(p)) || "A";
   state.decks = teamMap([]);
   assignTeam(host, savedDeck(currentMode()) || []);
-  save();
-  renderDecks();
-  hideHome();
-  document.querySelector('[data-tab="library"]').click();
-  const next = activeTeams().find((p) => !teamComplete(p));
-  if (isAiTeam(next)) { aiBuildTeam(next); return; }
-  buildMode = { player: next };
-  renderLibrary();
+  openBuild({ player: host });
+  nextTeamBuild();
 }
 
 /* Titulaires du deck déjà cochés, encore modifiables. */
@@ -1042,80 +988,27 @@ function randomStarters(team) {
   return pool.slice(0, Math.min(3, pool.length));
 }
 
-function openPlayMode() {
-  setAiTeams([]);
+/* ---------- Nouvelle partie ----------
+   Mode, terrain, équipes et adversaire se choisissent sur un seul écran (prepa.js) ;
+   ici on lance ce qui a été choisi.
+   c : { ai, mode, map, method : "deck" | "free" | "draft" | "random", level, players } */
+function launchGame(c) {
+  editMode = false;
   humanTeams = ["A", "B"];
-  askChoicePrompt({
-    icon: "🎮",
-    title: "Nouvelle partie",
-    text: "Choisissez le mode de jeu.",
-    hint: "Objectif : 5 champions par équipe. Rampage : 3c3. 4 Joueurs : 4 équipes de 4, 2 actions par tour, sur l'arène 15×15. Doublons entre équipes autorisés, une seule classe par équipe.",
-    cancel: "Annuler",
-    options: [
-      { label: "🎯 Mode Objectif", value: "classic" },
-      { label: "💥 Mode Rampage (3c3)", value: "rampage" },
-      { label: "⚔️ Mode 4 Joueurs (4c4c4c4)", value: "quad" }
-    ]
-  }).then((mode) => {
-    if (!mode) { showHome(); return; }
-    if (mode === "quad") { askQuadPlayerCount(mode); return; }
-    askSelectionMethod(mode);
-  });
+  setAiTeams([]);
+  if (c.mode === "quad") setQuadPlayers(c.ai ? 1 : c.players);
+  else if (c.ai) setAiTeams(["B"]);
+  if (aiTeams.length) { aiDifficulty = c.level === "confirme" ? "confirme" : "intermediaire"; storyLevel = false; }
+  const play = () => c.ai && c.mode !== "quad" ? aiSetupGame(c.map, c.mode, c.method) : startConfiguredGame(c.map, c.mode, c.method);
+  if (c.method === "deck") withDeck(c.mode, play); else play();
 }
 
-/* En 4 joueurs, on demande combien d'humains jouent : A, B, C, D sont
-   attribués dans cet ordre et les places restantes sont prises par l'IA. */
+/* À quatre équipes, A, B, C, D reviennent aux joueurs dans cet ordre ;
+   les places restantes sont prises par l'IA. */
 function setQuadPlayers(count) {
   const n = Math.max(1, Math.min(4, parseInt(count, 10) || 1));
   humanTeams = ["A", "B", "C", "D"].slice(0, n);
   setAiTeams(["A", "B", "C", "D"].slice(n));
-}
-
-function askQuadPlayerCount(mode) {
-  askChoicePrompt({
-    icon: "👥",
-    title: "Joueurs humains — 4 Joueurs",
-    text: "Combien de joueurs humains vont jouer sur l'arène 4J ?",
-    hint: "Équipes A, B, C, D dans cet ordre. Les autres équipes sont contrôlées par l'IA.",
-    cancel: "Annuler",
-    options: [
-      { label: "1 joueur · 3 IA", value: "1" },
-      { label: "2 joueurs · 2 IA", value: "2" },
-      { label: "3 joueurs · 1 IA", value: "3" },
-      { label: "4 joueurs · sans IA", value: "4" }
-    ]
-  }).then((val) => {
-    if (!val) { showHome(); return; }
-    setQuadPlayers(val);
-    askSelectionMethod(mode);
-  });
-}
-
-/* Aléatoire / Normal (composition libre) / Draft. */
-function askSelectionMethod(mode) {
-  askChoicePrompt({
-    icon: "🧩",
-    title: "Sélection des champions",
-    text: mode === "quad"
-      ? "4 Joueurs : 4 champions par équipe, doublons entre équipes autorisés, sur l'arène 15×15."
-      : mode === "rampage"
-        ? "Rampage : 3 champions par équipe, doublons entre équipes autorisés."
-        : "Objectif : 5 champions par équipe, doublons entre équipes autorisés.",
-    hint: (mode === "quad" && aiTeams.length ? `IA : équipes ${aiTeams.join(", ")}. ` : "") +
-      "Mon deck : votre équipe préparée. Aléatoire : équipes tirées au sort. Normal : composez librement. Draft : chacun choisit à son tour.",
-    cancel: "Annuler",
-    options: [
-      deckOption(mode),
-      { label: "🎲 Aléatoire", value: "random" },
-      { label: "✍️ Normal", value: "free" },
-      { label: "🔁 Draft", value: "draft" }
-    ]
-  }).then((method) => {
-    if (!method) { showHome(); return; }
-    if (method === "random") { startRandomGame(mode); return; }
-    if (method === "deck") { withDeck(mode, () => openTerrainPicker(mode, "deck")); return; }
-    openTerrainPicker(mode, method);
-  });
 }
 
 function mapDefHasFourZones(m) {
@@ -1147,31 +1040,6 @@ function currentMode() {
   return state && state.mode === "quad" ? "quad" : state && state.mode === "rampage" ? "rampage" : "classic";
 }
 
-function openTerrainPicker(mode, method) {
-  let ids = mapIdsForMode(mode);
-  if (!ids.length) {
-    alert("Aucun terrain disponible.");
-    showHome();
-    return;
-  }
-  const options = ids.map((id) => ({ label: GAME.maps[id].name, value: id }));
-  options.push({ label: "🎲 Au hasard", value: "__random__" });
-  askChoicePrompt({
-    icon: "🗺️",
-    title: mode === "quad" ? "4 Joueurs — choisir l'arène" : mode === "rampage" ? "Rampage — choisir le terrain" : "Choisir le terrain",
-    text: mode === "quad"
-      ? "L'arène 15×15 possède 4 zones de départ de 5×3 cases, centrées sur chaque côté. Vous pouvez la modifier depuis l'onglet Terrains."
-      : "Sur quel terrain voulez-vous jouer ?",
-    cancel: "Annuler",
-    options
-  }).then((val) => {
-    if (!val) { showHome(); return; }
-    let id = val;
-    if (id === "__random__") id = ids[Math.floor(Math.random() * ids.length)];
-    startConfiguredGame(id, mode, method);
-  });
-}
-
 function startConfiguredGame(mapId, mode, method) {
   setActiveMap(mapId);
   if (mode === "quad" && !mapHasFourZones()) {
@@ -1192,7 +1060,6 @@ function startConfiguredGame(mapId, mode, method) {
   pendingDeathTile = null;
   save();
   renderDecks();
-  refreshMapSelectOptions();
   if (method === "deck") startWithDeck();
   else if (method === "draft") beginDraft();
   else if (method === "random") randomSelectTeams();
@@ -1214,137 +1081,90 @@ function randomSelectTeams() {
       : randomStarters(state.decks[p]);
   });
   buildMode = null;
-  renderBuildBanner();
+  renderBuild();
   save();
   renderDecks();
   presentMatch();
 }
 
-function beginTeamBuild() {
-  buildMode = { player: activeTeams()[0] };
-  state.decks = teamMap([]);
+/* Écran de sélection (draft.js) : draft à tour de rôle (`draft`), ou équipe composée
+   librement, chacun la sienne. L'onglet vide met le plateau au repos derrière lui. */
+function openBuild(build) {
+  buildMode = build;
   save();
-  renderDecks();
   hideHome();
   document.querySelector('[data-tab="library"]').click();
-  renderLibrary();
+  renderBuild();
 }
 
-function renderBuildBanner() {
-  if (window.LuxDraft) window.LuxDraft.render();
-  const banner = document.getElementById("build-banner");
-  if (!banner) return;
-  if (!buildMode) {
-    banner.style.display = "none";
-    banner.innerHTML = "";
-    return;
-  }
-  if (onlineMode && !buildMode.draft) buildMode.player = lanLocalTeam();
-  const cur = buildMode.player;
-  const draft = !!buildMode.draft;
-  const target = teamSizeTarget();
-  const filled = state.decks[cur].length;
-  const done = {};
-  activeTeams().forEach((p) => { done[p] = teamComplete(p); });
-  banner.style.display = "flex";
-  /* En draft, chacun voit ce que l'autre a déjà pris. */
-  const picksHtml = !draft ? "" : `<div class="build-picks">${activeTeams().map((p) =>
-    `<p style="--team:${TEAM_COLORS[p]}"><b>${esc(teamLabel(p))}</b>${Array.from({ length: target }, (_, i) => {
-      const c = charById(state.decks[p][i]);
-      return c ? `<span>${esc(c.name)}</span>` : "<i></i>";
-    }).join("")}</p>`).join("")}</div>`;
-  const teamsHtml = onlineMode
-    ? (!draft && savedDeck(currentMode()) ? `<span class="build-teams"><button class="build-deck">⭐ Mon deck</button></span>` : "")
-    : draft
-      ? `<span class="build-teams"><button class="build-cancel">Annuler</button></span>`
-      : `<span class="build-teams">
-      ${activeTeams().map((p) => `<button class="build-team-btn ${cur === p ? "active" : ""} ${done[p] ? "done" : ""}" data-team="${p}"${isAiTeam(p) ? " disabled" : ""}>${p}${isAiTeam(p) ? " 🤖" : ""}${done[p] ? " ✓" : ""}</button>`).join("")}
-      <button class="build-cancel">Annuler</button>
-    </span>`;
-  const progressText = filled >= target
-    ? "Équipe complète !"
-    : `${filled}/${target} champions · 1 classe par équipe · doublons entre équipes autorisés`;
-  banner.innerHTML = `
-    <span class="build-title player-${cur.toLowerCase()}">${draft ? "Draft — " : ""}${esc(teamLabel(cur))} — ${filled}/${target}</span>
-    <span class="build-progress">${progressText}</span>
-    ${teamsHtml}
-    ${picksHtml}
-  `;
-  const deckBtn = banner.querySelector(".build-deck");
-  if (deckBtn) deckBtn.addEventListener("click", () => {
-    state.decks[cur] = savedDeck(currentMode()).slice();
-    onlineLocalBuildDone();
-  });
-  if (!onlineMode && !draft) {
-    banner.querySelectorAll(".build-team-btn").forEach((b) => {
-      b.addEventListener("click", () => {
-        buildMode.player = b.dataset.team;
-        renderLibrary();
-      });
-    });
-  }
-  if (!onlineMode) {
-    const cb = banner.querySelector(".build-cancel");
-    if (cb) cb.addEventListener("click", cancelBuild);
-  }
+function beginTeamBuild() {
+  state.decks = teamMap([]);
+  openBuild({ player: activeTeams()[0] });
 }
 
-/* Ajoute un champion à l'équipe en cours. Recliquer sur une carte déjà
-   choisie la retire. Une équipe ne peut contenir qu'un champion par classe ;
+/* Seul rafraîchissement de l'écran de sélection : il se ferme quand buildMode est vide. */
+function renderBuild() { if (window.LuxDraft) window.LuxDraft.render(); }
+
+/* Choisit un champion. Hors draft : le reprendre le retire, et un champion d'une classe
+   déjà présente prend la place de l'autre. Une équipe n'a qu'un champion par classe ;
    les doublons entre équipes restent autorisés. */
 function pickForBuild(charId) {
-  if (!buildMode) return;
+  if (!buildMode || buildMode.sent) return;
   if (buildMode.draft) return draftPick(charId);
-  const cur = buildMode.player;
-  const deck = state.decks[cur] || [];
-  if (deck.indexOf(charId) >= 0) {
-    removeFromBuild(charId);
-    return;
-  }
-  if (deck.length >= teamSizeTarget()) {
-    alert(`L'équipe ${cur} est déjà complète.`);
-    return;
-  }
-  const c = charById(charId);
-  if (roleAlreadyPicked(cur, c ? c.role : "")) {
-    alert(`L'équipe ${cur} possède déjà un ${c ? roleLabel(c.role) : "champion"} : une seule classe par équipe.`);
-    return;
-  }
-  deck.push(charId);
-  save();
-  renderDecks();
-  if (onlineMode) {
-    onlineSend({ type: "live-deck", deck: state.decks[cur].slice() });
-    renderLibrary();
-    if (teamComplete(cur)) onlineLocalBuildDone();
-    return;
-  }
-  if (teamComplete(cur)) {
-    /* Quand l'équipe suivante est contrôlée par l'IA, elle est composée
-       automatiquement ; on enchaîne jusqu'au prochain joueur humain. */
-    const next = activeTeams().find((p) => !teamComplete(p));
-    if (next && isAiTeam(next)) {
-      aiBuildTeam(next);
-      return;
-    }
-    if (next) buildMode.player = next;
-  }
-  renderLibrary();
-  if (allTeamsComplete()) finishBuild();
+  const deck = state.decks[buildMode.player];
+  if (deck.indexOf(charId) >= 0) { removeFromBuild(charId); return; }
+  const status = draftStatus(charId);
+  if (!status.ok) return;
+  if (status.swap) deck[deck.indexOf(status.swap)] = charId; else deck.push(charId);
+  buildChanged();
 }
 
-/* Retire un champion de l'équipe en cours (clic sur une carte déjà choisie). */
+/* Retire un champion de l'équipe composée librement. */
 function removeFromBuild(charId) {
-  if (!buildMode || buildMode.draft) return;
-  const cur = buildMode.player;
-  const deck = state.decks[cur] || [];
-  const idx = deck.indexOf(charId);
+  if (!buildMode || buildMode.draft || buildMode.sent) return;
+  const deck = state.decks[buildMode.player], idx = deck.indexOf(charId);
   if (idx < 0) return;
   deck.splice(idx, 1);
+  buildChanged();
+}
+
+function buildChanged() {
   save();
-  renderDecks();
-  if (onlineMode) onlineSend({ type: "live-deck", deck: deck.slice() });
-  renderLibrary();
+  if (onlineMode) onlineSend({ type: "live-deck", deck: state.decks[buildMode.player].slice() });
+  renderBuild();
+}
+
+/* « Mon deck », proposé tant que l'équipe est vide. */
+function buildDeck() {
+  const deck = buildMode && !buildMode.draft && !buildMode.sent && savedDeck(currentMode());
+  return deck && !(state.decks[buildMode.player] || []).length && deck.every(charById) ? deck : null;
+}
+function takeBuildDeck() {
+  const deck = buildDeck();
+  if (!deck) return;
+  state.decks[buildMode.player] = deck.slice();
+  buildChanged();
+}
+
+/* L'équipe est validée : au joueur suivant, puis la partie s'ouvre. */
+function validateBuild() {
+  if (!buildMode || buildMode.draft || buildMode.sent || !teamComplete(buildMode.player)) return;
+  if (onlineMode) onlineLocalBuildDone(); else nextTeamBuild();
+}
+function nextTeamBuild() {
+  activeTeams().forEach((p) => { if (isAiTeam(p) && !teamComplete(p)) aiBuildTeam(p); });
+  const next = activeTeams().find((p) => !teamComplete(p));
+  if (!next) { finishBuild(); return; }
+  buildMode = { player: next };
+  save();
+  renderBuild();
+}
+
+/* Sur le même écran, un joueur revient sur son équipe tant que tout n'est pas validé. */
+function editBuild(player) {
+  if (!buildMode || buildMode.draft || onlineMode || isAiTeam(player) || activeTeams().indexOf(player) < 0) return;
+  buildMode.player = player;
+  renderBuild();
 }
 
 /* ---------- Draft (sélection tour par tour) ---------- */
@@ -1377,13 +1197,7 @@ function nextDraftPlayer() {
 function beginDraft() {
   state.decks = teamMap([]);
   state.starters = teamMap([]);
-  buildMode = { player: "A", draft: true, pickCount: 1 };
-  save();
-  renderDecks();
-  hideHome();
-  const tab = document.querySelector('[data-tab="library"]');
-  if (tab) tab.click();
-  renderLibrary();
+  openBuild({ player: "A", draft: true, pickCount: 1 });
 }
 
 /* Valide un choix de draft : une seule classe par équipe, mais le même
@@ -1393,18 +1207,22 @@ function draftCanPick(player, charId) {
   return canAddToTeam(player, charId);
 }
 
-/* Peut-on choisir ce champion maintenant ? Sinon, pourquoi (texte du bouton). */
+/* Peut-on choisir ce champion maintenant ? Sinon, pourquoi (texte du bouton). `swap` :
+   hors draft, le champion de même classe dont il prendrait la place. */
 function draftStatus(charId) {
   const c = charById(charId);
-  if (!c || !buildMode || !buildMode.draft) return { ok: false, label: "" };
+  if (!c || !buildMode) return { ok: false, label: "" };
   const cur = buildMode.player;
   const deck = state.decks[cur] || [];
+  if (buildMode.sent) return { ok: false, label: "Équipe validée" };
   if (isAiTeam(cur)) return { ok: false, label: teamIdentity(cur).name + " réfléchit…" };
   if (onlineMode && cur !== lanLocalTeam()) return { ok: false, label: "Tour de l'adversaire" };
-  if (deck.indexOf(charId) >= 0) return { ok: false, label: "Déjà choisi" };
+  if (deck.indexOf(charId) >= 0) return { ok: false, label: buildMode.draft ? "Déjà choisi" : "Dans votre équipe" };
+  const twin = !buildMode.draft && deck.find((id) => charRole(id) === c.role);
+  if (twin) return { ok: true, swap: twin, label: "Remplacer " + charById(twin).name };
   if (deck.length >= teamSizeTarget()) return { ok: false, label: "Équipe complète" };
   if (!draftCanPick(cur, charId)) return { ok: false, label: `Classe ${roleLabel(c.role)} déjà prise` };
-  return { ok: true, label: `Choisir pour l'équipe ${cur}` };
+  return { ok: true, label: "Choisir " + c.name };
 }
 
 function draftPick(charId) {
@@ -1435,7 +1253,7 @@ function afterDraftPickLocal() {
       aiDraftTimer = setTimeout(aiDraftPick, 700);
     }
   }
-  renderLibrary();
+  renderBuild();
 }
 
 let aiDraftTimer = 0;
@@ -1450,27 +1268,26 @@ function aiDraftPick() {
 
 function finishDraft() {
   buildMode = null;
-  renderBuildBanner();
+  renderBuild();
   if (noReserveMode()) {
     state.starters = teamMap((p) => (state.decks[p] || []).slice());
     save();
     presentMatch();
   } else {
-    openStarterDialog({ askMap: false });
+    openStarterDialog();
   }
 }
 
 function cancelBuild() {
   buildMode = null;
-  renderBuildBanner();
-  renderLibrary();
+  renderBuild();
   showHome();
 }
 
 function finishBuild() {
   if (!allTeamsComplete()) return;
   buildMode = null;
-  renderBuildBanner();
+  renderBuild();
   renderDecks();
   save();
   if (noReserveMode()) {
@@ -1478,46 +1295,8 @@ function finishBuild() {
     save();
     presentMatch();
   } else {
-    openStarterDialog({ askMap: false });
+    openStarterDialog();
   }
-}
-
-function startRandomGame(mode) {
-  let ids = mapIdsForMode(mode);
-  if (!ids.length) {
-    alert("Aucun terrain disponible.");
-    showHome();
-    return;
-  }
-  const id = ids[Math.floor(Math.random() * ids.length)];
-  setActiveMap(id);
-  state = defaultState();
-  state.mode = (mode === "rampage" || mode === "quad") ? mode : "classic";
-  buildMode = null;
-  renderBuildBanner();
-  activeTeams().forEach((p) => {
-    assignTeam(p, isAiTeam(p)
-      ? aiPickTeam(GAME.characters.map((c) => c.id), teamSizeTarget(), CLASS_ORDER.slice())
-      : isQuad() ? randomQuadTeam() : randomTeam(teamSizeTarget()));
-  });
-  state.starters = teamMap([]);
-  activeTeams().forEach((p) => {
-    state.starters[p] = noReserveMode()
-      ? state.decks[p].slice()
-      : randomStarters(state.decks[p]);
-  });
-  undoStack = [];
-  selectedTokenId = null;
-  reachable = [];
-  attackCells = [];
-  pendingAbility = null;
-  pendingSpawn = null;
-  pendingReplaceChoice = null;
-  replaceQueue = [];
-  pendingDeathTile = null;
-  save();
-  renderDecks();
-  presentMatch();
 }
 
 function isTurnOf(player) {
@@ -1823,101 +1602,12 @@ function quitGame() {
   const playing = document.getElementById("tab-board").classList.contains("active") && canResumeGame();
   if (!playing) { showHome(); return; }
   askConfirm({
-    icon: "🚪", title: "Quitter la partie ?",
+    title: "Quitter la partie ?",
     text: "Elle est gardée : vous pourrez la reprendre depuis l'accueil.",
     yes: "Quitter", no: "Continuer à jouer"
   }).then((yes) => { if (yes) showHome(); });
 }
 document.getElementById("quit-btn").addEventListener("click", quitGame);
-
-/* ---------- Librairie ---------- */
-
-const libSearch = document.getElementById("lib-search");
-const libRole = document.getElementById("lib-role");
-libSearch.addEventListener("input", renderLibrary);
-libRole.addEventListener("change", renderLibrary);
-
-function renderRoleOptions() {
-  const select = document.getElementById("lib-role");
-  select.innerHTML = '<option value="">Tous les rôles</option>';
-  Array.from(new Set(GAME.characters.map((c) => c.role))).forEach((role) => {
-    const opt = document.createElement("option");
-    opt.value = role;
-    opt.textContent = roleLabel(role);
-    select.appendChild(opt);
-  });
-}
-
-function renderLibrary() {
-  const list = document.getElementById("library-list");
-  list.innerHTML = "";
-  const q = libSearch.value.toLowerCase();
-  const r = libRole.value;
-  const chars = GAME.characters.filter(
-    (c) => (r === "" || c.role === r) && (q === "" || c.name.toLowerCase().includes(q))
-  );
-  if (!chars.length) {
-    list.innerHTML = '<p class="empty-msg">Aucun Champion.</p>';
-  }
-  chars.forEach((c) => {
-    const card = document.createElement("div");
-    card.className = "char-card";
-    card.style.setProperty("--card-color", CAST_COLORS[c.id] || "#c5d3e8");
-    card.style.setProperty("--card-tint", (CAST_COLORS[c.id] || "#c5d3e8") + "26");
-
-    let btnLabel = "Ajouter au deck";
-    let btnDisabled = false;
-    if (buildMode) {
-      const cur = buildMode.player;
-      card.dataset.team = cur;
-      const deck = state.decks[cur] || [];
-      const picked = deck.indexOf(c.id) >= 0;
-      const roleTaken = !picked && roleAlreadyPicked(cur, c.role);
-      if (buildMode.draft) {
-        const status = draftStatus(c.id);
-        btnLabel = status.label;
-        btnDisabled = !status.ok;
-        if (btnDisabled) card.classList.add("build-disabled");
-      } else if (picked) {
-        card.classList.add("build-picked");
-        btnLabel = `Retirer de l'équipe ${cur}`;
-      } else if (deck.length >= teamSizeTarget()) {
-        btnLabel = "Équipe complète";
-        btnDisabled = true;
-      } else if (roleTaken) {
-        card.classList.add("build-disabled");
-        btnLabel = `Classe ${roleLabel(c.role)} déjà présente`;
-        btnDisabled = true;
-      } else {
-        btnLabel = `Ajouter à l'équipe ${cur}`;
-      }
-    }
-    card.innerHTML = `
-      <div class="char-top">
-        <div class="char-avatar">${esc(c.name.charAt(0))}</div>
-        <div class="char-head">
-          <span class="char-name">${c.id === "calix" ? '<span class="char-brick" title="Création">🧱</span>' : ""}${esc(c.name)}</span>
-          <span class="char-role">${c.number ? "n°" + c.number + " · " : ""}${roleLabel(c.role)}</span>
-        </div>
-      </div>
-      <div class="char-stats">
-        <span>PV ${c.hp}</span><span>ATQ ${c.atk}</span><span>DÉP ${c.mouvement}</span><span>PORTÉE ${c.range}</span>
-      </div>
-      <div class="char-ability"><strong>${esc(c.ability.name)}</strong> — ${esc(c.ability.desc)}</div>
-      ${c.passive && c.passive.name ? `<div class="char-passive"><strong>Passif : ${esc(c.passive.name)}</strong> — ${esc(c.passive.desc)}</div>` : ""}
-      ${buildMode ? `<button class="btn-add" data-id="${c.id}"${btnDisabled ? " disabled" : ""}>${btnLabel}</button>` : ""}
-    `;
-    list.appendChild(card);
-    const addBtn = card.querySelector(".btn-add");
-    if (addBtn) {
-      addBtn.addEventListener("click", () => {
-        if (btnDisabled) return;
-        pickForBuild(c.id);
-      });
-    }
-  });
-  renderBuildBanner();
-}
 
 function renderDecks() {
   // L'onglet Decks a été retiré ; plus de rendu nécessaire.
@@ -1928,25 +1618,16 @@ function renderDecks() {
 const dialog = document.getElementById("char-dialog");
 document.getElementById("dialog-close").addEventListener("click", () => dialog.close());
 
-function openCharDialog(c, currentHp, max = c.hp) {
-  const cnt = document.getElementById("char-dialog-content");
-  const cc = CAST_COLORS[c.id] || "#c5d3e8";
-  cnt.style.setProperty("--card-color", cc);
-  cnt.style.setProperty("--card-tint", cc + "26");
-  cnt.innerHTML = `
-    <div class="char-top">
-      <div class="char-avatar">${esc(c.name.charAt(0))}</div>
-      <div>
-        <h2>${c.id === "calix" ? '<span class="char-brick" title="Création">🧱</span>' : ""}${esc(c.name)}</h2>
-        <p class="char-role">${c.number ? "n°" + c.number + " · " : ""}${roleLabel(c.role)}</p>
-      </div>
+/* Fiche d'un champion pendant la partie, aux couleurs de son équipe. */
+function openCharDialog(c, currentHp, max = c.hp, player) {
+  const stats = [["PV", currentHp == null ? c.hp : currentHp + "/" + max], ["Attaque", c.atk], ["Mobilité", c.mouvement], ["Portée", c.range]];
+  const text = (name, desc) => `<strong>${esc(name)}</strong><p>${esc(desc)}</p>`;
+  document.getElementById("char-dialog-content").innerHTML = `
+    <div class="fiche-tete">${window.LuxDraft ? window.LuxDraft.face(c.id, player) : ""}
+      <div><h2>${esc(c.name)}</h2><span class="hero-role" style="--role:${CHAMPION_ROLE_COLORS[c.role]}">${roleLabel(c.role)}</span>
+      <dl class="hero-stats">${stats.map((s) => `<div><dt>${s[0]}</dt><dd>${s[1]}</dd></div>`).join("")}</dl></div>
     </div>
-    <div class="char-stats">
-      <span>PV ${currentHp != null ? `${currentHp}/${max}` : c.hp}</span><span>ATQ ${c.atk}</span><span>DÉP ${c.mouvement}</span><span>PORTÉE ${c.range}</span>
-    </div>
-    <div class="char-ability"><strong>${esc(c.ability.name)}</strong> — ${esc(c.ability.desc)}</div>
-    ${c.passive && c.passive.name ? `<div class="char-passive"><strong>Passif : ${esc(c.passive.name)}</strong> — ${esc(c.passive.desc)}</div>` : ""}
-  `;
+    <div class="fiche-texte">${text(c.ability.name, c.ability.desc)}${c.passive && c.passive.name ? text("Passif : " + c.passive.name, c.passive.desc) : ""}</div>`;
   dialog.showModal();
 }
 
@@ -1970,7 +1651,6 @@ function askConfirm(opts) {
   askHint.style.display = o.hint ? "block" : "none";
   askYes.textContent = o.yes || "Oui";
   askNo.textContent = o.no || "Non";
-  if (o.icon) askDialog.querySelector(".ask-icon").textContent = o.icon;
   if (o.yes) askYes.style.display = "";
   else askYes.style.display = "none";
   askChoice.innerHTML = "";
@@ -1982,6 +1662,29 @@ function askConfirm(opts) {
     askResolver = resolve;
   });
 }
+
+/* Fenêtre de saisie : le texte, ou null si le joueur renonce.
+   o.long : un grand champ (texte collé) ; sinon une ligne, validée par Entrée. */
+function askInput(o) {
+  const field = document.getElementById(o.long ? "ask-area" : "ask-input");
+  field.hidden = false;
+  field.value = o.value || "";
+  field.placeholder = o.placeholder || "";
+  const answer = askConfirm(o);
+  field.focus();
+  field.select();
+  return answer.then((ok) => {
+    const text = field.value;
+    field.hidden = true;
+    return ok ? text : null;
+  });
+}
+document.getElementById("ask-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); closeAsk(true); }
+});
+
+/* Une information à lire, avec un seul bouton. */
+function askInfo(title, text) { return askConfirm({ title, text, no: "Compris" }); }
 
 /* Fenêtre de choix multiple (ex : quantité de PV à donner). */
 let askLast = null;
@@ -2008,7 +1711,6 @@ function askChoiceNow(o) {
   askText.textContent = o.text || "";
   askHint.textContent = o.hint || "";
   askHint.style.display = o.hint ? "block" : "none";
-  if (o.icon) askDialog.querySelector(".ask-icon").textContent = o.icon;
   askYes.style.display = "none";
   askNo.textContent = o.cancel || "Annuler";
   askNo.style.display = o.must ? "none" : "";
@@ -2100,7 +1802,6 @@ function openCalixTypeDialog(tokenId, avail) {
     .map((t) => `${CALIX_TYPE_LABEL[t]} : ${calixQuotaLeft(tokenId, t)} restante(s)`)
     .join(" — ");
   askHint.style.display = "block";
-  askDialog.querySelector(".ask-icon").textContent = "🧱";
   askYes.style.display = "none";
   askNo.textContent = "Annuler";
   askNo.style.display = "";
@@ -2198,7 +1899,7 @@ function showStarterTeams(teams, label) {
 
 function quitStarters() {
   askConfirm({
-    icon: "🚪", title: "Quitter la partie",
+    title: "Quitter la partie",
     text: onlineMode ? "L'ordinateur jouera à votre place." : "Les équipes choisies seront perdues.",
     yes: "Quitter", no: "Continuer"
   }).then((yes) => {
@@ -2218,36 +1919,14 @@ starterDialog.addEventListener("cancel", (e) => {
 /* Les raccourcis de la partie (Espace, U…) n'agissent pas derrière la fenêtre. */
 starterDialog.addEventListener("keydown", (e) => e.stopPropagation());
 
-function openStarterDialog(opts) {
-  const askMap = !opts || opts.askMap !== false;
+function openStarterDialog() {
   showStarterTeams(activeTeams(), "Déployer les équipes");
   presetStarters(activeTeams().find((p) => !isAiTeam(p)));
 
   const confirmBtn = document.getElementById("starter-confirm");
   confirmBtn.disabled = true;
-  confirmBtn.onclick = async () => {
+  confirmBtn.onclick = () => {
     const starters = teamMap(starterPicks);
-
-    const mapIds = mapIdsForMode(currentMode());
-    let wantRandom = false;
-    if (askMap && mapIds.length > 1) {
-      wantRandom = await askConfirm({
-        icon: "🎲",
-        title: "Terrain au hasard",
-        text: "Voulez-vous jouer sur un terrain tiré au hasard ?",
-        hint: "Non = garder le terrain actuel : « " + GAME.maps[GAME.activeMap].name + " ».",
-        yes: "Oui, au hasard",
-        no: "Non"
-      });
-    }
-
-    const keepDecks = teamMap((p) => (state.decks[p] || []).slice());
-    if (wantRandom) {
-      randomMapFor();
-      state.decks = keepDecks;
-      save();
-      renderDecks();
-    }
     state.starters = starters;
     save();
     starterDialog.close();
@@ -2256,7 +1935,9 @@ function openStarterDialog(opts) {
   /* Mode IA : l'ordinateur choisit lui-même ses 3 titulaires. */
   if (aiMode) aiPickStartersInDialog();
   starterDialog.showModal();
+  renderBuild();                        // le monde du terrain reste derrière la fenêtre
 }
+starterDialog.addEventListener("close", renderBuild);
 
 function updateStarterConfirm() {
   let missing = 0;
@@ -2526,7 +2207,7 @@ function presentMatch(story) {
 
 function quitVersus() {
   askConfirm({
-    icon: "🚪", title: "Quitter la partie",
+    title: "Quitter la partie",
     text: onlineMode ? "L'ordinateur jouera à votre place." : "Les équipes choisies seront perdues.",
     yes: "Quitter", no: "Continuer"
   }).then((yes) => {
@@ -2547,7 +2228,7 @@ function canResumeGame() {
 function confirmDropGame() {
   if (!canResumeGame()) return Promise.resolve(true);
   return askConfirm({
-    icon: "⚠️", title: "Une partie est en cours", text: "Continuer efface cette partie : vous ne pourrez plus la reprendre.",
+    title: "Une partie est en cours", text: "Continuer efface cette partie : vous ne pourrez plus la reprendre.",
     yes: "Effacer la partie", no: "Annuler"
   });
 }
@@ -2555,7 +2236,7 @@ function confirmDropGame() {
 function askNewGame() {
   if (!canResumeGame()) return Promise.resolve("new");
   return askChoicePrompt({
-    icon: "⚔️", title: "Une partie est en cours", text: "Voulez-vous la reprendre ?", hint: "Une nouvelle partie efface celle-ci.",
+    title: "Une partie est en cours", text: "Voulez-vous la reprendre ?", hint: "Une nouvelle partie efface celle-ci.",
     cancel: "Annuler", options: [{ label: "Reprendre la partie", value: "resume" }, { label: "Nouvelle partie", value: "new" }]
   });
 }
@@ -2568,7 +2249,7 @@ function resumeGame() {
   aiDifficulty = s.difficulty || "intermediaire";
   storyLevel = !!state.story;
   buildMode = null;
-  renderBuildBanner();
+  renderBuild();
   hideHome();
   document.querySelector('[data-tab="board"]').click();
   const w = state.waiting;
@@ -2934,32 +2615,56 @@ function placeAt(x, y) {
 /* Les zones de départ sont fixes : on ne peut plus ajouter ni retirer de
    cases depuis l'éditeur de terrain. */
 
-function toggleEditWall(x1, y1, x2, y2) {
-  if (x2 < 0 || y2 < 0 || x2 >= GAME.map.cols || y2 >= GAME.map.rows) return;
-  const key = edgeKey(x1, y1, x2, y2);
-  const idx = GAME.map.edgesWalls.indexOf(key);
-  if (idx >= 0) GAME.map.edgesWalls.splice(idx, 1);
-  else GAME.map.edgesWalls.push(key);
+/* ---------- Éditeur de terrain ----------
+   Chaque coup de pinceau est enregistré aussitôt et peut être défait. */
+const EDIT_CELLS = ["fireCells", "healCells", "speedCells", "voidCells"];
+const editUndo = [];
+let editMirror = true;          // chaque équipe reçoit la même chose en face
+
+/* La forme peinte, puis ses copies en face : un demi-tour à deux équipes, trois quarts de tour à quatre. */
+function editTwins(cells) {
+  const m = GAME.map, square = m.cols === m.rows, out = [cells];
+  const turn = ([x, y]) => square ? [m.cols - 1 - y, x] : [m.cols - 1 - x, m.rows - 1 - y];
+  if (editMirror) for (let i = square ? 3 : 1; i > 0; i--) out.push(out[out.length - 1].map(turn));
+  return out;
+}
+function editSnapshot() {
+  editUndo.push(JSON.stringify(["edgesWalls"].concat(EDIT_CELLS).map((k) => GAME.map[k] || [])));
+  if (editUndo.length > 200) editUndo.shift();
+}
+function editDone() {
   GAME.edgeSet = new Set(GAME.map.edgesWalls);
-  persistActiveMapEdits();
+  GAME.fireCells = GAME.map.fireCells;
+  saveUserMap(GAME.activeMap);
   renderBoard();
 }
-
-function toggleEditFire(x, y) {
-  const idx = GAME.map.fireCells.findIndex(([fx, fy]) => fx === x && fy === y);
-  if (idx >= 0) GAME.map.fireCells.splice(idx, 1);
-  else GAME.map.fireCells.push([x, y]);
-  persistActiveMapEdits();
-  renderBoard();
+function undoEdit() {
+  if (!editUndo.length) return;
+  const old = JSON.parse(editUndo.pop());
+  ["edgesWalls"].concat(EDIT_CELLS).forEach((k, i) => { GAME.map[k] = old[i]; });
+  editDone();
 }
-
-function toggleEditCellList(list, x, y) {
-  const arr = (GAME.map[list] = GAME.map[list] || []);
-  const idx = arr.findIndex(([cx, cy]) => cx === x && cy === y);
-  if (idx >= 0) arr.splice(idx, 1);
-  else arr.push([x, y]);
-  persistActiveMapEdits();
-  renderBoard();
+function toggleEditWall(x1, y1, x2, y2) {
+  const m = GAME.map, inside = (c) => c[0] >= 0 && c[1] >= 0 && c[0] < m.cols && c[1] < m.rows;
+  if (!inside([x2, y2])) return;
+  editSnapshot();
+  const add = m.edgesWalls.indexOf(edgeKey(x1, y1, x2, y2)) < 0;
+  editTwins([[x1, y1], [x2, y2]]).forEach(([a, b]) => {
+    const key = edgeKey(a[0], a[1], b[0], b[1]), idx = m.edgesWalls.indexOf(key);
+    if (add && idx < 0) m.edgesWalls.push(key);
+    if (!add && idx >= 0) m.edgesWalls.splice(idx, 1);
+  });
+  editDone();
+}
+/* Une case n'a qu'un effet : le nouveau remplace l'ancien. */
+function toggleEditCell(list, x, y) {
+  editSnapshot();
+  const m = GAME.map, same = ([a, b]) => ([cx, cy]) => cx === a && cy === b, add = !(m[list] || []).some(same([x, y]));
+  editTwins([[x, y]]).forEach(([c]) => {
+    EDIT_CELLS.forEach((k) => { m[k] = (m[k] || []).filter((o) => !same(c)(o)); });
+    if (add) m[list].push(c);
+  });
+  editDone();
 }
 
 function canAttackAt(x, y) {
@@ -2975,7 +2680,7 @@ function handleTokenClick(t) {
     return;
   }
   if (state.phase === "placement" || state.winner) {
-    openCharDialog(charById(t.charId), t.hp, hpMax(t));
+    openCharDialog(charById(t.charId), t.hp, hpMax(t), t.player);
     return;
   }
   if (selectedTokenId) {
@@ -2987,7 +2692,7 @@ function handleTokenClick(t) {
   }
   if (t.player === state.turn && !t.dead) {
     if ((t.stunned || 0) > 0) {
-      openCharDialog(charById(t.charId), t.hp, hpMax(t));
+      openCharDialog(charById(t.charId), t.hp, hpMax(t), t.player);
       return;
     }
     if (selectedTokenId === t.id) {
@@ -2997,7 +2702,7 @@ function handleTokenClick(t) {
     selectToken(t.id);
     return;
   }
-  openCharDialog(charById(t.charId), t.hp, hpMax(t));
+  openCharDialog(charById(t.charId), t.hp, hpMax(t), t.player);
 }
 
 function cellClick(x, y) {
@@ -3384,7 +3089,6 @@ function kogaDeathZone(x, y, player) {
      de décider la partie, la question n'a plus lieu d'être. */
   pendingDeathTile = { x, y, player };
   deathTileDone = Promise.resolve().then(() => state.winner ? null : askChoicePrompt({
-    icon: "🗿",
     title: "Dernière volonté de KOGA",
     text: "KOGA est éliminé : quelle case laisse-t-il à l'endroit de sa chute ?",
     cancel: "Laisser une case vide",
@@ -3976,7 +3680,6 @@ async function nextReplacement() {
     text: `${fallen} (équipe ${player}) est éliminé. Choisissez le champion de la réserve qui le remplace.`,
     hint: "Vous choisirez ensuite sa case d'arrivée dans votre zone de départ." +
       (must ? " Vous n'avez plus personne sur le terrain : il faut un remplaçant." : " « Ne pas remplacer » laisse la place vide."),
-    icon: "♻",
     cancel: "Ne pas remplacer",
     later: true,
     must,
@@ -4837,7 +4540,6 @@ async function resolvePendingOnCell(x, y) {
     const options = [];
     for (let i = 1; i <= max; i++) options.push({ label: i + " PV", value: i });
     const amount = await askChoicePrompt({
-      icon: "🩸",
       title: "Transfusion",
       text: `Combien de PV MOM'S cède-t-elle à ${charById(target.charId).name} ?\nElle a ${tok.hp}/${hpMax(tok)} PV, la cible a ${target.hp}/${maxHp} PV.`,
       hint: "MOM'S doit conserver au moins 1 PV.",
@@ -5437,50 +5139,17 @@ function endPlayerTurn() {
   setTimeout(() => startTurnTimer(), 50);
 }
 
-document.getElementById("reset-board").addEventListener("click", () => {
-  if (lanMode && lanRole === "client") return;
-  if (!confirm("Réinitialiser la partie ? Toutes les positions, PV et états seront perdus.")) return;
+document.getElementById("reset-board").addEventListener("click", async () => {
+  if (lanMode) return;
+  const ai = aiMode;
+  if (!await askConfirm({ title: "Nouvelle partie ?", text: "La partie en cours sera effacée.", yes: "Effacer et recommencer", no: "Continuer à jouer" })) return;
   setAiTeams([]);
-  const keep = confirm("Conserver les decks actuels ? (Non = tout vider)");
-  delete state.session;
-  delete state.waiting;
-  if (keep) {
-    state.starters = teamMap([]);
-    state.reserve = teamMap([]);
-    state.tokens = [];
-    state.walls = [];
-    state.arkWalls = [];
-    state.guardZones = [];
-    state.turn = "A";
-    state.turnCount = 1;
-    state.shrinkStep = 0;
-    state.log = [];
-    state.healingBlocked = false;
-    state.objectives = teamMap((p) => GAME.objectives[p] ? GAME.objectives[p].hp : 20);
-    state.rapidoBuff = null;
-    state.bettaCharges = 2;
-    state.scrabTriggered = {};
-    state.specialCells = [];
-    state.score = {};
-    state.winner = null;
-    pendingAbility = null;
-    pendingSpawn = null;
-    pendingReplaceChoice = null;
-    replaceQueue = [];
-    pendingDeathTile = null;
-    undoStack = [];
-    save();
-    renderBoard();
-    showHome();
-  } else {
-    state = defaultState();
-    undoStack = [];
-    save();
-    renderLibrary();
-    renderDecks();
-    renderBoard();
-    showHome();
-  }
+  state = defaultState();
+  undoStack = [];
+  save();
+  renderBoard();
+  showHome();
+  LuxPrepa.open({ ai });
 });
 
 document.getElementById("reserve-block").addEventListener("click", () => {
@@ -5529,7 +5198,6 @@ async function openSwapDialog(player, token) {
   const fieldChar = charById(token.charId);
   const entries = state.reserve[player];
   const idx = await askChoicePrompt({
-    icon: "♻",
     title: "Remplacement",
     text: `Qui remplace ${fieldChar.name} ?`,
     hint: "Il gardera ses PV en réserve. Le prochain changement volontaire sera possible dans 5 tours.",
@@ -5698,92 +5366,6 @@ function esc(s) {
   return div.innerHTML;
 }
 
-function refreshMapSelectOptions() {
-  const sel = document.getElementById("map-select");
-  sel.innerHTML = "";
-  const mode = currentMode();
-  Object.keys(GAME.maps).filter((key) =>
-    mapFitsMode(GAME.maps[key], mode) || key === GAME.activeMap
-  ).forEach((key) => {
-    const opt = document.createElement("option");
-    opt.value = key;
-    opt.textContent = GAME.maps[key].name;
-    sel.appendChild(opt);
-  });
-  sel.value = GAME.activeMap;
-}
-
-function initMapSelect() {
-  const sel = document.getElementById("map-select");
-  refreshMapSelectOptions();
-  sel.addEventListener("change", () => {
-    if (!confirm("Changer de terrain ? La partie en cours sera réinitialisée.")) {
-      sel.value = GAME.activeMap;
-      return;
-    }
-    setActiveMap(sel.value);
-    applyCustomMapFor(sel.value);
-    state = defaultState();
-    undoStack = [];
-    save();
-    renderLibrary();
-    renderDecks();
-    renderBoard();
-    showHome();
-  });
-
-  const editBtn = document.getElementById("edit-toggle");
-  editBtn.addEventListener("click", () => {
-    editMode = !editMode;
-    editBtn.classList.toggle("active", editMode);
-    editBtn.textContent = editMode ? "Jeu (quitter l'édition)" : "Édition terrain";
-    renderBoard();
-  });
-
-  document.getElementById("save-map").addEventListener("click", () => {
-    const currentName = GAME.maps[GAME.activeMap].name;
-    const name = prompt("Nom du terrain :", currentName);
-    if (name === null) return;
-    const trimmed = name.trim();
-    if (!trimmed) {
-      alert("Nom invalide.");
-      return;
-    }
-    GAME.maps[GAME.activeMap].name = trimmed;
-    if (isUserMap(GAME.activeMap)) {
-      saveUserMap(GAME.activeMap);
-    } else {
-      saveFixedMapFor(GAME.activeMap, trimmed);
-    }
-    const opt = sel.querySelector(`option[value="${GAME.activeMap}"]`);
-    if (opt) opt.textContent = trimmed;
-    alert(`Terrain enregistré sous le nom « ${trimmed} ».`);
-    renderBoard();
-  });
-
-  const exportBtn = document.getElementById("export-map");
-  if (exportBtn) {
-    exportBtn.addEventListener("click", () => exportMapJson(GAME.activeMap, exportBtn));
-  }
-}
-
-/* ---------- Selecteur de terrain aleatoire ---------- */
-
-function randomMapFor() {
-  const ids = mapIdsForMode(currentMode());
-  if (!ids.length) return;
-  const names = ids.map((id) => GAME.maps[id].name);
-  const pick = ids[Math.floor(Math.random() * ids.length)];
-  loadMap(pick);
-  const btn = document.getElementById("maps-random");
-  btn.textContent = "🎲 " + GAME.maps[pick].name;
-  btn.title = "Tirage : " + names.join(" · ");
-  setTimeout(() => {
-    btn.textContent = "🎲 Terrain au hasard";
-  }, 2500);
-  log("🎲 Terrain tiré au sort : « " + GAME.maps[pick].name + " » (tirage : " + names.join(" · ") + ").");
-}
-
 /* ---------- Écran d'accueil ---------- */
 
 function showHome() {
@@ -5799,62 +5381,81 @@ function hideHome() {
 
 document.getElementById("nav-home").addEventListener("click", showHome);
 
-const homePlay = document.getElementById("home-play");
-if (homePlay) homePlay.addEventListener("click", () => { openPlayMode(); });
+/* ---------- Terrains du joueur ----------
+   creations.js les montre et habille l'éditeur ; ce qui les change est ici.
+   Un terrain officiel ne change jamais : on en modifie une copie. */
 
-const homeCreate = document.getElementById("home-create");
-if (homeCreate) homeCreate.addEventListener("click", () => {
-  hideHome();
-  document.querySelector('[data-tab="maps"]').click();
-});
-
-const homeMaps = document.getElementById("home-maps");
-if (homeMaps) homeMaps.addEventListener("click", () => {
-  hideHome();
-  document.querySelector('[data-tab="library"]').click();
-});
-
-document.getElementById("maps-create").addEventListener("click", () => {
-  createNewTerrain();
-});
-
-document.getElementById("maps-random").addEventListener("click", () => {
-  confirmDropGame().then((ok) => { if (ok) randomMapFor(); });
-});
-
-document.getElementById("maps-import").addEventListener("click", () => {
-  importMapJson();
-});
-
-async function createNewTerrain() {
-  if (!await confirmDropGame()) return;
-  const kind = await askChoicePrompt({
-    icon: "🗺️", title: "Nouveau terrain", text: "Pour quel mode de jeu ?",
-    hint: "La taille du terrain dépend du mode : elle ne change plus ensuite.", cancel: "Annuler",
-    options: [{ label: "Objectif et Rampage · 15×10", value: "duel" }, { label: "4 équipes · 15×15", value: "quad" }]
-  });
-  if (!kind) return;
-  const name = prompt("Nom du nouveau terrain :", "Nouveau terrain");
-  if (name === null) return;
-  const trimmed = (name || "").trim() || "Nouveau terrain";
-  const m = createBlankMap(trimmed, kind === "duel");
+/* « Vallée 2 » si le joueur a déjà un « Vallée ». */
+function freeMapName(name) {
+  const taken = new Set(Object.values(loadNewMaps()).map((m) => String(m.name).toLowerCase()));
+  let n = name, i = 2;
+  while (taken.has(n.toLowerCase())) n = name + " " + i++;
+  return n;
+}
+function addUserMap(m) {
   const store = loadNewMaps();
   store[m.id] = m;
   localStorage.setItem(NEW_MAPS_KEY, JSON.stringify(store));
   GAME.maps[m.id] = m;
+}
+
+async function createNewTerrain() {
+  if (!await confirmDropGame()) return;
+  const kind = await askChoicePrompt({
+    title: "Nouveau terrain", text: "Pour quel mode de jeu ?",
+    hint: "La taille du terrain dépend du mode : elle ne change plus ensuite.", cancel: "Annuler",
+    options: [{ label: "2 équipes · 15 × 10", value: "duel" }, { label: "4 équipes · 15 × 15", value: "quad" }]
+  });
+  if (!kind) return;
+  const name = await askInput({ title: "Comment s'appelle-t-il ?", placeholder: "Nouveau terrain", yes: "Créer", no: "Annuler" });
+  if (name === null) return;
+  const m = createBlankMap(freeMapName(name.trim() || "Nouveau terrain"), kind === "duel");
+  addUserMap(m);
   enterEditorForMap(m.id);
 }
 
-function importMapJson() {
-  const raw = prompt("Collez le JSON du terrain à importer (bouton « Exporter » depuis l'autre appareil) :");
-  if (raw === null) return;
+async function editTerrain(id) {
+  if (!await confirmDropGame()) return;
+  if (isUserMap(id)) { enterEditorForMap(id); return; }
+  const m = JSON.parse(JSON.stringify(GAME.maps[id]));
+  m.id = "user-" + Date.now();
+  m.name = freeMapName("Ma version de " + m.name.charAt(0).toUpperCase() + m.name.slice(1));
+  if (window.LuxBoard) m.monde = LuxBoard.nameOf(id);
+  addUserMap(m);
+  enterEditorForMap(m.id);
+}
+
+async function renameTerrain(id) {
+  const m = GAME.maps[id];
+  if (!m || !isUserMap(id)) return;
+  const name = await askInput({ title: "Renommer le terrain", value: m.name, yes: "Renommer", no: "Annuler" });
+  if (name === null || !name.trim()) return;
+  m.name = name.trim();
+  saveUserMap(id);
+  renderBoard();
+}
+
+async function deleteTerrain(id) {
+  const m = GAME.maps[id], used = canResumeGame() && state.mapName === id;
+  if (!m || !await askConfirm({
+    title: "Supprimer ce terrain ?", text: "« " + m.name + " » sera effacé pour toujours.",
+    hint: used ? "La partie en cours se joue dessus : elle sera effacée aussi." : "", yes: "Supprimer", no: "Annuler"
+  })) return;
+  deleteUserMap(id);
+  delete GAME.maps[id];
+  if (GAME.activeMap === id || state.mapName === id) { setActiveMap("map1"); state = defaultState(); undoStack = []; save(); }
+  renderMapGallery();
+}
+
+async function importMapJson() {
+  const raw = await askInput({ long: true, title: "Importer un terrain", text: "Collez ici le texte copié avec « Exporter ».", yes: "Importer", no: "Annuler" });
   const text = (raw || "").trim();
   if (!text) return;
   let data;
   try {
     data = JSON.parse(text);
   } catch (e) {
-    alert("JSON invalide : " + e.message);
+    askInfo("Import impossible", "Ce texte n'est pas un terrain. Copiez-le de nouveau avec « Exporter », en entier.");
     return;
   }
   const isMap = (o) => o && typeof o === "object" && Array.isArray(o.tiles);
@@ -5864,17 +5465,17 @@ function importMapJson() {
     Object.keys(data).forEach((k) => { if (isMap(data[k])) candidates.push(data[k]); });
   }
   if (!candidates.length) {
-    alert("Aucun terrain valide trouvé dans ce JSON.");
+    askInfo("Import impossible", "Ce texte ne contient aucun terrain.");
     return;
   }
-  const store = loadNewMaps();
   let added = 0;
   candidates.forEach((m) => {
     let id = typeof m.id === "string" && m.id ? m.id : "user-" + Date.now();
-    if (GAME.maps[id] || store[id]) id = "user-" + Date.now() + "-" + Math.floor(Math.random() * 100000);
+    if (GAME.maps[id]) id = "user-" + Date.now() + "-" + Math.floor(Math.random() * 100000);
     const map = {
       id,
-      name: m.name || "Terrain importé",
+      name: freeMapName(String(m.name || "Terrain importé").slice(0, 40)),
+      monde: m.monde,
       cols: m.cols || 15,
       rows: m.rows || 10,
       tiles: (m.tiles || []).map((r) => r.slice()),
@@ -5887,137 +5488,36 @@ function importMapJson() {
       objectives: m.objectives || { A: { x: 2, y: 4, hp: 20 }, B: { x: 12, y: 4, hp: 20 } }
     };
     ensureFourStartZones(map);
-    store[id] = map;
-    GAME.maps[id] = map;
+    addUserMap(map);
     added++;
   });
-  localStorage.setItem(NEW_MAPS_KEY, JSON.stringify(store));
-  refreshMapSelectOptions();
   renderMapGallery();
-  alert(added + " terrain(s) importé(s).");
-}
-
-function loadMap(id) {
-  setActiveMap(id);
-  state = defaultState();
-  undoStack = [];
-  save();
-  renderLibrary();
-  renderDecks();
-  refreshMapSelectOptions();
-  renderBoard();
-  hideHome();
-  showHome();
+  askInfo(added > 1 ? added + " terrains importés" : "Terrain importé", "Vous le retrouvez dans « Mes créations ».");
 }
 
 function enterEditorForMap(id) {
-  const m = GAME.maps[id];
-  if (!m) return;
+  if (!GAME.maps[id]) return;
   setActiveMap(id);
   state = defaultState();
+  state.mode = mapFitsMode(GAME.maps[id], "quad") ? "quad" : "classic";
   undoStack = [];
+  editUndo.length = 0;
   save();
   editMode = true;
-  const editBtn = document.getElementById("edit-toggle");
-  editBtn.classList.add("active");
-  editBtn.textContent = "Jeu (quitter l'édition)";
-  refreshMapSelectOptions();
-  renderBoard();
   hideHome();
   document.querySelector('[data-tab="board"]').click();
+  renderBoard();
+}
+function leaveEditor() {
+  editMode = false;
+  renderBoard();
+  document.querySelector('[data-tab="maps"]').click();
 }
 
-function previewGrid(m) {
-  const g = document.createElement("div");
-  g.className = "map-preview";
-  g.style.gridTemplateColumns = `repeat(${m.cols}, 1fr)`;
-  for (let y = 0; y < m.rows; y++) {
-    for (let x = 0; x < m.cols; x++) {
-      const c = document.createElement("span");
-      c.className = "mp-cell";
-      if (m.tiles[y] && m.tiles[y][x] === 1) c.classList.add("wall");
-      else if ((m.fireCells || []).some(([fx, fy]) => fx === x && fy === y)) c.classList.add("fire");
-      else if ((m.healCells || []).some(([hx, hy]) => hx === x && hy === y)) c.classList.add("heal");
-      else if ((m.speedCells || []).some(([sx, sy]) => sx === x && sy === y)) c.classList.add("speed");
-      else if ((m.voidCells || []).some(([vx, vy]) => vx === x && vy === y)) c.classList.add("void");
-      ["A", "B"].forEach((p) => {
-        const o = m.objectives[p];
-        if (o && o.x === x && o.y === y) c.classList.add("obj");
-      });
-      Object.keys(m.startZones || {}).forEach((p) => {
-        if ((m.startZones[p] || []).some(([zx, zy]) => zx === x && zy === y)) {
-          c.classList.add("zone-" + p.toLowerCase());
-        }
-      });
-      g.appendChild(c);
-    }
-  }
-  return g;
-}
+function renderMapGallery() { if (window.LuxCreations) LuxCreations.render(); }
 
-function renderMapGallery() {
-  const host = document.getElementById("map-gallery");
-  host.innerHTML = "";
-  const mode = currentMode();
-  /* les terrains du joueur sont tous montrés, quel que soit leur mode */
-  const ids = Object.keys(GAME.maps).filter((id) => isUserMap(id) || mapFitsMode(GAME.maps[id], mode));
-  if (!ids.length) {
-    host.innerHTML = '<p class="empty-msg">Aucun terrain disponible.</p>';
-    return;
-  }
-  ids.forEach((id) => {
-    const m = GAME.maps[id];
-    if (!m) return;
-    const card = document.createElement("div");
-    card.className = "map-card";
-    const head = document.createElement("div");
-    head.className = "map-card-head";
-    const nm = document.createElement("strong");
-    nm.textContent = m.name;
-    const dim = document.createElement("span");
-    dim.textContent = `${m.cols}×${m.rows}`;
-    head.appendChild(nm);
-    head.appendChild(dim);
-    card.appendChild(head);
-    card.appendChild(previewGrid(m));
-    const note = document.createElement("p");
-    note.className = "map-card-note";
-    note.textContent = mapProblem(m) || (mapFitsMode(m, "quad") ? "Mode 4 équipes" : "Modes Objectif et Rampage");
-    card.appendChild(note);
-    const actions = document.createElement("div");
-    actions.className = "map-card-actions";
-    const loadBtn = document.createElement("button");
-    loadBtn.textContent = "Charger";
-    loadBtn.addEventListener("click", () => confirmDropGame().then((ok) => { if (ok) loadMap(id); }));
-    const editBtn = document.createElement("button");
-    editBtn.textContent = "Modifier";
-    editBtn.addEventListener("click", () => confirmDropGame().then((ok) => { if (ok) enterEditorForMap(id); }));
-    const expBtn = document.createElement("button");
-    expBtn.textContent = "Exporter";
-    expBtn.title = "Copier le terrain (JSON) dans le presse-papiers";
-    expBtn.addEventListener("click", () => exportMapJson(id, expBtn));
-    actions.appendChild(loadBtn);
-    actions.appendChild(editBtn);
-    actions.appendChild(expBtn);
-    if (isUserMap(id)) {
-      const delBtn = document.createElement("button");
-      delBtn.textContent = "Supprimer";
-      delBtn.addEventListener("click", () => {
-        if (!confirm(`Supprimer le terrain « ${m.name} » ?`)) return;
-        deleteUserMap(id);
-        delete GAME.maps[id];
-        if (GAME.activeMap === id) setActiveMap("map1");
-        refreshMapSelectOptions();
-        renderMapGallery();
-      });
-      actions.appendChild(delBtn);
-    }
-    card.appendChild(actions);
-    host.appendChild(card);
-  });
-}
-
-function exportMapJson(id, btn) {
+/* Un terrain se partage en texte : l'un copie, l'autre colle dans « Importer ». */
+function exportMapJson(id) {
   const m = GAME.maps[id];
   if (!m) return;
   const payload = {
@@ -6032,7 +5532,8 @@ function exportMapJson(id, btn) {
     speedCells: (m.speedCells || []).map((p) => p.slice()),
     voidCells: (m.voidCells || []).map((p) => p.slice()),
     startZones: m.startZones,
-    objectives: m.objectives
+    objectives: m.objectives,
+    monde: m.monde
   };
   const text = JSON.stringify(payload);
   const fallback = () => {
@@ -6047,13 +5548,7 @@ function exportMapJson(id, btn) {
     } catch (e) {}
     ta.remove();
   };
-  const done = () => {
-    const old = btn.textContent;
-    btn.textContent = "Copié ✓";
-    setTimeout(() => {
-      btn.textContent = old;
-    }, 1200);
-  };
+  const done = () => askInfo("Terrain copié", "« " + m.name + " » est prêt à être collé dans un message. Celui qui le reçoit l'ajoute avec « Importer ».");
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(done, () => {
       fallback();
@@ -6521,7 +6016,7 @@ function onlineReset() {
   if (onlineSavedRoster) { GAME.characters = onlineSavedRoster; onlineSavedRoster = null; }
   const starter = document.getElementById("starter-dialog");
   if (starter && starter.open) starter.close();
-  renderBuildBanner();                  // referme l'écran de draft
+  renderBuild();                  // referme l'écran de draft
   stopTurnTimer();
 }
 let onlineSavedRoster = null;
@@ -6548,7 +6043,7 @@ function onlineLeave() {
 function onlineAskLeave() {
   if (state.winner || !onlineStarted) { onlineLeave(); return; }
   askChoicePrompt({
-    icon: "🚪", title: "Quitter la partie en ligne ?",
+    title: "Quitter la partie en ligne ?",
     text: "L'ordinateur jouera votre équipe à votre place. Vous ne pourrez pas revenir.",
     cancel: "Continuer à jouer",
     options: [{ label: "Quitter la partie", value: "leave" }]
@@ -6566,7 +6061,7 @@ function onlineLost(text) {
   onlineToken = null;
   if (played) onlineLeave(); else { onlineReset(); onlineRenderLobby(); }
   onlineStatus(text, "bad");
-  if (played) askChoicePrompt({ icon: "📡", title: "Partie interrompue", text, cancel: "Retour au menu", options: [] });
+  if (played) askChoicePrompt({ title: "Partie interrompue", text, cancel: "Retour au menu", options: [] });
 }
 
 /* ---------- Composition des équipes ---------- */
@@ -6635,26 +6130,22 @@ function onlineOnSetup(msg) {
   if (msg.method === "random") { onlineShowWaiting("Tirage des équipes…"); return; }
   buildMode = { player: msg.method === "draft" ? "A" : lanLocalTeam(), draft: msg.method === "draft" };
   onlineOpenTab("library");
-  onlineRefreshBuild();
-}
-
-function onlineRefreshBuild() {
-  renderDecks();
-  renderBuildBanner();
-  renderLibrary();
+  renderBuild();
 }
 
 function onlineOnDraft(msg) {
   TEAMS.forEach((p) => { state.decks[p] = ((msg.decks && msg.decks[p]) || []).slice(); });
   buildMode = msg.done ? null : { player: msg.turn, draft: true };
-  onlineRefreshBuild();
+  renderBuild();
   if (msg.done) onlineShowWaiting("Équipes complètes…");
   else onlineShowWaiting(msg.turn === lanLocalTeam() ? "À vous de choisir un champion" : "Au tour de " + teamLabel(msg.turn), msg.left);
 }
 
 function onlineOnSetupWait(msg) {
   const mine = msg.teams.indexOf(lanLocalTeam()) >= 0;
-  if (Array.isArray(msg.deck)) { state.decks[lanLocalTeam()] = msg.deck.slice(); onlineRefreshBuild(); }
+  if (Array.isArray(msg.deck)) state.decks[lanLocalTeam()] = msg.deck.slice();
+  /* équipe validée : l'écran reste ouvert, verrouillé, et dit qui choisit encore */
+  if (msg.phase === "free" && buildMode) { buildMode.sent = !mine; buildMode.waiting = msg.teams.slice(); renderBuild(); }
   if (msg.phase === "free" && mine) onlineShowWaiting("Choisissez vos " + teamSizeTarget() + " champions", msg.left);
   else if (msg.phase === "starters" && mine) onlineShowWaiting("Choisissez vos 3 titulaires", msg.left);
   else if (msg.teams.length) {
@@ -6665,14 +6156,14 @@ function onlineOnSetupWait(msg) {
 
 function onlineLocalBuildDone() {
   onlineSend({ type: "deck", deck: state.decks[lanLocalTeam()].slice() });
-  buildMode = null;
-  onlineRefreshBuild();
+  buildMode.sent = true;
+  renderBuild();
 }
 
 function onlineOnStarters(msg) {
   TEAMS.forEach((p) => { state.decks[p] = ((msg.decks && msg.decks[p]) || []).slice(); });
   buildMode = null;
-  onlineRefreshBuild();
+  renderBuild();
   const team = lanLocalTeam();
   showStarterTeams([team], "Valider mes titulaires");
   presetStarters(team);
@@ -6684,6 +6175,7 @@ function onlineOnStarters(msg) {
   };
   onlineShowWaiting("Choisissez vos 3 titulaires", msg.left);
   if (!starterDialog.open) starterDialog.showModal();
+  renderBuild();
 }
 
 /* Choix envoyé : la fenêtre reste affichée, verrouillée, jusqu'au début. */
@@ -6705,7 +6197,7 @@ function onlineOnVersus(msg) {
   buildMode = null;
   if (starterDialog.open) starterDialog.close();
   onlineHideWaiting();
-  onlineRefreshBuild();
+  renderBuild();
   LuxVersus.show({ teams: versusTeams(), map: msg.mapName, mode: currentMode(), ready: msg.ready, left: msg.left, onReady: () => onlineSend({ type: "ready" }), onQuit: quitVersus });
 }
 
@@ -6722,7 +6214,7 @@ function onlineOnStart(msg) {
   const dlg = document.getElementById("starter-dialog");
   if (dlg && dlg.open) dlg.close();
   onlineHideWaiting();
-  renderBuildBanner();
+  renderBuild();
   onlineOpenTab("board", true);
 }
 
@@ -6733,7 +6225,7 @@ function mapSnapshot(m) {
   return {
     id: m.id, name: m.name, cols: m.cols, rows: m.rows, tiles: m.tiles, edgesWalls: m.edgesWalls || [],
     fireCells: m.fireCells || [], healCells: m.healCells || [], speedCells: m.speedCells || [], voidCells: m.voidCells || [],
-    startZones: m.startZones, objectives: m.objectives
+    startZones: m.startZones, objectives: m.objectives, monde: m.monde
   };
 }
 
@@ -6981,7 +6473,7 @@ function onlineOfferResume(msg) {
   const go = () => { onlineRoom = { code: saved.code, players: [], bots: [], mode: msg.mode, size: 2, leader: "" }; onlineToken = saved.token; onlineSend(Object.assign({ type: "resume", code: saved.code, token: saved.token }, onlineHello())); };
   if (saved.same) { go(); return; }
   askChoicePrompt({
-    icon: "🌐", title: "Partie en cours", text: "Votre partie en ligne (" + (ONLINE_MODES[msg.mode] || "") + ", salon " + msg.code + ") vous attend.",
+    title: "Partie en cours", text: "Votre partie en ligne (" + (ONLINE_MODES[msg.mode] || "") + ", salon " + msg.code + ") vous attend.",
     cancel: "Abandonner", options: [{ label: "Reprendre la partie", value: 1 }]
   }).then((v) => { if (v) go(); else { onlineRemember(); } });
 }
@@ -7006,9 +6498,6 @@ if (document.readyState === "complete") onlineBoot(); else window.addEventListen
 /* ================= fin Partie en ligne ================= */
 
 
-initMapSelect();
-renderRoleOptions();
-renderLibrary();
 renderBoard();
 
 
@@ -9097,20 +8586,7 @@ function aiPickTeam(pool, size, rolePool) {
 }
 
 function aiBuildTeam(player) {
-  const pool = GAME.characters.map((c) => c.id);
-  assignTeam(player, aiPickTeam(pool, teamSizeTarget(), CLASS_ORDER.slice()));
-  buildMode = null;
-  save();
-  renderDecks();
-  renderBuildBanner();
-  if (allTeamsComplete()) { finishBuild(); return; }
-  const next = activeTeams().find((p) => !teamComplete(p));
-  if (next && isAiTeam(next)) { aiBuildTeam(next); return; }
-  if (next) {
-    buildMode = { player: next };
-    renderBuildBanner();
-    renderLibrary();
-  }
+  assignTeam(player, aiPickTeam(GAME.characters.map((c) => c.id), teamSizeTarget(), CLASS_ORDER.slice()));
 }
 
 /* ---------- Titulaires de l'IA ---------- */
@@ -9137,91 +8613,7 @@ function aiPickStartersInDialog() {
   updateStarterConfirm();
 }
 
-/* ---------- Menu IA ---------- */
-
-function aiOpenMode() {
-  setAiTeams([]);
-  humanTeams = ["A", "B"];
-  askChoicePrompt({
-    icon: "🤖",
-    title: "Jouer contre l'IA",
-    text: "Choisissez la difficulté de l'ordinateur.",
-    hint: "Intermédiaire : solide, fait des erreurs. Confirmé : chaque champion tient son rôle et anticipe vos coups.",
-    cancel: "Annuler",
-    options: [
-      { label: "🙂 Intermédiaire", value: "intermediaire" },
-      { label: "🔥 Confirmé", value: "confirme" }
-    ]
-  }).then((d) => {
-    if (!d) { showHome(); return; }
-    aiDifficulty = d;
-    storyLevel = false;
-    askChoicePrompt({
-      icon: "🎮",
-      title: "Mode de jeu",
-      text: "Choisissez le mode face à l'IA.",
-      hint: "Objectif : 5 champions, détruisez l'objectif adverse. Rampage : 3c3, éliminez tout.",
-      cancel: "Annuler",
-      options: [
-        { label: "🎯 Mode Objectif", value: "classic" },
-        { label: "💥 Mode Rampage (3c3)", value: "rampage" }
-      ]
-    }).then((mode) => {
-      if (!mode) { showHome(); return; }
-      askSelectionMethodAI(mode);
-    });
-  });
-}
-
-function askSelectionMethodAI(mode) {
-  askChoicePrompt({
-    icon: "🧩",
-    title: "Sélection des champions",
-    text: mode === "rampage"
-      ? "Rampage : 3 champions par équipe, doublons entre équipes autorisés."
-      : "Objectif : 5 champions par équipe, doublons entre équipes autorisés.",
-    hint: "Mon deck : votre équipe préparée. Aléatoire : équipes tirées au sort. Normal : composez librement votre équipe.",
-    cancel: "Annuler",
-    options: [
-      deckOption(mode),
-      { label: "🎲 Aléatoire", value: "random" },
-      { label: "✍️ Normal", value: "free" }
-    ]
-  }).then((method) => {
-    if (!method) { showHome(); return; }
-    if (method === "random") { setAiTeams(["B"]); aiStartRandomGame(mode); return; }
-    setAiTeams(["B"]);
-    if (method === "deck") { withDeck(mode, () => aiOpenTerrainPicker(mode, "deck")); return; }
-    aiOpenTerrainPicker(mode, "free");
-  });
-}
-
-function aiOpenTerrainPicker(mode, method) {
-  const ids = mapIdsForMode(mode);
-  if (!ids.length) { alert("Aucun terrain disponible."); showHome(); return; }
-  const options = ids.map((id) => ({ label: GAME.maps[id].name, value: id }));
-  options.push({ label: "🎲 Au hasard", value: "__random__" });
-  askChoicePrompt({
-    icon: "🗺️",
-    title: "Choisir le terrain",
-    text: "Sur quel terrain voulez-vous jouer ?",
-    cancel: "Annuler",
-    options
-  }).then((val) => {
-    if (!val) { showHome(); return; }
-    let id = val;
-    if (id === "__random__") id = ids[Math.floor(Math.random() * ids.length)];
-    aiSetupGame(id, mode, method);
-  });
-}
-
-function aiStartRandomGame(mode) {
-  setAiTeams(["B"]);
-  const ids = mapIdsForMode(mode);
-  const id = ids.length ? ids[Math.floor(Math.random() * ids.length)] : null;
-  if (!id) { alert("Aucun terrain disponible."); showHome(); return; }
-  aiSetupGame(id, mode, "random");
-}
+/* ---------- Partie contre l'IA ---------- */
 
 function aiSetupGame(mapId, mode, method) {
   if (!aiTeams.length) setAiTeams(["B"]);
@@ -9241,13 +8633,12 @@ function aiSetupGame(mapId, mode, method) {
   pendingDeathTile = null;
   save();
   renderDecks();
-  refreshMapSelectOptions();
   if (method === "random") {
     state.decks = teamMap([]);
     assignTeam("A", randomTeam(teamSizeTarget(), null));
     state.decks.B = aiChooseTeamAgainst(state.decks.A);
     buildMode = null;
-    renderBuildBanner();
+    renderBuild();
     save();
     renderDecks();
     if (isRampage()) {
@@ -9255,7 +8646,7 @@ function aiSetupGame(mapId, mode, method) {
       save();
       presentMatch();
     } else {
-      openStarterDialog({ askMap: false });
+      openStarterDialog();
     }
     return;
   }
@@ -9270,18 +8661,6 @@ function aiChooseTeamAgainst(taken) {
     teamSizeTarget()
   );
 }
-
-/* ---------- Bouton d'accueil ---------- */
-(function initAIButton() {
-  const host = document.getElementById("home-online");
-  if (!host || !host.parentNode) return;
-  const btn = document.createElement("button");
-  btn.id = "home-ai";
-  btn.className = "home-btn";
-  btn.textContent = "🤖 Jouer contre l'IA";
-  host.parentNode.insertBefore(btn, host);
-  btn.addEventListener("click", aiOpenMode);
-})();
 
 /* Petit bandeau d'état de l'IA */
 (function initAIStatus() {
@@ -10011,8 +9390,7 @@ function initHomeMenu() {
     askNewGame().then((pick) => {
       if (pick === "resume") resumeGame();
       if (pick !== "new") return;
-      hideHome();
-      if (selectedGameMode === "ai") aiOpenMode(); else openPlayMode();
+      LuxPrepa.open({ ai: selectedGameMode === "ai" });
     });
   });
 }

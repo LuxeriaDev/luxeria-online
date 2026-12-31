@@ -43,9 +43,10 @@
     }
   };
   var BY_MAP = { map1: "vallee", map2: "royaume", "user-1790786227257": "foret", map4: "arene" };
-  /* Une carte personnelle garde toujours la même ambiance, d'après son nom. */
+  /* Une carte personnelle garde toujours la même ambiance : celle que le joueur a choisie, sinon une d'après son identifiant. */
   function nameOf(id) {
-    if (BY_MAP[id]) return BY_MAP[id];
+    var m = GAME.maps[id];
+    if (BY_MAP[id] || m && THEMES[m.monde]) return BY_MAP[id] || m.monde;
     var h = 0, k = Object.keys(THEMES);
     String(id).split("").forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; });
     return k[h % k.length];
@@ -420,7 +421,7 @@
 
   function cells(ctx) {
     THREE = ctx.THREE; lin = ctx.lin;
-    var T = themeOf(ctx.id), R = rng(seedOf(ctx.id) + 11), B = new Bag(), G = new Bag(), group = new THREE.Group(), lights = [], fires = [], glows = [], floats = { heal: [], speed: [] }, voids = [], rocks = [], soil = lin(T.soil), x, y;
+    var T = themeOf(ctx.id), R = rng(seedOf(ctx.id) + 11), B = new Bag(), G = new Bag(), F = new Bag(), Fg = new Bag(), Fc = new Bag(), group = new THREE.Group(), lights = [], fires = [], glows = [], floats = { heal: [], speed: [] }, voids = [], rocks = [], soil = lin(T.soil), x, y;
     var ox = -(ctx.cols - 1) / 2, oz = -(ctx.rows - 1) / 2;
     function open(i, j) { var k = i < 0 || j < 0 || i >= ctx.cols || j >= ctx.rows ? "bord" : ctx.kind(i, j); return k === "void" || k === "block"; }
 
@@ -429,11 +430,12 @@
       if (kind === "void" || kind === "block") {
         voids.push([X, Z]);
         var hi = shade(lin(T.rock), 0.9), lo = lin(0x0b0618), t = 0.03, b = -1.1, e = 0.5;
-        if (!open(x, y - 1)) B.quad([X - e, b, Z - e], [X + e, b, Z - e], [X + e, t, Z - e], [X - e, t, Z - e], lo, lo, hi, hi);
-        if (!open(x, y + 1)) B.quad([X + e, b, Z + e], [X - e, b, Z + e], [X - e, t, Z + e], [X + e, t, Z + e], lo, lo, hi, hi);
-        if (!open(x - 1, y)) B.quad([X - e, b, Z + e], [X - e, b, Z - e], [X - e, t, Z - e], [X - e, t, Z + e], lo, lo, hi, hi);
-        if (!open(x + 1, y)) B.quad([X + e, b, Z - e], [X + e, b, Z + e], [X + e, t, Z + e], [X + e, t, Z - e], lo, lo, hi, hi);
-        G.quad([X - e, b, Z + e], [X + e, b, Z + e], [X + e, b, Z - e], [X - e, b, Z - e], lin(0x090414));
+        if (!open(x, y - 1)) F.quad([X - e, b, Z - e], [X + e, b, Z - e], [X + e, t, Z - e], [X - e, t, Z - e], lo, lo, hi, hi);
+        if (!open(x, y + 1)) F.quad([X + e, b, Z + e], [X - e, b, Z + e], [X - e, t, Z + e], [X + e, t, Z + e], lo, lo, hi, hi);
+        if (!open(x - 1, y)) F.quad([X - e, b, Z + e], [X - e, b, Z - e], [X - e, t, Z - e], [X - e, t, Z + e], lo, lo, hi, hi);
+        if (!open(x + 1, y)) F.quad([X + e, b, Z - e], [X + e, b, Z + e], [X + e, t, Z + e], [X + e, t, Z - e], lo, lo, hi, hi);
+        Fg.quad([X - e, b, Z + e], [X + e, b, Z + e], [X + e, b, Z - e], [X - e, b, Z - e], lin(0x090414));
+        Fc.quad([X - 0.5, t, Z + 0.5], [X + 0.5, t, Z + 0.5], [X + 0.5, t, Z - 0.5], [X - 0.5, t, Z - 0.5], soil);
         frame(G, X, Z, 0.485, 0.022, 0.055, lin(kind === "block" ? 0xb58aff : 0x7a55d8));
         continue;
       }
@@ -455,13 +457,18 @@
       }
     }
 
-    /* zones de départ : liseré au sol, seulement sur le pourtour */
+    /* zones de départ : liseré au sol, seulement sur le pourtour ; son ourlet sombre le détache des dalles de la même couleur */
+    var ourlet = lin(0x170d2a);
     ctx.zones.forEach(function (zn) {
       var set = {}, c = lin(zn.color); zn.cells.forEach(function (v) { set[v[0] + "," + v[1]] = 1; });
       zn.cells.forEach(function (v) {
         if (open(v[0], v[1])) return;
         var X = v[0] + ox, Z = v[1] + oz;
-        [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(function (d) { if (!set[(v[0] + d[0]) + "," + (v[1] + d[1])]) G.box(X + d[0] * 0.445, 0.098, Z + d[1] * 0.445, d[0] ? 0.035 : 0.93, 0.008, d[0] ? 0.93 : 0.035, c); });
+        [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(function (d) {
+          if (set[(v[0] + d[0]) + "," + (v[1] + d[1])]) return;
+          G.box(X + d[0] * 0.44, 0.099, Z + d[1] * 0.44, d[0] ? 0.052 : 0.93, 0.008, d[0] ? 0.93 : 0.052, c);
+          B.box(X + d[0] * 0.44, 0.0965, Z + d[1] * 0.44, d[0] ? 0.15 : 1.0, 0.008, d[0] ? 1.0 : 0.15, ourlet);
+        });
       });
     });
 
@@ -592,10 +599,13 @@
     });
 
     if (voids.length) {
-      /* tourbillon au fond du vide */
+      /* Un vrai trou dans le sol du monde : la fosse et son tourbillon sont dessinés avant tout le reste, puis un
+         couvercle invisible, au ras des dalles, empêche l'herbe ou l'eau du décor de passer par-dessus. */
+      var fosse = F.mesh(solidMat(), false, true), fond = Fg.mesh(glowMat()), cap = Fc.mesh(solidMat());
+      fosse.renderOrder = fond.renderOrder = -4; cap.renderOrder = -2; cap.material.colorWrite = false; group.add(fosse, fond, cap);
       var V = new Bag(), va = lin(0x9a6cff), vb = lin(0x1a0b3a);
       for (var s = 0; s < 3; s++) for (var i = 0; i < 9; i++) { var a0 = s * 2.094 + i * 0.3, a1 = a0 + 0.3, r0 = 0.06 + i * 0.042, r1 = r0 + 0.042, w = 0.05, cc = va.clone().lerp(vb, i / 9), p = function (a, r) { return [Math.sin(a) * r, 0, Math.cos(a) * r]; }; V.quad(p(a0, r0), p(a0, r0 + w), p(a1, r1 + w), p(a1, r1), cc); }
-      var vs = V.mesh(glowMat({ side: THREE.DoubleSide })), vm = inst(vs.geometry, vs.material, voids.length);
+      var vs = V.mesh(glowMat({ side: THREE.DoubleSide })), vm = inst(vs.geometry, vs.material, voids.length); vm.renderOrder = -3;
       ticks.push(function (t) { voids.forEach(function (v, i) { vm.setMatrixAt(i, M.compose(P.set(v[0], -0.85, v[1]), Q.setFromEuler(E.set(0, -t * 0.7 + i, 0)), S.set(1, 1, 1))); }); vm.instanceMatrix.needsUpdate = true; });
     }
     if (domes.length) ticks.push(function (t) { domes.forEach(function (d) { d.userData.tick(t); }); });
