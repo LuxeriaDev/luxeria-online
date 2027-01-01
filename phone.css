@@ -658,52 +658,80 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 
   /* ---- Partie : équipes en haut, champion à gauche, actions sous le pouce droit ---- */
   .phone { --wing: clamp(208px, 29vw, 222px); }
-  .phone .side { --mate: 44px; width: max-content; max-width: 40vw; }
-  .phone .side:has(.team + .team) { --mate: 36px; }
-  .phone #hud-banner { width: auto; min-width: 64px; min-height: 0; grid-auto-flow: column; gap: 10px; padding: 3px 12px 4px; }
+  .phone .side { --mate: 38px; width: max-content; max-width: 42vw; }
+  /* combat léger (maquette 1, choisie par l'utilisateur) : aucun cadre, aucune information écrite deux fois ; les PV se lisent sur le plateau */
+  .phone :is(#hud-left, #hud-right, #hud-banner, #hud-turn, #hud-card) { text-shadow: 0 0 3px #04101e, 0 1px 3px #04101e, 0 0 9px #04101e; }
+  .phone #hud .team { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: max-content; align-items: center; gap: 4px 5px; min-width: 0; padding: 2px 4px; }
+  .phone #hud .team > .mate { grid-row: 1; }
+  .phone #hud .team header { grid-row: 1; grid-column: auto; order: 1; display: grid; justify-items: start; gap: 0; width: auto; min-width: 0; padding: 0 3px; }
+  .phone #hud .team header > b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }      /* le nom reste lu, il n'est plus affiché */
+  .phone .team .obj { font-size: 17px; line-height: 1.1; color: color-mix(in srgb, var(--team) 62%, #fff); }
+  .phone .team[data-p="A"] .obj { color: var(--team); }
+  .phone #hud .team .mate { padding-bottom: 1px; }
+  .phone #hud .mate em { display: none; }
+  .phone .mate .who { position: static; width: calc(100% - 6px); padding-top: 3px; }
+  .phone :is(.mate, .big, .bench) .face { background: var(--team); clip-path: polygon(22% 0, 78% 0, 100% 22%, 100% 78%, 78% 100%, 22% 100%, 0 78%, 0 22%); }
+  .phone #hud .mate .face { height: var(--mate); box-shadow: none; }
+  .phone #hud .mate:is(.sel, .seen) .face { background: #fff; box-shadow: none; }
+  .phone :is(.mate, .big, .bench) .face > * { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); object-fit: cover; clip-path: inherit; background-color: #123350; }
+  .phone #hud:has(.team.on) .team:not(.on) > .mate .face { filter: brightness(0.8); }      /* l'équipe dont c'est le tour est en pleine lumière */
+  .phone #hud .bench { grid-row: 2; grid-column: 1 / span 5; grid-auto-columns: 26px; width: auto; min-width: 0; }
+  .phone .side:has(.team + .team) { --mate: 32px; }
+  .phone #hud-banner { width: auto; min-width: 64px; min-height: 0; grid-auto-flow: column; align-items: baseline; gap: 10px; padding: 3px 12px 4px; }
   .phone .hud-timer { font-size: 21px; }
-  .phone .team { min-width: 118px; }
+
   .phone #hud-alerts { left: 50%; right: auto; width: max-content; transform: translateX(-50%); }
   .phone #hud-alerts .chip { padding: 2px 10px 3px; white-space: nowrap; }
   .phone #hud-toasts { top: calc(66px + var(--sat)); width: min(460px, 60vw); }
   .phone #hud-load, .phone #hud-tip { top: calc(44px + var(--sat)); }
   .phone #hud-call { top: 30%; }
-  .phone #hud-foot { display: grid; grid-template: "say . slots" auto "card . turn" 54px / var(--wing) minmax(0, 1fr) var(--wing); align-items: end; gap: 6px; padding-bottom: calc(6px + var(--sab)); border: 0; background: none; box-shadow: none; pointer-events: none; }
+  /* en bas : le champion choisi d'un côté ; capacité et fin du tour sur une seule ligne de l'autre */
+  .phone #hud-foot { display: grid; grid-template: ". . squad squad squad" auto "say . . . ." auto "card . undo slots turn" 48px / auto minmax(0, 1fr) auto auto auto; align-items: end; gap: 6px 8px; padding-bottom: calc(8px + var(--sab)); border: 0; background: none; box-shadow: none; pointer-events: none; }
   .phone #hud-say, .phone #hud-card, .phone #hud-slots, .phone #hud-turnbtns, .phone #hud-squad { pointer-events: auto; }
   .phone #hud-bar, .phone #hud.bare #hud-bar { display: contents; }
   .phone #hud-say { grid-area: say; flex-wrap: wrap; height: auto; }
-  .phone #hud-turn, .phone #hud .hud-hint.on { order: 1; flex: 1 0 100%; box-sizing: border-box; }
+  .phone #hud .hud-hint.on { order: 1; flex: 1 0 100%; box-sizing: border-box; }
+  .phone #hud-turn { position: absolute; left: 50%; bottom: calc(14px + var(--sab)); display: flex; align-items: baseline; gap: 9px; max-width: 44vw; transform: translateX(-50%); pointer-events: none; }
+  .phone #hud-turn strong { color: color-mix(in srgb, var(--team) 62%, #fff); }
+  .phone #hud-turn.mien strong, .phone #hud:not(.bare) #hud-turn { display: none; }      /* à son tour, la consigne suffit ; un champion choisi : les cases éclairées parlent */
   .phone #hud .hud-hint.on { flex: none; width: min(340px, 45vw); }
-  .phone #hud-turn, .phone #hud-say > button, .phone #hud-card { background: rgba(8, 29, 49, 0.9); }
-  .phone #hud #undo-btn[disabled] { opacity: 1; background: #1c4059; color: #8fb0c1; }
-  .phone #hud-turn { padding: 4px 8px 5px; border-left: 4px solid var(--team); }
-  .phone #hud-turn strong { font-size: 15px; }
-  .phone #hud-turn small { font-size: 12.5px; }
+  .phone #hud-say > button { background: rgba(8, 29, 49, 0.9); }
+  .phone #hud #hud-turnbtns { display: contents; }
+  .phone #hud #hud-turnbtns #undo-btn[disabled] { display: none; }      /* rien à annuler : pas de bouton ; il apparaît à l'extérieur, rien ne se décale */
+  .phone #hud-turn strong, .phone #hud-turn small { font-size: clamp(13px, 1.95vw, 16px); font-weight: 700; }
+  .phone #hud-turn small { color: #fff; }
   .phone #hud-say > button { width: 42px; }
-  .phone #hud-card { height: 54px; }
-  .phone #hud-card .fx { bottom: calc(100% + 54px); }
-  .phone #hud-slots { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; grid-auto-rows: 54px; }      /* capacité juste au-dessus de « Fin du tour », à la même place avec ou sans « Remplacer » */
-  .phone #hud:not(.bare) #undo-btn { flex: 0 0 56px; }
-  .phone #hud #hud-turnbtns button, .phone #hud.bare #hud-turnbtns button { font-size: 14px; }
-  .phone #hud #hud-turnbtns { width: 100%; height: 54px; }
-  .phone #hud #next-turn { flex: 1; }
+  .phone #hud-card { height: 48px; }
+  .phone #hud .big { background: none; box-shadow: none; }
+  .phone .big .face { width: 54px; height: 54px; }
+  .phone #hud-card .hp { display: none; }      /* ses PV sont écrits juste à côté */
+  .phone #hud-card .num { align-items: center; overflow: visible; font-size: 14px; font-weight: 700; color: #fff; }
+  .phone #hud-card .num span { color: #fff; }
+  .phone #hud-card .fx { bottom: calc(100% + 56px); }
+  .phone #hud-slots { grid-template-columns: max-content; justify-content: end; grid-auto-flow: row; grid-auto-rows: 48px; }      /* « Remplacer » se pose au-dessus de la capacité, qui ne bouge pas */
+  .phone #hud .slot, .phone #hud .slot[data-act] { max-width: 178px; padding: 2px 18px; }
+  .phone #hud #hud-turnbtns #undo-btn { grid-area: undo; width: 52px; height: 48px; padding: 0; }
+  .phone #hud #hud-turnbtns #next-turn { grid-area: turn; height: 48px; grid-auto-flow: column; align-items: center; gap: 9px; min-width: 150px; padding: 0 16px; font-size: 15px; }
+
   .phone #hud.bare #undo-btn b { display: none; }
-  .phone #hud.bare #hud-foot { grid-template-areas: "say . squad" ". . turn"; }
-  .phone #hud.bare #hud-say { grid-row: 2; }
+  .phone #hud.bare #hud-foot { grid-template: ". . squad squad" auto "say . undo turn" 48px / auto minmax(0, 1fr) auto auto; }
+  .phone #hud.bare #hud-say { align-self: center; }
   .phone #hud .slot[data-act="ability"] .tag { top: 4px; right: 4px; font-size: 11.5px; }
   .phone .tuto-on #hud-turn { display: none; }
   .phone .tuto-guide { width: var(--wing); }
-  .phone #hud-squad { grid-auto-flow: row; grid-auto-rows: 46px; gap: 4px; }
+  .phone #hud-squad { justify-self: end; width: var(--wing); grid-auto-flow: row; grid-auto-rows: 46px; gap: 4px; }
   .phone #hud-squad:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; grid-auto-rows: 58px; }
   .phone .pick .face { width: 42px; }
   .phone .pick > span:last-child { grid-template-columns: minmax(0, 1fr) auto; gap: 5px; }
   .phone .pick .hp { order: 2; grid-column: 1 / -1; }
-  .phone #hud-views.on, .phone #hud-foe { left: calc(8px + var(--sal)); right: auto; bottom: calc(118px + var(--sab)); }
-  .phone #hud:not(.bare) :is(#hud-views.on, #hud-foe) { bottom: calc(166px + var(--sab)); }      /* un champion est choisi : sa carte remonte les deux boutons */
+  .phone #hud-views.on, .phone #hud-foe { left: calc(8px + var(--sal)); right: auto; bottom: calc(62px + var(--sab)); }
+  .phone #hud:not(.bare) :is(#hud-views.on, #hud-foe) { bottom: calc(112px + var(--sab)); }      /* un champion est choisi : sa carte remonte les deux boutons */
   .phone #hud-foe { width: min(330px, 46vw); }
   /* gaucher : les actions sous le pouce gauche, la consigne et la caméra à droite */
-  .phone:has(#home-layout.gaucher) #hud-foot { grid-template-areas: "slots . say" "turn . card"; }
-  .phone:has(#home-layout.gaucher) #hud.bare #hud-foot { grid-template-areas: "squad . say" "turn . ."; }
+  .phone:has(#home-layout.gaucher) #hud-foot { grid-template: "squad squad squad . ." auto ". . . . say" auto "turn slots undo . card" 48px / auto auto auto minmax(0, 1fr) auto; }
+  .phone:has(#home-layout.gaucher) #hud.bare #hud-foot { grid-template: "squad squad . ." auto "turn undo . say" 48px / auto auto minmax(0, 1fr) auto; }
+  .phone:has(#home-layout.gaucher) #hud-slots { justify-content: start; }
+  .phone:has(#home-layout.gaucher) #hud-squad { justify-self: start; }
   .phone:has(#home-layout.gaucher) #hud-say { justify-content: flex-end; }
   .phone:has(#home-layout.gaucher) #hud :is(#hud-views.on, #hud-foe) { left: auto; right: calc(8px + var(--sar)); }
   .phone:has(#home-layout.gaucher) #hud-card .fx { left: auto; right: calc(8px + var(--sar)); }
@@ -712,10 +740,11 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone #hud.posing { --cote: min(54px, 12.6vh); }
   .phone #hud.posing #hud-foot { grid-template: ". . squad" auto "say . turn" var(--cote) / 42px minmax(0, 1fr) var(--cote); }
   .phone:has(#home-layout.gaucher) #hud.posing #hud-foot { grid-template: "squad . ." auto "turn . say" var(--cote) / var(--cote) minmax(0, 1fr) 42px; }
-  .phone #hud.posing #hud-say { grid-row: 2; }
+  .phone #hud.posing #hud-say { grid-row: 2; align-self: end; }
   .phone #hud.posing :is(#hud-turn, #hud-turnbtns #next-turn, #hud-squad .pick > span:last-child) { display: none; }
-  .phone #hud.posing #hud-turnbtns { height: 100%; }
-  .phone #hud.posing #hud-squad { grid-template-columns: minmax(0, 1fr); grid-auto-rows: var(--cote); gap: 6px; }
+  .phone #hud.posing #hud-turnbtns { display: flex; height: 100%; }      /* LuxHud.safe() mesure ce bloc pour cadrer le plateau */
+  .phone #hud.posing #hud-turnbtns #undo-btn { flex: 1; width: auto; height: 100%; }
+  .phone #hud.posing #hud-squad { width: auto; grid-template-columns: minmax(0, 1fr); grid-auto-rows: var(--cote); gap: 6px; }
   .phone #hud.posing .pick { position: relative; padding: 0; }
   .phone #hud.posing #hud-squad .pick .face { width: 100%; height: 100%; margin: 0; }
   .phone #hud.posing button.pick { opacity: 0.55; }      /* déjà sur le plateau */
@@ -735,6 +764,21 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone #career-body > table { grid-column: auto; margin-top: 4px; }
   .phone #ask-dialog, .phone #char-dialog, .phone .version-confirm-box { margin: auto; border-bottom: 3px solid rgba(106, 221, 235, 0.4); }
   .phone .version-confirm { align-items: center; }
+}
+/* vue de dessus : le plateau descend jusqu'en bas ; les boutons s'empilent dans le coin et aucune case n'est couverte */
+@media (orientation: landscape) {
+  .phone #hud.dessus:not(.bare, .posing) #hud-foot { grid-template: "say . slots slots" auto "card . undo turn" 48px / auto minmax(0, 1fr) auto auto; }
+  .phone:has(#home-layout.gaucher) #hud.dessus:not(.bare, .posing) #hud-foot { grid-template: "slots slots . say" auto "turn undo . card" 48px / auto auto minmax(0, 1fr) auto; }
+  .phone #hud-card { pointer-events: none; } .phone #hud-card .big { pointer-events: auto; }
+}
+/* petits téléphones : « Annuler » monte d'un cran et la consigne passe au-dessus des boutons, rien ne se touche */
+@media (orientation: landscape) and (max-width: 700px) {
+  .phone #hud:not(.posing) #hud-turn { bottom: calc(64px + var(--sab)); }
+  .phone #hud:has(#hud-squad:not(:empty)) #hud-turn { display: none; }
+  .phone #hud:not(.bare, .posing, .dessus) #hud-foot { grid-template: "say . . undo" auto "card . slots turn" 48px / auto minmax(0, 1fr) auto auto; }
+  .phone:has(#home-layout.gaucher) #hud:not(.bare, .posing, .dessus) #hud-foot { grid-template: "undo . . say" auto "turn slots . card" 48px / auto auto minmax(0, 1fr) auto; }
+  .phone #hud:not(.bare, .posing, .dessus) #hud-turnbtns #undo-btn { justify-self: end; }
+  .phone:has(#home-layout.gaucher) #hud:not(.bare, .posing, .dessus) #hud-turnbtns #undo-btn { justify-self: start; }
 }
 /* très petits téléphones (320 px) : on garde les noms, on retire le reste */
 @media (max-width: 350px) {
@@ -888,7 +932,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 
 /* panneaux */
 .phone #home-screen :is(.champ-sheet, .deck-column, .play-modes), .phone #draft-screen .draft-sheet, .phone #tab-board :is(#hud-foe, #hud-views), .phone :is(#ask-dialog, #char-dialog), .phone #version-confirm .version-confirm-box, .phone .tuto-guide .tuto-bubble { border-image: var(--plaque) 40 fill / 22px; }
-.phone #home-screen .lieu span, .phone #tab-board :is(#hud-banner, #hud-turn, #hud-card, #hud-load, #hud-tip, .toast), .phone #win-overlay #win-star { border-image: var(--plaque) 40 fill / 16px; }
+.phone #home-screen .lieu span, .phone #tab-board :is(#hud-load, #hud-tip, .toast), .phone #win-overlay #win-star { border-image: var(--plaque) 40 fill / 16px; }
 .phone #profile-dialog .career-tiles > div, .phone #home-screen .analyse-geste { border-image: var(--voile) 40 fill / 16px; }
 
 /* boutons */
@@ -937,13 +981,12 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 
 /* équipes : éteinte, une plaque ; à elle de jouer, sa gemme s'allume */
 .phone [data-p="A"] { --g: var(--gemme-a); } .phone [data-p="B"] { --g: var(--gemme-b); } .phone [data-p="C"] { --g: var(--gemme-c); } .phone [data-p="D"] { --g: var(--gemme-d); }
-.phone #tab-board .team, .phone #draft-screen .dr-team { border-image: var(--plaque) 40 fill / 16px; }
-.phone #tab-board .team.on, .phone #draft-screen .dr-team.on { border-image: var(--g) 40 fill / 18px; }
+.phone #draft-screen .dr-team { border-image: var(--plaque) 40 fill / 16px; }
+.phone #draft-screen .dr-team.on { border-image: var(--g) 40 fill / 18px; }
 /* alertes de la manche : une pierre de la couleur du danger */
 .phone #hud-alerts { gap: 2px; }
 .phone #hud-alerts .chip { padding: 3px 12px 4px; border-width: 0; background: none; border-image: var(--g, var(--rubis)) 40 fill / 9px; }
 .phone #hud-alerts .chip.k-poison { --g: var(--gemme-b); } .phone #hud-alerts .chip.k-gold { --g: var(--gemme-a); }
-.phone #tab-board .team { padding: 4px 9px 3px; } .phone #tab-board .team.on .obj { color: #fff; }      /* rien ne touche le biseau, même quand la gemme de l'équipe s'allume */
 .phone #draft-screen .dr-slot { border-image: var(--ecrin) 40 fill / 12px; }
 .phone #draft-screen .dr-slot.full { border-image: var(--cadre) 40 / 12px; }
 
@@ -951,8 +994,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone #home-screen :is(.show-strip button, .champ-dot) { border-width: 0; border-radius: 0; box-shadow: inset 0 -8px 0 var(--role, transparent); border-image: var(--cadre) 40 / 13px; }
 .phone #home-screen :is(.show-strip button, .champ-dot)[aria-pressed="true"] { border-image: var(--cadre-or) 40 / 16px; }
 .phone #home-screen .champ-dot { box-shadow: none; }
-.phone #tab-board :is(.mate, .pick, .big, #hud-foe) .face { border-image: var(--cadre) 40 / 11px; }
-.phone #tab-board .mate:is(.sel, .seen) .face { box-shadow: none; border-image: var(--cadre-or) 40 / 13px; }
+.phone #tab-board :is(.pick, #hud-foe) .face { border-image: var(--cadre) 40 / 11px; }
 .phone :is(.dr-tile, .dr-slot.full, .deck-slot.full) { position: relative; }
 .phone :is(.dr-tile, .dr-slot.full, .deck-slot.full)::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-image: var(--cadre) 40 / 12px; }
 .phone #draft-screen .dr-tile[aria-pressed="true"] { box-shadow: none; }

@@ -137,7 +137,7 @@
     var next = state.phase === "playing" && !state.winner ? nextShrinkInfo() : null, left = next ? next.round - (state.turnCount || 0) : 99;
     var fire = left >= 0 && left <= 2 ? '<span class="chip k-fire">' + (phone() ? (left <= 1 ? "Feu à la fin de la manche" : "Feu dans " + left + " manches") : left <= 1 ? "Le feu avance à la fin de la manche" : "Le feu avance dans " + left + " manches") + "</span>" : "";
     var rain = state.healingBlocked ? '<span class="chip k-poison">' + (phone() ? "Soins et changements bloqués" : "Purple Rain : soins et remplacements bloqués") + "</span>" : "";
-    put("hud-turn", "<strong>" + esc(name) + "</strong><small>" + esc(sub) + "</small>");
+    put("hud-turn", "<strong>" + esc(name) + "</strong><small>" + esc(sub) + "</small>", acting() && !placing && !state.winner && !onlineChoice ? "mien" : "");
     put("hud-round", state.phase === "playing" ? "<small>Manche</small> " + (state.turnCount || 1) : placing ? phone() && sub ? "<small>" + esc(name) + "</small> " + esc(sub) : "<small>Placement</small>" : "");
     var mod = storyOn() && state.phase === "playing" && !state.winner && state.story.next;
     var storm = mod ? '<span class="chip k-fire">' + MOD_NAMES[mod.kind] + " à la prochaine manche</span>" : "";
@@ -173,7 +173,7 @@
           (noReserveMode() || storySiege() && p !== "A" ? "" : '<span class="obj" title="PV de ' + (storySiege() ? "la porte" : "l\'objectif") + '">◆ ' + Math.max(0, state.objectives[p]) + "</span>") + "</header>";
         T.forEach(function (t) {
           var c = charById(t.charId), hp = hpOf(t), E = effects(t);
-          h += '<button class="mate' + (t.id === selectedTokenId ? " sel" : "") + (LuxView.play && LuxView.play.inspected === t.id ? " seen" : "") + (t.stunned > 0 ? " off" : "") + '" data-act="token" data-id="' + t.id + '" title="' + esc(c.name + " · " + hp + "/" + hpMax(t) + " PV" + E.map(function (e) { return " · " + e.s; }).join("") + (t.id === selectedTokenId ? " — cliquer de nouveau : sa fiche" : "")) + '">' + face(t.charId, t.player) +
+          h += '<button class="mate' + (t.id === selectedTokenId ? " sel" : "") + (LuxView.play && LuxView.play.inspected === t.id ? " seen" : "") + (t.stunned > 0 || p === state.turn && acting() && (state.activatedTokenIds || []).indexOf(t.id) >= 0 ? " off" : "") + '" data-act="token" data-id="' + t.id + '" title="' + esc(c.name + " · " + hp + "/" + hpMax(t) + " PV" + E.map(function (e) { return " · " + e.s; }).join("") + (t.id === selectedTokenId ? " — cliquer de nouveau : sa fiche" : "")) + '">' + face(t.charId, t.player) +
             '<span class="who"><b>' + esc(c.name) + "</b>" + hpBar(hp, hpMax(t)) + "</span><em>" + hp + "</em>" +
             (t.cd > 0 ? '<i class="cd" title="Capacité dans ' + compter(t.cd, "tour") + '">' + t.cd + "</i>" : "") + (E.length ? '<i class="dots">' + E.slice(0, 4).map(function (e) { return '<u class="' + e.c + '"></u>'; }).join("") + "</i>" : "") + "</button>";
         });
@@ -221,7 +221,7 @@
       hpBar(hp, hpMax(t)) + '<p class="num"><b>' + hp + "</b>/" + hpMax(t) + " <span title=\"Dégâts d'attaque\">" + IC.epee + previewDamage(t, null) + '</span><span title="Portée">' + IC.cible + c.range + '</span><span title="Déplacement">' + IC.pas + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p></div>");
   }
 
-  /* Téléphone, aucun champion choisi : les siens, à portée de pouce. */
+  /* À portée de pouce : ceux qu'il reste à poser, puis le remplaçant qui peut entrer. En combat, les siens se choisissent sur le plateau ou par leur portrait, en haut. */
   function squad() {
     if (!phone()) return;
     /* en ligne, les équipes posent leurs champions en même temps : toujours la sienne */
@@ -231,9 +231,9 @@
     if (editMode || state.winner || team === "done") { put("hud-squad", ""); return; }
     var first = placing && state.mode === "classic" && !state.objectivePos[team];      // l'objectif se pose avant les champions
     var spare = !noReserveMode() && roomFor(team, T) ? state.reserve[team] || [] : [];
-    put("hud-squad", T.map(function (t) {
-      var c = charById(t.charId), hp = hpOf(t), done = !placing && acting() && (state.activatedTokenIds || []).indexOf(t.id) >= 0;
-      return '<button class="pick' + (t.stunned > 0 || done ? " off" : "") + '" data-act="token" data-id="' + t.id + '">' + face(t.charId, t.player) + "<span><b>" + esc(c.name) + "</b>" + hpBar(hp, hpMax(t)) +
+    put("hud-squad", (placing ? T : []).map(function (t) {
+      var c = charById(t.charId), hp = hpOf(t);
+      return '<button class="pick' + (t.stunned > 0 ? " off" : "") + '" data-act="token" data-id="' + t.id + '">' + face(t.charId, t.player) + "<span><b>" + esc(c.name) + "</b>" + hpBar(hp, hpMax(t)) +
         "<small>" + (t.stunned > 0 ? "Immobilisé" : hp + " PV") + "</small></span></button>";
     }).join("") + next.map(function (q, i) {
       return '<div class="pick wait' + (i || first ? "" : " now") + '" title="' + esc(charById(q).name) + '">' + face(q, team) + "<span><b>" + esc(charById(q).name) + "</b><small>" + (i || first ? "ensuite" : "à poser") + "</small></span></div>";
@@ -290,6 +290,7 @@
     ["log", "help", "tools"].forEach(function (n) { $("hud-" + n).classList.toggle("on", open === n); });
     Array.prototype.forEach.call(document.querySelectorAll("#hud [data-act=drawer]"), function (b) { b.setAttribute("aria-expanded", String(open === b.dataset.n)); });
     $("hud").classList.toggle("sheet", !!open);
+    $("hud").classList.toggle("dessus", !!LuxView.top);
     Array.prototype.forEach.call($("hud-tabs").children, function (b) { b.setAttribute("aria-pressed", String(open === b.dataset.n)); });
     $("hud-views").classList.toggle("on", eye);
     $("hud-eye").setAttribute("aria-expanded", String(eye));
@@ -557,8 +558,8 @@
         var col = $("hud-turnbtns").getBoundingClientRect(), pouce = (G ? col.right : W - col.left) / W + 0.012;
         return { top: 0.14, bottom: 0.03, left: G ? pouce : 58 / W, right: G ? 58 / W : pouce };
       }
-      if (!LuxView.top && W >= V && !H.classList.contains("bare")) return { top: 0.14, bottom: 0.03, left: 0.06, right: 0.06 };      // un champion est choisi : les deux coins sont pris
-      return W < V ? { top: Math.min(0.3, sides.bottom / V + 0.035), bottom: Math.min(0.4, (V - tray.top) / V + 0.005), left: 0.015, right: 0.015 } : LuxView.top ? { top: 0.14, bottom: 0.03, left: G ? 0.14 : 0.02, right: G ? 0.02 : 0.14 } : { top: 0.14, bottom: 0.03, left: G ? 0.15 : 0, right: G ? 0 : 0.15 };      // le coin du plateau ne passe pas sous la liste des champions
+      if (!LuxView.top && W >= V) return { top: 0.14, bottom: 0.03, left: 0.06, right: 0.06 };      // les commandes tiennent dans les deux coins
+      return W < V ? { top: Math.min(0.3, sides.bottom / V + 0.035), bottom: Math.min(0.4, (V - tray.top) / V + 0.005), left: 0.015, right: 0.015 } : { top: 0.14, bottom: 0.03, left: G ? 0.14 : 0.02, right: G ? 0.02 : 0.14 };      // vue de dessus : rien sous « Fin du tour »
     }
     /* bandeau et équipes en haut ; en bas, la place d'une consigne, affichée ou non ; actions et vues tiennent dans le coin gauche */
     var top = $("hud-banner").getBoundingClientRect().bottom / V, L = $("hud-left").getBoundingClientRect(), R = $("hud-right").getBoundingClientRect();

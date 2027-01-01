@@ -1461,7 +1461,10 @@ test("choix libre : composer, remplacer, retirer, valider ; l'ordinateur complè
   /* après un toucher, le clic rejoué par le navigateur ne doit rien déclencher */
   assert.match(read("play3d.js"), /addEventListener\("touchend", function \(e\) \{ if \(e\.cancelable\) e\.preventDefault\(\); \}, \{ passive: false \}\)/);
   /* gaucher : les commandes de la partie changent aussi de côté */
-  assert.match(read("phone.css"), /:has\(#home-layout\.gaucher\) #hud-foot \{ grid-template-areas/);
+  assert.match(read("phone.css"), /:has\(#home-layout\.gaucher\) #hud-foot \{ grid-template:/);
+  /* combat léger, choisi par l'utilisateur : ni cadre autour des équipes, ni liste des champions en double */
+  assert.doesNotMatch(read("phone.css"), /#tab-board \.team[^{]*\{ border-image: var\(--(plaque|g)\)/);
+  assert.match(read("hud3d.js"), /put\("hud-squad", \(placing \? T : \[\]\)\.map/);
 });
 
 test("les PV ne se retouchent qu'entre amis sur le même écran, et un terrain se crée pour chaque mode", () => {
