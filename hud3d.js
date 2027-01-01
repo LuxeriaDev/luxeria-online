@@ -129,7 +129,7 @@
       sub = "Manche " + (state.turnCount || 1);
       if (isQuad()) sub += " · " + compter(currentActionsLeft(), "activation");
       /* téléphone : la manche est en haut, cette ligne dit quoi faire */
-      if (phone() && acting() && !state.winner) sub = isQuad() && !selected() ? "Encore " + currentActionsLeft() + (currentActionsLeft() > 1 ? " champions" : " champion") + " à jouer" : selected() ? todo() : "Choisissez un champion";
+      if (phone() && acting() && !state.winner) sub = isQuad() && !selected() ? "Encore " + compter(currentActionsLeft(), "champion") : selected() ? todo() : "Choisissez un champion";
       if (!acting()) sub = isAiTeam(state.turn) ? (q = tokenById(selectedTokenId)) && q.player === state.turn ? charById(q.charId).name + " joue" : "Réfléchit…" : onlineClock && onlineClock.hold ? "Sa connexion revient…" : "En attente de son coup";      // la manche est déjà écrite en haut
     }
     /* hors tour, un joueur remplace un champion ou choisit une case */

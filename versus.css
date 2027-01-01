@@ -116,13 +116,17 @@
 .quad .vs-c { --at: 0 100%; left: 0; bottom: 0; animation: vs-from-a 0.3s cubic-bezier(0.7, 0, 1, 0.6) both; }
 .quad .vs-d { --at: 100% 100%; right: 0; bottom: 0; animation: vs-from-b 0.3s cubic-bezier(0.7, 0, 1, 0.6) both; }
 .quad .vs-side { box-shadow: inset 0 0 0 max(1px, calc(3 * var(--u))) var(--team); }
-.quad .vs-in { inset: 0 calc(110 * var(--u)) 0; padding: calc(20 * var(--u)) 0; gap: calc(6 * var(--u)); }
+.quad .vs-in { inset: 0 calc(44 * var(--u)) 0; padding: calc(20 * var(--u)) 0; gap: calc(6 * var(--u)); }
 #versus-dialog .quad h2 { width: calc(420 * var(--u)); }
 #versus-dialog .quad h2 .bn { --bn: calc(100 * var(--u)); }
 .quad .vs-team .front { height: 100%; }
 .quad .vs-team .front .vs-fig { width: calc(280 * var(--u)); }
 .quad .vs-team .star .vs-fig { width: calc(350 * var(--u)); }
-.quad .vs-team b { font-size: max(12px, calc(26 * var(--u))); }
+/* seize noms à l'écran : le rôle se réduit à son dessin, à gauche du nom */
+.quad .vs-team b { display: flex; align-items: center; gap: 0.2em; padding: calc(5 * var(--u)) calc(8 * var(--u)); font-size: max(12px, calc(27 * var(--u))); white-space: nowrap; }
+.quad .vs-team b small { order: -1; font-size: 0; }
+.quad .vs-team b svg { width: max(13px, calc(29 * var(--u))); height: max(13px, calc(29 * var(--u))); }
+@media (max-width: 640px) { .quad .vs-team b small { display: none; } }
 .quad .vs-letter { width: calc(110 * var(--u)); height: calc(160 * var(--u)); font-size: calc(84 * var(--u)); }
 .quad .vs-ready { min-width: calc(260 * var(--u)); min-height: max(40px, calc(64 * var(--u))); font-size: max(14px, calc(32 * var(--u))); }
 .quad .vs-mark { left: 50%; top: 50%; font-size: calc(150 * var(--u)); }

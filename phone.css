@@ -1370,7 +1370,9 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 
 /* ---------- Fiche d'un champion en partie ---------- */
 .phone #char-dialog { width: min(600px, 94vw); }
-.phone #char-dialog-content { padding: 0; background: none; }
+.phone #char-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+.phone #char-dialog-content { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0; background: none; }
+.phone #char-dialog #dialog-close { flex: none; }
 .phone .fiche-tete { display: grid; grid-template-columns: 108px minmax(0, 1fr); align-items: center; gap: 16px; }
 .phone .fiche-tete .dr-face { position: relative; width: 108px; }
 .phone .fiche-tete .dr-face::after { content: ""; position: absolute; inset: 0; border-image: var(--cadre-or) 40 / 14px; }
@@ -1384,6 +1386,14 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone :is(.dr-text, .fiche-texte) strong small, .phone #champ-rythme { margin-left: 6px; color: #9fd4ea; font: 400 13px/1 var(--font); white-space: nowrap; }
 .phone .fiche-texte strong { color: #ffd98a; font: 700 17px/1.2 var(--font); }
 .phone .fiche-texte p { margin: 2px 0 8px; color: #dff0f8; font-size: 15px; line-height: 1.32; }
+@media (max-height: 400px) {      /* petits téléphones : la règle entière sans défiler */
+  .phone #char-dialog { padding-top: 16px; padding-bottom: calc(12px + var(--sab)); }
+  .phone #char-dialog #dialog-close { min-height: 44px; margin-top: 8px; }
+  .phone .fiche-tete { grid-template-columns: 82px minmax(0, 1fr); gap: 14px; }
+  .phone .fiche-tete .dr-face { width: 82px; }
+  .phone .fiche-tete .hero-stats { margin-top: 4px; }
+  .phone .fiche-texte { margin-top: 6px; }
+}
 .phone .setting-option.locked::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 7px; background: currentColor; -webkit-mask: var(--i-cadenas) center / contain no-repeat; mask: var(--i-cadenas) center / contain no-repeat; vertical-align: -1px; }
 .phone #starter-dialog .starter-chip:not(.picked) .dr-face { filter: brightness(0.78) saturate(0.85); }
 @media (orientation: landscape) and (max-height: 345px) {
