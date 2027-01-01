@@ -173,7 +173,7 @@ const GAME = {
       number: 11,
       role: "assassin",
       hp: 8,
-      atk: 3,
+      atk: 2,
       mouvement: 3,
       range: 2,
       ability: {

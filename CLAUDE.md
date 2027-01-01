@@ -151,7 +151,7 @@ Les valeurs ci-dessous sont une carte de lecture ; `data.js` et les branches de 
 | KOGA | Assassin · 10/2/4/2 | Passif Saccage : +1 PV après une attaque ; à sa mort, son joueur choisit la case laissée : vide, soin, feu ou vitesse ; elle remplace celle du terrain (`over`). |
 | JAY | Soutien · 9/2/3/2 | Aura de soin : 8 tours, soigne les alliés dans un rayon Chebyshev 2, puis Cd 3. |
 | BRAUT | Ravageur · 11/4/3/1 | Frappe dévastatrice : prépare la prochaine attaque ; 7 dégâts à un Colosse, 6 sinon ; Cd 4 à la consommation. |
-| SCRAB | Assassin · 8/3/3/2 | Gel, Cd 3 : cible dans un carré 7×7, 1 dégât et gel du prochain tour adverse. |
+| SCRAB | Assassin · 8/2/3/2 | Gel, Cd 3 : cible dans un carré 7×7, 1 dégât et gel du prochain tour adverse. |
 | A.D. | Soutien · 9/2/4/3 | Soin, Cd 5 : +4 PV à soi ou un allié en ligne, portée 4, vue dégagée. |
 | BETTA | Soutien · 8/2/5/2 | Enchantement : 2 charges, soin de 1 au début du tour de la cible pendant 8 manches ; charge rendue à l'échéance, perdue à la mort de la cible. |
 | ABYSS | Colosse · 13/4/2/1 | Solidification, Cd 6 : réduit de moitié la prochaine attaque reçue ; feu et poison ne l'usent pas. |
