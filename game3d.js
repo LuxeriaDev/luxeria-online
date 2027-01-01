@@ -4064,7 +4064,7 @@
       an = Math.cos(side - Math.atan2(camera.position.x - P.x, camera.position.z - P.z)) < 0 ? side + Math.PI : side;
     }
     if (cine) returnLamp(cine.fill);
-    cine = { m: m, t: 0, dur: dur, w: 0, tete: 0, repos: m.repos || KIT.handPos(m, "head").y, duo: duo, leap: o.leap ? o.follow : null, plans: duo || o.leap ? null : decoupe(m, a, o, dur), an: an, lift: 0, follow: o.follow || null, vers: { x: a.x, y: 0, z: a.z } };
+    cine = { m: m, t: 0, dur: dur, w: 0, tete: 0, repos: m.repos || KIT.handPos(m, "head").y, duo: duo, leap: o.leap ? o.follow : null, plans: duo || o.leap ? null : decoupe(m, a, o, dur), an: an, lift: 0, depart: m.actor.def.swaps ? { x: P.x, z: P.z } : null, follow: o.follow || null, vers: { x: a.x, y: 0, z: a.z } };
     var box = el("b3d-cine"), nm = el("b3d-cine-name"), host = el("board3d");
     if (window.LuxSound) LuxSound.baisse(0.6, Math.min(3.5, dur || 2));
     if (nm) nm.textContent = o.title;
@@ -4081,7 +4081,7 @@
     if (!cine) return;
     cine.t += dt;
     /* accroupi, bondi ou en lévitation, sa tête reste dans le cadre */
-    if (cine.plans) cine.tete += (Math.max(-0.7, Math.min(2.5, KIT.handPos(cine.m, "head").y - cine.repos)) - cine.tete) * (1 - Math.exp(-9 * dt));
+    if (cine.plans) { var haut = Math.max(-0.7, Math.min(2.5, KIT.handPos(cine.m, "head").y - cine.repos)) - cine.tete; cine.tete += haut * (1 - Math.exp((haut > 0 ? -18 : -8) * dt)); }
     var t = cine.t, D = cine.dur;
     cine.w = t < 0.4 ? easeInOutSine(t / 0.4) : t > D - 0.55 ? 1 - easeInOutSine(clamp01((t - D + 0.55) / 0.55)) : 1;
     renderer.toneMappingExposure = EXPO * (1 - (cine.duo ? 0.38 : cine.leap ? 0.26 : 0.18) * cine.w);
@@ -4097,7 +4097,8 @@
   /* L'image voulue à cet instant : objectif, point visé, champ et mise au point. */
   function cadre() {
     var H = cine.m.g.position, t = cine.t, U, V, k, R;
-    if (cine.plans) return LuxPlans.pose(cine.plans, t, { heros: { x: H.x, y: cine.tete, z: H.z }, cible: cine.follow ? cine.follow.g.position : cine.vers });
+    /* deux champions qui échangent leurs places : la caméra garde les deux cases, pas les deux corps */
+    if (cine.plans) return LuxPlans.pose(cine.plans, t, { heros: { x: cine.depart ? cine.depart.x : H.x, y: cine.tete, z: cine.depart ? cine.depart.z : H.z }, cible: cine.follow ? cine.follow.g.position : cine.vers });
     if (cine.duo) { U = duoStep(H, t); return { x: U.P.x + Math.sin(U.an) * U.R, y: U.y, z: U.P.z + Math.cos(U.an) * U.R, vx: U.P.x, vy: U.ly, vz: U.P.z, fov: DUO_FOV, roulis: 0, flou: 1, fx: U.P.x, fy: 0.9, fz: U.P.z }; }
     /* bond de BRAUT : la vue monte avec lui */
     V = cine.leap.g.position; cine.lift += (clamp01(KIT.handPos(cine.m, "hips").y - 0.95) - cine.lift) * 0.25;
@@ -4472,7 +4473,7 @@
         else if (waiting(m) || m.actor && attacking(m) || !tokenById(id)) acting = true;
       });
       if (F.todo.length && !acting) finaleMember(F.todo.shift());
-      if (down) F.spot = { x: down.g.position.x, z: down.g.position.z };
+      if (down) F.spot = { x: down.g.position.x, z: down.g.position.z, m: down };
       else if (!acting && F.t > 0.35 && !noReserveMode()) activeTeams3d().forEach(function (p) {
         var q = state.objectivePos && state.objectivePos[p];
         if (p !== F.o.team && q && state.objectives[p] <= 0) { F.spot = cellPos(q.x, q.y); F.boom = p; }
@@ -4557,6 +4558,11 @@
       an = F.spot.an + 0.12 * t - 0.1; R = (F.boom ? 4.6 : 3.4) - 0.35 * t;
       F.pos.set(F.spot.x + Math.sin(an) * R, 1.6 - 0.22 * t, F.spot.z + Math.cos(an) * R);
       F.look.set(F.spot.x, F.boom ? 1.05 : 0.68, F.spot.z); F.fov = 42; k = easeInOutSine(clamp01(t / 0.45)); blur = 0.7 * k; F.range = R;
+      /* la vue s'abaisse avec lui : sa tête ne passe jamais sous la bande noire */
+      if (F.spot.m && F.spot.m.actor) {
+        var cime = KIT.handPos(F.spot.m, "head").y + 0.42; F.spot.cime = F.spot.cime === undefined ? cime : F.spot.cime + (cime - F.spot.cime) * Math.min(1, dt * (cime > F.spot.cime ? 16 : 6));
+        F.look.y = Math.max(F.look.y, F.pos.y + R * Math.tan(Math.atan((F.spot.cime - F.pos.y) / R) - Math.atan(Math.tan(21 * Math.PI / 180) * 0.68)));
+      }
       baisse = k; LuxBoard.vue(F.pos, F.spot, F.spot, k);
     } else if (F.step === "fly" || F.step === "hero") {
       H = Math.max(1.35, heightOf(F.crew[0] || { g: { userData: {} } }));

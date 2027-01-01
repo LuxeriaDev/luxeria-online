@@ -69,6 +69,11 @@
       P(0, 0, { az: 0.55, R: 2.4 * k, y: 0.36 * h, l: 0.56 * h, fov: 44 }, { az: 0.2, R: 1.95 * k, y: 0.28 * h, l: 0.62 * h, fov: 46 }),
       P(0.96, 0, { az: 0, R: 3.9, y: 1.7, l: 1.0, fov: 46 }, { az: 0.12, R: 3.7, y: 1.2, l: 1.0, fov: 46 }, { sur: "deux", vise: "deux", ref: "cote", flou: 0.5, tous: true })
     ]; },
+    /* FAKIE plante son tube ; puis de côté : deux portails, et chacun ressort à la place de l'autre */
+    permutation: function (h, k) { return [
+      P(0, 0, { az: 0.6, R: 2.3 * k, y: 0.5 * h, l: 0.52 * h, fov: 42 }, { az: 0.28, R: 1.9 * k, y: 0.36 * h, l: 0.54 * h, fov: 44 }),
+      P(0.9, 0, { az: 0, R: 3.7, y: 1.6, l: 0.95, fov: 46 }, { az: 0.14, R: 3.5, y: 1.15, l: 0.95, fov: 46 }, { sur: "deux", vise: "deux", ref: "cote", flou: 0.4, tous: true, coup: [1.3, 0.3] })
+    ]; },
     /* ABYSS : le pied qui frappe, l'eau qui monte, puis le colosse de cristal vu du sol */
     armure: function (h, k) { return [
       P(0, 0, { az: 0.75, R: 2.2 * k, y: 0.2 * h, l: 0.4 * h, fov: 48 }, { az: 0.55, R: 2.05 * k, y: 0.22 * h, l: 0.48 * h, fov: 48 }),
@@ -94,8 +99,13 @@
     ]; },
     /* un champion parle : on s'approche doucement, sa réplique s'écrit sous lui */
     parole: function (h, k) { return [P(0, 0, { az: 0.5, R: 2.6 * k, y: 0.6 * h, l: 0.5 * h, fov: 40 }, { az: 0.26, R: 2.25 * k, y: 0.55 * h, l: 0.52 * h, fov: 40 })]; },
-    /* les autres : le visage, puis la cible… */
+    /* les autres : le visage, puis on tombe sur la cible au moment où le coup arrive… */
     cible: function (h, k, c, S) { return [
+      P(0, 0, { az: 0.6, R: 2.25 * k, y: 0.5 * h, l: 0.56 * h, fov: 42 }, { az: 0.3, R: 1.9 * k, y: 0.46 * h, l: 0.6 * h, fov: 42 }),
+      P(Math.max(0.5, S.pan - 0.06), 0, { az: 0.72, R: 3.2, y: 0.9, l: 0.5 * c, fov: 44 }, { az: 0.5, R: 2.3, y: 0.6, l: 0.53 * c, fov: 42 }, CIBLE)
+    ]; },
+    /* …ou la caméra court avec lui jusqu'à elle (RANIUM) */
+    course: function (h, k, c, S) { return [
       P(0, 0, { az: 0.6, R: 2.2 * k, y: 0.5 * h, l: 0.57 * h, fov: 42 }, { az: 0.3, R: 1.8 * k, y: 0.46 * h, l: 0.61 * h, fov: 42 }),
       P(Math.max(0.5, S.pan - 0.1), 0.36, { az: 0.75, R: 2.7, y: 0.8, l: 0.5 * c, fov: 44 }, { az: 0.5, R: 2.3, y: 0.6, l: 0.53 * c, fov: 42 }, CIBLE)
     ]; },
@@ -123,10 +133,16 @@
     var u = doux((t - p.t) / Math.max(0.3, p.fin - p.t)), a = p.a, b = p.b, O = lieu(p.sur, V), W = lieu(p.vise, V);
     var th = mel(cap(p, a, M, V), cap(p, b, M, V), u), R = mel(a.R, b.R, u) + (O.e || 0) * 0.45, y = mel(a.y, b.y, u) + p.dy;
     if (p.coup && t > p.coup[0]) R += p.coup[1] * (1 - Math.exp(-(t - p.coup[0]) * 9));       // recul au moment fort
-    return {
+    var q = {
       x: O.x + Math.sin(th) * R, y: Math.max(0.24, y + (O.y || 0) * 0.35), z: O.z + Math.cos(th) * R, vx: W.x, vy: mel(a.l, b.l, u) + (W.y || 0) * 0.9 + p.dy * 0.12, vz: W.z,
       fov: mel(a.fov, b.fov, u), roulis: p.s * mel(a.r || 0, b.r || 0, u), flou: p.flou, fx: W.x, fy: mel(a.l, b.l, u) + (W.y || 0), fz: W.z
     };
+    /* portrait : le haut de sa tête reste sous la bande noire (11 % en haut et en bas, style3d.css) */
+    if (!p.tous && p.vise !== "deux") {
+      var D = Math.hypot(q.x - W.x, q.z - W.z) || 1, haut = (p.vise === "cible" && V.cible ? M.c : M.h) + (W.y || 0);
+      q.vy = Math.max(q.vy, q.y + D * Math.tan(Math.atan((haut - q.y) / D) - Math.atan(Math.tan(q.fov * PI / 360) * 0.68)));
+    }
+    return q;
   }
   var CLES = ["x", "y", "z", "vx", "vy", "vz", "fov", "roulis", "flou", "fx", "fy", "fz"];
 
@@ -199,7 +215,7 @@
   function monter(genre, S) {
     var H = S.heros, h = H.h, k = h / 1.5, c = S.cible ? S.cible.h : h, V = { heros: H, cible: S.cible }, best = null;
     [1, -1].forEach(function (s) {
-      var L = (DECOUPAGES[genre] || DECOUPAGES[S.pan && S.cible ? "cible" : "vaste"])(h, k, c, S), M = { genre: genre, yaw: H.yaw, plans: L, cout: COTE[genre] === -s ? 0.35 : 0 };
+      var L = (DECOUPAGES[genre] || DECOUPAGES[S.pan && S.cible ? "cible" : "vaste"])(h, k, c, S), M = { genre: genre, yaw: H.yaw, h: h, c: c, plans: L, cout: COTE[genre] === -s ? 0.35 : 0 };
       L.forEach(function (p, i) {
         p.fin = L[i + 1] ? L[i + 1].t : S.dur; p.s = s;
         var su = p.vise === "cible" && S.cible ? [S.cible] : p.vise === "deux" && S.cible ? [H, S.cible] : [H], sauf = {}, top = null;

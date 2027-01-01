@@ -1961,7 +1961,7 @@
     special: function (k, m, a) {
       var L = max(0, a.dist - 0.6);
       a.gentle = false;
-      return { clip: "special", fade: 0.1, lunge: L, cine: { title: "Empoisonnement", color: "#4dff7c", at: 0.5, pan: 1.0 }, marks: {
+      return { clip: "special", fade: 0.1, lunge: L, cine: { plan: "course", title: "Empoisonnement", color: "#4dff7c", at: 0.5, pan: 1.0 }, marks: {
         coat: function () { a.lit = true; var h = k.at(m, "dagger", [0, 0, 0.19]); k.venom(h.x, h.y, h.z, 9, 0.14, 0.9); },
         dash: function () { k.dust(a.px, a.pz, 6, 0.6); k.venom(a.px, 0.5, a.pz, 8, 0.35, 0.7); },
         contact: function () { k.land(a); k.show(m); k.ring(a.x, 0.8, a.z, VENOM, 1.0, 0.32, 0.04); k.venom(a.x, 0.8, a.z, 18, 0.4, 1.3); k.stop(0.1); k.shake(0.09); },
@@ -2372,7 +2372,7 @@
       } };
     },
     special: function (k, m, a) {
-      return { clip: "special", fade: 0.1, cine: { title: "Permutation", color: "#a55cff", at: 0.9, pan: 1.2 }, marks: {
+      return { clip: "special", fade: 0.1, cine: { plan: "permutation", title: "Permutation", color: "#a55cff", at: 0.9 }, marks: {
         plant: function () { a.lit = true; k.dust(a.px, a.pz, 6, 0.5); k.ring(a.px, 0.14, a.pz, PLASMA, 1.0, 0.4, 0.04); k.shake(0.07); },
         open: function () { k.portal(a.px, a.pz, 0.9); k.portal(a.x, a.z, 0.9); },
         swap: function () { k.swap(m, a); k.stop(0.1); k.shake(0.16); },
