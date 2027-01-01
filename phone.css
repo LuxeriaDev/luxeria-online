@@ -1159,7 +1159,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .online-options label:not(.online-check) { flex: 1 1 0; display: block; min-width: 0; max-width: 210px; }
 .phone .online-options label:not(.online-check) > span { position: absolute; left: 14px; top: 6px; z-index: 1; color: #a9d6ea; font-size: 12px; line-height: 1; pointer-events: none; }
 .phone .online-options .online-check { flex: none; gap: 7px; font-size: 13px; }
-.phone .online-box .online-options select { width: 100%; min-height: 48px; padding: 14px 24px 0 13px; font-size: 13.5px; letter-spacing: -0.01em; text-overflow: ellipsis; }
+.phone #online-dialog .online-options select { width: 100%; min-height: 48px; padding: 14px 22px 0 12px; letter-spacing: -0.03em; text-overflow: ellipsis; }
 .phone #online-dialog #online-start { grid-area: 4 / 2; min-height: 48px; padding: 0 15px; font-size: 17.5px; white-space: pre; }
 
 /* sans la 3D du menu : un fond uni et l'image du champion */
@@ -1180,7 +1180,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .online-box .online-modes { gap: 7px; }
   .phone .online-box .online-modes button { padding: 6px 7px 8px; }
   .phone .online-box .online-options { gap: 6px 9px; }
-  .phone .online-box .online-options select { padding: 14px 20px 0 11px; font-size: 13px; letter-spacing: -0.02em; }
+  .phone #online-dialog .online-options select { padding: 14px 18px 0 10px; letter-spacing: -0.05em; }
   .phone .online-options label:not(.online-check) > span { left: 11px; }
   .phone .online-options label:has(> select)::after { right: 9px; }
   .phone .online-share strong { font-size: 26px; letter-spacing: 4px; }
