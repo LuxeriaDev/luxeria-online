@@ -46,6 +46,13 @@ test("chaque son demandé par le jeu existe, et rien n'en dépend", () => {
     assert.equal(J.musiques[w], J.musiques[w + "_tension"], `Les deux pistes de ${w} doivent avoir la même longueur : elles jouent ensemble.`);
   });
   Object.keys(J.musiques).concat(Object.keys(J.jingles)).forEach((n) => assert.ok(fs.existsSync(file(`audio/${n}.mp3`)), `Piste absente : ${n}`));
+  /* bruits de menus : chacun remplace un son de la planche, son fichier existe et son origine est notée */
+  const menus = vm.runInNewContext("(" + src.match(/var MENUS = (\{[\s\S]*?\n  \});/)[1] + ")"), credits = read("docs/LICENCES.md");
+  Object.keys(menus).forEach((n) => {
+    assert.ok(J.interface[n], `Ce bruit de menu n'a pas de secours dans la planche : ${n}`);
+    assert.ok(fs.existsSync(file(`audio/menus/${menus[n][0]}.mp3`)), `Bruit de menu absent : ${menus[n][0]}`);
+  });
+  fs.readdirSync(file("audio/menus")).forEach((f) => assert.ok(credits.includes("`" + f + "`"), `Origine non notée : ${f}`));
   /* une règle ne touche jamais au son : app.js tourne aussi sur le serveur */
   assert.ok(!/LuxSound/.test(read("app.js")), "app.js ne doit pas dépendre du son.");
   assert.match(read("server/static.js"), /\.mp3.*audio\/mpeg/);

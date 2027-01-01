@@ -10,7 +10,9 @@
    - Les bruitages d'une même famille tiennent dans une seule piste, une
      « planche » ; audio/sons.json dit où commence chacun. Une palette par
      champion, chargée seulement s'il joue.
-   - Tout est fabriqué par tools/son/ (sources : docs/LICENCES.md).
+   - Les bruits de menus (MENUS) sont de vrais enregistrements CC0 trouvés par
+     Openverse, dans audio/menus/ ; s'il en manque un, la planche le remplace.
+   - Le reste est fabriqué par tools/son/ (sources : docs/LICENCES.md).
    ========================================================================= */
 (function () {
   "use strict";
@@ -62,7 +64,7 @@
   function lisPlan() {
     if (plan || Date.now() - planAt < 4000) return;
     planAt = Date.now();
-    fetch(DIR + "sons.json" + VER).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { plan = j; charge("interface"); suis(); }).catch(function () {});
+    fetch(DIR + "sons.json" + VER).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { plan = j; charge("interface"); chargeMenus(); suis(); }).catch(function () {});
   }
 
   /* Une piste chargée : { p promesse, b son, d décalage ajouté par le décodeur (planches) } */
@@ -94,6 +96,31 @@
     });
   }
 
+  /* ---------------- bruits de menus ---------------- */
+  /* nom : [fichier de audio/menus/, départ compté depuis l'attaque, durée, force, vitesse].
+     Forces réglées sur les bruits de la planche « interface » qu'ils remplacent. */
+  var MENUS = {
+    clic1: ["bois1", -0.003, 0.06, 0.12, 1.6], clic2: ["bois2", -0.003, 0.06, 0.13, 1.7], clic3: ["bois3", -0.003, 0.06, 0.14, 1.8],
+    retour: ["effleure", -0.005, 0.09, 0.2, 1], onglet: ["papier1", 0.11, 0.25, 0.3, 1.1],
+    page1: ["page1", -0.01, 0.34, 0.4, 1], page2: ["page2", 0.05, 0.42, 0.5, 1],
+    valide: ["etincelle", -0.005, 0.5, 0.14, 1], jouer: ["magie", -0.005, 1.15, 0.57, 1],
+    ouvre: ["papier2", 0.07, 0.28, 0.22, 1], ferme: ["pose", -0.003, 0.09, 0.24, 0.9],
+    oui: ["bambou", -0.003, 0.12, 0.08, 1.12], non: ["bambou", -0.003, 0.12, 0.06, 0.84], refus: ["toctoc", -0.01, 0.22, 0.14, 1.15],
+    choix: ["carte", -0.008, 0.12, 0.26, 1], choix_autre: ["carte", -0.008, 0.12, 0.14, 0.85]
+  };
+  var menus = {};
+  function chargeMenus() {
+    Object.keys(MENUS).forEach(function (n) {
+      var f = MENUS[n][0]; if (menus[f]) return;
+      var c = menus[f] = { b: null, d: 0 };
+      fetch(DIR + "menus/" + f + ".mp3" + VER).then(function (r) { if (!r.ok) throw new Error(f); return r.arrayBuffer(); })
+        .then(function (a) { return new Promise(function (ok, non) { var q = ctx.decodeAudioData(a, ok, non); if (q && q.then) q.then(ok, non); }); })
+        .then(function (b) { c.d = attaque(b); c.b = b; }).catch(function () {});
+    });
+  }
+  /* où le son commence vraiment : chaque décodeur ajoute un silence différent */
+  function attaque(b) { var x = b.getChannelData(0), m = 0, i; for (i = 0; i < x.length; i++) m = Math.max(m, Math.abs(x[i])); for (i = 0; i < x.length && Math.abs(x[i]) <= m * 0.08; i++); return i / b.sampleRate; }
+
   /* ---------------- bruitages ---------------- */
   /* o : v force · k vitesse · flou écart au hasard en demi-tons · t retard · pan de -1 à 1 · loin 0 à 1 · attend secondes de patience si la planche charge */
   function joue(pl, nom, o) {
@@ -101,14 +128,16 @@
     if (!pret() || !plan) return null;
     var q = plan[pl] && plan[pl][nom], c, t = ctx.currentTime, cle = pl + "." + nom;
     if (!q) return null;
-    c = charge(pl);
+    var w = pl === "interface" && MENUS[nom], m = w && menus[w[0]];
+    if (m && m.b) { c = m; q = [w[1], w[2]]; } else { w = null; c = charge(pl); }
     if (!c || !c.b) { if (c && o.attend) { var lim = t + o.attend; c.p.then(function () { if (ctx.currentTime < lim) joue(pl, nom, Object.assign({}, o, { attend: 0 })); }, function () {}); } return null; }
     if (t + (o.t || 0) - (derniers[cle] || -9) < (o.ecart === undefined ? 0.045 : o.ecart)) return null;
     derniers[cle] = t + (o.t || 0);
     vives = vives.filter(function (v) { return v.fin > t; });
     if (vives.length >= VOIX) { var v0 = vives.sort(function (a, b) { return a.poids - b.poids || a.fin - b.fin; }).shift(); v0.stop(0.05); }
     var s = ctx.createBufferSource(), g = noeud((o.v === undefined ? 1 : o.v) * (1 - 0.55 * (o.loin || 0))), f = o.flou === undefined ? 0.45 : o.flou;
-    var k = (o.k || 1) * (pl === "interface" ? 1 : ton) * Math.pow(2, (Math.random() * 2 - 1) * f / 12);
+    if (w) { var g0 = g.gain.value * w[3], t0 = t + (o.t || 0), t1 = w[2] / w[4]; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(g0, t0 + 0.003); g.gain.setValueAtTime(g0, t0 + t1 * 0.75); g.gain.linearRampToValueAtTime(0, t0 + t1 * 0.97); }
+    var k = (w ? w[4] : 1) * (o.k || 1) * (pl === "interface" ? 1 : ton) * Math.pow(2, (Math.random() * 2 - 1) * f / 12);
     s.buffer = c.b; s.playbackRate.value = k; s.connect(g);
     var bout = g;
     if (o.pan && ctx.createStereoPanner) { bout = ctx.createStereoPanner(); bout.pan.value = Math.max(-1, Math.min(1, o.pan)); g.connect(bout); }
@@ -278,7 +307,7 @@
   /* du plus précis au plus général : [sélecteur, son ou null] */
   var TOUCHES = [
     ["[data-son]", ""], ["#home-play-main, #prepa-go", "jouer"], [".home-tabs button, .home-gear, [data-tab-menu]", "onglet"],
-    ["[data-ready]", null], ["#draft-ok[data-do=valider], #starter-confirm", "valide"], ["#draft-ok, #draft-random:not([data-do=hasard]), [data-pick]", null], ["#online-quick, #online-create, #online-join, #online-start", "valide"], ["#online-back, #draft-undo, .settings-back, #game-settings-back, #versus-quit, #draft-quit, #tuto-quit, #prepa-retour, #ed-retour, .p-back, .st-close, [data-close], .close", "retour"],
+    ["[data-ready]", null], ["#draft-ok[data-do=valider], #starter-confirm", "valide"], ["#draft-ok, #draft-random:not([data-do=hasard]), [data-pick]", null], ["#online-quick, #online-create, #online-join, #online-start", "valide"], ["#decks-ok", "choix"], ["#online-back, #draft-undo, .settings-back, #game-settings-back, #versus-quit, #draft-quit, #tuto-quit, #prepa-retour, #ed-retour, .p-back, .st-close, [data-close], .close", "retour"],
     ["input[type=range]", null], ["input[type=checkbox], input[type=radio], [role=switch]", "coche"], ["select, summary", "onglet"], [".setting-option, #ed-mondes button, #ed-pinceaux button", "oui"],
     ["#ed-annuler", "retour"], ["#ed-jouer, [data-do=jouer], [data-do=creer]", "valide"],
     ["[data-act=end], #end-turn, .primary, .tuto-gold, #tuto-next, .st-next, [type=submit]", "valide"],
