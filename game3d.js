@@ -4550,6 +4550,10 @@
     return { x: W / 2 - (A.x + A.w / 2), y: H / 2 - (A.y + A.h / 2) };
   }
 
+  /* Hauteur à viser pour que le haut de sa tête reste sous la bande noire (11 % de l'image, style3d.css), vu de la hauteur y à la distance R. */
+  function sommet(m) { return KIT.handPos(m, "head").y + 0.28 * m.actor.def.height; }
+  function sousBande(haut, y, R, fov) { return y + R * Math.tan(Math.atan((haut - y) / R) - Math.atan(Math.tan(fov * Math.PI / 360) * 0.68)); }
+
   function finaleCam(dt) {
     var F = finale, S = F.home, t = F.t, k = 1, shift = null, blur = 0, H, an, R;
     if (F.step === "blow") return;
@@ -4560,8 +4564,8 @@
       F.look.set(F.spot.x, F.boom ? 1.05 : 0.68, F.spot.z); F.fov = 42; k = easeInOutSine(clamp01(t / 0.45)); blur = 0.7 * k; F.range = R;
       /* la vue s'abaisse avec lui : sa tête ne passe jamais sous la bande noire */
       if (F.spot.m && F.spot.m.actor) {
-        var cime = KIT.handPos(F.spot.m, "head").y + 0.42; F.spot.cime = F.spot.cime === undefined ? cime : F.spot.cime + (cime - F.spot.cime) * Math.min(1, dt * (cime > F.spot.cime ? 16 : 6));
-        F.look.y = Math.max(F.look.y, F.pos.y + R * Math.tan(Math.atan((F.spot.cime - F.pos.y) / R) - Math.atan(Math.tan(21 * Math.PI / 180) * 0.68)));
+        var cime = sommet(F.spot.m); F.spot.cime = F.spot.cime === undefined ? cime : F.spot.cime + (cime - F.spot.cime) * Math.min(1, dt * (cime > F.spot.cime ? 16 : 6));
+        F.look.y = Math.max(F.look.y, sousBande(F.spot.cime, F.pos.y, R, F.fov));
       }
       baisse = k; LuxBoard.vue(F.pos, F.spot, F.spot, k);
     } else if (F.step === "fly" || F.step === "hero") {
@@ -4573,6 +4577,7 @@
       /* s'il saute, la caméra saute avec lui */
       var M = F.set && F.crew[0] && F.crew[0].actor ? F.crew[0] : null, up = M ? Math.max(0, KIT.handPos(M, "head").y - STAGE - 0.98 * H) : 0;
       F.saut = (F.saut || 0) + (up - (F.saut || 0)) * Math.min(1, dt * 9); F.look.y += F.saut * 0.9; F.pos.y += F.saut * 0.4;
+      if (M) F.look.y = Math.max(F.look.y, sousBande(sommet(M), F.pos.y, R, F.fov));
       if (F.step === "fly") k = easeInOutSine(clamp01(t / 1.6));
       blur = F.set ? 0.9 * k : 0; F.range = R;
       /* le héros laisse la place à son nom : à droite, ou plus haut sur un écran vertical */
