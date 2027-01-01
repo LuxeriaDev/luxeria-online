@@ -179,7 +179,7 @@
   var CALM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   var PLACES = ["vallee", "royaume", "foret", "arene"];
   /* Où se trouve chaque combat sur le continent (monde.webp), en pour cent. */
-  var SPOTS = [[12, 60], [21, 46], [26, 70], [77, 30], [61, 50], [86, 45], [36, 55], [45, 38], [31, 34], [74, 52], [66, 71], [14, 77]];
+  var SPOTS = [[9, 55], [21.5, 45.5], [24.5, 67.5], [72.5, 29.5], [61.5, 54.5], [84.5, 42.5], [37, 55], [49.5, 40.5], [34, 31], [76, 64], [64, 76.5], [12.5, 76.5]];      // réglé pour que les noms ne se touchent pas dès 667 px de large : remesurer avant d'y toucher
 
   function won(p, s, i) { var r = p.runs[s]; return !!p.log[s][i] || p.done[s] > 0 || !!r && (i < r.fight || i === r.fight && (r.pick || r.over)); }
   function playing(p, s) { var r = p.runs[s]; return r && !r.over ? r : null; }

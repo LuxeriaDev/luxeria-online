@@ -32,7 +32,7 @@
 
 /* à la souris, les barres de défilement se voient : discrètes, aux couleurs du jeu */
 .phone[data-device="pc"] * { scrollbar-width: thin; scrollbar-color: #3f86a6 transparent; }
-.phone[data-device="pc"] .show-strip { scrollbar-width: none; }
+.phone[data-device="pc"] :is(.show-strip, .st-sheet) { scrollbar-width: none; }
 .phone[data-device="pc"] #hud-tip { top: auto; bottom: 10px; max-width: calc(100vw - 460px); }      /* suit la souris : en bas au milieu, loin des alertes */
 
 /* icônes dessinées par phone.js */

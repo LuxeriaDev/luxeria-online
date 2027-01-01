@@ -93,7 +93,7 @@
 .tuto-on:is([data-tuto="1"], [data-tuto="2"], [data-tuto="3"]) #hud-turnbtns,
 .tuto-on:is([data-tuto="2"], [data-tuto="5"]) .slot[data-act="ability"] { display: none !important; }
 
-.victory-on .tuto-guide, .victory-on .tuto-mark { visibility: hidden; }
+:is(.victory-on, .b3d-cine-on) :is(.tuto-guide, .tuto-mark) { visibility: hidden; }      /* une cinématique se regarde seule */
 
 /* ---- Réglages : la leçon n’y paraît qu’une fois réussie ---- */
 .settings-group[hidden] { display: none !important; }

@@ -1565,3 +1565,9 @@ test("un champion retiré sans être éliminé ne joue ni chute ni cri", () => {
   assert.ok(vue.indexOf("if (parti(m))") < vue.indexOf("fxKnockout(m);"), "contrôlé avant la chute");
   assert.equal(tuto.split("LuxView.vider();").length, 3, "leçon suivante et sortie du didacticiel");
 });
+
+test("carte de l'Histoire sans barre de défilement, et Pat s'efface pendant une cinématique", () => {
+  assert.match(read("phone.css"), /\.phone\[data-device="pc"\] :is\([^)]*\.st-sheet[^)]*\) \{ scrollbar-width: none; \}/);
+  assert.match(read("tuto.css"), /:is\([^)]*\.b3d-cine-on[^)]*\) :is\(\.tuto-guide, \.tuto-mark\) \{ visibility: hidden; \}/);
+  assert.match(read("game3d.js"), /classList\.add\("b3d-cine-on"\)/);
+});
