@@ -1,6 +1,6 @@
 # Luxeria — grande transformation (« AAA »)
 
-Demande de l'utilisateur, 2026-12-27 : faire passer tout le jeu au niveau d'un vrai jeu commercial. Travail sur la branche `feat/aaa` ; rien n'est publié sans son accord. Ce fichier dit la direction commune, l'ordre du chantier et où il en est.
+Demande de l'utilisateur, 2026-12-27 : faire passer tout le jeu au niveau d'un vrai jeu commercial. Travail sur la branche `feat/aaa` ; rien n'est publié sans son accord. Publié sur le site le 1er janvier 2027, à sa demande (`50b471e`). Ce fichier dit la direction commune, l'ordre du chantier et où il en est.
 
 ## Ce que l'audit a montré
 

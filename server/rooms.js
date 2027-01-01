@@ -129,6 +129,7 @@ function createLobby(options) {
     delete room.seats[team];
     if (!list(room).length) return closeRoom(room);
     if (room.leader === team) room.leader = list(room).find((t) => room.seats[t].status === "on") || list(room)[0];
+    if (room.led === team) room.led = "";
     if (!tryRematch(room)) announce(room);
   }
 
@@ -143,7 +144,11 @@ function createLobby(options) {
     const s = room.seats[team];
     s.status = status;
     if (room.engine) room.engine.presence(team, status === "on" ? "on" : status === "off" ? "off" : "ai");
-    if (status !== "on" && room.leader === team) room.leader = list(room).find((t) => room.seats[t].status === "on") || team;
+    if (status !== "on" && room.leader === team) {
+      room.leader = list(room).find((t) => room.seats[t].status === "on") || team;
+      if (room.leader !== team) room.led = team;
+    }
+    if (status === "on" && room.led === team) { room.leader = team; room.led = ""; }      /* le meneur qui revient d'une coupure retrouve la main */
     if (!tryRematch(room)) announce(room);
     checkEmpty(room);
   }
@@ -302,6 +307,7 @@ function createLobby(options) {
   function onMessage(ws, msg) {
     const t = msg.type;
     if (t === "ping") return send(ws, { type: "pong", t: msg.t });
+    if (t === "bye") return lost(ws);                     /* page fermée ou rechargée : dit avant que la connexion ne se ferme */
     if (["create", "join", "quick", "hello", "resume"].includes(t)) {
       const p = cleanProfile(msg.profile);
       if (p) ws.profile = p;

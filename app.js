@@ -5731,6 +5731,7 @@ function onlineWake() {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) onlineWake(); });
 window.addEventListener("online", onlineWake);
+window.addEventListener("pagehide", () => onlineSend({ type: "bye" }));
 window.addEventListener("offline", () => { if (onlineWs) { const w = onlineWs; try { w.close(); } catch (e) {} onlineDropped(w); } });
 
 /* État de la liaison : pastille du salon, bandeau et interface de jeu. */
@@ -6393,6 +6394,7 @@ document.getElementById("win-close").addEventListener("click", (e) => {
 
 function onlineOnMessage(msg) {
   switch (msg.type) {
+    case "alive": onlinePulse(); return;      /* le serveur vérifie qu'on est là (onglet caché : les minuteries dorment, pas les messages) */
     case "pong":
       onlinePing = Math.max(1, Math.round(performance.now()) - msg.t);
       onlineLink("on");

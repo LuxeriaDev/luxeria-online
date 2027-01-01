@@ -567,3 +567,51 @@ test("tempête : retards, coupures et rafales de demandes, sans blocage ni état
   assert.deepStrictEqual(lobby.errors, []);
   t.diagnostic(size + " parties, " + JSON.stringify(total));
 });
+
+test("coupure derrière un relais : départ annoncé vu aussitôt, silence vu ensuite, présent gardé", async (t) => {
+  const { WebSocket, WebSocketServer } = require("ws"), net = require("node:net"), { watch } = require("../server/veille");
+  const wss = new WebSocketServer({ port: 0 }), gone = new Set(), pipes = [];
+  await new Promise((r) => wss.once("listening", r));
+  wss.on("connection", (ws, req) => {
+    const name = req.url.slice(1);
+    ws.name = name; ws.heard = Date.now();
+    ws.on("message", () => { ws.heard = Date.now(); });
+    ws.on("close", () => gone.add(name));
+  });
+  const watcher = watch(wss, (ws) => gone.add(ws.name), { beat: 20, ask: 60, silence: 500 });
+  /* le relais transmet tout mais ne raccroche jamais avec le serveur */
+  const relay = net.createServer({ allowHalfOpen: true }, (c) => {
+    const u = net.connect({ port: wss.address().port, allowHalfOpen: true });
+    c.on("data", (d) => u.write(d)); u.on("data", (d) => c.write(d));
+    for (const s of [c, u]) { s.on("error", () => {}); pipes.push(s); }
+  });
+  await new Promise((r) => relay.listen(0, r));
+  t.after(() => { watcher.stop(); pipes.forEach((s) => s.destroy()); relay.close(); wss.close(); });
+  const join = (name, answers) => new Promise((ok) => {
+    const s = new WebSocket("ws://127.0.0.1:" + relay.address().port + "/" + name);
+    s.on("error", () => {}); s.on("open", () => ok(s));
+    s.on("message", (d) => { if (answers && JSON.parse(d).type === "alive") s.send('{"type":"ping"}'); });
+  });
+  await join("present", true); await join("muet", false);
+  (await join("parti", true)).close();
+  await until(() => gone.has("parti"), "le départ annoncé", 400);
+  assert.ok(!gone.has("muet"), "un silence court n'est pas une coupure");
+  await until(() => gone.has("muet"), "le silence", 3000);
+  await wait(700);
+  assert.ok(!gone.has("present"), "celui qui répond reste connecté, même sans rien faire");
+  const app = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "app.js"), "utf8");
+  assert.match(app, /case "alive": onlinePulse\(\)/);
+  assert.match(app, /addEventListener\("pagehide", \(\) => onlineSend\(\{ type: "bye" \}\)\)/);
+});
+
+test("page fermée ou rechargée : les autres le voient tout de suite, et le meneur qui revient retrouve la main", async (t) => {
+  const lobby = lobbyFor(t), a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
+  await open(lobby, [a, b], "rampage");
+  const status = (p, team) => p.room.players.find((x) => x.team === team).status;
+  a.send({ type: "bye" });
+  assert.strictEqual(status(b, "A"), "off");
+  assert.strictEqual(b.room.leader, "B", "un salon n'attend pas un absent");
+  a.back();
+  assert.strictEqual(status(b, "A"), "on");
+  assert.strictEqual(b.room.leader, "A");
+});

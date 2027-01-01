@@ -15,6 +15,7 @@ const http = require("http");
 const { WebSocketServer } = require("ws");
 const { serveStatic, warm } = require("./server/static");
 const { createLobby } = require("./server/rooms");
+const { watch } = require("./server/veille");
 
 const PORT = process.env.PORT || 3000;
 
@@ -47,14 +48,13 @@ function addressOf(req) {
 
 wss.on("connection", (ws, req) => {
   ws.ip = addressOf(req);
-  ws.alive = true;
+  ws.heard = Date.now();
   ws.room = null;
   ws.team = null;
   ws.version = "v0.1";
   ws.budget = 60;
-  ws.on("pong", () => { ws.alive = true; });
   ws.on("message", (raw, binary) => {
-    ws.alive = true;
+    ws.heard = Date.now();
     if (binary || --ws.budget < 0) return;             /* débit limité : voir plus bas */
     let msg = null;
     try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
@@ -65,14 +65,7 @@ wss.on("connection", (ws, req) => {
   ws.on("error", () => {});
 });
 
-/* Une connexion morte sans prévenir (tunnel, mise en veille) est repérée ici. */
-const beat = setInterval(() => {
-  wss.clients.forEach((ws) => {
-    if (!ws.alive) return ws.terminate();
-    ws.alive = false;
-    try { ws.ping(); } catch (e) {}
-  });
-}, 12000);
+const watcher = watch(wss, lobby.lost);
 const refill = setInterval(() => { wss.clients.forEach((ws) => { ws.budget = Math.min(60, ws.budget + 20); }); }, 1000);
 
 /* Une erreur isolée ne doit pas couper toutes les parties. */
@@ -83,7 +76,7 @@ process.on("uncaughtException", (e) => {
 });
 
 function stop() {
-  clearInterval(beat); clearInterval(refill);
+  watcher.stop(); clearInterval(refill);
   wss.clients.forEach((ws) => { try { ws.close(1012, "redémarrage"); } catch (e) {} });
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1500).unref();
