@@ -2506,7 +2506,7 @@
     },
     special: function (k, m, a) {
       a.gentle = true;
-      return { clip: "special", fade: 0.12, cine: { title: "Création", color: "#c36bff", at: 1.1, pan: 1.1 }, marks: {
+      return { clip: "special", fade: 0.12, cine: { plan: "creation", title: "Création", color: "#c36bff", at: 1.1, pan: 1.1 }, marks: {
         gather: function () { a.lit = true; k.magic(a.px, 0.8, a.pz, 16, 0.7, HEX); k.ring(a.px, 0.14, a.pz, HEX, 1.3, 0.6, 0.04); },
         throw: function () { k.plasma(m, "handR", [-0.05, 0, 0], a.x, 0.16, a.z, HEX, 0.16, null, true); },
         create: function () { k.land(a); k.show(m); k.birth(a.x, a.z); k.shake(0.1); }

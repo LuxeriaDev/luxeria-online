@@ -104,6 +104,11 @@
       P(0, 0, { az: 0.6, R: 2.25 * k, y: 0.5 * h, l: 0.56 * h, fov: 42 }, { az: 0.3, R: 1.9 * k, y: 0.46 * h, l: 0.6 * h, fov: 42 }),
       P(Math.max(0.5, S.pan - 0.06), 0, { az: 0.72, R: 3.2, y: 0.9, l: 0.5 * c, fov: 44 }, { az: 0.5, R: 2.3, y: 0.6, l: 0.53 * c, fov: 42 }, CIBLE)
     ]; },
+    /* …ou de profil, lui et la case qu'il fait naître (CALIX) */
+    creation: function (h, k, c, S) { return [
+      P(0, 0, { az: 0.6, R: 2.25 * k, y: 0.5 * h, l: 0.56 * h, fov: 42 }, { az: 0.3, R: 1.9 * k, y: 0.46 * h, l: 0.6 * h, fov: 42 }),
+      P(Math.max(0.5, S.pan - 0.06), 0, { az: 0.24, R: 3.3, y: 1.45, l: 0.82, fov: 46 }, { az: 0.08, R: 2.9, y: 1.1, l: 0.84, fov: 46 }, { sur: "deux", vise: "deux", ref: "cote", flou: 0.5, tous: true })
+    ]; },
     /* …ou la caméra court avec lui jusqu'à elle (RANIUM) */
     course: function (h, k, c, S) { return [
       P(0, 0, { az: 0.6, R: 2.2 * k, y: 0.5 * h, l: 0.57 * h, fov: 42 }, { az: 0.3, R: 1.8 * k, y: 0.46 * h, l: 0.61 * h, fov: 42 }),

@@ -71,6 +71,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Vedette (champion préféré s'il est titulaire) au milieu et plus grande ; classe sous chaque nom ; monde du combat en fond, celui choisi dans l'éditeur pour une carte de joueur.
 - « Quitter » et Échap demandent confirmation. Un rechargement en ligne pendant le versus y ramène.
 - Pseudo de 16 lettres, téléphone horizontal, animations réduites.
+- Quatre équipes de quatre titulaires, à 667 × 375 et 568 × 320 : seize noms lisibles, aucun n'en cache un autre.
 
 ## Héros animés (vue 3D)
 
@@ -277,6 +278,7 @@ Vérifier sur un vrai téléphone couché, et avec l'émulation tactile du navig
 - Placement, sur un petit téléphone (667 × 375) et en mode gaucher : consigne en haut, visages en colonne sur le côté, aucune case couverte ;
 - Placement en ligne : les vignettes montrent sa propre équipe, même quand l'adversaire pose en même temps.
 - Les six leçons se jouent entièrement au doigt. Mode gaucher : actions à gauche une fois couché.
+- Fiche d'un champion à 667 × 375 : la règle entière sans défiler, « Fermer » à l'intérieur de la fenêtre.
 - Encoche, barre d'accueil et clavier virtuel ne couvrent aucun bouton.
 
 ## Défaite
@@ -294,4 +296,6 @@ Vérifier sur un vrai téléphone couché, et avec l'émulation tactile du navig
 - En ligne : même survol pour tous ; si l'adversaire joue avant la fin, la vue revient aussitôt.
 - Élimination : étoile d'impact et éclats, caméra fixe ; en Objectif, la fenêtre « … est éliminé » (choix du remplaçant, avec son visage) s'ouvre juste après.
 - Une équipe réduite à un champion, ou un objectif à 5 PV ou moins : le ciel vire à l'orange ; les cases restent lisibles. Victoire : nuit et feux d'artifice derrière les gagnants.
+- Capacités, coup de grâce et champion du match : le haut de la tête reste sous la bande noire, même quand il saute. FAKIE : les deux cases échangées dans l'image ; CALIX : lui et la case qu'il crée.
+- Plusieurs champions côte à côte, puis une alerte rouge en haut : aucune plaque de PV n'en cache une autre ni ne passe sous un panneau.
 - Mouvement réduit ou cinématiques coupées : « Combat ! » sans survol.
