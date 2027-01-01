@@ -116,7 +116,7 @@
     "  vec3 nA = abs(N); vec2 pd = nA.y > 0.5 ? vP.xz : nA.x > nA.z ? vP.zy : vP.xy; a *= 1.0 + uFac * (luxTri(pd * 0.55) * 1.25 + luxTri(pd * 1.7 + 4.0) * 0.85) * smoothstep(64.0, 12.0, distance(cameraPosition, vP));",
     "  float d = vT.a * max(dot(N, uSoleil), 0.0); vec3 c = a * (uSC * d + g * (0.88 + 0.20 * N.y)); c += a * vG.a * uEclat * 5.0;",
     /* arêtes rasantes : un peu de ciel accroché à la pierre */
-    "  c += g * pow(1.0 - max(dot(N, V), 0.0), 4.0) * 0.10;",
+    "  c += g * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0) * 0.10;",
     "#endif",
     "  gl_FragColor = vec4(luxBrume(c, vP), 1.0);",
     "#include <tonemapping_fragment>\n#include <encodings_fragment>",
@@ -133,7 +133,7 @@
     "void main(){",
     "#ifdef COUPE\n  luxCoupe(vP);\n#endif",
     "  vec3 a = vT.rgb * vT.rgb, V = normalize(cameraPosition - vP), q = cel(vP.xz * 0.62), q2 = cel(vP.xz * 1.9 + 3.1); float loin = smoothstep(90.0, 20.0, distance(cameraPosition, vP));",
-    "  vec3 N = normalize(vec3((q.y - 0.5) * 0.10 + (q2.y - 0.5) * 0.16 * loin, 1.0, (q.z - 0.5) * 0.10 + (q2.z - 0.5) * 0.16 * loin)); float F = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);",
+    "  vec3 N = normalize(vec3((q.y - 0.5) * 0.10 + (q2.y - 0.5) * 0.16 * loin, 1.0, (q.z - 0.5) * 0.10 + (q2.z - 0.5) * 0.16 * loin)); float F = 0.04 + 0.96 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);",
     "  vec3 g = vG.rgb * vG.rgb * uEch * uCiel, c = a * (uSC * vT.a * 0.55 + g * 0.8); c = mix(c, uHaut * uCiel, F * 0.75);",
     "  vec3 R = reflect(-V, N); c += uSC * vT.a * pow(max(dot(R, uSoleil), 0.0), 90.0) * 2.4;",
     "  float re = (1.0 - smoothstep(0.0, 0.09, q2.x)) * smoothstep(0.42, 0.72, 0.5 + 0.5 * sin(vP.x * 0.41 + uTemps * 0.35 + 2.0 * sin(vP.z * 0.33 - uTemps * 0.2))); c += re * 0.13 * loin * (uSC * vT.a + g);",
@@ -183,7 +183,7 @@
 
   /* Âmes des gradins : silhouettes de lumière qui se balancent, chacune à son rythme. */
   var AME_V = "attribute vec4 _teinte; attribute vec4 _lueur; varying vec3 vP; varying vec4 vT, vG; uniform float uTemps, uFoule; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vT = _teinte; vG = _lueur; float p = _lueur.a * 47.0, h = max(0.0, sin(uTemps * (1.6 + fract(p) * 1.4) + p)); w.y += h * h * (0.10 + 0.55 * uFoule); w.x += sin(uTemps * 0.9 + p) * 0.05; vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }";
-  var AME = "varying vec3 vP; varying vec4 vT, vG; uniform float uTemps, uEclat;" + BRUME + "\n" + COUPE + "\nvoid main(){\n#ifdef COUPE\n luxCoupe(vP);\n#endif\n vec3 N = normalize(cross(dFdx(vP), dFdy(vP))), V = normalize(cameraPosition - vP); float f = pow(1.0 - abs(dot(N, V)), 1.6), r = 0.75 + 0.25 * sin(uTemps * 1.3 + vG.a * 60.0); vec3 a = vT.rgb * vT.rgb; gl_FragColor = vec4(luxBrume(a * (0.45 + 1.5 * f) * r * uEclat, vP), 0.30 + 0.45 * f);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}";
+  var AME = "varying vec3 vP; varying vec4 vT, vG; uniform float uTemps, uEclat;" + BRUME + "\n" + COUPE + "\nvoid main(){\n#ifdef COUPE\n luxCoupe(vP);\n#endif\n vec3 N = normalize(cross(dFdx(vP), dFdy(vP))), V = normalize(cameraPosition - vP); float f = pow(max(1.0 - abs(dot(N, V)), 0.0), 1.6), r = 0.75 + 0.25 * sin(uTemps * 1.3 + vG.a * 60.0); vec3 a = vT.rgb * vT.rgb; gl_FragColor = vec4(luxBrume(a * (0.45 + 1.5 * f) * r * uEclat, vP), 0.30 + 0.45 * f);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}";
 
   var GENRES = { feuille: 1, eau: 1, chute: 1, feu: 1, lave: 1, ame: 1 };
 
@@ -225,8 +225,8 @@
   var POUDRES = {
     pollen: { c: [0xfff3c0, 0xffffff], t: 0.05, m: "p = vec3(a.x, mod(a.y + uTemps * 0.10 * v, 7.0) - 0.5, a.z) + vec3(sin(uTemps * 0.35 + s * 9.0), 0.4 * sin(uTemps * 0.5 + s * 5.0), cos(uTemps * 0.3 + s * 7.0)) * 0.8;", o: "0.75 * (0.6 + 0.4 * sin(uTemps * 1.5 + s * 40.0))" },
     petale: { c: [0xffb4ca, 0xfff0e0], t: 0.062, m: "p = vec3(a.x + uTemps * 0.35 * v, mod(a.y - uTemps * 0.45 * v, 9.0), a.z + sin(uTemps * 0.8 + s * 20.0) * 0.6); p.x = mod(p.x + 16.0, 32.0) - 16.0;", o: "0.9" },
-    luciole: { c: [0xb8ffd0, 0xfff2a0], t: 0.075, m: "p = a + vec3(sin(uTemps * 0.42 * v + s * 31.0), 0.5 * sin(uTemps * 0.6 * v + s * 17.0), cos(uTemps * 0.36 * v + s * 23.0)) * 1.4;", o: "pow(0.5 + 0.5 * sin(uTemps * 1.6 * v + s * 60.0), 3.0) * 2.2" },
-    eclat: { c: [0x7fe8ff, 0xffffff], t: 0.05, m: "float h = mod(a.y + uTemps * 0.16 * v, 7.0); p = vec3(a.x * 0.5 + sin(uTemps * 0.3 + s * 30.0) * 0.5, h - 1.0, a.z * 0.55 - 2.0 + cos(uTemps * 0.26 + s * 20.0) * 0.5);", o: "1.5 * smoothstep(7.0, 3.0, h) * pow(0.5 + 0.5 * sin(uTemps * 2.2 * v + s * 60.0), 2.0)" },
+    luciole: { c: [0xb8ffd0, 0xfff2a0], t: 0.075, m: "p = a + vec3(sin(uTemps * 0.42 * v + s * 31.0), 0.5 * sin(uTemps * 0.6 * v + s * 17.0), cos(uTemps * 0.36 * v + s * 23.0)) * 1.4;", o: "pow(max(0.5 + 0.5 * sin(uTemps * 1.6 * v + s * 60.0), 0.0), 3.0) * 2.2" },
+    eclat: { c: [0x7fe8ff, 0xffffff], t: 0.05, m: "float h = mod(a.y + uTemps * 0.16 * v, 7.0); p = vec3(a.x * 0.5 + sin(uTemps * 0.3 + s * 30.0) * 0.5, h - 1.0, a.z * 0.55 - 2.0 + cos(uTemps * 0.26 + s * 20.0) * 0.5);", o: "1.5 * smoothstep(7.0, 3.0, h) * pow(max(0.5 + 0.5 * sin(uTemps * 2.2 * v + s * 60.0), 0.0), 2.0)" },
     braise: { c: [0xff7a2a, 0xffd27a], t: 0.06, m: "float h = mod(a.y + uTemps * 0.8 * v, 13.0); p = vec3(a.x + sin(uTemps * 0.7 + s * 30.0 + h * 0.6) * 0.9, h - 2.5, a.z + cos(uTemps * 0.6 + s * 20.0 + h * 0.5) * 0.9);", o: "2.0 * (1.0 - h / 13.0) * (0.7 + 0.3 * sin(uTemps * 9.0 + s * 70.0))" }
   };
   function poudre(nom, n, W, D) {
@@ -256,7 +256,7 @@
     var m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uTemps: U.uTemps, uSoleil: U.uSoleil, uSC: U.uSC, k: { value: T.rayons[1] } },
       vertexShader: "attribute vec2 b, c; uniform vec3 uSoleil; uniform float uTemps; varying vec3 v; void main(){ vec3 e = normalize(cross(uSoleil, normalize(cameraPosition - position))), p = position + e * b.x; v = vec3(c.x, b.y, (0.35 + 0.65 * sin(uTemps * (0.12 + c.y * 0.10) + c.y * 40.0)) * smoothstep(2.0, 7.0, distance(cameraPosition, position))); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }",
-      fragmentShader: "uniform vec3 uSC; uniform float k; varying vec3 v; void main(){ float a = pow(1.0 - v.x * v.x, 1.5) * smoothstep(0.0, 0.16, v.y) * smoothstep(1.0, 0.55, v.y) * max(v.z, 0.0) * k; gl_FragColor = vec4(uSC * vec3(1.15, 1.0, 0.55) * a, 1.0); \n#include <tonemapping_fragment>\n#include <encodings_fragment>\n }"
+      fragmentShader: "uniform vec3 uSC; uniform float k; varying vec3 v; void main(){ float a = pow(max(1.0 - v.x * v.x, 0.0), 1.5) * smoothstep(0.0, 0.16, v.y) * smoothstep(1.0, 0.55, v.y) * max(v.z, 0.0) * k; gl_FragColor = vec4(uSC * vec3(1.15, 1.0, 0.55) * a, 1.0); \n#include <tonemapping_fragment>\n#include <encodings_fragment>\n }"
     });
     var o = new THREE.Mesh(G, m); o.frustumCulled = false; o.renderOrder = 11; o.raycast = function () {}; return o;
   }

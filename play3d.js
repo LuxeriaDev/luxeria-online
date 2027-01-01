@@ -53,7 +53,7 @@
           "  e = min(e, mix(1.0, g, vB.x)); e = min(e, mix(1.0, d, vB.y)); e = min(e, mix(1.0, b, vB.z)); e = min(e, mix(1.0, h, vB.w));",
           "  e = min(e, mix(1.0, length(vec2(g, b)), vC.x)); e = min(e, mix(1.0, length(vec2(d, b)), vC.y)); e = min(e, mix(1.0, length(vec2(g, h)), vC.z)); e = min(e, mix(1.0, length(vec2(d, h)), vC.w));",
           "  float f = fwidth(vU.x) + 0.002, trait = 1.0 - smoothstep(0.040, 0.040 + f * 1.5, abs(e - 0.058)), halo = exp(-e * 7.0) * step(0.02, e), q = min(min(g, d), min(h, b)), grille = 1.0 - smoothstep(0.012, 0.012 + f, q);",
-          "  float onde = pow(0.5 + 0.5 * sin(vL * 1.15 - t * 3.1), 7.0), ouvre = smoothstep(0.0, 1.0, (t - ne) * 15.0 - vL * 0.72);",
+          "  float onde = pow(max(0.5 + 0.5 * sin(vL * 1.15 - t * 3.1), 0.0), 7.0), ouvre = smoothstep(0.0, 1.0, (t - ne) * 15.0 - vL * 0.72);",
           "  float hach = k.w * smoothstep(0.42, 0.5, abs(fract((vM.x + vM.y) * 2.0 - t * 0.5) - 0.5) * 2.0) * 0.42;",
           "  float a = k.x + halo * 0.34 * k.y + onde * k.z + grille * 0.16 + hach; vec3 l = c * (1.0 + onde * 0.35); l = mix(l, c * 1.30 + 0.07, trait * k.y); a = max(a * step(0.018, e), trait * k.y); gl_FragColor = vec4(l, a * o * ouvre); }"
         ].join("\n"), extensions: { derivatives: true }

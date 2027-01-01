@@ -76,7 +76,7 @@
     host.innerHTML = known().map(function (l) {
       var m = GAME.maps[l.id], p = I.lieux[l.lieu];
       return '<button type="button" class="lieu" data-terrain="' + l.id + '" style="left:' + p.pied[0] * 100 + "%;top:" + p.pied[1] * 100 + "%;--haut:" + (p.pied[1] - p.centre[1]) * H * 1.9 + 'px">' +
-        "<span><strong></strong><small>" + m.cols + " × " + m.rows + " · " + modes(m) + "</small></span></button>";
+        "<span><strong></strong><small><i>" + m.cols + " × " + m.rows + " · </i>" + modes(m) + "</small></span></button>";
     }).join("");
     var edge = el("panel-terrains").getBoundingClientRect();
     known().forEach(function (l, i) {

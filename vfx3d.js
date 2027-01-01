@@ -55,7 +55,7 @@
     "varying vec2 vU; varying vec4 vC, vD, vI;", BRUIT,
     /* facettes : un pavage de triangles, chacun d'un seul ton */
     "vec2 fac(vec2 p, float n, float g){ vec2 s = p * n + g * 13.0; s.x += s.y * 0.5; vec2 i = floor(s), f = fract(s); vec2 c = i + (f.x + f.y < 1.0 ? vec2(0.333) : vec2(0.667)); c.x -= c.y * 0.5; return (c - g * 13.0 + vec2(g * 6.5, 0.0)) / n; }",
-    "void main(){ vec2 q = vU; float u = vI.x, t = vI.y, g = floor(vI.z * 512.0 + 0.5) / 512.0, F = floor(vD.w + 0.5), a = 0.0, r = length(q), m = vC.w; vec3 c = vC.rgb, d = vD.rgb, k = c; float fin = 1.0 - u * u;",
+    "void main(){ vec2 q = clamp(vU, -1.0, 1.0); float u = clamp(vI.x, 0.0, 1.0), t = vI.y, g = floor(vI.z * 512.0 + 0.5) / 512.0, F = floor(vD.w + 0.5), a = 0.0, r = length(q), m = vC.w; vec3 c = vC.rgb, d = vD.rgb, k = c; float fin = 1.0 - u * u;",
     "  if (F < 0.5) { a = max(exp(-r * r * 4.6) - 0.012, 0.0) * fin; k = c + d * exp(-r * r * 26.0) * 0.8; }",
     "  else if (F < 1.5) { float v = q.y * 0.5 + 0.5, w = 0.34 * sqrt(v) * (1.0 - smoothstep(0.80, 1.0, v)) + 0.02; a = smoothstep(w, w * 0.25, abs(q.x)) * v * fin; k = mix(c, d * 1.5, smoothstep(0.3, 0.9, v) * smoothstep(w, 0.0, abs(q.x))); }",
     "  else if (F < 2.5) { float n = br(q * 2.3 + g * 31.0) * 0.6 + br(q * 5.1 + g * 17.0) * 0.3, s = mix(0.92, 0.10, smoothstep(0.15, 1.0, u)); a = smoothstep(s, s - 0.07, r * 0.86 + n * 0.42); vec2 f = fac(q, 2.4, g); float l = dot(normalize(vec3(f, sqrt(max(0.05, 1.0 - dot(f, f))))), vec3(-0.42, 0.76, 0.49)); k = mix(d, c, smoothstep(-0.25, 0.85, l + (h1(floor(f * 40.0)) - 0.5) * 0.2)); a *= mix(0.95, 0.55, u); }",
@@ -67,7 +67,7 @@
     "  else if (F < 8.5) { float s = abs(r - 0.78); a = smoothstep(0.13, 0.04, s) + 0.16 * step(r, 0.78) + smoothstep(0.20, 0.10, length(q - vec2(-0.32, 0.36))) * 0.9; a *= 1.0 - smoothstep(0.88, 1.0, u); k = mix(c, d, smoothstep(0.3, -0.6, q.x - q.y)); }",
     "  else if (F < 9.5) { float v = q.y * 0.5 + 0.5, w = 0.62 * sqrt(v) * sqrt(max(0.0, 1.0 - pow(v, 4.0))); a = smoothstep(w, w - 0.10, abs(q.x)) * (1.0 - smoothstep(0.7, 1.0, u)); k = mix(c, d * 1.2, smoothstep(0.18, 0.05, length((q - vec2(-0.16, 0.34)) * vec2(1.0, 0.7)))); k = mix(k, c * 0.6, smoothstep(0.1, 0.5, q.x)); }",
     "  else if (F < 10.5) { a = smoothstep(0.14, 0.0, abs(r - 0.84)) * fin; k = mix(c, d, 0.4); }",
-    "  else if (F < 11.5) { float s = q.x * q.x * 1.1 + pow(q.y * 1.12 + 0.12 - sqrt(abs(q.x)) * 0.72, 2.0); a = smoothstep(0.74, 0.66, s) * (1.0 - smoothstep(0.6, 1.0, u)); k = mix(c, d * 1.2, smoothstep(0.24, 0.08, length(q - vec2(-0.38, 0.42)))); k = q.x > 0.0 ? k * 0.80 : k; a = max(a, exp(-r * r * 4.0) * 0.3 * fin); }",
+    "  else if (F < 11.5) { float h = q.y * 1.12 + 0.12 - sqrt(abs(q.x)) * 0.72, s = q.x * q.x * 1.1 + h * h; a = smoothstep(0.74, 0.66, s) * (1.0 - smoothstep(0.6, 1.0, u)); k = mix(c, d * 1.2, smoothstep(0.24, 0.08, length(q - vec2(-0.38, 0.42)))); k = q.x > 0.0 ? k * 0.80 : k; a = max(a, exp(-r * r * 4.0) * 0.3 * fin); }",
     "  else if (F < 12.5) { vec2 b = q - vec2(-0.26, -0.58); b = vec2(b.x * 0.94 + b.y * 0.34, b.y * 0.94 - b.x * 0.34); float s = length(b * vec2(1.0, 1.35)) - 0.30, l = max(abs(q.x - 0.0) - 0.055, abs(q.y - 0.14) - 0.70), f = max(abs(q.y - 0.72 + max(q.x, 0.0) * 0.75) - 0.12, abs(q.x - 0.24) - 0.26); s = min(s, min(l, f)); a = smoothstep(0.04, -0.03, s) * (1.0 - smoothstep(0.6, 1.0, u)); k = mix(c, d, 0.25 + 0.5 * smoothstep(-0.8, 0.8, q.y)); }",
     "  else if (F < 13.5) { float w = atan(q.y, q.x) + g * 6.3, n = 6.2832 / (5.0 + floor(g * 3.0)), s = floor(w / n), p = cos(w - (s + 0.5) * n) * r * (0.86 + 0.34 * h1(vec2(s, g))); a = smoothstep(0.80, 0.74, p) * (1.0 - smoothstep(0.82, 1.0, u)); k = mix(d, c, 0.25 + 0.75 * h1(vec2(s + 3.0, g * 7.0))); k = mix(k, c * 1.15, step(p, 0.36)); }",
     "  else if (F < 14.5) { vec2 b = abs(q); float s = b.x - 0.07, v = step(b.y, 0.9); float e = abs(q.x * (g > 0.5 ? 1.0 : -1.0) + q.y - (fract(g * 7.0) - 0.4)) - 0.09, f = abs(q.y - q.x * 0.9 + (fract(g * 13.0) - 0.5)) - 0.08; float z = min(s, max(min(e, f), b.x - 0.52)); a = smoothstep(0.05, -0.03, z) * v * fin; k = mix(c, d * 1.6, smoothstep(0.02, -0.05, z)); }",
@@ -89,7 +89,7 @@
   var CF = [
     "varying vec2 vU, vW; varying vec4 vC, vD, vI, vR; uniform vec2 uB;", BRUIT,
     "float seg(vec2 p, vec2 a, vec2 b){ vec2 e = b - a, w = p - a; return length(w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0)); }",
-    "void main(){ vec2 q = vU; float u = vI.x, t = vI.y, F = floor(vI.z + 0.5), R = vI.w, g = floor(vD.w * 512.0 + 0.5) / 512.0, r = length(q), w = atan(q.y, q.x), a = 0.0, m = vC.w, al = -1.0; vec3 c = vC.rgb, d = vD.rgb, k = c; if (vR.w > 0.5) r = max(abs(q.x), abs(q.y)); vec2 hb = smoothstep(uB + 0.06, uB - 0.02, abs(vW)); float bd = hb.x * hb.y; if (r > 1.0 || bd < 0.01) discard;",
+    "void main(){ vec2 q = vU; float u = clamp(vI.x, 0.0, 1.0), t = vI.y, F = floor(vI.z + 0.5), R = vI.w, g = floor(vD.w * 512.0 + 0.5) / 512.0, r = length(q), w = atan(q.y, q.x), a = 0.0, m = vC.w, al = -1.0; vec3 c = vC.rgb, d = vD.rgb, k = c; if (vR.w > 0.5) r = max(abs(q.x), abs(q.y)); vec2 hb = smoothstep(uB + 0.06, uB - 0.02, abs(vW)); float bd = hb.x * hb.y; if (r > 1.0 || bd < 0.01) discard;",
     "  if (F < 0.5) {",                                   // onde : front net, traîne qui se déchire
     "    float f = (1.0 - pow(1.0 - u, 2.6)) * 0.97, x = f - r, e = vR.z / R, n = br(vec2(w * 2.6 + g * 9.0, r * 5.0 - t * 2.0)) * 0.6 + br(vec2(w * 7.0 - g * 5.0, r * 9.0)) * 0.4;",
     "    a = smoothstep(-0.012, 0.012, x) * exp(-max(x, 0.0) / (e * (1.0 + n * 1.6))) * (0.45 + 0.75 * n * smoothstep(0.0, e, x) + 0.55 * exp(-x * x / (e * e * 0.12))); float o = pow(1.0 - u, 1.35); a *= o; k = mix(c, d * 1.7, exp(-x * x / (e * e * 0.10)) * 0.85);",
@@ -117,7 +117,7 @@
     "    if (vR.w > 0.01) { float b = smoothstep(1.0 + vR.w * 1.3, 0.97 + vR.w * 1.3, r / (s * p + 0.001) - 0.10 * step(0.5, v)) * smoothstep(cx - 0.10, cx - 0.02, o) * smoothstep(0.86, 0.62, u); b = max(b, min(a, 1.0)); k = (k * a + vec3(0.010, 0.022, 0.05) * max(b - a, 0.0)) / max(b, 0.001); a = b; al = b; } }",
     "  else if (F < 8.5) { float n = floor(vR.z + 0.5), x = w / 6.2832 * n + g * 3.0, i = floor(mod(floor(x), n) + 0.5), h = h1(vec2(i, g)), v = abs(fract(x) - 0.5) * 2.0, f = 0.30 + 0.60 * (1.0 - pow(1.0 - u, 2.4)) * (0.65 + 0.35 * h), l = 0.16 + 0.44 * h * (1.0 - u), z = clamp((r - f) / l, 0.0, 1.0); a = step(f, r) * step(r, f + l) * smoothstep(0.0, 0.06, 0.21 * sin(pow(z, 0.7) * 3.1416) * (1.0 - z * 0.4) - v * r * 0.62) * step(0.42, h) * (1.0 - u * u) * 0.9; k = mix(c, d * 1.5, step(0.72, h)); }",
     "  else if (F < 9.5) { vec2 s = vec2(w * 2.2, log(r + 0.04) * 1.5) + g * 8.0; vec3 v = cel(vec2(q * R * 1.5 + g * 20.0)); float x = h1(vec2(floor(w * 1.9 + g * 4.0), g)), l = smoothstep(0.085 * (1.15 - r), 0.0, v.x + 0.03 * br(q * 14.0)) * smoothstep(0.55 + 0.45 * x, 0.1, r), on = smoothstep(0.0, 0.08, min(1.0, u * 8.0) - r); a = l * on * pow(1.0 - u, 1.2); k = mix(c, d * 1.6, (1.0 - u) * smoothstep(0.7, 0.0, r)); }",
-    "  else if (F < 10.5) { float s = sin(w * floor(vR.z + 0.5) + log(r + 0.03) * 6.5 + t * 11.0), f = sin(min(1.0, u * 1.02) * 3.1416), n = br(q * 5.0 + g * 9.0); a = smoothstep(0.1, 0.9, s + n * 0.5) * smoothstep(1.0, 0.45, r) * smoothstep(0.02, 0.30, r) * pow(f, 0.6); k = mix(c, d * 1.4, smoothstep(0.55, 0.05, r) * 0.7); al = m > 0.0 ? max(a * 0.8, smoothstep(0.75, 0.0, r) * 0.7 * f) : a * 0.0; }",
+    "  else if (F < 10.5) { float s = sin(w * floor(vR.z + 0.5) + log(r + 0.03) * 6.5 + t * 11.0), f = max(sin(min(1.0, u * 1.02) * 3.1416), 0.0), n = br(q * 5.0 + g * 9.0); a = smoothstep(0.1, 0.9, s + n * 0.5) * smoothstep(1.0, 0.45, r) * smoothstep(0.02, 0.30, r) * pow(f, 0.6); k = mix(c, d * 1.4, smoothstep(0.55, 0.05, r) * 0.7); al = m > 0.0 ? max(a * 0.8, smoothstep(0.75, 0.0, r) * 0.7 * f) : a * 0.0; }",
     "  else if (F < 11.5) {",                              // fleur : pétales et tiges qui poussent
     "    float n = floor(vR.z + 0.5), f = 1.0 - pow(1.0 - min(1.0, u * 2.4), 3.0), v = w * n * 0.5, p = abs(cos(v)), s = (0.34 + 0.62 * pow(p, 0.7)) * f, p2 = abs(sin(v)), s2 = (0.20 + 0.42 * pow(p2, 0.8)) * f, l = 0.018 + 0.010 / R; float z = min(abs(r - s), min(abs(r - s2), abs(r - 0.16 * f))); a = (smoothstep(l, l * 0.3, z) + exp(-z * 26.0) * 0.28 + 0.13 * smoothstep(s, s * 0.3, r)) * (1.0 - smoothstep(0.55, 1.0, u)); k = mix(c, d * 1.4, smoothstep(l, 0.0, z)); }",
     "  else if (F < 12.5) {",                             // lame : croissant balayé ; p : demi-ouverture, q : épaisseur
@@ -224,7 +224,7 @@
       var u = { c: { value: lin(s.c) }, d: { value: lin(s.c2 === undefined ? 0xffffff : s.c2) }, a: { value: 1 }, g: { value: Math.random() } };
       var me = new THREE.Mesh(geo, matiere("traine", u, "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }",
         ["varying vec2 v; uniform vec3 c, d; uniform float a, uT, g;", BRUIT,
-          "void main(){ float y = abs(v.x - 0.5) * 2.0, n = br(vec2(v.y * 5.0 - uT * 9.0, v.x * 3.5 + g * 20.0)), e = smoothstep(1.0, 0.55, y + n * 0.55 * (1.0 - v.y)) * pow(v.y, 1.2); vec3 k = mix(c, d * 1.9, smoothstep(0.62, 0.12, y) * smoothstep(0.35, 1.0, v.y)); gl_FragColor = vec4(k * e * a * 1.25, 0.0);", FIN, "}"].join("\n")));
+          "void main(){ float y = abs(v.x - 0.5) * 2.0, n = br(vec2(v.y * 5.0 - uT * 9.0, v.x * 3.5 + g * 20.0)), e = smoothstep(1.0, 0.55, y + n * 0.55 * (1.0 - v.y)) * pow(max(v.y, 0.0), 1.2); vec3 k = mix(c, d * 1.9, smoothstep(0.62, 0.12, y) * smoothstep(0.35, 1.0, v.y)); gl_FragColor = vec4(k * e * a * 1.25, 0.0);", FIN, "}"].join("\n")));
       me.renderOrder = 15; me.visible = false;
       return ajoute(me, (s.dur || 0.5) + vie, function (e, k) {
         if (e.t < (s.dur || 0.5)) { var p = s.ou(e); if (p) pts.push({ v: p.clone(), t: e.t }); }
@@ -245,7 +245,7 @@
       var g = new THREE.IcosahedronGeometry(1, 3), u = { c: { value: lin(s.c) }, d: { value: lin(s.c2 === undefined ? 0xffffff : s.c2) }, a: { value: 0 }, h: { value: new THREE.Vector4(0, 1, 0, 9) }, bas: { value: s.demi ? 0 : -2 } };
       var me = new THREE.Mesh(g, matiere("bulle", u, "varying vec3 vP, vO; void main(){ vO = position; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
         ["varying vec3 vP, vO; uniform vec3 c, d; uniform vec4 h; uniform float a, uT, bas;", BRUIT,
-          "void main(){ if (vO.y < bas) discard; vec3 N = normalize(cross(dFdx(vP), dFdy(vP))), V = normalize(cameraPosition - vP); float f = 1.0 - abs(dot(N, V)), k = h1(floor(N.xy * 37.0 + N.z * 11.0)), sc = 0.5 + 0.5 * sin(uT * 2.4 + k * 6.3), w = distance(normalize(vO), h.xyz), o = exp(-pow((w - h.w * 1.5) * 5.0, 2.0)) * max(0.0, 1.0 - h.w);",
+          "void main(){ if (vO.y < bas) discard; vec3 N = normalize(cross(dFdx(vP), dFdy(vP))), V = normalize(cameraPosition - vP); float f = max(1.0 - abs(dot(N, V)), 0.0), k = h1(floor(N.xy * 37.0 + N.z * 11.0)), sc = 0.5 + 0.5 * sin(uT * 2.4 + k * 6.3), w = distance(normalize(vO), h.xyz), ec = (w - h.w * 1.5) * 5.0, o = exp(-ec * ec) * max(0.0, 1.0 - h.w);",
           "  float e = pow(f, 2.2) * 1.25 + 0.05 + sc * k * 0.13 + o * 1.4 + (bas > -1.0 ? exp(-vO.y * 9.0) * 0.8 : 0.0); gl_FragColor = vec4(mix(c, d * 1.4, clamp(pow(f, 5.0) + o, 0.0, 1.0)) * e * a, e * a * 0.12);", FIN, "}"].join("\n"), { extensions: { derivatives: true } }));
       me.position.set(s.x, s.y || 0.1, s.z); me.renderOrder = 13; me.scale.setScalar(0.01);
       var e = ajoute(me, s.dur || 1, function (e, k) {
@@ -263,7 +263,7 @@
       var u = { c: { value: lin(s.c) }, d: { value: lin(s.c2 === undefined ? 0xffffff : s.c2) }, a: { value: 0 }, s: { value: s.sens || 1 }, g: { value: Math.random() } };
       var me = new THREE.Mesh(tube.clone(), matiere("colonne", u, "varying vec2 v; varying vec3 vN, vP; void main(){ v = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
         ["varying vec2 v; varying vec3 vN, vP; uniform vec3 c, d; uniform float a, uT, s, g;", BRUIT,
-          "void main(){ vec3 V = cameraPosition - vP; V.y = 0.0; float f = pow(abs(dot(normalize(vN * vec3(1.0, 0.0, 1.0)), normalize(V))), 1.3), n = br(vec2(v.x * 22.0 + g * 9.0, v.y * 2.2 - uT * 2.6 * s)), n2 = br(vec2(v.x * 46.0, v.y * 1.3 - uT * 4.4 * s + g * 5.0)), b = pow(1.0 - v.y, 1.7);",
+          "void main(){ vec3 V = cameraPosition - vP; V.y = 0.0; float f = pow(abs(dot(normalize(vN * vec3(1.0, 0.0, 1.0)), normalize(V))), 1.3), n = br(vec2(v.x * 22.0 + g * 9.0, v.y * 2.2 - uT * 2.6 * s)), n2 = br(vec2(v.x * 46.0, v.y * 1.3 - uT * 4.4 * s + g * 5.0)), b = pow(max(1.0 - v.y, 0.0), 1.7);",
           "  float e = b * (0.30 + 0.55 * smoothstep(0.35, 0.8, n) + 0.8 * smoothstep(0.66, 0.9, n2)) * (0.25 + 0.75 * f); gl_FragColor = vec4(mix(c, d * 1.5, smoothstep(0.66, 0.92, n2) * 0.8 + b * b * 0.25) * e * a, 0.0);", FIN, "}"].join("\n")));
       me.position.set(s.x, s.y || 0.12, s.z); me.renderOrder = 12;
       return ajoute(me, s.dur || 0.9, function (e, k) {
@@ -277,15 +277,15 @@
     function plaque(r, c, c2) {
       var me = new THREE.Mesh(new THREE.CircleGeometry(r, 6), matiere("plaque", { c: { value: lin(c) }, d: { value: lin(c2) }, a: { value: 1 }, o: { value: 2 }, R: { value: r } }, "varying vec2 v; uniform float R; void main(){ v = position.xy / R; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
         ["varying vec2 v; uniform vec3 c, d; uniform float a, o, uT;", BRUIT, ALV,
-          "void main(){ vec2 q = abs(v); float b = max(q.y, q.x * 0.8660254 + q.y * 0.5) / 0.8660254, l, n, i, e = smoothstep(0.88, 0.91, b); vec3 h = hx(v * 3.3 + 7.0); n = h1(h.yz); l = smoothstep(0.11, 0.03, h.x);",
-          "  i = 0.16 + 0.16 * n * (0.5 + 0.5 * sin(uT * 5.0 + n * 6.3)) + l * 0.55 * (0.3 + 0.7 * b) + exp(-abs(b - 0.90) * 20.0) * 0.7 + e * 1.1 + exp(-pow((b - o) * 7.0, 2.0)) * 1.2; gl_FragColor = vec4(mix(c, d * 1.7, clamp(e + l * 0.35, 0.0, 1.0)) * i * a, i * a * 0.22);", FIN, "}"].join("\n")));
+          "void main(){ vec2 q = abs(v); float b = max(q.y, q.x * 0.8660254 + q.y * 0.5) / 0.8660254, l, n, i, ec = (b - o) * 7.0, e = smoothstep(0.88, 0.91, b); vec3 h = hx(v * 3.3 + 7.0); n = h1(h.yz); l = smoothstep(0.11, 0.03, h.x);",
+          "  i = 0.16 + 0.16 * n * (0.5 + 0.5 * sin(uT * 5.0 + n * 6.3)) + l * 0.55 * (0.3 + 0.7 * b) + exp(-abs(b - 0.90) * 20.0) * 0.7 + e * 1.1 + exp(-ec * ec) * 1.2; gl_FragColor = vec4(mix(c, d * 1.7, clamp(e + l * 0.35, 0.0, 1.0)) * i * a, i * a * 0.22);", FIN, "}"].join("\n")));
       me.renderOrder = 13; me.raycast = function () {}; return me;
     }
     /* voile : mur de lumière alvéolé (uv, échelle prise sur l'instance), plus dense en bas */
     function voile(c, c2) {
       return matiere("voile", { c: { value: lin(c) }, d: { value: lin(c2) }, a: { value: 0 } }, "varying vec2 v, L; void main(){ v = uv; mat4 M = modelMatrix;\n#ifdef USE_INSTANCING\n M = modelMatrix * instanceMatrix;\n#endif\n L = vec2(length(M[0].xyz), length(M[1].xyz)); gl_Position = projectionMatrix * viewMatrix * M * vec4(position, 1.0); }",
         ["varying vec2 v, L; uniform vec3 c, d; uniform float a, uT;", BRUIT, ALV,
-          "void main(){ vec3 h = hx(v * L * 4.6 + 3.0); float n = h1(h.yz), l = smoothstep(0.13, 0.03, h.x), s = smoothstep(0.12, 0.0, abs(fract(uT * 0.32) * 1.4 - v.y)), i = pow(1.0 - v.y, 1.6) * (0.26 + l * 0.8 + 0.3 * n * (0.5 + 0.5 * sin(uT * 2.0 + n * 6.3))) + s * l * 0.4 * (1.0 - v.y) + exp(-v.y * 24.0) * 1.2;",
+          "void main(){ vec3 h = hx(v * L * 4.6 + 3.0); float n = h1(h.yz), l = smoothstep(0.13, 0.03, h.x), s = smoothstep(0.12, 0.0, abs(fract(uT * 0.32) * 1.4 - v.y)), i = pow(max(1.0 - v.y, 0.0), 1.6) * (0.26 + l * 0.8 + 0.3 * n * (0.5 + 0.5 * sin(uT * 2.0 + n * 6.3))) + s * l * 0.4 * (1.0 - v.y) + exp(-v.y * 24.0) * 1.2;",
           "  gl_FragColor = vec4(mix(c, d * 1.4, clamp(exp(-v.y * 20.0) + s * l * 0.5, 0.0, 1.0)) * i * a, i * a * 0.15);", FIN, "}"].join("\n"));
     }
 
@@ -294,7 +294,7 @@
       if (!o.post || !o.post() || o.calme && o.calme() || LuxRender.actif.fx < 0.7) return;
       var sc = o.post().chocs, u = { k: { value: 0 }, f: { value: force || 0.02 } };
       var me = new THREE.Mesh(plan, matiere("choc", u, "varying vec2 v; void main(){ v = position.xy * 2.0; vec4 m = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); m.xy += position.xy * length(modelMatrix[0].xyz); gl_Position = projectionMatrix * m; }",
-        "varying vec2 v; uniform float k, f; void main(){ float r = length(v), w = (1.0 - pow(1.0 - k, 2.4)) * 0.86, x = (r - w) / 0.15, e = exp(-x * x) * (1.0 - k) * smoothstep(1.0, 0.9, r); gl_FragColor = vec4(-normalize(v + 1e-5) * e * f * sign(x + 0.35), 0.0, 0.0); }", { blending: THREE.AdditiveBlending, depthTest: false }));
+        "varying vec2 v; uniform float k, f; void main(){ float r = length(v), w = (1.0 - pow(clamp(1.0 - k, 0.0, 1.0), 2.4)) * 0.86, x = (r - w) / 0.15, e = exp(-x * x) * (1.0 - k) * smoothstep(1.0, 0.9, r); gl_FragColor = vec4(-normalize(v + 1e-5) * e * f * sign(x + 0.35), 0.0, 0.0); }", { blending: THREE.AdditiveBlending, depthTest: false }));
       me.position.set(x, y, z); me.scale.setScalar(R * 2); me.frustumCulled = false; sc.add(me);
       vivants.push({ me: me, t: 0, dur: dur || 0.5, pas: function (e, k) { u.k.value = k; }, ailleurs: sc });
     }
@@ -500,7 +500,7 @@
     var m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, extensions: { derivatives: true }, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: "varying vec3 vP, vO; void main(){ vO = position; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
       fragmentShader: ["varying vec3 vP, vO; uniform vec3 c, d; uniform float uT;", BRUIT,
-        "void main(){ if (vO.y < 0.0) discard; vec3 N = normalize(cross(dFdx(vP), dFdy(vP))), V = normalize(cameraPosition - vP); float f = 1.0 - abs(dot(N, V)), k = h1(floor(N.xy * 37.0 + N.z * 11.0)), s = pow(max(0.0, 0.5 + 0.5 * sin(uT * 0.9 + vO.x * 4.0 + vO.y * 6.0 + k * 1.5)), 14.0);",
+        "void main(){ if (vO.y < 0.0) discard; vec3 N = normalize(cross(dFdx(vP), dFdy(vP))), V = normalize(cameraPosition - vP); float f = max(1.0 - abs(dot(N, V)), 0.0), k = h1(floor(N.xy * 37.0 + N.z * 11.0)), s = pow(max(0.0, 0.5 + 0.5 * sin(uT * 0.9 + vO.x * 4.0 + vO.y * 6.0 + k * 1.5)), 14.0);",
         "  float e = pow(f, 3.0) * 0.95 + k * 0.05 + s * 0.35 * (0.3 + k) + exp(-vO.y * 14.0) * 0.55; gl_FragColor = vec4(mix(c, d * 1.3, clamp(pow(f, 6.0) + s * 0.8, 0.0, 1.0)) * e, e * 0.22);", FIN, "}"].join("\n") });
     var me = new THREE.Mesh(g, m); me.raycast = function () {}; me.renderOrder = 12; me.userData.tick = function (t) { u.uT.value = t; }; return me;
   }

@@ -55,13 +55,16 @@
     "  vec2 q = g2 - 0.5; ombre -= dFdx(ombre) * q.x; ombre -= dFdy(ombre) * q.y; return clamp(ombre, 0.0, 1.0); }"
   ].join("\n");
 
+  /* lectures en pleine précision : par défaut, un téléphone arrondit la profondeur et le sol se couvre de bandes */
+  var PRECIS = "precision highp sampler2D;\n";
+
   var pret = false;
   function patch(THREE) {
     if (pret) return; pret = true;
     var C = THREE.ShaderChunk, U = LuxWorld.uniforms(THREE), a, b;
     C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace("vec3 CustomToneMapping( vec3 color ) { return color; }", FILM + "\nvec3 CustomToneMapping( vec3 color ) { return luxFilm(color * toneMappingExposure); }");
     a = C.shadowmap_pars_fragment.indexOf("float getShadow("); b = C.shadowmap_pars_fragment.indexOf("vec2 cubeToUV");
-    C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.slice(0, a) + OMBRE + "\n" + C.shadowmap_pars_fragment.slice(b);
+    C.shadowmap_pars_fragment = PRECIS + C.shadowmap_pars_fragment.slice(0, a) + OMBRE + "\n" + C.shadowmap_pars_fragment.slice(b);
     /* même air que le monde : brume et soleil partagés */
     C.fog_pars_vertex = "#ifdef USE_FOG\n varying vec3 vFogP;\n#endif";
     C.fog_vertex = "#ifdef USE_FOG\n vFogP = cameraPosition + mvPosition.xyz * mat3(viewMatrix);\n#endif";
@@ -86,7 +89,7 @@
     quad = new THREE.Mesh(g, null); quad.frustumCulled = false; sc.add(quad);
 
     function mat(nom, frag, uni, o) {
-      if (!M[nom]) M[nom] = new THREE.ShaderMaterial(Object.assign({ depthTest: false, depthWrite: false, uniforms: uni(), vertexShader: PLEIN, fragmentShader: "varying vec2 v;\n" + frag, extensions: { derivatives: true } }, o || {}));
+      if (!M[nom]) M[nom] = new THREE.ShaderMaterial(Object.assign({ depthTest: false, depthWrite: false, uniforms: uni(), vertexShader: PLEIN, fragmentShader: PRECIS + "varying vec2 v;\n" + frag, extensions: { derivatives: true } }, o || {}));
       return M[nom];
     }
     function passe(m, cible) { quad.material = m; renderer.setRenderTarget(cible); renderer.render(sc, cam); }
@@ -123,7 +126,7 @@
       if (!net) net = cible(W, H);
       var m = mat("flou", [LOIN, "uniform sampler2D tC, tD; uniform vec2 px; uniform float focus, power;",
         "float co(float d){ return clamp((d - focus * 1.35) / (focus * 2.6), 0.0, 1.0) * power; }",
-        "void main(){ float r = co(dist(tD, v)); vec3 c = texture2D(tC, v).rgb; float n = 1.0; if (r > 0.02) for (int i = 0; i < PRISES; i++) { float k = float(i) + 0.5, a = k * 2.39996, q = sqrt(k / float(PRISES)) * r; vec2 p = v + vec2(cos(a), sin(a)) * q * px; float w = max(0.02, step(q * 0.75, co(dist(tD, p)))); vec3 s = min(texture2D(tC, p).rgb, vec3(9.0)); w *= 1.0 + 0.5 * dot(s, vec3(0.33)); c += s * w; n += w; } gl_FragColor = vec4(c / n, 1.0); }"].join("\n"),
+        "void main(){ float r = co(dist(tD, v)); vec3 c = max(vec3(0.0), texture2D(tC, v).rgb); float n = 1.0; if (r > 0.02) for (int i = 0; i < PRISES; i++) { float k = float(i) + 0.5, a = k * 2.39996, q = sqrt(k / float(PRISES)) * r; vec2 p = v + vec2(cos(a), sin(a)) * q * px; float w = max(0.02, step(q * 0.75, co(dist(tD, p)))); vec3 s = min(max(vec3(0.0), texture2D(tC, p).rgb), vec3(9.0)); w *= 1.0 + 0.5 * dot(s, vec3(0.33)); c += s * w; n += w; } gl_FragColor = vec4(c / n, 1.0); }"].join("\n"),
         function () { return { tC: { value: null }, tD: { value: null }, px: { value: new THREE.Vector2() }, focus: { value: 4 }, power: { value: 0 }, zn: { value: 0.1 }, zf: { value: 300 } }; });
       if (m.defines.PRISES !== P.flou) { m.defines.PRISES = P.flou; m.needsUpdate = true; }
       var u = m.uniforms, R = Math.min(W, H) * 0.017; u.tC.value = rt.texture; u.tD.value = rt.depthTexture; u.px.value.set(R / W, R / H); u.focus.value = o.focus; u.power.value = o.blur; u.zn.value = camera.near; u.zf.value = camera.far; passe(m, net);
@@ -132,7 +135,7 @@
 
     /* halo : on ne garde que la lumière au-dessus du blanc, réduite puis étalée étage par étage */
     function halo(tex) {
-      var m = mat("tri", ["uniform sampler2D t; uniform vec2 px; uniform float seuil; vec3 l(vec2 o){ vec3 c = min(texture2D(t, v + o * px).rgb, vec3(24.0)); float y = max(c.r, max(c.g, c.b)), k = clamp(y - seuil + 0.35, 0.0, 0.70); k = max(k * k / 1.4, y - seuil) / max(y, 0.0001); return c * k / (1.0 + y * 0.35); }",
+      var m = mat("tri", ["uniform sampler2D t; uniform vec2 px; uniform float seuil; vec3 l(vec2 o){ vec3 c = min(max(vec3(0.0), texture2D(t, v + o * px).rgb), vec3(24.0)); float y = max(c.r, max(c.g, c.b)), k = clamp(y - seuil + 0.35, 0.0, 0.70); k = max(k * k / 1.4, y - seuil) / max(y, 0.0001); return c * k / (1.0 + y * 0.35); }",
         "void main(){ gl_FragColor = vec4((l(vec2(-1.0, -1.0)) + l(vec2(1.0, -1.0)) + l(vec2(-1.0, 1.0)) + l(vec2(1.0, 1.0))) * 0.19 + l(vec2(0.0)) * 0.24, 1.0); }"].join("\n"), function () { return { t: { value: null }, px: { value: new THREE.Vector2() }, seuil: { value: 1.0 } }; });
       m.uniforms.t.value = tex; m.uniforms.px.value.set(1 / W, 1 / H); passe(m, halos[0]);
       m = mat("reduit", "uniform sampler2D t; uniform vec2 px; void main(){ vec3 c = texture2D(t, v).rgb * 4.0; c += texture2D(t, v + px).rgb + texture2D(t, v - px).rgb + texture2D(t, v + vec2(px.x, -px.y)).rgb + texture2D(t, v - vec2(px.x, -px.y)).rgb; gl_FragColor = vec4(c / 8.0, 1.0); }", function () { return { t: { value: null }, px: { value: new THREE.Vector2() } }; });
@@ -156,7 +159,7 @@
         "  return c; }",
         "void main(){ vec2 p = v; vec2 o = vec2(0.0);",
         "#ifdef CHOCS\n  o = texture2D(tO, v).rg; p += o;\n#endif",
-        "  vec3 c; vec2 q = v - 0.5; vec2 e = q * dot(q, q) * aber + o * 0.35; if (dot(e, e) > 1e-8) c = vec3(texture2D(tC, p + e).r, texture2D(tC, p).g, texture2D(tC, p - e).b); else c = lit(p);",
+        "  vec3 c; vec2 q = v - 0.5; vec2 e = q * dot(q, q) * aber + o * 0.35; if (dot(e, e) > 1e-8) c = vec3(texture2D(tC, p + e).r, texture2D(tC, p).g, texture2D(tC, p - e).b); else c = lit(p); c = max(vec3(0.0), c);",
         "#ifdef RECOINS\n  c *= mix(vec3(0.10, 0.09, 0.20), vec3(1.0), texture2D(tA, p).r);\n#endif",
         "  c += texture2D(tH, p).rgb * haloK; c *= teinte; c = mix(c, voileC, voile);",
         "  c = luxFilm(c * expo); c *= 1.0 - vig * smoothstep(0.18, 0.95, dot(q, q) * 2.0) * vec3(1.0, 0.95, 0.82);",

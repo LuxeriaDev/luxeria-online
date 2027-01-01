@@ -536,7 +536,7 @@
     function gemme(c, eclat) {
       var m = new THREE.MeshStandardMaterial({ color: c.clone().multiplyScalar(0.55), emissive: c, emissiveIntensity: 1.25 * eclat, roughness: 0.12, metalness: 0.1, flatShading: true });
       m.onBeforeCompile = function (s) {
-        s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "vec3 nv = normalize(vViewPosition); float bi = 1.0 - abs(dot(normal, nv)), fa = fract(sin(dot(floor(normal * 6.0 + 0.5), vec3(12.9, 78.2, 37.7))) * 43758.5); totalEmissiveRadiance *= 0.26 + 1.35 * bi * bi + 0.55 * fa; totalEmissiveRadiance += vec3(0.9) * pow(bi, 7.0);");
+        s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "vec3 nv = normalize(vViewPosition); float bi = 1.0 - abs(dot(normal, nv)), fa = fract(sin(dot(floor(normal * 6.0 + 0.5), vec3(12.9, 78.2, 37.7))) * 43758.5); totalEmissiveRadiance *= 0.26 + 1.35 * bi * bi + 0.55 * fa; totalEmissiveRadiance += vec3(0.9) * pow(max(bi, 0.0), 7.0);");
       };
       m.customProgramCacheKey = function () { return "gemme"; };
       return m;
@@ -557,7 +557,7 @@
       for (var i = 0; i < 4; i++) { var a = i * 1.571 + 0.785; B.prism(X + Math.sin(a) * 0.27, 0.72, Z + Math.cos(a) * 0.27, 4, 0.05, 0, 0.26, go, { tx: Math.sin(a) * 0.05, tz: Math.cos(a) * 0.05 }); G.box(X + Math.sin(a) * 0.345, 0.23, Z + Math.cos(a) * 0.345, 0.09, 0.07, 0.02, c, { ry: a }); }
       ringFlat(G, X, Z, 0.445, 0.475, 0.108, c);
       for (i = 0; i < 12; i++) { a = i * PI2 / 12; G.box(X + Math.sin(a) * 0.405, 0.106, Z + Math.cos(a) * 0.405, i % 3 ? 0.02 : 0.05, 0.005, 0.045, c, { ry: a }); }
-      var ray = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.24, 4.6, 14, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: c.clone().multiplyScalar(0.85) }, t: { value: 0 } }, vertexShader: "varying vec2 v; varying float f; void main(){ v = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); f = abs(dot(normalize(normalMatrix * normal), normalize(-p.xyz))); gl_Position = projectionMatrix * p; }", fragmentShader: "uniform vec3 c; uniform float t; varying vec2 v; varying float f; void main(){ float a = pow(1.0 - v.y, 1.7) * pow(f, 1.6) * (0.55 + 0.12 * sin(v.y * 14.0 - t * 2.2)); gl_FragColor = vec4(c * a, 1.0); }" }));
+      var ray = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.24, 4.6, 14, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: c.clone().multiplyScalar(0.85) }, t: { value: 0 } }, vertexShader: "varying vec2 v; varying float f; void main(){ v = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); f = abs(dot(normalize(normalMatrix * normal), normalize(-p.xyz))); gl_Position = projectionMatrix * p; }", fragmentShader: "uniform vec3 c; uniform float t; varying vec2 v; varying float f; void main(){ float a = pow(max(1.0 - v.y, 0.0), 1.7) * pow(max(f, 0.0), 1.6) * (0.55 + 0.12 * sin(v.y * 14.0 - t * 2.2)); gl_FragColor = vec4(c * a, 1.0); }" }));
       ray.position.set(X, 2.95, Z); ray.renderOrder = 6; ray.raycast = function () {}; group.add(ray); rays.push(ray);
       var g = new THREE.OctahedronGeometry(0.27), mt = gemme(c, eclat), gem = new THREE.Mesh(g, mt); gem.scale.y = 1.55; gem.castShadow = true;
       var orb = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.06), gemme(c, eclat), 4); orb.frustumCulled = false;

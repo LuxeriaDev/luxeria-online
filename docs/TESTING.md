@@ -30,6 +30,8 @@ Ouvrir `http://localhost:3000` dans un navigateur Chromium récent. Les tests au
 - Nouveau terrain : choisir le mode, mettre un départ en vide, terminer : le message dit quelle équipe est bloquée et le terrain n'est plus proposé.
 - Contre l'IA et en Histoire, ni boutons de PV ni blocage des soins dans ☰.
 - En ligne : demander la revanche, puis faire partir l'adversaire ; la partie repart contre l'ordinateur.
+- Qualité Ultra, Élevé et Équilibré : aucune ligne pointillée noire et blanche dans le ciel, autour du faisceau des objectifs ou des effets ; aucune bande horizontale sur le sol.
+- Petits téléphones (568×320, 667×375) : « Recharge 4 tours » entier dans la fiche d'un champion, « Champions » à l'intérieur de son bouton, pancartes des lieux qui ne se recouvrent pas.
 
 ## Quand une règle évolue
 
@@ -44,6 +46,19 @@ Ajouter un test sans navigateur si une convention de données, un ordre de charg
 ## Limites connues de la couverture automatisée
 
 Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les animations restent à valider à la main.
+
+## Autres navigateurs
+
+Chromium sans carte graphique cache certains défauts d'image : après un changement de shader, regarder aussi un combat en Ultra dans WebKit (le moteur de Safari) et dans Firefox.
+
+Regardé le 1er janvier 2027 avec WebKitGTK 2.52.6 et Firefox 162, sous Linux, sans carte graphique, fenêtre d'ordinateur :
+
+- dans les deux, en Mobile : accueil, Champions, carte des Terrains, Réglages, profil, salon en ligne, introduction de l'Histoire, menu des leçons, draft, avant-match, combat en Vallée avec un déplacement et une attaque à la souris, victoire, résultats ; les 42 sons se décodent (pas écoutés) ;
+- dans les deux, en Ultra : Champions, combat en Vallée et capacité de BRAUT ; Royaume et Arène dans WebKit seulement, Forêt dans Firefox seulement ;
+- capacité de BRAUT aussi en Élevé (Vallée, Firefox), Équilibré (Royaume, Firefox) et Performance (Forêt, WebKit) ;
+- analyse du Royaume, Mes créations, éditeur d'un terrain neuf, placement du premier combat d'Histoire : WebKit en Élevé, Firefox en Équilibré.
+
+Pas essayé : une partie entière ou une partie en ligne dans ces deux navigateurs, le toucher, un vrai iPhone, iPad ou Mac.
 
 ## En ligne, avec deux navigateurs
 

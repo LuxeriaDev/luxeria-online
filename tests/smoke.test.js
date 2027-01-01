@@ -1524,3 +1524,20 @@ test("les matières se compilent en parallèle et une seule fois : les retouches
   assert.match(read("three.min.js"), /for\(const t of e\)t\.usedTimes--;return this\.materialCache\.delete\(t\)/);
   ["game3d.js", "menu3d.js"].forEach((f) => { assert.match(read(f), /if \(post\.attend\(\)\)/); assert.match(read(f), /if \(post\.neuf\(scene, camera\)\) return;/); });
 });
+
+test("shaders : jamais la puissance d'un nombre négatif, et la profondeur se lit en pleine précision", () => {
+  const fragile = /\b(?:v|vO|vN|q)\.[xyz]\b|\b(?:dot|sin|cos)\(/, garde = /\bmax\(|\bclamp\(|\bsaturate\(|^abs\(/;
+  let vues = 0;
+  for (const nom of ["world3d.js", "board3d.js", "game3d.js", "play3d.js", "vfx3d.js", "anim3d.js", "render3d.js"]) {
+    const t = read(nom);
+    for (const m of t.matchAll(/(?<![.\w])pow\(/g)) {
+      let fin = m.index + 4, fond = 1;
+      while (fond && !(fond === 1 && t[fin] === ",")) { fond += t[fin] === "(" ? 1 : t[fin] === ")" ? -1 : 0; fin++; }
+      const base = t.slice(m.index + 4, fin);
+      vues++;
+      assert.ok(!fragile.test(base) || garde.test(base), `${nom} : pow(${base}, …) peut recevoir une valeur négative`);
+    }
+  }
+  assert.ok(vues > 40, "les formules des shaders n'ont pas été trouvées");
+  assert.equal(read("render3d.js").split("PRECIS +").length, 3, "ombres et passes d'image : profondeur lue en pleine précision");
+});

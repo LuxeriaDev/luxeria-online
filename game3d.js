@@ -2562,7 +2562,7 @@
   function cristal(color, glow, op, o) {
     var m = new THREE.MeshStandardMaterial(Object.assign({ color: lin(color), emissive: lin(glow), emissiveIntensity: 0.6, roughness: 0.18, metalness: 0, transparent: true, opacity: op, flatShading: true }, o || {}));
     m.onBeforeCompile = function (s) {
-      s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "float bord = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.2); totalEmissiveRadiance *= 0.45 + 2.6 * bord; diffuseColor.a = mix(diffuseColor.a, min(1.0, diffuseColor.a * 1.6), bord);");
+      s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "float bord = pow(max(1.0 - abs(dot(normal, normalize(vViewPosition))), 0.0), 2.2); totalEmissiveRadiance *= 0.45 + 2.6 * bord; diffuseColor.a = mix(diffuseColor.a, min(1.0, diffuseColor.a * 1.6), bord);");
     };
     m.customProgramCacheKey = function () { return "cristal"; };
     return m;

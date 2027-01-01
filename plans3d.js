@@ -37,10 +37,10 @@
   var COTE = { glace: -1, reflet: -1, soin: -1 };
 
   var DECOUPAGES = {
-    /* BRAUT se frappe la poitrine face à nous, puis rugit au-dessus de l'objectif */
+    /* BRAUT se frappe la poitrine face à nous, puis rugit vers le ciel : de trois quarts : de face et d'en bas, son torse cacherait sa tête */
     defi: function (h, k) { return [
       P(0, 0, { az: 0.8, R: 2.7 * k, y: 0.62 * h, l: 0.55 * h, fov: 42 }, { az: 0.16, R: 1.8 * k, y: 0.42 * h, l: 0.6 * h, fov: 44 }),
-      P(1.36, 0, { az: -0.22, R: 1.75 * k, y: 0.26 * h, l: 0.6 * h, fov: 50, r: 0.05 }, { az: 0.04, R: 1.6 * k, y: 0.24 * h, l: 0.62 * h, fov: 50, r: 0.015 }, { coup: [1.66, 0.3] })
+      P(1.36, 0, { az: -1.0, R: 1.75 * k, y: 0.55 * h, l: 0.69 * h, fov: 46, r: 0.05 }, { az: -0.66, R: 1.5 * k, y: 0.98 * h, l: 0.72 * h, fov: 46, r: 0.015 }, { coup: [1.66, 0.3] })
     ]; },
     /* SCRAB prend le froid dans ses mains ; la caméra part avec la glace jusqu'à sa cible */
     glace: function (h, k, c) { return [

@@ -58,7 +58,8 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 /* ---- Onglets, sous le pouce ---- */
 .phone .home-tabs, .phone .home-layout.gaucher .home-tabs { --top: 0px; --low: 0px; height: calc(var(--nav) + var(--sab)); padding: 0 var(--sar) var(--sab) var(--sal); }
 .phone .home-tabs::before { bottom: var(--sab); background-size: 44px 3px, auto; }
-.phone .home-tabs .menu-dot, .phone .home-tabs .menu-dot:hover { gap: 4px; color: #9cc6d8; font-size: 12.5px; }
+/* le mot le plus long, « Champions », tient à l'intérieur du cadre taillé */
+.phone .home-tabs .menu-dot, .phone .home-tabs .menu-dot:hover { gap: 4px; color: #9cc6d8; font-size: 12px; letter-spacing: 0; }
 .phone .home-tabs .menu-dot.active { color: #fff; }
 .phone .home-tabs .m-ic, .phone .home-gear .m-ic { width: 26px; height: 26px; }
 
@@ -93,7 +94,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .monde .monde-creations, .phone .monde .monde-creations:hover, .phone .gaucher .monde .monde-creations { left: auto; right: calc(10px + var(--sar)); top: calc(10px + var(--sat)); bottom: auto; min-height: 44px; padding: 0 14px; font-size: 14px; transform: none; }
 .phone .lieu span { padding: 7px 14px 8px; }
 .phone .lieu strong { font-size: 17px; }
-.phone .lieu small { font-size: 12.5px; }
+.phone .lieu small { font-size: 12.5px; } .phone .lieu small i { font-style: normal; }
 
 .phone .analyse-tete, .phone .gaucher .analyse-tete { left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); top: calc(8px + var(--sat)); gap: 6px; }
 .phone .analyse .analyse-tete button, .phone .analyse .analyse-tete button:hover { height: 46px; min-width: 52px; padding: 0 16px; font-size: 15px; }
@@ -140,7 +141,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .home-layout .champ-fav, .phone .home-layout .champ-fav:disabled { flex: none; padding: 0 14px; font-size: 14px; }
 .phone .home-layout .champ-fav:disabled { background: rgba(5, 20, 34, 0.72); }
 /* le texte de la capacité se lit sans rien ouvrir */
-.phone .champ-power { margin-top: 4px; }
+.phone .champ-power { flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; }      /* la recharge passe à la ligne plutôt que de sortir du cadre */
 .phone .champ-power strong { font-size: 16px; }
 /* zones et conseils prennent toute la place de la fiche */
 .phone .showcase:is([data-view="zones"], [data-view="tips"]) :is(.hero-stats, .champ-versus) { display: none; }
@@ -598,7 +599,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
    Accueil et pages, téléphone couché
    ========================================================== */
 @media (orientation: landscape) {
-  .phone { --rail: 86px; --col: min(306px, 40vw); --gear: calc((100dvh - var(--sat) - var(--sab)) / 5); }      /* barre : Réglages, puis les quatre onglets, à parts égales */
+  .phone { --rail: 92px; --col: min(306px, 40vw); --gear: calc((100dvh - var(--sat) - var(--sab)) / 5); }      /* barre : Réglages, puis les quatre onglets, à parts égales */
   .phone .home-layout {
     --dx: calc((var(--col) + var(--sal) + 10px - var(--rail) - var(--sar)) / 2);     /* milieu libre, à droite du centre */
     --s: max(calc((100vw - 2 * var(--dx)) / 1920), calc(100dvh / 1080));
@@ -620,7 +621,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
     transition: top 0.3s var(--soft), bottom 0.3s var(--soft);
   }
   .phone .home-layout.gaucher .home-tabs::before { left: var(--sal); right: 0; background: linear-gradient(var(--p-gold), var(--p-gold)) 100% 50% / 3px 44px no-repeat, radial-gradient(ellipse 100% 60% at 100% 50%, rgba(106, 221, 235, 0.32), transparent 74%); }
-  .phone .home-gear, .phone .home-gear:hover { top: var(--sat); right: var(--sar); width: var(--rail); height: var(--gear); gap: 4px; color: #9cc6d8; font-size: 12.5px; }
+  .phone .home-gear, .phone .home-gear:hover { top: var(--sat); right: var(--sar); width: var(--rail); height: var(--gear); gap: 4px; color: #9cc6d8; font-size: 12px; letter-spacing: 0; }
   .phone .home-layout.gaucher .home-gear { right: auto; left: var(--sal); }
   .phone .home-layout.gaucher .home-logo { left: calc(100% - var(--col) - var(--sar) - 6px); }
   .phone .home-profile, .phone .home-profile:hover { --wide: min(240px, calc(100vw - var(--rail) - var(--col) - var(--sal) - var(--sar) - 30px)); top: calc(8px + var(--sat)); left: calc(50% + var(--dx) - var(--wide) / 2); }
@@ -980,6 +981,8 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 
 /* une fiche s'arrête où s'arrête son texte : le monde du champion se voit autour */
 .phone #home-screen .champ-sheet { align-self: start; box-sizing: border-box; max-height: 100%; }
+/* un texte long défile entre les bords taillés, jamais par-dessus */
+.phone #home-screen .showcase .champ-sheet { padding-block: 0; border-color: transparent; border-style: solid; border-width: 8px 0 10px; }
 .phone .show-tabs button { white-space: nowrap; }
 .phone .show-tabs small { display: block; }
 .phone .deck-column { padding: 8px 7px 9px; }
@@ -1001,6 +1004,8 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
   .phone .draft-actions .draft-ok { padding: 0 2px 4px; font-size: 15px; white-space: nowrap; } .phone .draft-actions .draft-soft { padding: 0 10px; font-size: 13px; }
   .phone .home-layout .champ-fav, .phone .home-layout .champ-fav:disabled { width: 42px; padding: 0; font-size: 0; }
   .phone .home-layout .champ-fav::before { content: "★"; font-size: 17px; }
+  .phone .champ-sheet .hero-stats { grid-template-columns: repeat(4, auto); }
+  .phone .lieu small i { display: none; }      /* sinon deux pancartes voisines se recouvrent ; la fiche du lieu donne sa taille */
 }
 @media (orientation: landscape) and (max-height: 345px) {
   .phone .home-layout .deck-column .decks-tabs button { min-height: 38px; }
@@ -1384,6 +1389,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .fiche-tete .hero-stats dt { font-size: 12.5px; letter-spacing: -0.02em; }
 .phone .fiche-texte { margin: 12px 0 0; }
 .phone :is(.dr-text, .fiche-texte) strong small, .phone #champ-rythme { margin-left: 6px; color: #9fd4ea; font: 400 13px/1 var(--font); white-space: nowrap; }
+.phone .champ-power #champ-rythme { margin-left: 0; }
 .phone .fiche-texte strong { color: #ffd98a; font: 700 17px/1.2 var(--font); }
 .phone .fiche-texte p { margin: 2px 0 8px; color: #dff0f8; font-size: 15px; line-height: 1.32; }
 @media (max-height: 400px) {      /* petits téléphones : la règle entière sans défiler */
