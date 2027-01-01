@@ -1544,3 +1544,24 @@ test("shaders : jamais la puissance d'un nombre négatif, et la profondeur se li
   assert.ok(vues > 40, "les formules des shaders n'ont pas été trouvées");
   assert.equal(read("render3d.js").split("PRECIS +").length, 3, "ombres et passes d'image : profondeur lue en pleine précision");
 });
+
+test("menu Champions : sans décor 3D, le héros passe devant le monde peint", () => {
+  const z = (css, re) => Number((css.match(re) || [])[1]);
+  const hero = z(read("phone.css"), /\.show-open:not\(\.decor3d\) > canvas\.decor \{ z-index: (\d+)/);
+  const monde = z(read("showcase.css"), /\n\.world \{[^}]*z-index: (\d+)/);
+  assert.ok(hero > monde, `héros ${hero}, monde peint ${monde}`);
+});
+
+test("un champion retiré sans être éliminé ne joue ni chute ni cri", () => {
+  const vue = read("game3d.js"), tuto = read("tuto.js");
+  const corps = vue.match(/function parti\(m\) \{([\s\S]*?)\n  \}/)[1];
+  const parti = (state, m) => new Function("state", "m", corps)(state, m);
+  const m = { player: "A", charId: "koga" };
+  assert.equal(parti({ phase: "playing", reserve: { A: [{ charId: "jay", hp: 4 }] } }, m), false, "éliminé : il tombe");
+  assert.equal(parti({ phase: "playing", reserve: { A: [{ charId: "koga", hp: 4 }] } }, m), true, "rentré en réserve");
+  assert.equal(parti({ phase: "playing", reserve: { B: [{ charId: "koga", hp: 4 }] } }, m), false, "même champion, autre équipe");
+  assert.equal(parti({ phase: "playing" }, m), false);
+  assert.equal(parti({ phase: "placement", reserve: {} }, m), true, "nouvelle partie");
+  assert.ok(vue.indexOf("if (parti(m))") < vue.indexOf("fxKnockout(m);"), "contrôlé avant la chute");
+  assert.equal(tuto.split("LuxView.vider();").length, 3, "leçon suivante et sortie du didacticiel");
+});

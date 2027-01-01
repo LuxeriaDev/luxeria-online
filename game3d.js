@@ -843,6 +843,15 @@
     if (d && window.LuxHud && !(last && String(last.msg).indexOf("↩") === 0)) LuxHud.float(id, d, by);
   }
 
+  /* Parti sans être éliminé : rentré en réserve, ou partie qui recommence. Ni chute, ni cri, ni étoile d'impact. */
+  function parti(m) {
+    return state.phase === "placement" || ((state.reserve || {})[m.player] || []).some(function (r) { return r && r.charId === m.charId; });
+  }
+  function retirer(id) {
+    var m = tokenMeshes[id];
+    gTokens.remove(m.g); disposeToken(m.g); dropOrbs(m); delete tokenMeshes[id];
+  }
+
   function syncTokens() {
     watchOpening();
     var alive = {};
@@ -914,6 +923,7 @@
     Object.keys(tokenMeshes).forEach(function (id) {
       var m = tokenMeshes[id];
       if (alive[id] || m.dying) return;
+      if (parti(m)) { if (state.phase !== "placement") fxDust(m.g.position.x, m.g.position.z, 6, 0.7); retirer(id); return; }
       if (waiting(m) || (m.actor && attacking(m) && !m.lateAt)) {
         /* attendre l'impact (ou la fin de sa propre attaque) avant de tomber */
         if (m.actor && !waiting(m)) m.lateAt = performance.now();
@@ -4925,6 +4935,8 @@
     /* la fin de partie est proche : le soir tombe, la musique se tend */
     get soir() { return dusk.on && dusk.k > 0; },
     speak: speak, hush: cineSkip,
+    /* la scène change (leçon suivante, sortie du didacticiel) : les anciens champions s'effacent sans tomber */
+    vider: function () { Object.keys(tokenMeshes).forEach(retirer); dirty = true; },
     /* le terrain est en train de changer (mode Histoire) : le chronomètre patiente */
     get changing() { return performance.now() < changeEnd; },
     /* une frappe dévastatrice est en route, ou vient à peine de porter */

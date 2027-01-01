@@ -48,6 +48,7 @@
   function scene(tokens, more) {
     calm(lesson !== COUNT - 1);
     setActiveMap(FIELD);
+    LuxView.vider();
     state = defaultState();
     state.mapName = GAME.activeMap;
     state.phase = "playing";
@@ -467,6 +468,7 @@
       setAiTeams(saved.ai); aiDifficulty = saved.difficulty; turnTimerHeld = saved.held;
       calm(false);
       setActiveMap(HOME_MAP);
+      LuxView.vider();
       state = load();
       lesson = step = -1;
       document.body.classList.remove("tuto-on");

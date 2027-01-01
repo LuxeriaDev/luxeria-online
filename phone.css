@@ -1130,6 +1130,8 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
    Décors 3D derrière les menus (menu3d.js)
    ========================================================== */
 .phone .home-layout > canvas.decor, .phone .draft-screen > canvas.decor { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; }
+/* sans décor 3D (appareil lent), le monde peint est derrière le héros, jamais devant */
+.phone .home-layout.show-open:not(.decor3d) > canvas.decor { z-index: 2; pointer-events: none; }
 .phone .home-layout.decor3d::before, .phone .home-layout.decor3d > .menu-fx, .phone .draft-screen.decor3d > .menu-fx, .phone .home-layout.decor3d > .world { display: none; }
 .phone .home-layout.decor3d.on-main::after { background: linear-gradient(90deg, rgba(6, 24, 44, 0.42), transparent 44%), linear-gradient(rgba(6, 24, 44, 0.34), transparent 20%); }
 .phone .home-layout.decor3d.on-champs::after { background: linear-gradient(90deg, rgba(6, 18, 34, 0.30), transparent 22%), linear-gradient(270deg, rgba(6, 18, 34, 0.55) 20%, transparent 62%); }
