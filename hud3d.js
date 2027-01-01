@@ -398,7 +398,7 @@
       var e = tagEls[t.id], v = hp(t.id), p = at(t.id), c;
       if (v !== null && shown[t.id] !== v) { shown[t.id] = v; changed = true; }
       if (!e) { e = tagEls[t.id] = document.createElement("div"); e.className = "tag3"; e.dataset.p = t.player; e.style.setProperty("--team", TEAM[t.player]); box.appendChild(e); e.sig = ""; }
-      if (!p) { if (!e.off) { e.off = true; e.style.display = "none"; } return; }
+      if (!p) { if (!e.off) { e.off = e.cache = true; e.style.display = "none"; } return; }
       if (e.off) { e.off = false; e.style.display = ""; }
       c = charById(t.charId);
       var F = effects(t), sig = v + "|" + t.cd + "|" + F.map(function (f) { return f.c; }).join() + "|" + (aimed[t.id] || "");
@@ -412,22 +412,21 @@
       var id = "sign" + o.team, e = tagEls[id], p = spot(o.x, o.y, o.z), sig = o.nom + o.hp; live[id] = true;
       if (!e) { e = tagEls[id] = document.createElement("div"); e.className = "tag3 sign"; e.dataset.p = o.team; e.dataset.power = o.power; box.appendChild(e); e.sig = ""; }
       e.style.display = p ? "" : "none";
-      e.off = !p; if (!p) return;
+      e.off = !p; if (!p) { e.cache = true; return; }
       if (e.sig !== sig) { e.sig = sig; e.taille = null; e.innerHTML = (o.nom ? "<small>" + esc(o.nom) + "</small>" : "") + "<b>◆ " + Math.max(0, o.hp) + "</b>"; }
       spots.push({ e: e, x: p.x, y: Math.max(p.y, tagTop), k: Math.max(phone() ? 1 : 0.72, Math.min(1.15, 15 / p.d)), d: p.d });
     });
-    /* deux étiquettes ne se recouvrent jamais : la plus lointaine passe au-dessus */
-    var half = phone() ? 17 : 31;
+    /* la plus proche de nous d'abord : les autres s'écartent */
+    var pris = places.slice(), W = box.clientWidth;
     spots.sort(function (a, b) { return b.y - a.y; });
-    spots.forEach(function (s, i) {
-      for (var j = 0; j < i; j++) {
-        var o = spots[j]; if (Math.abs(o.x - s.x) >= half * (o.k + s.k) || s.y <= o.y - 21 * o.k || s.y >= o.y + 21) continue;
-        /* téléphone : contre le bandeau, il n'y a plus de place au-dessus ; elles se mettent côte à côte */
-        if (phone() && o.y - 22 * o.k < tagTop - 8) { s.x = o.x + (s.x < o.x ? -1 : 1) * (o.e.offsetWidth * o.k + s.e.offsetWidth * s.k + 6) / 2; s.y = o.y; }
-        else s.y = o.y - 22 * o.k;
-      }
-      s.e.lieu = s;
-      s.e.style.transform = "translate(" + s.x.toFixed(1) + "px," + s.y.toFixed(1) + "px) translate(-50%,-100%) scale(" + s.k.toFixed(2) + ")";
+    spots.forEach(function (s) {
+      var e = s.e, x = s.x, y = s.y, w, neuf = !e.lieu || e.cache; if (!e.taille) e.taille = [e.offsetWidth, e.offsetHeight];
+      ranger(s, pris, W);
+      w = e.taille[0] * s.k / 2; pris.push({ x0: s.x - w, x1: s.x + w, y0: s.y - e.taille[1] * s.k + 2, y1: s.y });
+      /* elle suit son champion sans retard ; seul son écart glisse, pour ne pas sauter */
+      e.dx = neuf ? s.x - x : e.dx + (s.x - x - e.dx) * 0.3; e.dy = neuf ? s.y - y : e.dy + (s.y - y - e.dy) * 0.3; e.cache = false;
+      s.x = x + e.dx; s.y = y + e.dy; e.lieu = s;
+      e.style.transform = "translate(" + s.x.toFixed(1) + "px," + s.y.toFixed(1) + "px) translate(-50%,-100%) scale(" + s.k.toFixed(2) + ")";
     });
     Object.keys(tagEls).forEach(function (id) { if (!live[id]) { tagEls[id].remove(); delete tagEls[id]; delete shown[id]; } });
     for (var i = floats.length - 1; i >= 0; i--) {
@@ -438,12 +437,36 @@
     }
     if (changed) { teams(); card(); foe(); if (LuxView.play) LuxView.play.resurvol(); }
   }
+  /* Place prise par l'interface : panneaux d'équipe et annonces. */
+  var places = [];
+  function mesurer() {
+    var R = $("hud-tags").getBoundingClientRect(); places = [];
+    ["hud-left", "hud-right", "hud-alerts"].forEach(function (id) {
+      [].forEach.call($(id).children, function (e) { var r = e.getBoundingClientRect(); if (r.width && r.height) places.push({ x0: r.left - R.left, y0: r.top - R.top, x1: r.right - R.left, y1: r.bottom - R.top }); });
+    });
+  }
+  /* Une étiquette n'en recouvre jamais une autre et ne passe sous aucun panneau : elle prend la place libre
+     la plus proche, au-dessus de préférence. D'abord autour de ce qui la gêne ; coin encombré : partout. */
+  function ranger(s, pris, W) {
+    var X = s.x, Y = s.y, w = s.e.taille[0] * s.k / 2 + 2, h = s.e.taille[1] * s.k - 2, best = null, B = gene(X, Y);
+    function gene(x, y) { return pris.filter(function (b) { return x + w > b.x0 + 0.5 && x - w < b.x1 - 0.5 && y > b.y0 + 0.5 && y - h < b.y1 - 0.5; }); }
+    function essai(x, y, prix) {
+      if (y < tagTop - 8 || x - w < 0 || x + w > W) return;
+      var d = Math.hypot(x - X, y - Y) + prix; if ((!best || d < best.d) && !gene(x, y).length) best = { x: x, y: y, d: d };
+    }
+    if (!B.length) return;
+    B.forEach(function (b) { essai(X, b.y0, 0); essai(b.x1 + w, Y, 4); essai(b.x0 - w, Y, 4); essai(X, b.y1 + h, 6); });
+    if (!best) pris.forEach(function (b) { pris.forEach(function (c) {
+      [b.x1 + w, b.x0 - w, X].forEach(function (x) { if (Math.abs(x - X) < 130) { essai(x, c.y0, 4); essai(x, c.y1 + h, 8); essai(x, Y, 4); } });
+    }); });
+    if (best) { s.x = best.x; s.y = best.y; }
+  }
+
   /* Étiquette sous ce point de la page : le numéro du champion, « signA » ou « signB » pour un objectif, sinon "". */
   function tagAt(cx, cy) {
     var r = $("hud-tags").getBoundingClientRect(), x = cx - r.left, y = cy - r.top, vu = "";
     Object.keys(tagEls).forEach(function (id) {
-      var e = tagEls[id], s = e.lieu; if (e.off || !s) return;
-      if (!e.taille) e.taille = [e.offsetWidth, e.offsetHeight];
+      var e = tagEls[id], s = e.lieu; if (e.off || !s || !e.taille) return;
       if (Math.abs(x - s.x) <= e.taille[0] * s.k / 2 + 2 && Math.abs(y - s.y + e.taille[1] / 2) <= e.taille[1] * s.k / 2 + 2) vu = id;
     });
     return vu;
@@ -549,7 +572,7 @@
   var lastTurn = null;
   function refresh() {
     if (!onBoardTab() || !window.LuxView) return;
-    aim(); banner(); tagTop = Math.max(Math.round(safe().top * $("hud").clientHeight) + 14, $("hud-alerts").childElementCount ? Math.round($("hud-alerts").getBoundingClientRect().bottom) + 24 : 0); teams(); card(); squad(); hint(); foe(); sides();
+    aim(); banner(); tagTop = Math.round(safe().top * $("hud").clientHeight) + 14; teams(); mesurer(); card(); squad(); hint(); foe(); sides();
     if (state.phase === "playing" && !state.winner && lastTurn !== state.turn + state.turnCount) {
       if (lastTurn !== null) {
         var c = $("hud-call"); replay($("hud-banner"), "pop");
