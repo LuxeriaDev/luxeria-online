@@ -2,7 +2,7 @@
    Luxeria — champions du menu : le préféré à l'accueil, le catalogue 3D
    -------------------------------------------------------------------------
    Purement visuel. Un seul rendu 3D, en plein écran derrière l'interface : à l'accueil
-   le champion préféré sur le podium du Sanctuaire, entouré de deux compagnons ; dans
+   le champion préféré sur le podium du Sanctuaire ; dans
    Champions, le champion du carrousel dans un lieu du jeu qui lui ressemble ; pendant
    la draft, sur le terrain du match (world3d.js, tools/mondes).
    Glisser le fait tourner, cliquer l'anime. Appareil trop lent ou monde indisponible :
@@ -77,7 +77,6 @@
     rig.position.set(s * k, k ? 0.05 : 0, c * k); rig.rotation.y = k ? a + Math.PI : 0;
     var T = W.look; key.color.setRGB(T.sc[0], T.sc[1], T.sc[2]).lerp(new THREE.Color(1, 1, 1), 0.35); rim.color.set(L[2]).convertSRGBToLinear();
     hemi.color.set(T.milieu).convertSRGBToLinear().lerp(new THREE.Color(1, 1, 1), 0.45);
-    amis.forEach(function (m) { m.g.visible = L === ACCUEIL; });
     layers(); viser(); resize();
   }
   function viser() {
@@ -86,30 +85,16 @@
     camera.position.set(0, camera.userData.y, camera.userData.z); camera.lookAt(rig.localToWorld(new THREE.Vector3(0, aim, 0)));
   }
 
-  /* ---------------- compagnons ---------------- */
+  /* ---------------- regard et gestes ---------------- */
 
-  var amis = [], attente = 0;
-  /* deux champions du deck (sinon du catalogue), en retrait sur la terrasse */
-  function inviter() {
-    if (plat || amis.length || !models[fav.id] || !loader) return;
-    var pool = GAME.characters.filter(function (c) { return window.LuxAnim.has(c.id) && c.id !== fav.id; }).map(function (c) { return c.id; }), deck = [];
-    if (typeof loadDecks === "function") deck = loadDecks().classic.team;
-    var i = pool.length ? fav.id.charCodeAt(0) % pool.length : 0;
-    var ids = deck.filter(function (id) { return pool.indexOf(id) >= 0; }).concat(pool.slice(i), pool.slice(0, i)).filter(function (id, n, l) { return l.indexOf(id) === n; }).slice(0, 2);
-    amis = ids.map(function (id, n) { var g = new THREE.Group(); g.position.set(n ? 1.30 : -1.27, -0.457, n ? -2.9 : -2.7); g.rotation.y = n ? -0.42 : 0.40; g.visible = false; rig.add(g); return { id: id, g: g, a: null, n: 4 + n * 5 }; });
-    amis.forEach(function (m) { load(m.id); });
-  }
-  /* Où regarder : le doigt ou la souris s'ils viennent de bouger, sinon le joueur, et parfois un compagnon. */
-  var curseur = { x: 0, y: 0, t: -1e9 }, point = null, ailleurs = { fin: 0, m: null };
+  /* Où regarder : le doigt ou la souris s'ils viennent de bouger, sinon le joueur. */
+  var curseur = { x: 0, y: 0, t: -1e9 }, point = null;
   function regard(now) {
     point = point || new THREE.Vector3();
-    var o = ailleurs;
-    if (now > o.fin) { var L = amis.filter(function (m) { return m.a && m.g.visible; }); o.m = Math.random() < 0.3 && L.length ? L[Math.floor(Math.random() * L.length)] : null; o.fin = now + (o.m ? 1600 : 3800) + Math.random() * 2200; }
     if (now - curseur.t < 2600) {
       var r = renderer.domElement.getBoundingClientRect(), D = camera.position.distanceTo(spin.position) * 0.6;
       point.set((curseur.x - r.left) / r.width * 2 - 1, 1 - (curseur.y - r.top) / r.height * 2, 0.5).unproject(camera).sub(camera.position).setLength(D).add(camera.position);
-    } else if (o.m) { o.m.g.getWorldPosition(point); point.y += o.m.a.def.height * 0.85; }
-    else { point.copy(camera.position); point.y -= 0.25; }
+    } else { point.copy(camera.position); point.y -= 0.25; }
     return point;
   }
   function vivre(a, vers, dt, cap) {
@@ -507,7 +492,7 @@
   }
 
   function load(id) {
-    if (!salle && !amis.some(function (m) { return m.id === id; })) stage().classList.toggle("loading", models[id] !== null);
+    if (!salle) stage().classList.toggle("loading", models[id] !== null);
     if (models[id] !== undefined) return;    // en cours (false) ou indisponible (null)
     models[id] = false;
     var ok = function (gltf) { models[id] = gltf.scene; };
@@ -631,8 +616,7 @@
     }
     if (!decor) { renderer.toneMapping = THREE.CustomToneMapping; renderer.render(scene, camera); return; }
     decor.monde.tick(t);
-    if (decor.lieu === ACCUEIL) { if (ready) attente += dt;      // le héros et l'accueil d'abord, ses compagnons ensuite
-      if (amis.some(function (m) { return m.id === fav.id; })) { amis.forEach(function (m) { rig.remove(m.g); }); amis = []; } if (attente > 1.2) inviter(); amis.forEach(function (m) { if (m.a) m.g.visible = !salle; animer(m, dt); }); if (fete) accueillir(dt, t, now); }
+    if (decor.lieu === ACCUEIL && fete) accueillir(dt, t, now);
     /* léger mouvement de caméra : le décor glisse derrière le héros */
     var D = camera.userData; camera.position.set(lean * 0.34 + (CALM ? 0 : Math.sin(t * 0.21) * 0.10), D.y + (CALM ? 0 : Math.sin(t * 0.17 + 1) * 0.035), D.z); rig.updateMatrixWorld(); camera.lookAt(viseur.set(0, D.aim, 0).applyMatrix4(rig.matrixWorld));
     /* fondu bleu nuit en temps réel : une demi-seconde, même sur un appareil lent */
