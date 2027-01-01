@@ -712,7 +712,7 @@ test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) =>
     return { id: q && q.tokenId, target: q && q.target, abyss: to };`);
   p = royaume(18, 10, [["A", "ad", 13, 4, 4], ["A", "prince", 1, 5, 10], ["A", "braut", 3, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 12, 6, 13, 3], ["B", "scrab", 12, 3, 8, 3]]);
   assert.deepEqual([p.id, p.target], ["B-abyss", [13, 4]], "ABYSS élimine celui qui frappe l'objectif.");
-  p = royaume(15, 14, [["A", "ad", 12, 6, 9], ["A", "prince", 1, 5, 10], ["A", "braut", 2, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 11, 3, 13, 3], ["B", "scrab", 12, 3, 8, 3]]);
+  p = royaume(15, 14, [["A", "ad", 12, 6, 8], ["A", "prince", 1, 5, 10], ["A", "braut", 2, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 11, 3, 13, 3], ["B", "scrab", 12, 3, 8, 3]]);
   assert.deepEqual(p.target, [12, 6], "l'équipe riposte contre celui qui frappe l'objectif.");
   p = royaume(34, 6, [["A", "prince", 11, 4, 8, 3], ["A", "braut", 10, 4, 7], ["B", "jay", 13, 6, 9, 3], ["B", "abyss", 11, 6, 12], ["B", "scrab", 13, 5, 8, 3]]);
   assert.ok(p.abyss[1] === 6, "ABYSS garde l'accès du bas au lieu de l'ouvrir : " + p.abyss);
