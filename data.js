@@ -173,7 +173,7 @@ const GAME = {
       number: 11,
       role: "assassin",
       hp: 8,
-      atk: 3,
+      atk: 2,
       mouvement: 3,
       range: 2,
       ability: {
@@ -217,13 +217,13 @@ const GAME = {
       name: "ABYSS",
       number: 1,
       role: "colosse",
-      hp: 13,
+      hp: 12,
       atk: 4,
       mouvement: 2,
       range: 1,
       ability: {
         name: "Solidification",
-        desc: "Cd 6 — Réduit de moitié les dégâts de la prochaine attaque reçue, arrondis à l'inférieur. Le Cd commence dès l'activation, même si l'effet n'a pas encore été déclenché."
+        desc: "Cd 6 — Réduit de moitié les dégâts de la prochaine attaque reçue, arrondis à l'inférieur. La recharge commence une fois l'attaque reçue."
       },
       passive: { name: "", desc: "" }
     },
