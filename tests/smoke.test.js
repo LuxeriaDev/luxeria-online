@@ -333,9 +333,9 @@ test("chaque équipe possède ses propres listes (réserve, deck, titulaires)", 
 });
 
 test("le personnage du chargement est léger et affiché dès l'ouverture", () => {
-  assert.match(read("index.html"), /rel="preload" as="image" href="figurines\/coureur\.webp"/);
-  assert.match(read("style.css"), /url\("figurines\/coureur\.webp"\)/);
-  assert.ok(fs.statSync(file("figurines/coureur.webp")).size < 1e5, "figurines/coureur.webp doit rester sous 100 Ko.");
+  assert.match(read("index.html"), /rel="preload" as="image" href="loading-runner\.png"/);
+  assert.match(read("style.css"), /url\("loading-runner\.png"\)/);
+  assert.ok(fs.statSync(file("loading-runner.png")).size < 1e5, "loading-runner.png doit rester sous 100 Ko.");
 });
 
 test("le décor animé du menu a ses deux emplacements", () => {
@@ -716,9 +716,9 @@ test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) =>
     state.tokens = ${JSON.stringify(list)}.map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: t[4], cd: t[5] || 0, dead: false, buffs: {}, poison: 0, stunned: 0 }; });
     var q = aiChoosePlan("B", "confirme"); var u = aiTok(state, "B-abyss"), to = q && q.tokenId === u.id && (q.retreat || q.to) || [u.x, u.y];
     return { id: q && q.tokenId, target: q && q.target, abyss: to };`);
-  p = royaume(18, 10, [["A", "ad", 13, 4, 4], ["A", "prince", 1, 5, 10], ["A", "braut", 3, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 12, 6, 13, 3], ["B", "scrab", 12, 3, 8, 3]]);
+  p = royaume(18, 10, [["A", "ad", 13, 4, 4], ["A", "prince", 1, 5, 10], ["A", "braut", 3, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 12, 6, 12, 3], ["B", "scrab", 12, 3, 8, 3]]);
   assert.deepEqual([p.id, p.target], ["B-abyss", [13, 4]], "ABYSS élimine celui qui frappe l'objectif.");
-  p = royaume(15, 14, [["A", "ad", 12, 6, 8], ["A", "prince", 1, 5, 10], ["A", "braut", 2, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 11, 3, 13, 3], ["B", "scrab", 12, 3, 8, 3]]);
+  p = royaume(15, 14, [["A", "ad", 12, 6, 8], ["A", "prince", 1, 5, 10], ["A", "braut", 2, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 11, 3, 12, 3], ["B", "scrab", 12, 3, 8, 3]]);
   assert.deepEqual(p.target, [12, 6], "l'équipe riposte contre celui qui frappe l'objectif.");
   p = royaume(34, 6, [["A", "prince", 11, 4, 8, 3], ["A", "braut", 10, 4, 7], ["B", "jay", 13, 6, 9, 3], ["B", "abyss", 11, 6, 12], ["B", "scrab", 13, 5, 8, 3]]);
   assert.ok(p.abyss[1] === 6, "ABYSS garde l'accès du bas au lieu de l'ouvrir : " + p.abyss);
@@ -741,6 +741,24 @@ const SCENE = `function sc(list) { setActiveMap("map2"); setAiTeams([]); busy = 
     state.starters = Object.assign(teamMap([]), { A: ["cazou", "ad", "scrab"], B: ["braut", "jay", "xixz"] });
     state.tokens = list.map(function (t) { return { id: t[0] + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: t[4] || charById(t[1]).hp, cd: 0, poison: 0, stunned: 0, dead: false, buffs: {}, movLeft: null, hasMoved: false, hasAttacked: false, abilityUsed: false }; }); }
   function mark(id) { var t = tokenById(id); return [t.hp, t.cd, t.abilityUsed, state.activatedTokenIds.length, !!pendingAbility]; } `;
+
+test("ABYSS : la recharge de la Solidification ne démarre qu'une fois l'attaque reçue", (t) => {
+  const game = require("../server/engine").createEngine({ mode: "classic", version: "v0.1", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  const run = (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${SCENE} ${code} })())`, game.context));
+  assert.deepEqual(run(`return [charById("abyss").hp, charById("scrab").atk];`), [12, 2], "réglages voulus par l'utilisateur");
+  assert.deepEqual(run(`sc([["A","abyss",3,3],["A","jay",1,1],["B","koga",4,3],["B","ad",12,3]]);
+    const a = tokenById("Aabyss"), k = tokenById("Bkoga"), seen = [];
+    useAbility("Aabyss"); seen.push(a.cd, a.buffs.abyss);
+    for (let i = 0; i < 4; i++) endPlayerTurn();
+    seen.push(state.turn, a.cd, abilityStatus(a).ready, /Déjà solidifié/.test(abilityStatus(a).reason));
+    useAbility("Aabyss"); seen.push(a.abilityUsed);
+    applyDamageToToken(a, 1, null, { terrain: true }); seen.push(a.cd, a.buffs.abyss);        // le feu n'use rien
+    const twin = aiLightClone(state), w = twin.tokens.find((x) => x.id === "Aabyss"); aiApplyDamage(twin, w, 2, twin.tokens.find((x) => x.id === "Bkoga")); seen.push(w.cd, w.buffs.abyss);
+    applyDamageToToken(a, 2, k); seen.push(a.cd, a.buffs.abyss, a.hp);
+    endPlayerTurn(); endPlayerTurn(); seen.push(a.cd); return seen;`),
+  [0, true, "A", 0, false, true, false, 0, true, 6, false, 6, false, 10, 5]);
+});
 
 test("VINI : la recharge du Reflet ne démarre qu'une fois l'attaque renvoyée", (t) => {
   const game = require("../server/engine").createEngine({ mode: "classic", version: "v0.1", turnSeconds: 15, send() {} });
@@ -788,7 +806,7 @@ test("une capacité sans cible est refusée sans rien coûter, et renoncer à vi
   assert.deepEqual(cast("Ascrab", [["A", "scrab", 3, 3], ["B", "braut", 5, 3]]), [true, 8, 0, true, 1, true]);
   assert.deepEqual(run(`resolvePendingOnCell(5, 3); return [tokenById("Bbraut").hp, tokenById("Bbraut").stunned, tokenById("Ascrab").cd];`), [10, 1, 3]);
   /* trois champions au plus sur le terrain */
-  assert.deepEqual(run(`sc([["A","scrab",3,3],["A","ad",2,3],["A","cazou",2,5],["B","braut",12,3]]); state.reserve.A = [{ charId: "abyss", hp: 13 }];
+  assert.deepEqual(run(`sc([["A","scrab",3,3],["A","ad",2,3],["A","cazou",2,5],["B","braut",12,3]]); state.reserve.A = [{ charId: "abyss", hp: 12 }];
     fieldFromReserve("A", state.reserve.A[0]); var full = !!pendingSpawn; state.tokens.shift(); fieldFromReserve("A", state.reserve.A[0]); return [full, !!pendingSpawn];`), [false, true]);
 });
 
@@ -1338,7 +1356,7 @@ function askedGame(t, mode = "classic") {
   const place = async (team) => { run(`var c = freeSpawnCells("${team}")[0]; commitSpawnPlacement(c[0], c[1]); return 0;`); await settle(); };
   return { run, settle, answer, place };
 }
-const RESERVES = `state.reserve = Object.assign(teamMap([]), { A: [{ charId: "braut", hp: 11 }, { charId: "jay", hp: 9 }], B: [{ charId: "abyss", hp: 13 }, { charId: "cazou", hp: 10 }] });`;
+const RESERVES = `state.reserve = Object.assign(teamMap([]), { A: [{ charId: "braut", hp: 11 }, { charId: "jay", hp: 9 }], B: [{ charId: "abyss", hp: 12 }, { charId: "cazou", hp: 10 }] });`;
 
 test("deux champions tombés sur le même coup sont remplacés l'un après l'autre", async (t) => {
   const g = askedGame(t);

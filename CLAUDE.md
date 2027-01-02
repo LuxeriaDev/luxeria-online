@@ -66,7 +66,8 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 | `terrains.js` · `terrains.css` | `LuxTerrains` : menu Terrains, continent animé et analyse d'un terrain en 3D. Affichage seulement. |
 | `monde*.webp` · `trone*.webp` · `terrain-*.webp` · `vue-*.webp` · `vignette-*.webp` · `tools/monde/` | Images du continent (paysage, portrait, nuages), photos des terrains vus d’en haut (secours sans 3D), grands décors (préparation, versus, entrée en partie), leurs vignettes, et les outils qui les fabriquent. |
 | `worlds.js` | `LuxWorlds` : monde peint derrière chaque champion (canvas 2D) et ses particules. Visuel seulement. |
-| `figurines/` · `tools/figurines/` | Photos et boucles des champions (carrousel, versus, histoire), coureur du chargement, et les outils qui les prennent avec les lampes et la courbe du jeu (`lumiere.js`). À refaire quand un modèle, une matière ou une animation change. |
+| `figurines/` · `tools/figurines/` | Photos et boucles des champions (carrousel, versus, histoire), et les outils qui les prennent avec les lampes et la courbe du jeu (`lumiere.js`). À refaire quand un modèle, une matière ou une animation change. |
+| `loading-runner.png` | Coureur de l'écran de chargement : BRAUT en pixel art, 8 images (demande de l'utilisateur : ne pas le remplacer par `figurines/coureur.webp`, sa version 3D). |
 | `menufx.js` | Décor animé du menu et des Réglages : cubes, cristaux, anneaux et particules (canvas 2D). Visuel seulement. |
 | `prepa.js` | `LuxPrepa` : écran de préparation (mode, niveau ou joueurs, terrain, façon de choisir), entre JOUER et la partie. Affichage seulement. |
 | `creations.js` | `LuxCreations` : page « Mes créations » et barre de l'éditeur de terrain ; `LuxPlan.draw` dessine le plan d'une carte. Affichage seulement. |
@@ -154,7 +155,7 @@ Les valeurs ci-dessous sont une carte de lecture ; `data.js` et les branches de 
 | SCRAB | Assassin · 8/2/3/2 | Gel, Cd 3 : cible dans un carré 7×7, 1 dégât et gel du prochain tour adverse. |
 | A.D. | Soutien · 9/2/4/3 | Soin, Cd 5 : +4 PV à soi ou un allié en ligne, portée 4, vue dégagée. |
 | BETTA | Soutien · 8/2/5/2 | Enchantement : 2 charges, soin de 1 au début du tour de la cible pendant 8 manches ; charge rendue à l'échéance, perdue à la mort de la cible. |
-| ABYSS | Colosse · 13/4/2/1 | Solidification, Cd 6 : réduit de moitié la prochaine attaque reçue ; feu et poison ne l'usent pas. |
+| ABYSS | Colosse · 12/4/2/1 | Solidification, Cd 6 : réduit de moitié la prochaine attaque reçue ; feu et poison ne l'usent pas ; la recharge ne démarre qu'à ce moment (`ABYSS_CD`, demande de l'utilisateur). |
 | CAZOU | Expert · 10/3/3/1 | Manipulation, Cd 6 : paie 3 PV, prend un ennemi dans 5×5 et le dépose librement dans 9×9. |
 | PRINCE | Expert · 10/3/3/2 | Purple Rain : bloque les soins et les changements avec la réserve jusqu'à une élimination ; le Cd 7 démarre alors. Refusée si la pluie est déjà active. |
 | DICRUM | Assassin · 8/3/4/2 | Tir précis, Cd 6 : 8 dégâts exactement à 5 cases en ligne avec vue dégagée. |

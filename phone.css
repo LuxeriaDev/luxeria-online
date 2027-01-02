@@ -1073,7 +1073,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .loading-screen::before { background: linear-gradient(rgba(4, 20, 42, 0.45), rgba(4, 20, 42, 0.05) 45%, rgba(3, 13, 28, 0.88)), url("menu-bg.webp") center 40% / cover; }
 .phone .loading-bar { height: 18px; border-radius: 0; background: none; overflow: visible; border-image: var(--ecrin) 40 fill / 8px; }
 .phone .loading-bar-fill { border-radius: 0; background: none; box-shadow: none; border-image: var(--or) 40 fill / 8px; }
-.phone .loading-runner-wrap { bottom: calc(18% + 3px); }
+.phone .loading-runner-wrap { bottom: calc(18% + 14px); }
 .phone:has(#hud-load.on) #hud-alerts { visibility: hidden; }
 
 /* bilan : les jauges des deux équipes se font face */

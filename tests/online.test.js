@@ -347,7 +347,7 @@ test("changement : le remplaçant entre par la zone de départ, joueur comme ord
   const run = (code) => vm.runInContext(code, game.context);
   run('setActiveMap("map1"); 0;');
   const scene = (hp) => run(`state = Object.assign(defaultState(), { mode: "classic", phase: "playing", turn: "A" }); pendingSpawn = null;
-    [["A", "koga", 7, 4, ${hp}], ["A", "braut", 6, 6, 11], ["B", "abyss", 8, 4, 13]].forEach(([player, charId, x, y, hp]) =>
+    [["A", "koga", 7, 4, ${hp}], ["A", "braut", 6, 6, 11], ["B", "abyss", 8, 4, 12]].forEach(([player, charId, x, y, hp]) =>
       state.tokens.push({ id: player + charId, player, charId, x, y, hp, buffs: {}, cd: 0, poison: 0, stunned: 0 }));
     state.reserve.A = [{ charId: "xixz", hp: 12 }, { charId: "ad", hp: 9 }];`);
   const entered = () => JSON.parse(run('JSON.stringify(state.tokens.filter((t) => t.player === "A" && !["koga", "braut"].includes(t.charId)).map((t) => [t.x, t.y, inSpawnZone("A", t.x, t.y)]))'));

@@ -3168,12 +3168,12 @@
     if (!m.armor && !(t && t.buffs && t.buffs.abyss && m.actor && m.actor.def.shell)) return;
     var on = !!(t && !m.dying && t.buffs && t.buffs.abyss), cd = t ? t.cd || 0 : 0;
     var soon = (m.act && m.act.kind === "special" && !m.act.lit) || m.queue.some(function (q) { return q.kind === "special"; });
-    if (on && !m.armor && !soon) { m.armor = buildShell(m); m.armorCd = cd; }
+    if (on && !m.armor && !soon) m.armor = buildShell(m);
     if (!m.armor) return;
     var A = m.armor;
     if (!on && !waiting(m)) {
-      /* recharge effacée d'un coup : l'action a été annulée, rien n'a été encaissé */
-      var undone = t && m.armorCd - cd > 1, P = new THREE.Vector3();
+      /* la recharge n'a pas démarré : l'action a été annulée, rien n'a été encaissé */
+      var undone = t && !t.dead && !m.dying && !cd, P = new THREE.Vector3();
       if (!undone) {
         A.parts.forEach(function (p, i) { p.me.getWorldPosition(P); fxShatter(P.x, P.y, P.z, i % 2 ? 4 : 5, 1.1, 0x4cc4ff); });
         fxRingPulse(m.g.position.x, 0.9, m.g.position.z, 0x5fd4ff, 2.6, 0.4, 0.05); vfx.choc(m.g.position.x, 0.9, m.g.position.z, 1.9, 0.45, 0.024);
@@ -3184,7 +3184,6 @@
       dropShell(m);
       return;
     }
-    if (on) m.armorCd = cd;
     A.k = Math.min(1, A.k + dt / 0.6);
     A.parts.forEach(function (p) { p.me.scale.setScalar(Math.max(0.001, easeOutBack(clamp01((A.k - p.d * 0.6) / 0.4)))); });
     A.mat.emissiveIntensity = 0.4 + 0.18 * Math.sin(now * 0.003);
