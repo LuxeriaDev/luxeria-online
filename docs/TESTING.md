@@ -30,6 +30,8 @@ Ouvrir `http://localhost:3000` dans un navigateur Chromium récent. Les tests au
 - Nouveau terrain : choisir le mode, mettre un départ en vide, terminer : le message dit quelle équipe est bloquée et le terrain n'est plus proposé.
 - Contre l'IA et en Histoire, ni boutons de PV ni blocage des soins dans ☰.
 - En ligne : demander la revanche, puis faire partir l'adversaire ; la partie repart contre l'ordinateur.
+- Qualité Ultra, Élevé et Équilibré : aucune ligne pointillée noire et blanche dans le ciel, autour du faisceau des objectifs ou des effets ; aucune bande horizontale sur le sol.
+- Petits téléphones (568×320, 667×375) : « Recharge 4 tours » entier dans la fiche d'un champion, « Champions » à l'intérieur de son bouton, pancartes des lieux qui ne se recouvrent pas.
 
 ## Quand une règle évolue
 
@@ -44,6 +46,19 @@ Ajouter un test sans navigateur si une convention de données, un ordre de charg
 ## Limites connues de la couverture automatisée
 
 Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les animations restent à valider à la main.
+
+## Autres navigateurs
+
+Chromium sans carte graphique cache certains défauts d'image : après un changement de shader, regarder aussi un combat en Ultra dans WebKit (le moteur de Safari) et dans Firefox.
+
+Regardé le 1er janvier 2027 avec WebKitGTK 2.52.6 et Firefox 162, sous Linux, sans carte graphique, fenêtre d'ordinateur :
+
+- dans les deux, en Mobile : accueil, Champions, carte des Terrains, Réglages, profil, salon en ligne, introduction de l'Histoire, menu des leçons, draft, avant-match, combat en Vallée avec un déplacement et une attaque à la souris, victoire, résultats ; les 42 sons se décodent (pas écoutés) ;
+- dans les deux, en Ultra : Champions, combat en Vallée et capacité de BRAUT ; Royaume et Arène dans WebKit seulement, Forêt dans Firefox seulement ;
+- capacité de BRAUT aussi en Élevé (Vallée, Firefox), Équilibré (Royaume, Firefox) et Performance (Forêt, WebKit) ;
+- analyse du Royaume, Mes créations, éditeur d'un terrain neuf, placement du premier combat d'Histoire : WebKit en Élevé, Firefox en Équilibré.
+
+Pas essayé : une partie entière ou une partie en ligne dans ces deux navigateurs, le toucher, un vrai iPhone, iPad ou Mac.
 
 ## En ligne, avec deux navigateurs
 
@@ -68,9 +83,10 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Il s'affiche avant chaque partie, revanche comprise : local, IA, en ligne, Objectif, Rampage et 4 équipes ; titulaires devant, réserve derrière, à la couleur de l'équipe.
 - Même écran : un « Prêt » par équipe. Contre l'IA : l'ordinateur est prêt seul, le pseudo et la photo du joueur s'affichent. En ligne : chacun n'a que le sien, départ automatique après 20 s.
 - Les champions bougent (repos), puis font la fête quand leur équipe est prête et que son camp s'éclaire ; sans réseau rapide, la photo respire en attendant. Mouvement réduit : photos fixes.
-- Vedette (champion préféré s'il est titulaire) au milieu et plus grande ; classe sous chaque nom ; terrain du combat en fond, rien pour une carte de joueur.
+- Vedette (champion préféré s'il est titulaire) au milieu et plus grande ; classe sous chaque nom ; monde du combat en fond, celui choisi dans l'éditeur pour une carte de joueur.
 - « Quitter » et Échap demandent confirmation. Un rechargement en ligne pendant le versus y ramène.
 - Pseudo de 16 lettres, téléphone horizontal, animations réduites.
+- Quatre équipes de quatre titulaires, à 667 × 375 et 568 × 320 : seize noms lisibles, aucun n'en cache un autre.
 
 ## Héros animés (vue 3D)
 
@@ -133,7 +149,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - En partie, « Quitter » demande confirmation puis revient à l'accueil, où « Reprendre la partie » la rend ; en ligne, il prévient que l'ordinateur jouera.
 - Espace, U ou F sur le menu n'agissent pas sur la partie en arrière-plan.
 - Contrôler PC, téléphone horizontal, puis le réglage Gaucher.
-- En partie 3D : champions de l'équipe A en or, de l'équipe B en violet (pas en rose), avec anneaux, barres de PV, zones et légende assortis, même si les deux équipes ont le même champion.
+- En partie 3D : champions de l'équipe A en or, de l'équipe B en violet (pas en rose), C en vert, D en bleu, avec anneaux, barres de PV, zones et légende assortis, même si les deux équipes ont le même champion.
 
 ## Menu Champions : le carrousel et les decks
 
@@ -158,6 +174,20 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Contre l'IA : elle choisit après un court instant ; « Annuler le choix » reprend aussi ses choix et rend la main au joueur.
 - En ligne : chacun voit les choix de l'autre, ne peut rien choisir hors de son tour, et l'écran disparaît chez tous au début de la partie ou si un joueur part.
 - Objectif, Rampage et 4 équipes, sur PC, téléphone horizontal, et en mode gaucher.
+
+## Préparation et choix libre
+
+- JOUER ouvre un seul écran : mode, niveau (contre l'ordinateur) ou nombre de joueurs (4 équipes), terrain, façon de choisir. Les terrains et les façons changent avec le mode ; le dernier choix est repris la fois suivante.
+- Choix libre : reprendre un champion le retire, un autre de la même classe prend sa place, « Annuler » enlève le dernier. « Valider l'équipe » n'apparaît qu'équipe complète ; contre l'ordinateur, il compose alors la sienne.
+- Deux joueurs ou plus sur le même écran : après la première équipe, « Modifier » permet d'y revenir tant que tout n'est pas validé.
+- En ligne : l'équipe adverse reste cachée (« ? ») jusqu'à ce que tout le monde ait validé ; après validation, l'écran attend.
+- 844×390, 667×375 et 568×320, droitier et gaucher : aucun bouton ni nom coupé.
+
+## Mes créations et éditeur
+
+- Créer (deux tailles), renommer, copier un terrain du jeu (l'original ne change pas), exporter, importer (un faux texte est refusé avec une explication), supprimer.
+- Murs, feu, soin, vitesse, vide : toucher de nouveau efface, une case en remplace une autre, « Miroir » pose en double, « Annuler » revient geste par geste. Changer de monde garde le tracé.
+- « Jouer » depuis l'éditeur ouvre la préparation avec ce terrain. Un terrain injouable dit pourquoi.
 
 ## Titulaires (mode Objectif)
 
@@ -186,7 +216,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - Menu Champions, à côté du champion : choisir le mode, composer, remplacer un champion de même classe, vider, compléter au hasard ; recharger la page, les decks restent.
 - « Mon deck » en local, contre l'IA et à 4 : l'équipe est prête, les autres joueurs humains composent la leur. Deck incomplet : le menu Champions s'ouvre, puis « Jouer avec ce deck ».
 - Objectif : les 3 titulaires du deck sont déjà cochés et modifiables.
-- En ligne, composition libre : « Mon deck » dans le bandeau envoie l'équipe.
+- En ligne, choix libre : « Mon deck », proposé tant que l'équipe est vide, la remplit ; « Valider l'équipe » l'envoie.
 - Un soin affiche son origine (JAY, BETTA, Case soin…). À 2 joueurs, l'arène n'est proposée nulle part.
 - Objectif contre l'IA : quand un bot élimine un de vos champions, choisir le remplaçant et le poser pendant le tour du bot ; le bot finit ensuite son tour.
 
@@ -240,7 +270,7 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 - « ← Continent », Échap et l'onglet Terrains ramènent au continent ; ‹ › et les flèches changent de terrain.
 - Changer d'onglet pendant la plongée, puis revenir : aucun nuage ne reste, le champion de l'accueil est à sa place.
 - Navigateur sans accélération graphique : la photo du terrain remplace la 3D, sans déformation ; la fiche éclaire les bonnes cases et toucher une case l'explique.
-- « Mes créations » ouvre la galerie (créer, modifier, importer, exporter).
+- « Mes créations » ouvre la page des terrains du joueur (voir plus haut).
 
 ## Même affichage partout
 
@@ -253,15 +283,17 @@ Les tests actuels ne pilotent pas de navigateur WebGL : les parcours 3D et les a
 
 Vérifier sur un vrai téléphone couché, et avec l'émulation tactile du navigateur (844×390, 750×342, 640×360, 568×320) :
 
-- Debout, téléphone et tablette : « Tourne ton écran » couvre tout, même une fenêtre ouverte, sur chaque écran et en pleine partie ; couché, on retrouve exactement ce qu'on avait. Sur Android, « Plein écran » couche le jeu. Une fenêtre étroite d'ordinateur n'est pas concernée.
+- Debout, téléphone et tablette : « Tournez votre écran » couvre tout, même une fenêtre ouverte, sur chaque écran et en pleine partie ; couché, on retrouve exactement ce qu'on avait. Sur Android, « Plein écran » couche le jeu. Une fenêtre étroite d'ordinateur n'est pas concernée.
 
 - Un téléphone pliant garde la partie en s'ouvrant et en se fermant.
 - Tourner le téléphone sur chaque écran, partie en cours comprise : rien ne se perd, rien ne dépasse, aucune page ne glisse sur le côté.
 - Accueil, Terrains et analyse, Champions (fiche et deck), Réglages, profil et statistiques, en ligne (accueil et salon), Mes créations et éditeur, Histoire : tout s'atteint au pouce, chaque page a son retour.
 - Partie : choisir un champion par sa vignette ou en le touchant, même collé à un autre ; toucher une case verte, une cible ; appui long pour voir trajet et dégâts sans jouer ; glisser, pincer, puis revenir par le bouton caméra ; annuler ; finir le tour ; faire entrer un remplaçant ; ☰ → Partie, Journal, Aide.
 - Aucune case de déplacement ou d'attaque n'est cachée par l'interface, à deux comme à quatre équipes.
+- Placement, sur un petit téléphone (667 × 375) et en mode gaucher : consigne en haut, visages en colonne sur le côté, aucune case couverte ;
 - Placement en ligne : les vignettes montrent sa propre équipe, même quand l'adversaire pose en même temps.
 - Les six leçons se jouent entièrement au doigt. Mode gaucher : actions à gauche une fois couché.
+- Fiche d'un champion à 667 × 375 : la règle entière sans défiler, « Fermer » à l'intérieur de la fenêtre.
 - Encoche, barre d'accueil et clavier virtuel ne couvrent aucun bouton.
 
 ## Défaite
@@ -277,6 +309,8 @@ Vérifier sur un vrai téléphone couché, et avec l'émulation tactile du navig
 - Poser un champion : des éclats volent et le forment, puis il apparaît (moins d'une seconde) ; pareil pour un remplaçant.
 - Placement terminé : la caméra passe devant chaque équipe, tous ses champions visibles, puis « Combat ! ». Un clic coupe le survol ; le chronomètre ne démarre qu'après ; l'ordinateur attend. Reprendre une partie ou recharger ne le rejoue pas.
 - En ligne : même survol pour tous ; si l'adversaire joue avant la fin, la vue revient aussitôt.
-- Élimination : étoile d'impact et éclats, caméra fixe ; en Objectif, la fenêtre « Remplaçant » s'ouvre juste après.
+- Élimination : étoile d'impact et éclats, caméra fixe ; en Objectif, la fenêtre « … est éliminé » (choix du remplaçant, avec son visage) s'ouvre juste après.
 - Une équipe réduite à un champion, ou un objectif à 5 PV ou moins : le ciel vire à l'orange ; les cases restent lisibles. Victoire : nuit et feux d'artifice derrière les gagnants.
+- Capacités, coup de grâce et champion du match : le haut de la tête reste sous la bande noire, même quand il saute. FAKIE : les deux cases échangées dans l'image ; CALIX : lui et la case qu'il crée.
+- Plusieurs champions côte à côte, puis une alerte rouge en haut : aucune plaque de PV n'en cache une autre ni ne passe sous un panneau.
 - Mouvement réduit ou cinématiques coupées : « Combat ! » sans survol.

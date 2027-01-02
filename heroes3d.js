@@ -43,6 +43,7 @@
     height: tall(2.05),
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,       // cases/s ; course dès 4 cases
     stride: { walk: 1.52, run: 2.04 },                // cases parcourues par cycle
+    vie: { vif: 0.9, buste: 1.25, poids: 1.5 }, mou: [{ b: "head", a: [0, 0.89, -0.02], t: [0, 1.04, -0.02], r: 0.09, k: 170, c: 7, max: 0.03 }],
     look: { rim: [0.55, 0.42, 0.75], heat: [1.0, 0.3, 0.04], glow: 0xff6a14 },
     solids: [
       { b: "foot", p: [0, -0.085, -0.08] }, { b: "toe", p: [0, -0.03, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.05 },
@@ -117,6 +118,19 @@
         { t: 2.70 }
       ] },
 
+      /* flaire l'air, puis gratte le sol du pied, tête basse */
+      tic: { dur: 2.7, keys: [
+        { t: 0 },
+        { t: 0.40, ease: "out", hips: [2, 0, 0], spine: [2, 0, 0], chest: [0, 8, 0], neck: [-12, 10, 0], head: [-26, 12, 0], ua: [4, 0, -56], fa: [0, -46, 0] },
+        { t: 0.62, neck: [-16, 8, 0], head: [-32, 8, 0], hips: [2, 0, 0], spine: [1, 0, 0], chest: [-3, 6, 0], ua: [6, 0, -54], fa: [0, -46, 0] },
+        { t: 1.00, ease: "io", hips: [20, 0, 4], spine: [16, 0, 0], chest: [10, 0, 0], neck: [-4, 0, 0], head: [-6, 0, 0], ua: [18, 0, -46], fa: [0, -66, 0], thL: [-40, 0, 6], skL: [48, 0, 0], thR: [-62, 0, 8], skR: [62, 0, 0], ftR: 10 },
+        { t: 1.24, ease: "in", hips: [22, 0, 4], spine: [16, 0, 0], chest: [10, 0, 0], neck: [-4, 0, 0], head: [-8, 0, 0], ua: [20, 0, -46], fa: [0, -66, 0], thL: [-42, 0, 6], skL: [50, 0, 0], thR: [-6, 0, 8], skR: [52, 0, 0], ftR: 34 },
+        { t: 1.50, ease: "io", hips: [20, 0, 4], spine: [16, 0, 0], chest: [10, 0, 0], neck: [-4, 0, 0], head: [-6, 0, 0], ua: [18, 0, -46], fa: [0, -66, 0], thL: [-40, 0, 6], skL: [48, 0, 0], thR: [-62, 0, 8], skR: [62, 0, 0], ftR: 10 },
+        { t: 1.74, ease: "in", hips: [23, 0, 4], spine: [17, 0, 0], chest: [11, 0, 0], neck: [-4, 0, 0], head: [-10, 0, 0], ua: [22, 0, -44], fa: [0, -66, 0], thL: [-42, 0, 6], skL: [50, 0, 0], thR: [-6, 0, 8], skR: [52, 0, 0], ftR: 34 },
+        { t: 2.20, ease: "out", hips: [6, 0, 0], spine: [4, 0, 0], chest: [0, 0, 0], neck: [-4, 0, 0], head: [-10, 0, 6], sh: [0, 0, 12], ua: [-6, 0, -50], fa: [0, -40, 0] },
+        { t: 2.7 }
+      ] },
+
       hit: { dur: 0.62, keys: [
         { t: 0 },
         { t: 0.09, ease: "out", pos: [0, 0, -0.07], hips: [-8, 8, 0], spine: [-16, 10, 0], chest: [-14, 16, 0], neck: [14, -10, 0], head: [22, -14, 6], ua: [-40, -14, -34], fa: [0, -70, 0], th: [-18, 0, 8], sk: [34, 0, 0] },
@@ -172,12 +186,12 @@
       } };
     },
     special: function (k, m, a) {
-      function beat() { k.shake(0.035); k.ring(a.px + sin(m.yaw) * 0.25, 1.0, a.pz + cos(m.yaw) * 0.25, 0xffb060, 0.55, 0.22, 0.02); }
-      return { clip: "special", fade: 0.12, cine: { title: "Frappe dévastatrice", color: "#ff7a22", at: 1.35 }, marks: {
+      function beat() { k.shake(0.035); k.ring(a.px + sin(m.yaw) * 0.35, 1.26, a.pz + cos(m.yaw) * 0.35, 0xffb060, 0.55, 0.22, 0.02); }
+      return { clip: "special", fade: 0.12, cine: { plan: "defi", title: "Frappe dévastatrice", color: "#ff7a22", at: 1.35 }, marks: {
         b1: beat, b2: beat, b3: beat, b4: beat,
         roar: function () {
           a.lit = true; k.shake(0.13);
-          for (var q = 0; q < 3; q++) k.ring(a.px, 0.9 - q * 0.05, a.pz, q % 2 ? 0xffd27a : 0xff6a1c, 2.4, 0.6, 0.03, q * 0.13);
+          for (var q = 0; q < 3; q++) k.ring(a.px, 1.3 - q * 0.05, a.pz, q % 2 ? 0xffd27a : 0xff6a1c, 2.8, 0.6, 0.03, q * 0.13);
           k.ring(a.px, 0.13, a.pz, 0xff7a22, 2.6, 0.8, 0.05); k.flames(m, 26, 1.1); k.dust(a.px, a.pz, 9, 0.9);
         }
       } };
@@ -218,6 +232,7 @@
     height: tall(1.50), aimed: true,
     speed: { walk: 2.0, run: 3.8 }, runFrom: 4,
     stride: { walk: 1.16, run: 1.41 },
+    vie: { vif: 1.6, buste: 0.7, penche: 0.4, poids: 0.7 }, mou: [{ b: "head", a: [0, 0.93, -0.09], t: [0, 1.02, -0.12], r: 0.075, k: 150, c: 5, max: 0.045 }, { b: "hips", a: [0, 0.52, -0.05], t: [0, 0.34, -0.10], r: 0.11, k: 120, c: 6, max: 0.05 }, { b: "chest", a: [0.06, 0.58, 0.05], t: [0.10, 0.46, 0.06], r: 0.075, k: 140, c: 6, max: 0.03 }],
     look: { rim: [0.35, 0.65, 1.0], heat: [0.12, 0.6, 1.0], glow: 0x2fa8ff },
     solids: [
       { b: "foot", p: [0, -0.075, -0.045] }, { b: "toe", p: [0, -0.025, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.035 },
@@ -288,6 +303,20 @@
         { t: 3.20, hips: [4, 360, 0] }
       ] },
 
+      /* petit bond, s'ébroue, rajuste son bonnet */
+      tic: { dur: 2.1, keys: [
+        { t: 0 },
+        { t: 0.16, ease: "out", hips: [10, 0, 0], spine: [10, 0, 0], ua: [22, 0, -50], th: [-52, 0, 8], sk: [76, 0, 0] },
+        { t: 0.34, ease: "out", air: 0.17, hips: [0, 0, 0], spine: [-2, 0, 0], head: [-10, 0, 14], ua: [-20, 0, -16], fa: [0, -40, 0], th: [-34, 0, 10], sk: [62, 0, 0], ft: 24 },
+        { t: 0.52, ease: "in", hips: [10, 0, 0], spine: [10, 0, 0], head: [6, -24, 0], ua: [-10, 0, -50], fa: [0, -60, 0], th: [-46, 0, 8], sk: [66, 0, 0] },
+        { t: 0.64, head: [4, 30, 10], neck: [0, 10, 0], hips: [6, 0, 0], ua: [-14, 0, -52] },
+        { t: 0.76, head: [4, -30, -10], neck: [0, -10, 0], hips: [5, 0, 0], ua: [-14, 0, -52] },
+        { t: 0.88, head: [2, 22, 8], neck: [0, 6, 0], hips: [4, 0, 0], ua: [-14, 0, -54] },
+        { t: 1.20, ease: "out", hips: [2, 0, 4], chest: [0, 0, 0], neck: [4, 0, 0], head: [8, 0, -10], uaL: [-10, -8, 32], faL: [0, -12, 98], haL: [0, 0, 20], uaR: [6, 0, -56], faR: [0, -50, 0] },
+        { t: 1.58, hips: [2, 0, 4], chest: [0, 0, 0], neck: [2, 0, 0], head: [0, 0, -14], uaL: [-10, -8, 40], faL: [0, -12, 88], haL: [0, 0, 34], uaR: [6, 0, -56], faR: [0, -50, 0] },
+        { t: 2.1 }
+      ] },
+
       hit: { dur: 0.6, keys: [
         { t: 0 },
         { t: 0.10, ease: "out", air: 0.1, pos: [0, 0, -0.09], hips: [-14, 24, 0], spine: [-16, 10, 0], chest: [-12, 16, 0], neck: [12, -14, 0], head: [24, -20, 12], ua: [-30, 0, 6], fa: [0, -40, 0], thL: [-46, 0, 8], skL: [40, 0, 0], thR: [-14, 0, 8], skR: [50, 0, 0], ft: 14 },
@@ -333,7 +362,7 @@
       } } };
     },
     special: function (k, m, a) {
-      return { clip: "special", cine: { title: "Gel", color: "#46c4ff", at: 0.95, pan: 1.36 }, marks: {
+      return { clip: "special", cine: { plan: "glace", title: "Gel", color: "#46c4ff", at: 0.95, pan: 1.36 }, marks: {
         gather: function () { k.snow(a.px, 0.8, a.pz, 22, 0.8, 1.0); k.ring(a.px, 0.14, a.pz, 0x7fdcff, 1.4, 0.7, 0.03); },
         snap: function () { a.lit = true; var h = k.handPos(m, "handR"); k.ring(h.x, h.y, h.z, 0xeafcff, 0.5, 0.25, 0.03); k.frostZone(a.px, a.pz, 3, 1.5); k.shake(0.05); },
         contact: function () { k.land(a); k.spikes(a.x - a.dx * 0.5, a.z - a.dz * 0.5, a.x, a.z); k.iceBurst(a.x, 0.7, a.z, 18, 1.5); k.shake(0.14); }
@@ -382,6 +411,7 @@
     height: tall(1.60), reflect: true,
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,
     stride: { walk: 1.09, run: 1.53 },
+    vie: { buste: 0.8, penche: 0.2, poids: 0.9 }, mou: [{ b: "head", a: [0, 0.93, 0], t: [0, 1.02, 0.03], r: 0.12, k: 150, c: 6, max: 0.026 }, { b: "head", a: [0.07, 0.87, -0.06], t: [0.14, 0.78, -0.10], r: 0.12, k: 135, c: 5.5, max: 0.036 }, { b: "head", a: [-0.07, 0.87, -0.06], t: [-0.14, 0.78, -0.10], r: 0.12, k: 125, c: 5.5, max: 0.036 }],
     look: { rim: [1.0, 0.6, 0.85], heat: [1.0, 0.45, 0.85], glow: 0xff7ac8 },
     solids: [
       { b: "foot", p: [0, -0.09, -0.012] }, { b: "toe", p: [0, -0.03, 0.045] }, { b: "shin", p: [0, 0, 0], r: 0.035 },
@@ -449,6 +479,17 @@
         { t: 1.05 }
       ] },
 
+      /* fait bouffer ses boucles, menton haut */
+      tic: { dur: 2.8, keys: [
+        { t: 0 },
+        { t: 0.46, ease: "out", hips: [0, 8, -6], spine: [-2, 0, 4], chest: [-6, 0, 4], neck: [-2, -8, 0], head: [-4, -10, -12], uaR: [-8, -6, 12], faR: [0, -8, 98], haR: [0, 0, 18], uaL: [24, 0, -46] },
+        { t: 0.80, hips: [0, 8, -7], spine: [-2, 0, 5], chest: [-8, 0, 5], neck: [-2, -8, 0], head: [-10, -12, -14], uaR: [-8, 0, 22], faR: [0, -4, 88], haR: [0, 0, -14], uaL: [24, 0, -46] },
+        { t: 1.10, hips: [0, 8, -6], spine: [-2, 0, 4], chest: [-6, 0, 4], neck: [-2, -8, 0], head: [-4, -10, -12], uaR: [-8, -6, 14], faR: [0, -8, 98], haR: [0, 0, 22], uaL: [24, 0, -46] },
+        { t: 1.60, ease: "out", hips: [0, -14, 8], spine: [-4, 0, -6], chest: [-8, 14, -4], neck: [-4, 8, 0], head: [-14, 18, 6], uaR: [10, 40, 6], faR: [0, -26, 0], haR: [0, 0, 24], uaL: [24, 0, -46] },
+        { t: 2.05, hips: [0, -14, 8], spine: [-4, 0, -6], chest: [-6, 12, -4], neck: [-2, 8, 0], head: [-8, 20, 8], uaR: [8, 34, -14], faR: [0, -22, 0], haR: [0, 0, 30], uaL: [24, 0, -46] },
+        { t: 2.8 }
+      ] },
+
       hit: { dur: 0.65, keys: [
         { t: 0 },
         { t: 0.10, ease: "out", pos: [0, 0, -0.07], hips: [-10, 16, 0], spine: [-10, 6, 0], chest: [-14, 12, 0], neck: [10, 10, 0], head: [10, 34, 14], uaL: [-24, 0, -4], faL: [0, -50, 0], uaR: [-10, 0, 10], faR: [0, -60, 0], ha: [0, 0, 30], thL: [-28, 0, 4], skL: [24, 0, 0], thR: [-6, 0, 3], skR: [28, 0, 0], ft: 12 },
@@ -487,7 +528,7 @@
       } };
     },
     special: function (k, m, a) {
-      return { clip: "special", fade: 0.14, cine: { title: "Reflet", color: "#ff8fd0", at: 1.3 }, marks: {
+      return { clip: "special", fade: 0.14, cine: { plan: "reflet", title: "Reflet", color: "#ff8fd0", at: 1.3 }, marks: {
         gather: function () { k.ring(a.px, 0.14, a.pz, 0xffb3e0, 1.3, 0.7, 0.03); k.stars(a.px, 0.25, a.pz, 8, 0.8, 0.9); },
         rise: function () { k.stars(a.px, 0.9, a.pz, 10, 0.9, 0.9); },
         shine: function () { a.lit = true; k.shake(0.05); k.ring(a.px, 0.14, a.pz, 0xc9a6ff, 1.9, 0.6, 0.04); k.stars(a.px, 1.3, a.pz, 18, 1.5, 1.0); }
@@ -534,6 +575,7 @@
     height: tall(1.91), drain: true,
     speed: { walk: 1.6, run: 3.1 }, runFrom: 4,
     stride: { walk: 1.40, run: 1.94 },
+    vie: { vif: 0.8, buste: 0.9, penche: 0.12, poids: 1.1 },
     look: { rim: [0.34, 0.38, 0.28], heat: [1.0, 0.72, 0.15], glow: 0xffc93a },
     solids: [
       { b: "foot", p: [0, -0.085, -0.055] }, { b: "toe", p: [0, -0.03, 0.055] }, { b: "shin", p: [0, 0, 0], r: 0.06 },
@@ -595,6 +637,18 @@
         { t: 1.5 }
       ] },
 
+      /* toque à son casque de pastèque : il est mûr */
+      tic: { dur: 2.4, keys: [
+        { t: 0 },
+        { t: 0.42, ease: "out", hips: [-2, 0, 3], spine: [4, 0, -3], chest: [4, 6, 0], neck: [2, 0, 0], head: [2, 8, 12], uaR: [-8, -8, 12], faR: [0, -10, 112], haR: [0, 0, 24] },
+        { t: 0.56, ease: "in", hips: [-2, 0, 3], spine: [4, 0, -3], chest: [4, 6, 0], neck: [2, 0, 0], head: [4, 6, 15], uaR: [-8, -8, 16], faR: [0, -10, 128], haR: [0, 0, -2] },
+        { t: 0.72, ease: "out", hips: [-2, 0, 3], spine: [4, 0, -3], chest: [4, 6, 0], neck: [2, 0, 0], head: [2, 8, 12], uaR: [-8, -8, 12], faR: [0, -10, 112], haR: [0, 0, 24] },
+        { t: 0.86, ease: "in", hips: [-2, 0, 3], spine: [4, 0, -3], chest: [4, 6, 0], neck: [2, 0, 0], head: [4, 6, 15], uaR: [-8, -8, 16], faR: [0, -10, 128], haR: [0, 0, -2] },
+        { t: 1.26, ease: "out", hips: [-4, 0, -3], spine: [2, 0, 3], chest: [2, -6, 0], neck: [6, 0, 0], head: [10, -6, -8], uaR: [-34, -10, -52], faR: [0, -78, 0], haR: [0, 0, 20] },
+        { t: 1.50, hips: [-4, 0, -3], spine: [2, 0, 3], chest: [2, -6, 0], neck: [-2, 0, 0], head: [-10, -6, -8], uaR: [-34, -10, -52], faR: [0, -80, 0], haR: [0, 0, 20] },
+        { t: 2.4 }
+      ] },
+
       hit: { dur: 0.6, keys: [
         { t: 0 },
         { t: 0.10, ease: "out", pos: [0, 0, -0.07], hips: [-10, 14, 0], spine: [-10, 6, 0], chest: [-10, 12, 0], neck: [12, -10, 0], head: [22, -24, 14], ua: [-24, 0, -20], fa: [0, -40, 0], thL: [-34, 0, 5], skL: [34, 0, 0], thR: [-6, 0, 5], skR: [34, 0, 0], ft: 8 },
@@ -646,7 +700,7 @@
     legacy: function (k, m, type) {
       var x = m.tx, z = m.tz, name = { fire: "case en feu", heal: "case soin", speed: "case de vitesse", block: "case vide" }[type];
       m.lastGlow = 0;
-      return { cine: { title: name ? "Saccage : " + name : "Saccage", color: "#ffc93a", at: 1.05, dur: 2.9 }, marks: {
+      return { cine: { plan: "semence", title: name ? "Saccage : " + name : "Saccage", color: "#ffc93a", at: 1.05, dur: 2.9 }, marks: {
         raise: function () { m.lastGlow = 1.2; },
         seed: function () { m.lastGlow = 0; k.reveal(m); k.burst(x, z, type); k.juice(x, 0.3, z, 16, 1.2); k.shake(0.18); k.stop(0.1); if (type === "block") m.sink = 1.5; }
       } };
@@ -675,6 +729,7 @@
     height: tall(1.40), eye: [0, 0.115, 0.14],
     speed: { walk: 1.6, run: 3.0 }, runFrom: 4,
     stride: { walk: 0.97, run: 1.29 },
+    vie: { vif: 1.2, buste: 0.8, penche: 0.55, poids: 0.75 }, mou: [{ b: "head", a: [0, 0.87, 0], t: [0, 1.01, 0.02], r: 0.15, k: 150, c: 5.5, max: 0.04 }, { b: "head", a: [0.08, 0.82, -0.05], t: [0.19, 0.80, -0.05], r: 0.12, k: 140, c: 5.5, max: 0.035 }, { b: "head", a: [-0.08, 0.82, -0.05], t: [-0.19, 0.80, -0.05], r: 0.12, k: 130, c: 5.5, max: 0.035 }],
     look: { rim: [0.2, 0.36, 0.14], heat: [0.45, 1.0, 0.2], glow: 0x9dff4a },
     solids: [
       { b: "foot", p: [0, -0.09, -0.09] }, { b: "toe", p: [0, -0.03, 0.08] }, { b: "shin", p: [0, 0, 0], r: 0.04 },
@@ -743,6 +798,19 @@
       ] },
 
       /* touché : il se cache l'œil */
+      /* s'étire comme une pousse au soleil, puis secoue ses feuilles */
+      tic: { dur: 2.9, keys: [
+        { t: 0 },
+        { t: 0.34, ease: "out", hips: [8, 0, 0], spine: [12, 0, 0], chest: [10, 0, 0], head: [14, 0, 0], ua: [-10, -20, -58], fa: [0, -60, 0], th: [-34, 0, 6], sk: [52, 0, 0] },
+        { t: 0.96, ease: "out", air: 0.02, hips: [-4, 0, 0], spine: [-8, 0, 0], chest: [-10, 0, 0], neck: [-6, 0, 0], head: [-20, 0, 0], uaL: [-6, 0, 58], uaR: [-6, 0, 52], fa: [0, -10, 12], ha: [0, 0, 20], th: [-2, 0, 4], sk: [4, 0, 0], ft: 22 },
+        { t: 1.44, hips: [-4, 0, 6], spine: [-8, 0, 8], chest: [-10, 0, 8], neck: [-6, 0, 0], head: [-18, 0, 8], uaL: [-6, 0, 52], uaR: [-6, 0, 60], fa: [0, -8, 14], ha: [0, 0, 24], th: [-2, 0, 4], sk: [4, 0, 0], ft: 20 },
+        { t: 1.80, ease: "in", hips: [4, 0, 0], spine: [6, 0, 0], head: [6, -24, 0], ua: [-8, 0, -30], fa: [0, -50, 0], th: [-26, 0, 6], sk: [40, 0, 0] },
+        { t: 1.92, spine: [6, 0, 0], chest: [4, 12, 0], head: [4, 28, 8], ua: [-8, 0, -28], fa: [0, -50, 0], th: [-24, 0, 6], sk: [36, 0, 0] },
+        { t: 2.04, spine: [6, 0, 0], chest: [4, -12, 0], head: [4, -28, -8], ua: [-8, 0, -32], fa: [0, -48, 0], th: [-22, 0, 6], sk: [34, 0, 0] },
+        { t: 2.16, spine: [4, 0, 0], chest: [3, 9, 0], head: [2, 20, 6], ua: [-8, 0, -38], fa: [0, -44, 0], th: [-20, 0, 5], sk: [30, 0, 0] },
+        { t: 2.9 }
+      ] },
+
       hit: { dur: 0.7, keys: [
         { t: 0 },
         { t: 0.10, ease: "out", pos: [0, 0, -0.08], hips: [-14, 10, 0], spine: [-10, 0, 0], chest: [-12, 8, 0], neck: [6, 0, 0], head: [18, -14, 12], ua: [-20, 0, 6], fa: [0, -30, 0], ha: [0, 0, 30], thL: [-36, 0, 6], skL: [36, 0, 0], thR: [-8, 0, 6], skR: [30, 0, 0] },
@@ -786,7 +854,7 @@
     },
     special: function (k, m, a) {
       var x = m.g.position.x, z = m.g.position.z;
-      return { clip: "special", cine: { title: "Aura de soin", color: "#9dff4a", at: 1.5 }, marks: {
+      return { clip: "special", cine: { plan: "aura", title: "Aura de soin", color: "#9dff4a", at: 1.5 }, marks: {
         gather: function () { a.glow = 0.7; k.whirl(m, 16, 0.6, 0.85, 0.2, 1.4); k.eye(m, 1.0, 0.4); },
         plant: function () { a.glow = 1; k.dust(x, z, 5, 0.3); k.ring(x, 0.14, z, 0xb8ff5a, 1.2, 0.45, 0.04); k.shake(0.05); },
         bloom: function () { a.lit = true; a.glow = 0.5; k.bloom(x, z); k.shake(0.07); }
@@ -822,6 +890,7 @@
     height: tall(1.78), aimed: true,
     speed: { walk: 1.7, run: 3.1 }, runFrom: 4,
     stride: { walk: 1.33, run: 1.72 },
+    vie: { buste: 0.8, penche: 0.25, poids: 0.85 }, mou: [{ b: "head", a: [0, 0.90, -0.03], t: [0, 0.79, -0.13], r: 0.14, k: 150, c: 6.5, max: 0.03 }],
     look: { rim: [0.26, 0.26, 0.24], heat: [0.15, 0.9, 0.35], glow: 0x4dff8c },
     solids: [
       { b: "foot", p: [0, -0.105, -0.055] }, { b: "toe", p: [0, -0.03, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.04 },
@@ -905,6 +974,18 @@
         { t: 3.4 }
       ] },
 
+      /* s'étire mains jointes, sur la pointe des pieds, puis salue */
+      tic: { dur: 3, keys: [
+        { t: 0 },
+        { t: 0.40, ease: "out", hips: [2, 0, 0], spine: [4, 0, 0], chest: [4, 0, 0], head: [8, 0, 0], ua: [-46, -46, -44], fa: [0, -72, 0], th: [-14, 0, 2], sk: [22, 0, 0] },
+        { t: 1.00, ease: "out", hips: [-3, 0, 0], spine: [-6, 0, 0], chest: [-8, 0, 0], neck: [-4, 0, 0], head: [-10, 0, 0], ua: [-8, -14, 66], fa: [0, -34, 10], ha: [0, 0, 24], th: [-2, 0, 0], sk: [2, 0, 0], ft: 26 },
+        { t: 1.46, hips: [-3, 0, 5], spine: [-6, 0, 7], chest: [-8, 0, 7], neck: [-4, 0, 0], head: [-8, 0, 6], ua: [-8, -14, 66], fa: [0, -34, 10], ha: [0, 0, 24], th: [-2, 0, 0], sk: [2, 0, 0], ft: 26 },
+        { t: 1.96, ease: "io", hips: [0, 0, -3], spine: [0, 0, 2], head: [0, 0, -12], uaR: [-24, -6, 0], faR: [0, -40, 72], haR: [0, 0, 24], uaL: [6, 0, -62] },
+        { t: 2.14, hips: [0, 0, -3], spine: [0, 0, 2], head: [0, 0, -12], uaR: [-24, -6, 0], faR: [0, -40, 86], haR: [0, 0, -10], uaL: [6, 0, -62] },
+        { t: 2.32, hips: [0, 0, -3], spine: [0, 0, 2], head: [0, 0, -10], uaR: [-24, -6, 0], faR: [0, -40, 68], haR: [0, 0, 26], uaL: [6, 0, -62] },
+        { t: 3 }
+      ] },
+
       hit: { dur: 0.6, keys: [
         { t: 0 },
         { t: 0.10, ease: "out", pos: [0, 0, -0.07], hips: [-12, 12, 0], spine: [-8, 0, 0], chest: [-12, 10, 0], neck: [8, -8, 0], head: [20, -18, 12], ua: [-20, 0, -8], fa: [0, -36, 0], ha: [0, 0, 30], thL: [-34, 0, 3], skL: [36, 0, 0], thR: [-6, 0, 4], skR: [28, 0, 0] },
@@ -956,7 +1037,7 @@
     special: function (k, m, a) {
       var self = a.dist < 0.01;
       a.gentle = true;
-      return { clip: "special", cine: { title: "Soin", color: "#4dff8c", at: 1.4, pan: self ? 0 : 1.8 }, marks: {
+      return { clip: "special", cine: { plan: "soin", title: "Soin", color: "#4dff8c", at: 1.4, pan: self ? 0 : 1.8 }, marks: {
         draw: function () { a.hold = { size: 1.1, dir: "up", color: SERUM }; },
         grow: function () { a.hold.size = 1.65; k.ring(a.px, 0.14, a.pz, SERUM, 1.2, 0.5, 0.035); var h = k.handPos(m, "handR"); k.sparks(h.x, h.y + 0.2, h.z, 0x9dffc0, 12, 0.9, 1.0, 0.5, 0.035); },
         flick: function () { k.squirt(m, SERUM, 12); },
@@ -993,6 +1074,7 @@
     height: tall(1.50), aimed: true, carries: true, glide: true,
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,
     stride: { walk: 1.44, run: 1.98 },
+    vie: { vif: 0.75, buste: 0.6, penche: 0.15, poids: 0.8 }, mou: [{ b: "head", a: [0, 0.95, -0.02], t: [0, 0.98, -0.12], r: 0.10, k: 95, c: 5, max: 0.05 }],
     look: { rim: [0.5, 0.36, 0.85], heat: [0.55, 0.15, 1.0], glow: 0xa855ff },
     solids: [
       { b: "foot", p: [0, -0.095, -0.05] }, { b: "toe", p: [0, -0.03, 0.065] }, { b: "shin", p: [0, 0, 0], r: 0.07 },
@@ -1057,6 +1139,16 @@
         { t: 3.3 }
       ] },
 
+      /* s'élève et tournoie dans sa cape */
+      tic: { dur: 2.4, fn: function (u) {
+        var k = u * u * (3 - 2 * u), h = Math.pow(sin(u * Math.PI), 0.8), w = max(0, sin(u * PI2 * 0.5 + 0.2));
+        return {
+          hips: [2 - 6 * h, 360 * k, 0], air: 0.10 + 0.17 * h, spine: [4 - 6 * h, 10 * h, 0], chest: [5 - 8 * h, 14 * h, 0], neck: [2, 10 * h, 0], head: [2 - 8 * h, 14 * h, 0],
+          uaL: [-14 + 8 * h, -14, -52 + 44 * w], uaR: [-14 + 8 * h, -14, -52 + 44 * w], fa: [0, -58 + 34 * w, 0], ha: [0, 0, 6 + 16 * w],
+          thL: [-16 - 12 * h, 0, 2], thR: [-4 + 4 * h, 0, 2], skL: [32 + 22 * h, 0, 0], skR: [22 + 10 * h, 0, 0], ft: 30
+        };
+      } },
+
       hit: { dur: 0.62, keys: [
         { t: 0 },
         { t: 0.10, ease: "out", pos: [0, 0, -0.10], air: 0.14, hips: [-16, 14, 0], spine: [-10, 0, 0], chest: [-12, 12, 0], neck: [8, -8, 0], head: [18, -18, 12], ua: [-24, 0, -6], fa: [0, -40, 0], ha: [0, 0, 30], thL: [-36, 0, 3], skL: [44, 0, 0] },
@@ -1097,7 +1189,7 @@
       a.gentle = true;
       var F = a.from || { x: a.x, z: a.z };
       k.face(m, F.x, F.z);
-      return { clip: "special", cine: { title: "Manipulation", color: "#a855ff", at: 1.5, pan: 1.3, follow: a.target }, marks: {
+      return { clip: "special", cine: { plan: "fil", title: "Manipulation", color: "#a855ff", at: 1.5, pan: 1.3, follow: a.target }, marks: {
         grab: function () {
           k.wisp(a.px, 0.3, a.pz, 6); k.ring(F.x, 0.14, F.z, VIOLET, 1.1, 0.5, 0.035);
           var done = function () { k.land(a); k.dust(a.x, a.z, 9, 0.45); k.ring(a.x, 0.14, a.z, VIOLET, 1.7, 0.5, 0.045); k.ring(a.x, 0.2, a.z, 0xe9ccff, 1.1, 0.4, 0.03); k.wisp(a.x, 0.3, a.z, 7); k.shake(0.13); k.stop(0.07); };
@@ -1135,6 +1227,7 @@
     height: tall(2.00), shell: true,
     speed: { walk: 1.45, run: 2.3 }, runFrom: 4,
     stride: { walk: 0.94, run: 1.26 },
+    vie: { vif: 0.65, buste: 1.2, poids: 1.8 }, mou: [{ b: "spine", a: [0, 0.62, 0.05], t: [0, 0.595, 0.14], r: 0.11, k: 210, c: 7, max: 0.014 }],
     look: { rim: [0.3, 0.6, 0.85], heat: [0.1, 0.75, 1.0], glow: 0x22d3ee },
     solids: [
       { b: "foot", p: [0, -0.075, -0.05] }, { b: "toe", p: [0, -0.03, 0.07] }, { b: "shin", p: [0, 0, 0], r: 0.06 }, { b: "shinL", p: [0.005, -0.212, 0.02] },
@@ -1195,6 +1288,18 @@
       ] },
 
       /* à peine ébranlé */
+      /* rajuste sa couronne, puis frappe le sol de sa jambe de bois */
+      tic: { dur: 3.1, keys: [
+        { t: 0 },
+        { t: 0.55, ease: "out", hips: [0, 0, 0], spine: [-2, 0, 0], chest: [-4, -6, 0], neck: [2, 0, 0], head: [4, 8, 0], uaR: [-12, -8, 44], faR: [0, -16, 104], haR: [0, 0, 6] },
+        { t: 0.95, spine: [-2, 0, 0], chest: [-6, -6, 0], neck: [0, 0, 0], head: [-2, 8, -7], uaR: [-12, -8, 50], faR: [0, -16, 98], haR: [0, 0, 18] },
+        { t: 1.25, spine: [-2, 0, 0], chest: [-6, -6, 0], neck: [0, 0, 0], head: [-4, 6, 4], uaR: [-12, -8, 47], faR: [0, -16, 101], haR: [0, 0, 10] },
+        { t: 1.75, ease: "out", hips: [2, 0, -5], spine: [-2, 0, 4], chest: [-6, 0, 2], head: [-4, 0, 0], ua: [4, 0, -44], fa: [0, -54, 0], thL: [-40, 0, 8], skL: [16, 0, 0], thR: [-12, 0, 8], skR: [18, 0, 0] },
+        { t: 1.92, ease: "in", hips: [4, 0, 2], spine: [4, 0, 0], chest: [2, 0, 0], head: [4, 0, 0], ua: [0, 0, -48], fa: [0, -40, 0], thL: [-14, 0, 8], skL: [6, 0, 0], thR: [-20, 0, 8], skR: [26, 0, 0] },
+        { t: 2.30, ease: "out", hips: [0, 0, 0], spine: [-4, 0, 0], chest: [-10, 0, 0], neck: [-2, 0, 0], head: [-8, 0, 0], sh: [0, 0, 8], ua: [6, 0, -40], fa: [0, -50, 0] },
+        { t: 3.1 }
+      ] },
+
       hit: { dur: 0.6, keys: [
         { t: 0 },
         { t: 0.10, ease: "out", pos: [0, 0, -0.04], hips: [-4, 8, 0], spine: [-8, 6, 0], chest: [-10, 12, 0], neck: [6, -6, 0], head: [12, -16, 6], ua: [-16, 0, -36], fa: [0, -56, 0] },
@@ -1240,7 +1345,7 @@
       } };
     },
     special: function (k, m, a) {
-      return { clip: "special", fade: 0.12, cine: { title: "Solidification", color: "#22d3ee", at: 1.7, tall: 0.95 }, marks: {
+      return { clip: "special", fade: 0.12, cine: { plan: "armure", title: "Solidification", color: "#22d3ee", at: 1.7 }, marks: {
         stomp: function () { var p = k.handPos(m, "footL"); k.dust(p.x, p.z, 7, 0.5); k.ring(p.x, 0.14, p.z, 0x7fe9ff, 1.5, 0.45, 0.045); k.splash(p.x, 0.2, p.z, 8, 0.7); k.shake(0.1); },
         rise: function () { k.vortex(m, 1.15); },
         seal: function () { a.lit = true; k.stop(0.06); k.shake(0.12); k.ring(a.px, 1.0, a.pz, 0xb48bff, 1.3, 0.4, 0.04); k.sparks(a.px + sin(m.yaw) * 0.35, 1.1, a.pz + cos(m.yaw) * 0.35, 0xbff3ff, 14, 0.9, 1.2, 0.5, 0.04); },
@@ -1301,6 +1406,7 @@
     height: tall(1.57),
     speed: { walk: 1.7, run: 3.0 }, runFrom: 4,
     stride: { walk: 1.22, run: 1.66 },
+    vie: { vif: 1.1, buste: 1.3, penche: 0.3, poids: 0.85 }, mou: [{ b: "head", a: [0, 0.93, 0], t: [0, 1.02, 0.04], r: 0.11, k: 150, c: 6, max: 0.026 }],
     look: { rim: [0.62, 0.42, 0.95], heat: [0.65, 0.2, 1.0], glow: 0xb45cff },
     axe: function (name, t, dur) {
       if (name === "attack") return t > 0.03 && t < dur - 0.3 ? "swing" : null;
@@ -1382,6 +1488,18 @@
         { t: 3.7 }
       ] },
 
+      /* tour sur la pointe du pied, puis le doigt vers le ciel */
+      tic: { dur: 2.3, keys: [
+        { t: 0 },
+        { t: 0.26, ease: "out", hips: [2, 26, 0], spine: [4, 6, 0], chest: [2, 10, 0], head: [4, -26, 0], uaL: [-30, -40, -40], faL: [0, -70, 0], uaR: [10, 20, -30], faR: [0, -40, 0], th: [-26, 0, 3], sk: [40, 0, 0] },
+        { t: 0.42, ease: "in", air: 0.02, hips: [0, -90, 0], spine: [0, 0, 0], chest: [0, 0, 0], head: [0, -40, 0], ua: [-30, -44, -50], fa: [0, -104, 0], thL: [-8, 0, 0], skL: [10, 0, 0], thR: [-44, 0, 0], skR: [84, 0, 0], ft: 34 },
+        { t: 0.55, ease: "lin", air: 0.02, hips: [0, -210, 0], head: [0, -20, 0], ua: [-30, -44, -52], fa: [0, -108, 0], thL: [-6, 0, 0], skL: [8, 0, 0], thR: [-44, 0, 0], skR: [84, 0, 0], ft: 36 },
+        { t: 0.70, ease: "out", hips: [0, -346, 4], spine: [0, 0, -4], chest: [-4, 0, 0], head: [0, 10, 0], ua: [-14, -20, -50], fa: [0, -70, 0], th: [-16, 0, 6], sk: [22, 0, 0] },
+        { t: 0.98, ease: "back", hips: [0, -374, 10], spine: [0, 0, -9], chest: [-8, 8, -8], neck: [-4, 0, 0], head: [-14, 16, 8], uaR: [-6, 0, 74], faR: [0, -4, 0], haR: [0, 0, 10], uaL: [20, 0, -44], faL: [0, -70, 0], thL: [-22, 0, 10], skL: [30, 0, 0], thR: [4, 0, 8], skR: [2, 0, 0], ftL: 18 },
+        { t: 1.50, hips: [0, -374, 10], spine: [0, 0, -9], chest: [-6, 8, -8], neck: [-4, 0, 0], head: [-6, 14, 6], uaR: [-6, 0, 72], faR: [0, -8, 0], haR: [0, 0, 10], uaL: [20, 0, -44], faL: [0, -72, 0], thL: [-22, 0, 10], skL: [30, 0, 0], thR: [4, 0, 8], skR: [2, 0, 0], ftL: 18 },
+        { t: 2.3, hips: [0, -374, 3] }
+      ] },
+
       hit: { dur: 0.62, keys: [
         { t: 0 },
         { t: 0.10, ease: "out", pos: [0, 0, -0.08], hips: [-8, 10, 0], spine: [-10, 0, 0], chest: [-14, 16, 0], neck: [8, -10, 0], head: [14, -30, 10], uaL: [-20, 0, -20], uaR: [-30, 0, -10], fa: [0, -60, 0], ha: [0, 0, 24], thL: [-28, 0, 6], skL: [22, 0, 0] },
@@ -1422,7 +1540,7 @@
     special: function (k, m, a) {
       function at() { return [a.px + sin(m.yaw) * 0.35, a.pz + cos(m.yaw) * 0.35]; }
       function lick() { var p = at(); k.notes(p[0], 1.0, p[1], 3, 0.6); k.ring(p[0], 0.95, p[1], 0xb45cff, 0.7, 0.3, 0.025); }
-      return { clip: "special", fade: 0.12, cine: { title: "Purple Rain", color: "#a83dff", at: 2.2, tall: 0.6 }, marks: {
+      return { clip: "special", fade: 0.12, cine: { plan: "concert", title: "Purple Rain", color: "#a83dff", at: 2.2 }, marks: {
         snap: function () { var h = k.handPos(m, "handR"); k.sparks(h.x, h.y, h.z, 0xffd45a, 7, 0.6, 0.6, 0.35, 0.035); },
         chord: function () { var p = at(); k.clouds(a.px, a.pz, 2.6); k.notes(p[0], 1.0, p[1], 6, 0.9); k.ring(p[0], 0.95, p[1], 0xffd45a, 1.2, 0.4, 0.035); k.ring(p[0], 0.95, p[1], 0xb45cff, 1.7, 0.5, 0.03, 0.06); k.shake(0.07); },
         lick1: lick, lick2: lick, lick3: lick,
@@ -1447,6 +1565,7 @@
     height: tall(2.00), field: true,
     speed: { walk: 1.5, run: 2.5 }, runFrom: 4,
     stride: { walk: 1.41, run: 1.97 },
+    vie: { vif: 1.6, buste: 0.5, saccade: true, poids: 1.7 },
     look: { rim: [0.6, 0.45, 1.0], heat: [0.6, 0.25, 1.0], glow: 0xa766ff },
     solids: [
       { b: "foot", p: [0, -0.105, -0.07] }, { b: "toe", p: [0, -0.03, 0.05] }, { b: "shin", p: [0, 0, 0], r: 0.09 },
@@ -1494,6 +1613,21 @@
         { t: 0.10, ease: "out", hips: [10, 0, 0], spine: [4, 0, 0], chest: [2, 8, 0], neck: [-4, -4, 0], head: [-6, -4, 0], uaL: [-6, -72, 2], faL: [0, 8, 0], haL: [0, 0, 60], uaR: [6, -10, -40], faR: [0, -96, 0], thL: [-34, 0, 4], skL: [46, 0, 0], thR: [-18, 0, 4], skR: [40, 0, 0] },
         { t: 0.70, ease: "lin", hips: [11, 0, 0], spine: [4, 0, 0], chest: [2, 10, 0], neck: [-4, -5, 0], head: [-6, -5, 0], uaL: [-6, -74, 4], faL: [0, 10, 0], haL: [0, 0, 64], uaR: [6, -10, -42], faR: [0, -98, 0], thL: [-36, 0, 4], skL: [50, 0, 0], thR: [-20, 0, 4], skR: [44, 0, 0] },
         { t: 1.25 }
+      ] },
+
+      /* autodiagnostic : chaque articulation, cran par cran */
+      tic: { dur: 2.8, keys: [
+        { t: 0 },
+        { t: 0.16, ease: "out", neck: [0, 18, 0], head: [0, 34, 0], fa: [0, -14, 0] },
+        { t: 0.52, neck: [0, 18, 0], head: [0, 34, 0], fa: [0, -14, 0] },
+        { t: 0.68, ease: "out", neck: [0, -18, 0], head: [0, -34, 0], fa: [0, -14, 0] },
+        { t: 1.00, neck: [0, -18, 0], head: [0, -34, 0], fa: [0, -14, 0] },
+        { t: 1.16, ease: "out", head: [6, 0, 0], ua: [-30, 0, -58], fa: [0, -92, 0], ha: [0, 0, 0] },
+        { t: 1.40, head: [6, 0, 0], ua: [-30, 0, -58], fa: [0, -92, 0], ha: [70, 0, 0] },
+        { t: 1.66, head: [6, 0, 0], ua: [-30, 0, -58], fa: [0, -92, 0], ha: [-70, 0, 0] },
+        { t: 1.90, head: [6, 0, 0], ua: [-30, 0, -58], fa: [0, -92, 0], ha: [0, 0, 0] },
+        { t: 2.10, ease: "out", chest: [-6, 0, 0], head: [-6, 0, 0], sh: [0, 0, 8], ua: [0, 20, -34], fa: [0, -30, 0] },
+        { t: 2.8 }
       ] },
 
       hit: { dur: 0.6, keys: [
@@ -1567,6 +1701,7 @@
     height: tall(2.02),
     speed: { walk: 1.35, run: 2.3 }, runFrom: 4,
     stride: { walk: 1.22, run: 1.62 },
+    vie: { vif: 0.75, poids: 1.8 },
     look: { rim: [0.26, 0.25, 0.3], heat: [1.0, 0.72, 0.3], glow: 0xffd27a },
     props: { shield: { dur: 0.2,
       at: function (n, t, d) {
@@ -1675,7 +1810,7 @@
     },
     special: function (k, m, a) {
       function front() { return [a.px + sin(m.yaw) * 0.4, a.pz + cos(m.yaw) * 0.4]; }
-      return { clip: "special", fade: 0.12, cine: { title: "Dôme de Verre", color: "#ffd27a", at: 1.2, tall: 0.75 }, marks: {
+      return { clip: "special", fade: 0.12, cine: { title: "Dôme de Verre", color: "#ffd27a", at: 1.2 }, marks: {
         raise: function () { a.lit = true; var p = k.at(m, "shield", [0, 0, 0.03]); k.ring(p.x, p.y, p.z, STEEL, 0.7, 0.35, 0.03); k.sparks(p.x, p.y, p.z, 0xffe9b8, 10, 0.7, 0.9, 0.5, 0.035); },
         plant: function () { var p = front(); k.dust(p[0], p[1], 12, 0.9); k.ring(p[0], 0.14, p[1], STEEL, 1.4, 0.4, 0.05); k.stop(0.08); k.shake(0.18); },
         dome: function () { k.dome(m, a.px, a.pz); k.shake(0.08); }
@@ -1712,6 +1847,7 @@
     height: tall(1.48), aimed: true,
     speed: { walk: 1.9, run: 3.7 }, runFrom: 4,
     stride: { walk: 1.06, run: 1.4 },
+    vie: { vif: 1.5, buste: 0.8, penche: 0.25, poids: 0.7 }, mou: [{ b: "head", a: [0, 0.95, -0.07], t: [0, 0.88, -0.18], r: 0.10, k: 95, c: 5, max: 0.05 }],
     look: { rim: [0.1, 0.08, 0.05], heat: [0.12, 1.0, 0.35], glow: VENOM },
     free: ["rat"],
     props: { dagger: { dur: 0.1,
@@ -1825,7 +1961,7 @@
     special: function (k, m, a) {
       var L = max(0, a.dist - 0.6);
       a.gentle = false;
-      return { clip: "special", fade: 0.1, lunge: L, cine: { title: "Empoisonnement", color: "#4dff7c", at: 0.5, pan: 1.0 }, marks: {
+      return { clip: "special", fade: 0.1, lunge: L, cine: { plan: "course", title: "Empoisonnement", color: "#4dff7c", at: 0.5, pan: 1.0 }, marks: {
         coat: function () { a.lit = true; var h = k.at(m, "dagger", [0, 0, 0.19]); k.venom(h.x, h.y, h.z, 9, 0.14, 0.9); },
         dash: function () { k.dust(a.px, a.pz, 6, 0.6); k.venom(a.px, 0.5, a.pz, 8, 0.35, 0.7); },
         contact: function () { k.land(a); k.show(m); k.ring(a.x, 0.8, a.z, VENOM, 1.0, 0.32, 0.04); k.venom(a.x, 0.8, a.z, 18, 0.4, 1.3); k.stop(0.1); k.shake(0.09); },
@@ -1858,6 +1994,7 @@
     height: tall(1.76), aimed: true,
     speed: { walk: 1.75, run: 3.1 }, runFrom: 4,
     stride: { walk: 1.16, run: 1.55 },
+    vie: { vif: 1.25, buste: 0.6 }, mou: [{ b: "head", a: [0, 0.90, -0.02], t: [0, 0.99, 0.01], r: 0.11, k: 160, c: 6, max: 0.022 }],
     look: { rim: [0.16, 0.18, 0.12], heat: [1.0, 0.35, 0.12], glow: 0xff6a3a },
     props: { rifle: { dur: 0.16,
       at: function (n, t, d) {
@@ -1986,6 +2123,7 @@
     height: tall(1.99), aimed: true, builds: "wall",
     speed: { walk: 1.45, run: 2.5 }, runFrom: 4,
     stride: { walk: 1.28, run: 1.75 },
+    vie: { vif: 1.05, penche: 0.25, poids: 1.3 }, mou: [{ b: "head", a: [0, 0.88, -0.03], t: [0, 1.0, -0.04], r: 0.13, k: 240, c: 7, max: 0.016 }],
     look: { rim: [0.62, 0.5, 0.28], heat: [1.0, 0.66, 0.12], glow: OCHRE,
       tons: { or: [[0.013, 0.0065, 0.0006], [0.095, 0.047, 0.003], [0.275, 0.133, 0.005], [0.546, 0.287, 0.013], [0.807, 0.515, 0.084]] } },   // l'or de sa planche
     free: ["jaw"],
@@ -2088,7 +2226,7 @@
     },
     special: function (k, m, a) {
       a.gentle = true;
-      return { clip: "special", fade: 0.1, cine: { title: "Mur", color: "#ffc23a", at: 0.92, tall: 0.6 }, marks: {
+      return { clip: "special", fade: 0.1, cine: { title: "Mur", color: "#ffc23a", at: 0.92 }, marks: {
         whirl: function () { a.lit = true; k.dust(a.px, a.pz, 6, 0.7); },
         slam: function () { k.slam(a.px + a.dx * 0.42, a.pz + a.dz * 0.42); k.stop(0.1); k.shake(0.24); },
         wall: function () { k.land(a); k.wall(m, a.px, a.pz, a.dx, a.dz); k.shake(0.16); }
@@ -2121,6 +2259,7 @@
     height: tall(1.65), aimed: true, swaps: true,
     speed: { walk: 1.75, run: 3.1 }, runFrom: 4,
     stride: { walk: 1.08, run: 1.46 },
+    vie: { vif: 1.1, buste: 0.8, penche: 0.35, poids: 0.8 }, mou: [{ b: "head", a: [0, 0.95, 0], t: [0, 1.01, 0.03], r: 0.06, k: 130, c: 5, max: 0.03 }, { b: "head", a: [0, 0.89, -0.03], t: [0, 0.81, -0.08], r: 0.11, k: 150, c: 6, max: 0.022 }],
     look: { rim: [0.28, 0.21, 0.27], heat: [0.6, 0.25, 1.0], glow: PLASMA },
     props: { tube: { dur: 0.18,
       at: function (n, t, d) {
@@ -2233,7 +2372,7 @@
       } };
     },
     special: function (k, m, a) {
-      return { clip: "special", fade: 0.1, cine: { title: "Permutation", color: "#a55cff", at: 0.9, pan: 1.2 }, marks: {
+      return { clip: "special", fade: 0.1, cine: { plan: "permutation", title: "Permutation", color: "#a55cff", at: 0.9 }, marks: {
         plant: function () { a.lit = true; k.dust(a.px, a.pz, 6, 0.5); k.ring(a.px, 0.14, a.pz, PLASMA, 1.0, 0.4, 0.04); k.shake(0.07); },
         open: function () { k.portal(a.px, a.pz, 0.9); k.portal(a.x, a.z, 0.9); },
         swap: function () { k.swap(m, a); k.stop(0.1); k.shake(0.16); },
@@ -2267,6 +2406,7 @@
     height: tall(1.90), aimed: true, builds: "cell",
     speed: { walk: 1.65, run: 3.0 }, runFrom: 4,
     stride: { walk: 1.2, run: 1.7 },
+    vie: { vif: 0.9, buste: 1.1, penche: 0.3 },
     look: { rim: [0.2, 0.11, 0.3], heat: [0.75, 0.25, 1.0], glow: HEX },
     solids: [
       { b: "foot", p: [0, -0.08, -0.03] }, { b: "toe", p: [0, -0.03, 0.05] }, { b: "shin", p: [0, 0, 0], r: 0.035 },
@@ -2366,7 +2506,7 @@
     },
     special: function (k, m, a) {
       a.gentle = true;
-      return { clip: "special", fade: 0.12, cine: { title: "Création", color: "#c36bff", at: 1.1, pan: 1.1 }, marks: {
+      return { clip: "special", fade: 0.12, cine: { plan: "creation", title: "Création", color: "#c36bff", at: 1.1, pan: 1.1 }, marks: {
         gather: function () { a.lit = true; k.magic(a.px, 0.8, a.pz, 16, 0.7, HEX); k.ring(a.px, 0.14, a.pz, HEX, 1.3, 0.6, 0.04); },
         throw: function () { k.plasma(m, "handR", [-0.05, 0, 0], a.x, 0.16, a.z, HEX, 0.16, null, true); },
         create: function () { k.land(a); k.show(m); k.birth(a.x, a.z); k.shake(0.1); }
@@ -2400,6 +2540,7 @@
     height: tall(1.90), rolls: true,
     speed: { walk: 1.6, run: 2.8 }, runFrom: 4,
     stride: { walk: 1.3, run: 1.75 },
+    vie: { vif: 0.9, buste: 0.9, penche: 0.35 },
     look: { rim: [0.22, 0.2, 0.22], heat: [1.0, 0.7, 0.2], glow: 0xffc83a },
     solids: [
       { b: "foot", p: [0, -0.06, -0.05] }, { b: "toe", p: [0, -0.02, 0.07] }, { b: "shin", p: [0, 0, 0], r: 0.045 },
@@ -2527,7 +2668,7 @@
     /* a.roll : résultat déjà tiré par le jeu ; la tête et le dé ne font que l'afficher */
     special: function (k, m, a) {
       var r = a.roll || 4, c = luck(r), clip = r >= 7 ? "jackpot" : r <= 2 ? "bust" : "special";
-      return { clip: clip, fade: 0.12, cine: { title: "Le Dé", color: "#ffc83a", at: 1.0, tall: 0.6 }, marks: {
+      return { clip: clip, fade: 0.12, cine: { title: "Le Dé", color: "#ffc83a", at: 1.0 }, marks: {
         take: function () { k.die(m, r); },
         spin: function () { k.faces(m, r, 0.92); },
         stop: function () { a.lit = true; var h = k.at(m, "head", [0, 0.09, 0]); k.ring(h.x, h.y, h.z, c, 0.9, 0.35, 0.045); k.sparks(h.x, h.y, h.z, c, 14, 0.9, 1.0, 0.5, 0.04); k.stop(0.06); },
@@ -2576,6 +2717,7 @@
     height: tall(1.70),
     speed: { walk: 1.6, run: 4.4 }, runFrom: 2,          /* dès deux cases : sur la planche */
     stride: { walk: 1.06, run: 1.3 }, trail: "snow",
+    vie: { vif: 1.3, poids: 0.9 }, mou: [{ b: "spine", a: [0, 0.68, 0], t: [0, 0.50, 0.03], r: 0.17, k: 190, c: 7, max: 0.018 }],
     look: { rim: [0.16, 0.2, 0.28], heat: [0.4, 0.8, 1.0], glow: ICE },
     props: { board: { dur: 0.2, ride: true,
       at: function (n, t, d) {
@@ -2698,7 +2840,7 @@
       } };
     },
     special: function (k, m, a) {
-      return { clip: "special", fade: 0.1, cine: { title: "Déferlement", color: "#8fd3ff", at: 0.95, tall: 0.5 }, marks: {
+      return { clip: "special", fade: 0.1, cine: { title: "Déferlement", color: "#8fd3ff", at: 0.95 }, marks: {
         draw: function () { k.powder(m.tx, 0.4, m.tz, 6, 0.5, 0, 0); },
         drop: function () { a.lit = true; k.powder(m.tx, 0.14, m.tz, 22, 1.4, 0, 0); k.ring(m.tx, 0.14, m.tz, ICE, 1.5, 0.45, 0.05); k.shake(0.12); },
         storm: function () { k.snow(m.tx, 0.6, m.tz, 26, 0.7, 1.1); k.ring(m.tx, 0.14, m.tz, SNOW, 2.0, 0.6, 0.04); }
@@ -2729,6 +2871,7 @@
     height: tall(1.67), aimed: true,
     speed: { walk: 1.9, run: 3.5 }, runFrom: 4,
     stride: { walk: 1.14, run: 1.6 },
+    vie: { vif: 1.2, buste: 0.8, penche: 0.3, poids: 0.8 },
     look: { rim: [0.24, 0.2, 0.17], heat: [1.0, 0.72, 0.2], glow: AUR },
     /* billes d'or en orbite autour d'une main : [os, rayon, nombre, vitesse] */
     orbs: function (n, t, d) { return n === "cast" ? ["handR", 0.17, 4, 3.2] : n === "idle" && t > 3.0 && t < 5.6 ? ["handR", 0.12, 3, 2.4] : n === "victory" ? ["handL", 0.2, 5, 4] : n === "attack" && t > 0.14 && t < 0.42 ? ["handR", 0.03, 1, 6] : n === "special" && t < 0.98 ? ["handR", 0.2, 5, 5] : null; },
@@ -2854,6 +2997,7 @@
     height: tall(1.74), aimed: true,
     speed: { walk: 1.65, run: 3.0 }, runFrom: 4,
     stride: { walk: 1.12, run: 1.5 },
+    vie: { vif: 0.8, penche: 0.2, poids: 1.3 },
     look: { rim: [0.26, 0.17, 0.12], heat: [1.0, 0.45, 0.25], glow: VIE },
     solids: [
       { b: "foot", p: [0, -0.08, -0.05] }, { b: "toe", p: [0, -0.03, 0.06] }, { b: "shin", p: [0, 0, 0], r: 0.055 },

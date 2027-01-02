@@ -129,6 +129,14 @@
     violet: {
       tone: [[0.018, 0.004, 0.07], [0.075, 0.013, 0.3], [0.19, 0.036, 0.7], [0.34, 0.12, 0.98], [0.64, 0.46, 1]],
       rim: [0.45, 0.28, 0.95], glow: 0x9b55ff
+    },
+    vert: {
+      tone: [[0.002, 0.024, 0.014], [0.006, 0.115, 0.058], [0.018, 0.37, 0.17], [0.09, 0.68, 0.36], [0.5, 0.95, 0.68]],
+      rim: [0.2, 0.75, 0.5], glow: 0x43d9a3
+    },
+    bleu: {
+      tone: [[0.002, 0.01, 0.06], [0.006, 0.045, 0.26], [0.014, 0.15, 0.68], [0.06, 0.36, 0.97], [0.42, 0.72, 1]],
+      rim: [0.25, 0.5, 0.95], glow: 0x4f8cff
     }
   };
   /* ---- yeux vivants ----
@@ -193,6 +201,22 @@
     "  vec3 y = lxOut * min(c * 0.86, vec3(1.0)), A = 1.0 - 0.983729 * y, B = 0.0245786 - 0.432951 * y;\n" +
     "  return max(vec3(0.0), lxIn * ((sqrt(B * B + 4.0 * A * (0.000090537 + 0.238081 * y)) - B) / (2.0 * A))) * 0.5357;\n" +
     "}\n";
+  /* ---- lumière du monde sur le héros ----
+     Assombri au ras du sol (il y est posé, il ne flotte pas), liseré du soleil et du ciel, étoffe
+     et cheveux qui s'éclairent à contre-jour, reflet du ciel sur ce qui est peint lisse (métal,
+     cristal, cuir). Les yeux (lxG) n'y ont pas droit. */
+  var LUEUR_GLSL =
+    "vec3 lxW = inverseTransformDirection(normal, viewMatrix), lxD = normalize(vLieu - cameraPosition), lxQ = reflect(lxD, lxW);\n" +
+    "float lxSol = smoothstep(0.0, 0.42, vLieu.y - uSol); outgoingLight *= mix(vec3(0.60, 0.57, 0.66) + 0.22 * max(lxW.y, 0.0), vec3(1.0), lxSol);\n" +
+    "vec3 lxCo = lxPaint(diffuseColor.rgb); float lxJ = clamp(dot(reflectedLight.directDiffuse, vec3(0.8)), 0.0, 1.0), lxMe = (1.0 - smoothstep(0.38, 0.60, lxR)) * (1.0 - lxG);\n" +
+    "float lxSo = max(dot(lxQ, lxS), 0.0); vec3 lxCi = mix(lxBas * 0.55, mix(lxMil, lxHaut, smoothstep(0.15, 0.9, lxQ.y)), smoothstep(-0.12, 0.10, lxQ.y)) + lxSC * (pow(lxSo, 18.0) * 0.8 + pow(lxSo, 120.0) * 2.4) * (0.25 + 0.75 * lxJ);\n" +
+    "outgoingLight = mix(outgoingLight, outgoingLight * 0.72 + lxCi * mix(lxCo * 1.5, vec3(0.5), 0.12 + 0.5 * pow(lxF, 4.0)), lxMe * 0.55);\n" +
+    "float lxB = pow(lxF, 2.6) * (1.0 - lxG); outgoingLight += lxB * ((lxSC * (0.35 + 0.65 * lxJ) * smoothstep(-0.25, 0.7, dot(lxW, lxS)) * 0.34 + lxMil * (0.5 + 0.5 * lxW.y) * 0.16) * mix(vec3(0.6), lxCo * 1.6, 0.55) + uRim * (0.10 + 0.10 * normal.y));\n" +
+    "outgoingLight += lxCo * lxSC * pow(max(dot(lxD, lxS), 0.0), 3.0) * pow(lxF, 1.5) * 0.45 * (1.0 - lxG);\n";
+  /* La mèche plie de plus en plus vers sa pointe ; hors du fuseau de rayon r, rien ne bouge. */
+  var MOU_GLSL =
+    "\nfor (int i = 0; i < N; i++) { vec3 q = position - uMouA[i].xyz; float t = dot(q, uMouT[i]) / dot(uMouT[i], uMouT[i]), c = clamp(t, 0.0, 1.0);\n" +
+    " transformed += uMouD[i] * c * c * (1.0 - smoothstep(0.72, 1.0, length(q - uMouT[i] * c) / uMouA[i].w)); }";
   var EYE_HEAD =
     "#ifdef LX_FACE\nuniform sampler2D uFaceMap;uniform vec4 uFaceBox;uniform vec3 uFaceCut,uFaceCol[8];uniform float uFace;\n#endif\n" +
     "#ifdef LX_EYES\nuniform sampler2D uEyeMap;uniform vec4 uEyeBox,uEye;uniform vec3 uLid,uLidEq,uSlit;\n" +
@@ -231,22 +255,36 @@
        très loin de la facette, elles la blanchissaient : la facette reprend alors la main */
     var carved = !!m.userData.sculpte;
     if (carved) m.defines = Object.assign({}, m.defines, { LX_CARVED: 1 });
+    m.defines = Object.assign({}, m.defines, { LX_HEROS: 1 });
     m.emissiveMap = null;
+    /* lumière du monde : soleil, ciel et sol, les mêmes que ceux du décor */
+    if (window.LuxWorld) { var W = LuxWorld.uniforms(THREE); u.lxS = W.uSoleil; u.lxSC = W.uSC; u.lxHaut = W.uHaut; u.lxMil = W.uMilieu; u.lxBas = W.uBas; }
+    u.uSol = { value: -99 };
+    /* parties souples sans os : crinière, pompon, chignon… (voir vie3d.js) */
+    var mou = def.mou || [];
+    if (mou.length) {
+      u.uMouA = { value: mou.map(function (q) { return new THREE.Vector4(q.a[0], q.a[1], q.a[2], q.r); }) };
+      u.uMouT = { value: mou.map(function (q) { return new THREE.Vector3(q.t[0] - q.a[0], q.t[1] - q.a[1], q.t[2] - q.a[2]); }) };
+      u.uMouD = { value: mou.map(function () { return new THREE.Vector3(); }) };
+    }
     m.onBeforeCompile = function (sh) {
-      sh.vertexShader = "varying vec3 vBind;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvBind = position;");
+      if (window.LuxRender) LuxRender.air(sh);
+      sh.vertexShader = "varying vec3 vBind, vLieu;\n" + (mou.length ? "uniform vec4 uMouA[" + mou.length + "];uniform vec3 uMouT[" + mou.length + "],uMouD[" + mou.length + "];\n" : "") +
+        sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvBind = position;" + (mou.length ? MOU_GLSL.replace("N", mou.length) : ""))
+          .replace("#include <project_vertex>", "#include <project_vertex>\nvLieu = (modelMatrix * vec4(transformed, 1.0)).xyz;");
       for (var k in u) sh.uniforms[k] = u[k];
-      sh.fragmentShader = "uniform float uFlash,uHeat,uTime,uSkin,uGlow;uniform vec3 uRim,uHeatCol,uTone[5];varying vec3 vBind;\n" + EYE_HEAD + PAINT_GLSL + sh.fragmentShader
+      sh.fragmentShader = "uniform float uFlash,uHeat,uTime,uSkin,uGlow,uSol;uniform vec3 uRim,uHeatCol,uTone[5],lxS,lxSC,lxHaut,lxMil,lxBas;varying vec3 vBind, vLieu;\n" + EYE_HEAD + PAINT_GLSL + sh.fragmentShader
         .replace("#include <map_fragment>", "#include <map_fragment>\n" + SKIN_GLSL)
         .replace("#include <roughnessmap_fragment>", "float lxR = (lxK.b - lxY) * 2.778 + 0.5, lxG = clamp((0.3 - lxR) * 3.6, 0.0, 1.0) * (1.0 - lxLid), roughnessFactor = clamp(max(lxR, lxG), 0.3, 1.0);")
         .replace("#include <lights_physical_fragment>", "#ifdef LX_CARVED\nvec3 lxFn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));\nnormal = normalize(mix(lxFn, normal, smoothstep(0.1, 0.6, dot(normal, lxFn))));\n#endif\n#include <lights_physical_fragment>\nmaterial.diffuseColor = vec3(1.0);")
         .replace("#include <output_fragment>",
         "float lxF = 1.0 - saturate(dot(normalize(vViewPosition), normal));\n" +
         "outgoingLight = lxPaint(diffuseColor.rgb) * mix(1.9 * totalDiffuse / (totalDiffuse + 0.95), vec3(1.0 + 0.35 * lxG) * mix(1.0, uGlow, smoothstep(0.5, 0.9, lxG)), lxG) + totalSpecular * (0.6 - 0.6 * lxG);\n" +
-        "outgoingLight += uRim * pow(lxF, 3.0) * (0.3 + 0.25 * normal.y);\n" +
+        LUEUR_GLSL +
         "outgoingLight += uHeatCol * uHeat * (pow(lxF, 1.6) * 1.5 + 0.12) * (0.8 + 0.2 * sin(uTime * 14.0));\n" +
         "outgoingLight = mix(outgoingLight, vec3(1.0, 0.93, 0.86), uFlash);\n#include <output_fragment>");
     };
-    m.customProgramCacheKey = function () { return (eyes ? "lux-hero-yeux" : faces ? "lux-hero-visages" : "lux-hero") + (carved ? "-sculpte" : ""); };
+    m.customProgramCacheKey = function () { return (eyes ? "lux-hero-yeux" : faces ? "lux-hero-visages" : "lux-hero") + (carved ? "-sculpte" : "") + (mou.length ? "-mou" + mou.length : ""); };
     m.userData = { u: u, eyes: eyes };
     return m;
   }
@@ -389,7 +427,7 @@
     this.rest = bones.hips.position.clone();
     this.clips = BAKED[id] || (BAKED[id] = bake(THREE, id, bones, this.order));
     this.name = "idle"; this.t = Math.random() * this.clips.idle.dur; this.rate = 1;
-    this.fade = 1; this.fadeDur = 0.2; this.rootF = 0; this.done = false; this.onMark = null;
+    this.ampli = 1; this.fade = 1; this.fadeDur = 0.2; this.rootF = 0; this.done = false; this.onMark = null;
     var N = this.order.length;
     this.from = new Float32Array(N * 4); this.now = new Float32Array(N * 4);
     this.hFrom = [0, 0, 0]; this.hNow = [0, 0, 0];
@@ -397,7 +435,7 @@
     this.update(0);
   }
 
-  /* skin : "or", "violet" (équipes), "magenta" (menu Champions), ou rien pour les couleurs d'origine. */
+  /* skin : "or", "violet", "vert", "bleu" (équipes A à D), "magenta" (menu Champions), ou rien pour les couleurs d'origine. */
   Actor.prototype.setSkin = function (skin) {
     var s = SKINS[skin], look = this.def.look || {}, u = this.u;
     this.skin = s ? skin : null;
@@ -442,10 +480,13 @@
     if (a.far) return;
     var info = a.mat.userData.eyes, play = info.jeu;
     s.look -= dt; s.blink -= dt;
-    if (!calm) {
+    if (!calm || a.oeil) {
       HEAD_Q = HEAD_Q || a.root.quaternion.clone(); ROOT_Q = ROOT_Q || HEAD_Q.clone(); FRONT = FRONT || a.rest.clone();
       a.bones.head.getWorldQuaternion(HEAD_Q); a.root.getWorldQuaternion(ROOT_Q);
-      FRONT.set(0, 0, 1).applyQuaternion(ROOT_Q).applyQuaternion(HEAD_Q.invert());
+      if (a.oeil) { var hp = a.bones.head.matrixWorld.elements; FRONT.set(a.oeil.x - hp[12], a.oeil.y - hp[13], a.oeil.z - hp[14]).normalize(); }      // ce qu'il regarde (vie3d.js)
+      else FRONT.set(0, 0, 1).applyQuaternion(ROOT_Q);
+      FRONT.applyQuaternion(HEAD_Q.invert());
+      if (a.oeil && Math.abs(FRONT.x * 1.8 - s.x) > 0.9 && s.blink > 0.4) s.blink = 0;
       s.tx = Math.max(-1, Math.min(1, FRONT.x * 1.8)); s.ty = Math.max(-1, Math.min(1, FRONT.y * 1.8)); s.look = 0.5;
     } else if (s.look <= 0) {
       var away = Math.random() < 0.55;
@@ -460,6 +501,7 @@
     if (b > 0.24) s.blink = Math.random() < 0.16 ? 0.08 : 2 + Math.random() * 4;
     var rest = LIDS[n] === undefined ? 0.2 : LIDS[n];
     if (n === "hit" && a.t > 0.28) rest = 0.15;
+    if (a._vie) rest = Math.max(rest, 0.26 * a._vie.f + 0.35 * a._vie.so + 0.14 * a._vie.po);      // blessé, sonné : l'œil se ferme à demi
     if (a.def.clips[n] && a.def.clips[n].lids) rest = a.def.clips[n].lids(a.t);      // paupières jouées par le geste (MOM'S)
     s.lid += (rest - s.lid) * (1 - Math.exp(-dt * 16));
     var lid = Math.max(s.lid, shut), act = !calm && n !== "walk" && n !== "run", now = a.u.uTime.value;
@@ -479,6 +521,7 @@
     var v = EASE.io(this.fade), x = this.t / c.dur * (c.n - 1), f = Math.min(c.n - 2, Math.floor(x)), u = x - f, N = this.order.length, i;
     for (i = 0; i < N; i++) {
       slerpFlat(this.now, i * 4, this.from, c.q, (f * N + i) * 4, ((f + 1) * N + i) * 4, u, v);
+      if (this.ampli < 1) slerpFlat(this.now, i * 4, this.now, this.clips.idle.q, i * 4, i * 4, 0, 1 - this.ampli);      // petits pas : le geste s'arrête à mi-chemin du repos
       this.bones[this.order[i]].quaternion.fromArray(this.now, i * 4);
     }
     for (i = 0; i < 3; i++) {
@@ -487,6 +530,7 @@
     }
     this.bones.hips.position.set(this.rest.x + this.hNow[0], this.rest.y + this.hNow[1], this.rest.z + this.hNow[2]);
     this.rootF = c.root[f] * (1 - u) + c.root[f + 1] * u;
+    if (this.vie && window.LuxVie) LuxVie.pose(this, dt);          // inertie, regard, fatigue (vie3d.js), avant l'étoffe et les objets portés
     if (this.cloth.length) swing(this, dt);
     if (this.props.length) carry(this, dt);
     this.u.uTime.value += dt;

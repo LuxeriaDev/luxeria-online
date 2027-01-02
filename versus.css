@@ -27,8 +27,9 @@
    qu'elle. Sans cela (terrain dans .vs-side), l'écran tombait à quelques images par seconde. */
 .vs-side { position: absolute; inset: 0; pointer-events: none; }      /* chaque camp couvre tout l'écran : il ne doit jamais prendre le clic de l'autre */
 #versus-dialog:not(.go) .vs-ready { pointer-events: auto; }
-.vs-land { position: absolute; inset: 0; overflow: hidden; clip-path: var(--clip, none); will-change: transform; background: radial-gradient(48% 60% at var(--cx) 66%, color-mix(in srgb, var(--team) 46%, transparent), transparent), linear-gradient(color-mix(in srgb, var(--deep) 80%, transparent), color-mix(in srgb, var(--deep) 34%, transparent) 45%, color-mix(in srgb, var(--deep) 90%, transparent)), var(--land, none) var(--at, 50% 50%) / var(--zoom, cover) no-repeat, var(--deep); }
-.vs-a { --deep: #4a2305; } .vs-b { --deep: #1b0c47; } .vs-c { --deep: #06301f; } .vs-d { --deep: #06264d; }
+.vs-land { position: absolute; inset: 0; overflow: hidden; clip-path: var(--clip, none); will-change: transform; background: radial-gradient(42% 52% at var(--cx) 64%, color-mix(in srgb, var(--deep) 58%, transparent), transparent), linear-gradient(color-mix(in srgb, var(--deep) 46%, transparent), transparent 30%, transparent 58%, color-mix(in srgb, var(--deep) 86%, transparent)), linear-gradient(var(--jour), var(--jour)), var(--land, none) var(--at, 50% 50%) / var(--zoom, cover) no-repeat, var(--deep); background-blend-mode: normal, normal, multiply, normal; }
+/* --deep : ombre du camp ; --jour : sa lumière, qui teinte le terrain comme un coucher de soleil */
+.vs-a { --deep: #3a1a06; --jour: #ffd98f; } .vs-b { --deep: #170a3f; --jour: #bba8ff; } .vs-c { --deep: #04281a; --jour: #a5ecbb; } .vs-d { --deep: #052044; --jour: #a3d1ff; }
 /* entrée finie : le fond redevient une image fixe, sans découpe à refaire à chaque image */
 .vs-side.set .vs-land { will-change: auto; }
 .vs-side.set .vs-rush { display: none; }
@@ -96,7 +97,7 @@
 .vs-bolt polyline { fill: none; stroke: rgba(150, 215, 255, 0.45); stroke-width: max(9px, calc(26 * var(--u))); vector-effect: non-scaling-stroke; stroke-linejoin: bevel; }
 .vs-bolt polyline + polyline { stroke: #fff; stroke-width: max(3px, calc(8 * var(--u))); }
 .vs-bolt.flat { display: none; }
-.vs-mark { position: absolute; left: 51.7%; top: 29%; z-index: 4; translate: -50% -50%; color: #fff; font-size: calc(220 * var(--u)); line-height: 1; text-shadow: calc(-7 * var(--u)) 0 0 var(--team-a), calc(7 * var(--u)) 0 0 var(--team-b), 0 calc(12 * var(--u)) 0 rgba(3, 10, 20, 0.75); pointer-events: none; animation: vs-slam 0.28s 0.3s cubic-bezier(0.3, 0, 0.4, 1) both; }
+.vs-mark { position: absolute; left: 50.6%; top: 47%; z-index: 4; translate: -50% -50%; color: #fff; font-size: calc(220 * var(--u)); line-height: 1; text-shadow: calc(-7 * var(--u)) 0 0 var(--team-a), calc(7 * var(--u)) 0 0 var(--team-b), 0 calc(12 * var(--u)) 0 rgba(3, 10, 20, 0.75); pointer-events: none; animation: vs-slam 0.28s 0.3s cubic-bezier(0.3, 0, 0.4, 1) both; }
 .vs-sparks { position: absolute; left: 51.7%; top: 29%; z-index: 3; pointer-events: none; }
 .vs-sparks i { position: absolute; width: calc(16 * var(--u)); height: calc(16 * var(--u)); background: var(--c); opacity: 0; animation: vs-spark 0.75s 0.36s ease-out both; }
 /* onde de choc au centre, traits de vitesse pendant l'entrée, à-coup d'une équipe prête */
@@ -115,13 +116,17 @@
 .quad .vs-c { --at: 0 100%; left: 0; bottom: 0; animation: vs-from-a 0.3s cubic-bezier(0.7, 0, 1, 0.6) both; }
 .quad .vs-d { --at: 100% 100%; right: 0; bottom: 0; animation: vs-from-b 0.3s cubic-bezier(0.7, 0, 1, 0.6) both; }
 .quad .vs-side { box-shadow: inset 0 0 0 max(1px, calc(3 * var(--u))) var(--team); }
-.quad .vs-in { inset: 0 calc(110 * var(--u)) 0; padding: calc(20 * var(--u)) 0; gap: calc(6 * var(--u)); }
+.quad .vs-in { inset: 0 calc(44 * var(--u)) 0; padding: calc(20 * var(--u)) 0; gap: calc(6 * var(--u)); }
 #versus-dialog .quad h2 { width: calc(420 * var(--u)); }
 #versus-dialog .quad h2 .bn { --bn: calc(100 * var(--u)); }
 .quad .vs-team .front { height: 100%; }
 .quad .vs-team .front .vs-fig { width: calc(280 * var(--u)); }
 .quad .vs-team .star .vs-fig { width: calc(350 * var(--u)); }
-.quad .vs-team b { font-size: max(12px, calc(26 * var(--u))); }
+/* seize noms à l'écran : le rôle se réduit à son dessin, à gauche du nom */
+.quad .vs-team b { display: flex; align-items: center; gap: 0.2em; padding: calc(5 * var(--u)) calc(8 * var(--u)); font-size: max(12px, calc(27 * var(--u))); white-space: nowrap; }
+.quad .vs-team b small { order: -1; font-size: 0; }
+.quad .vs-team b svg { width: max(13px, calc(29 * var(--u))); height: max(13px, calc(29 * var(--u))); }
+@media (max-width: 640px) { .quad .vs-team b small { display: none; } }
 .quad .vs-letter { width: calc(110 * var(--u)); height: calc(160 * var(--u)); font-size: calc(84 * var(--u)); }
 .quad .vs-ready { min-width: calc(260 * var(--u)); min-height: max(40px, calc(64 * var(--u))); font-size: max(14px, calc(32 * var(--u))); }
 .quad .vs-mark { left: 50%; top: 50%; font-size: calc(150 * var(--u)); }

@@ -48,6 +48,7 @@
   function scene(tokens, more) {
     calm(lesson !== COUNT - 1);
     setActiveMap(FIELD);
+    LuxView.vider();
     state = defaultState();
     state.mapName = GAME.activeMap;
     state.phase = "playing";
@@ -63,8 +64,8 @@
   function at(id, x, y) { var t = tokenById(id); return !!t && t.x === x && t.y === y; }
   function foeHp(id) { var t = tokenById(id); return t && !t.dead ? t.hp : 0; }
   var OK = "✓ Réussi";
-  /* Champions à charger pendant une leçon, pour que la suivante s'ouvre sans attendre. */
-  var NEXT = [["prince", "xixz"], ["scrab"], ["vini"], ["braut"], [], []];
+  /* Champions de chaque leçon : chargés pendant la précédente, et pendant que Pat dit bonjour. */
+  var CAST = [["koga"], ["prince", "xixz"], ["scrab", "xixz"], ["koga", "vini"], ["braut", "xixz"], ["braut", "scrab", "prince", "xixz", "koga"]];
 
   /* `ask` : une explication à lire, sans geste ; `wide` garde claires toutes les cases vertes ; `show` y entoure une partie de l'écran.
      Une étape : texte, geste attendu (`cell`, `token`, `act`), case ou bouton éclairé, et `until`, vrai quand c'est fait.
@@ -147,6 +148,7 @@
   var OOPS = ["Ce n'est pas le bon endroit. Touche ce qui est entouré en doré."], oops = 0, quip = 0;
   function wrong() {
     var s = now(); if (!s || s.end) return;
+    if (window.LuxSound) LuxSound.ui("refus");
     speak(OOPS[oops++ % OOPS.length], "", "montre");
     clearTimeout(quip);
     quip = setTimeout(function () { if (now() === s) speak(s.say, s.note, moveFor(s)); }, 2600);
@@ -283,6 +285,7 @@
     next.hidden = !s.end && !s.ask;
     next.textContent = s.end && lesson === COUNT - 1 ? "Terminer" : "Continuer";
     if (s.ask) next.focus({ preventScroll: true });
+    if (window.LuxSound) LuxSound.ui(!s.end ? "parole1" : lesson === COUNT - 1 ? "gagne" : "etoile");
     if (!s.end) return;
     keep({ done: Math.max(progress().done, lesson + 1) });
     guide.style.setProperty("--done", (lesson + 1) / COUNT);
@@ -395,6 +398,8 @@
   function wants(x, y) { var s = asked(); return !!s && !!s.token && onCell(s, x, y); }
   /* Et cette case ? Un champion debout devant elle ne doit pas prendre le clic. */
   function wantsCell(x, y) { var s = asked(); return !!s && !s.token && onCell(s, x, y); }
+  /* Rien n'est encore choisi : la caméra s'approche de celui que Pat présente. */
+  function zone() { var s = asked(), t = s && s.token && tokenById(s.token); return tutorial && t && lesson < COUNT - 1 ? [t.x, t.y] : null; }
   function asked() { var s = now(); return !s || s.end || s.ask ? null : s.free ? hint : s; }
   guard("cellClick", onCell);
   guard("attackAt", onCell);
@@ -438,7 +443,8 @@
       if (t < (chained ? 450 : 1300) || l.done < l.total && t < 15000) { setTimeout(ready, 100); return; }
       shade.classList.remove("on");
       if (step === 0 && now()) pat(moveFor(now().free && hint || now()), 1);      // le premier geste, caché jusque-là par le fondu
-      LuxView.warm(NEXT[n]);
+      if (step === 0 && zone()) LuxView.salut(now().token);
+      LuxView.warm(CAST[n + 1] || []);
     })();
   }
 
@@ -462,6 +468,7 @@
       setAiTeams(saved.ai); aiDifficulty = saved.difficulty; turnTimerHeld = saved.held;
       calm(false);
       setActiveMap(HOME_MAP);
+      LuxView.vider();
       state = load();
       lesson = step = -1;
       document.body.classList.remove("tuto-on");
@@ -499,10 +506,10 @@
       s = hint;
     }
     if (!p) return null;
-    if (p.w) return { x: p.x - p.w / 2, y: p.y - p.h / 2, w: p.w, h: p.h };
+    if (p.w && !p.corps) return { x: p.x - p.w / 2, y: p.y - p.h / 2, w: p.w, h: p.h };
     var pts = [], c = s.token ? null : s.cell;
     /* le champion choisi, et celui dont on parle, de la tête aux pieds */
-    [s.token, s.ask ? null : selectedTokenId].forEach(function (id) { var k = id && tokenById(id); if (k) pts.push([k.x, k.y], [k.x, k.y, 1.9]); });
+    [s.token, s.ask ? null : selectedTokenId].forEach(function (id) { var k = id && tokenById(id); if (k) pts.push([k.x, k.y], [k.x, k.y, LuxView.height(id)]); });
     if (c) pts.push([c[0] - 0.5, c[1] - 0.5], [c[0] + 0.5, c[1] + 0.5], [c[0] + 0.5, c[1] - 0.5], [c[0] - 0.5, c[1] + 0.5]);
     if (c && s.tag) pts.push([c[0], c[1], 1.4]);
     if (c && s.wide) reachable.forEach(function (k) { pts.push(k); });
@@ -523,14 +530,17 @@
         if (r && r.width) p = { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width + 14, h: r.height + 14 };
       } else {
         var t = s.token && tokenById(s.token), c = t ? [t.x, t.y] : s.cell;
-        if (c) p = LuxView.spot(c[0], c[1], t ? 0.25 : 0.1);
+        if (t) {      // un champion : l'anneau l'entoure de la tête aux pieds, sans rien cacher de lui
+          var q = LuxHud.around([[t.x, t.y, 0.05], [t.x, t.y, LuxView.height(t.id)]], 0), e = Math.max(44, q.h);
+          p = { x: q.x + q.w / 2, y: q.y + q.h / 2, w: e * 0.86, h: e + 22, corps: true };
+        } else if (c) p = LuxView.spot(c[0], c[1], 0.1);
         text = t ? nameOf(t) : s.tag;
       }
     }
     if (tutorial || dimmed) { var box = light(p); LuxHud.dim(box); dimmed = !!box; if (box) room(box); }
     mark.hidden = !p;
     if (!p) return;
-    mark.classList.toggle("flat", !!p.w);
+    mark.classList.toggle("flat", !!p.w); mark.classList.toggle("corps", !!p.corps);
     mark.style.width = p.w ? p.w + "px" : ""; mark.style.height = p.h ? p.h + "px" : "";
     mark.style.left = p.x + "px"; mark.style.top = p.y + "px";
     var tag = mark.firstElementChild;
@@ -555,6 +565,7 @@
      Terminée, la liste permet de revoir la leçon voulue. */
   function enter() {
     var done = progress().done;
+    if (LuxView.prepare) LuxView.prepare(CAST[done] || CAST[0], FIELD);
     if (!done) hello();
     else if (done < COUNT) resume(done);
     else list();
@@ -613,5 +624,5 @@
     hello();
   })();
 
-  window.LuxTuto = { open: enter, start: start, leave: leave, wants: wants, wantsCell: wantsCell, get lesson() { return lesson; }, get step() { return step; }, lessons: LESSONS };
+  window.LuxTuto = { open: enter, start: start, leave: leave, wants: wants, wantsCell: wantsCell, zone: zone, get lesson() { return lesson; }, get step() { return step; }, lessons: LESSONS };
 })();

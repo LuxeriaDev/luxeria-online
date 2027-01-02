@@ -445,6 +445,12 @@ test("fichiers : pages à empreintes, compression, revalidation et dossiers priv
   assert.ok(js.body.length < 120000);
   assert.doesNotMatch((await get("/app.js?v=ancien")).h["cache-control"], /immutable/);
   assert.strictEqual((await get("/app.js", { "if-none-match": js.h.etag })).code, 304);
+  /* décors 3D : compressés à l'envoi, identiques à l'arrivée, avec ou sans compression */
+  const zlib = require("node:zlib"), monde = require("node:fs").readFileSync(require("node:path").join(__dirname, "../mondes/sanctuaire.glb"));
+  const br = await get("/mondes/sanctuaire.glb?v=1", { "accept-encoding": "br" }), brut = await get("/mondes/sanctuaire.glb?v=1");
+  assert.strictEqual(br.h["content-encoding"], "br");
+  assert.ok(br.body.length < monde.length * 0.7, "un décor voyage compressé");
+  assert.ok(zlib.brotliDecompressSync(br.body).equals(monde) && brut.body.equals(monde) && !brut.h["content-encoding"]);
   for (const p of ["/server/rooms.js", "/server.js", "/tests/online.test.js", "/.git/config", "/%2e%2e/etc/passwd", "/package.json", "/CLAUDE.md", "/%00", "/%"]) assert.ok((await get(p)).code >= 400, p);
 });
 
@@ -475,4 +481,137 @@ test("une revanche demandée n'attend pas un joueur parti, et une adresse ne rem
   c.send({ type: "start", bots: ["B"], method: "random", mapName: "user-bouche", map: { cols: 15, rows: 10, tiles: Array.from({ length: 10 }, () => Array(15).fill(0)), startZones: { A: zone(0), B: zone(14) }, voidCells: zone(14) } });
   await until(() => c.setup, "composition");
   assert.notStrictEqual(c.setup.mapName, "user-bouche");
+});
+
+/* ---------- mauvais réseau ---------- */
+
+/* Messages en retard mais dans l'ordre, perdus à la coupure : comme un téléphone dans un tunnel. */
+class Shaky extends Player {
+  open() {
+    super.open();
+    const ws = this.ws, deliver = ws.send;
+    this.lines = { in: [], out: [] };
+    ws.send = (raw) => this.later(ws, "in", () => deliver(raw));
+  }
+  later(ws, way, fn) {
+    const line = this.lines[way];
+    line.push(fn);
+    setTimeout(() => { const job = line.shift(); if (this.ws === ws && ws.readyState === 1) job(); }, Math.random() * 12);
+  }
+  send(msg) { const ws = this.ws, raw = JSON.stringify(msg); this.later(ws, "out", () => this.lobby.onMessage(ws, JSON.parse(raw))); }
+  receive(msg) { super.receive(msg); if (msg.type === "state") { this.states = (this.states || 0) + 1; sound(msg.state); } }
+}
+/* Ce qui doit rester vrai dans chaque état reçu, quoi qu'envoient les joueurs. */
+function sound(s) {
+  const seen = new Set(), rows = s.mode === "quad" ? 15 : 10;
+  for (const t of s.tokens) {
+    if (t.dead) continue;
+    assert.ok(Number.isInteger(t.x) && Number.isInteger(t.y) && t.x >= 0 && t.y >= 0 && t.x < 15 && t.y < rows, "pion hors du plateau : " + JSON.stringify([t.id, t.x, t.y]));
+    assert.ok(Number.isFinite(t.hp) && t.hp > 0 && t.hp < 40, "PV impossibles : " + t.id + " " + t.hp);
+    assert.ok(!seen.has(t.x + "," + t.y), "deux pions sur la même case : " + t.id);
+    seen.add(t.x + "," + t.y);
+  }
+}
+const junk = (s, p) => pick([
+  { kind: "end" }, { kind: "cell", x: pick([-1, 3, 7.5, 99, "4", null]), y: pick([0, 5, 1e9]) }, { kind: "attack", x: Math.floor(Math.random() * 15), y: Math.floor(Math.random() * 10) },
+  { kind: "token", id: pick(s.tokens.concat({ id: "__proto__" })).id }, { kind: "ability", id: pick(s.tokens.concat({ id: {} })).id }, { kind: "swap", id: pick(s.tokens.concat({ id: 0 })).id, idx: pick([0, 1, -1, 2.5, "0"]) },
+  { kind: "field", idx: pick([0, 1, 7]) }, { kind: "cancel" }, { kind: "constructor" }, {}, { kind: "cell", x: Math.floor(Math.random() * 15), y: Math.floor(Math.random() * 10) }
+]);
+
+test("tempête : retards, coupures et rafales de demandes, sans blocage ni état impossible", async (t) => {
+  const size = Number(process.env.LUX_STORM) || 6, lobby = lobbyFor(t, { gameGrace: 350, maxRooms: 500 });
+  const total = { cuts: 0, relays: 0, states: 0, rounds: 0 };
+  await Promise.all(Array.from({ length: size }, async (_, g) => {
+    const mode = ["classic", "rampage", "quad"][g % 3], count = mode === "quad" ? 4 : 2;
+    const players = Array.from({ length: count }, (_, i) => new Shaky(lobby, "T" + g + i));
+    players[0].send({ type: "create", mode, version: "v0.1", profile: { name: "T" + g } });
+    await until(() => players[0].code, "salon");
+    players.slice(1).forEach((p) => p.send({ type: "join", code: players[0].code }));
+    await until(() => players.every((p) => p.room && p.room.players.length === count), "salon plein");
+    players[0].send({ type: "start", mapName: "", method: "random" });
+    await until(() => players.every((p) => p.versus), "versus");
+    players.forEach((p) => p.send({ type: "ready" }));
+    const t0 = Date.now();
+    const winner = () => { const r = lobby.rooms.get(players[0].code); return r && r.engine && r.engine.info().winner; };
+    while (!winner()) {
+      if (Date.now() - t0 > 90000) throw new Error("partie " + g + " bloquée : " + JSON.stringify(lobby.rooms.get(players[0].code).engine.info()));
+      for (const p of players) {
+        if (p.ws.readyState !== 1) { if (Date.now() > p.backAt) p.back(); continue; }
+        if (Math.random() < 0.004) { p.cut(); total.cuts++; const d = Math.random() * 700; if (d > 350) total.relays++; p.backAt = Date.now() + d; continue; }
+        if (!p.state) continue;
+        if (Math.random() < 0.3) p.act(junk(p.state, p));
+        if (p.ask) p.send({ type: "answer", id: p.ask.id, value: pick([null, "x", ...((p.ask.desc.opts || {}).options || []).map((o) => o.value)]) });
+        /* coup sensé, calculé sur un état qui peut déjà être dépassé */
+        const s = p.state, mine = s.tokens.filter((k) => k.player === p.team && !k.dead), foes = s.tokens.filter((k) => k.player !== p.team && !k.dead);
+        if (s.phase === "placement" || (p.last.spawn && p.last.spawn.player === p.team)) { p.act({ kind: "cell", x: Math.floor(Math.random() * 15), y: Math.floor(Math.random() * (mode === "quad" ? 15 : 10)) }); continue; }
+        if (s.turn !== p.team || !mine.length || !foes.length) continue;
+        const k = pick(mine), f = pick(foes);
+        p.act({ kind: "token", id: k.id });
+        p.act({ kind: "cell", x: k.x + Math.sign(f.x - k.x) * (Math.random() < 0.5), y: k.y + Math.sign(f.y - k.y) * (Math.random() < 0.7) });
+        p.act({ kind: "attack", x: f.x, y: f.y });
+        if (Math.random() < 0.1) p.act({ kind: "end" });
+      }
+      await wait(6);
+    }
+    /* tout le monde revient et voit la même fin */
+    players.forEach((p) => { if (p.ws.readyState !== 1) p.back(); });
+    const end = lobby.rooms.get(players[0].code).engine.peek();
+    await until(() => players.every((p) => p.state && p.state.winner === end.winner), "fin vue par tous");
+    await wait(40);
+    for (const p of players) { assert.deepStrictEqual(p.state.tokens, end.tokens); total.states += p.states; }
+    total.rounds += end.turnCount;
+    players.forEach((p) => p.send({ type: "leave" }));
+    await until(() => !lobby.rooms.has(players[0].code), "salon refermé");
+  }));
+  assert.equal(lobby.rooms.size, 0);
+  assert.deepStrictEqual(lobby.errors, []);
+  t.diagnostic(size + " parties, " + JSON.stringify(total));
+});
+
+test("coupure derrière un relais : départ annoncé vu aussitôt, silence vu ensuite, présent gardé", async (t) => {
+  const { WebSocket, WebSocketServer } = require("ws"), net = require("node:net"), { watch } = require("../server/veille");
+  const wss = new WebSocketServer({ port: 0 }), gone = new Set(), pipes = [];
+  await new Promise((r) => wss.once("listening", r));
+  wss.on("connection", (ws, req) => {
+    const name = req.url.slice(1);
+    ws.name = name; ws.heard = Date.now();
+    ws.on("message", () => { ws.heard = Date.now(); });
+    ws.on("close", () => gone.add(name));
+  });
+  const watcher = watch(wss, (ws) => gone.add(ws.name), { beat: 20, ask: 60, silence: 500 });
+  /* le relais transmet tout mais ne raccroche jamais avec le serveur */
+  const relay = net.createServer({ allowHalfOpen: true }, (c) => {
+    const u = net.connect({ port: wss.address().port, allowHalfOpen: true });
+    c.on("data", (d) => u.write(d)); u.on("data", (d) => c.write(d));
+    for (const s of [c, u]) { s.on("error", () => {}); pipes.push(s); }
+  });
+  await new Promise((r) => relay.listen(0, r));
+  t.after(() => { watcher.stop(); pipes.forEach((s) => s.destroy()); relay.close(); wss.close(); });
+  const join = (name, answers) => new Promise((ok) => {
+    const s = new WebSocket("ws://127.0.0.1:" + relay.address().port + "/" + name);
+    s.on("error", () => {}); s.on("open", () => ok(s));
+    s.on("message", (d) => { if (answers && JSON.parse(d).type === "alive") s.send('{"type":"ping"}'); });
+  });
+  await join("present", true); await join("muet", false);
+  (await join("parti", true)).close();
+  await until(() => gone.has("parti"), "le départ annoncé", 400);
+  assert.ok(!gone.has("muet"), "un silence court n'est pas une coupure");
+  await until(() => gone.has("muet"), "le silence", 3000);
+  await wait(700);
+  assert.ok(!gone.has("present"), "celui qui répond reste connecté, même sans rien faire");
+  const app = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "app.js"), "utf8");
+  assert.match(app, /case "alive": onlinePulse\(\)/);
+  assert.match(app, /addEventListener\("pagehide", \(\) => onlineSend\(\{ type: "bye" \}\)\)/);
+});
+
+test("page fermée ou rechargée : les autres le voient tout de suite, et le meneur qui revient retrouve la main", async (t) => {
+  const lobby = lobbyFor(t), a = new Player(lobby, "Ana"), b = new Player(lobby, "Bob");
+  await open(lobby, [a, b], "rampage");
+  const status = (p, team) => p.room.players.find((x) => x.team === team).status;
+  a.send({ type: "bye" });
+  assert.strictEqual(status(b, "A"), "off");
+  assert.strictEqual(b.room.leader, "B", "un salon n'attend pas un absent");
+  a.back();
+  assert.strictEqual(status(b, "A"), "on");
+  assert.strictEqual(b.room.leader, "A");
 });

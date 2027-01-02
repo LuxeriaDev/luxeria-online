@@ -29,7 +29,7 @@
       if (!c) {
         /* en Objectif, chaque place vide attend une classe précise ; ailleurs, l'une de celles qui manquent */
         var roles = exact ? [need[i - deck.team.length]] : need, label = exact ? roleLabel(roles[0]) : "Au choix";
-        html += '<div class="deck-slot' + (exact ? " wants" : "") + '" style="--role:' + (exact ? CHAMPION_ROLE_COLORS[roles[0]] : "#64e1ee") + '"><button type="button" class="deck-look" data-roles="' + roles.join(" ") + '" aria-label="Place libre : ' + label + '"><span class="dr-face none">+</span><span class="deck-who"><small>' + label + "</small></span></button></div>";
+        html += '<div class="deck-slot' + (exact ? " wants" : "") + '" style="--role:' + (exact ? CHAMPION_ROLE_COLORS[roles[0]] : "#64e1ee") + '"><button type="button" class="deck-look" data-roles="' + roles.join(" ") + '" aria-label="Place libre : ' + label + '"><span class="dr-face none">' + (exact ? LuxVersus.role(roles[0]) : "+") + '</span><span class="deck-who"><small>' + label + "</small></span></button></div>";
         continue;
       }
       var on = deck.starters.indexOf(c.id) >= 0;
@@ -112,7 +112,7 @@
     el("decks-fill").addEventListener("click", function () { fillDeck(mode); LuxShowcase.filter([]); });
     el("decks-play").addEventListener("click", function () { var go = play; setHomeMenu(1); if (go) go(); });
     el("decks-clear").addEventListener("click", function () {
-      askConfirm({ icon: "🗑️", title: "Vider le deck", text: "Retirer tous les champions du deck " + MODES[mode] + " ?", yes: "Vider", no: "Annuler" })
+      askConfirm({ title: "Vider le deck", text: "Retirer tous les champions du deck " + MODES[mode] + " ?", yes: "Vider", no: "Annuler", danger: true })
         .then(function (yes) { if (yes) { clearDeck(mode); render(); } });
     });
     el("decks-team").parentNode.addEventListener("click", function (e) {

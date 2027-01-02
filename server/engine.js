@@ -35,7 +35,7 @@ function cleanMap(m, id) {
     tiles: m.tiles.map((r) => Array.from({ length: cols }, (_, x) => (r && r[x] === 1 ? 1 : 0))),
     edgesWalls: (Array.isArray(m.edgesWalls) ? m.edgesWalls : []).filter((e) => typeof e === "string" && /^\d{1,2},\d{1,2}-\d{1,2},\d{1,2}$/.test(e)).slice(0, 900),
     fireCells: cells(m.fireCells), healCells: cells(m.healCells), speedCells: cells(m.speedCells), voidCells: cells(m.voidCells),
-    startZones: zones, objectives
+    startZones: zones, objectives, monde: ["vallee", "royaume", "foret", "arene"].find((n) => n === m.monde)      // décor choisi par son auteur
   };
 }
 

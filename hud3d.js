@@ -55,6 +55,8 @@
     se7en: "M4 4h16v16H4zM8 8h.01M16 8h.01M8 12h.01M16 12h.01M8 16h.01M16 16h.01M12 12h.01",
     xixz: "M12 4a8 8 0 100 16 8 8 0 000-16zM12 4v16M12 12l5.7 5.7M12 12l-5.7 5.7"
   };
+  /* petites icônes tracées (phone.css) : un caractère spécial change d'un appareil à l'autre */
+  var IC = {}; ["epee", "cible", "pas", "plus"].forEach(function (k) { IC[k] = '<u class="glyphe glyphe-' + k + '"></u>'; });
   function icon(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + (ICON[n] || ICON.passive) + '"/></svg>'; }
 
   /* ---------- écriture : seulement ce qui change ---------- */
@@ -70,7 +72,7 @@
   function face(id, team) {
     var key = id + team;
     if (!faces[key] && !asked[key] && window.LuxView) { asked[key] = true; LuxView.portrait(id, team, function (url) { faces[key] = url; refresh(); }); }
-    return '<span class="face" style="--c:' + (CAST_COLORS[id] || "#4fd8e8") + '">' + (faces[key] ? '<img alt="" src="' + faces[key] + '">' : esc(charById(id).name.charAt(0))) + "</span>";
+    return '<span class="face" style="--c:' + (CAST_COLORS[id] || "#4fd8e8") + '">' + (faces[key] ? '<img alt="" src="' + faces[key] + '">' : window.LuxDraft ? LuxDraft.face(id, team) : esc(charById(id).name.charAt(0))) + "</span>";      // en attendant sa photo : son portrait du choix des champions
   }
 
   /* État d'un champion, en clair. */
@@ -82,8 +84,8 @@
     if (b.braut) add("k-fire", "Frappe prête", "Sa prochaine attaque inflige 6 dégâts, 7 contre un Colosse.");
     if (b.abyss) add("k-cold", "Solidifié", "La prochaine attaque reçue est réduite de moitié.");
     if (b.vini) add("k-gold", "Reflet", "La prochaine attaque reçue est renvoyée à l'attaquant.");
-    if (t.jayAura) add("k-heal", "Aura " + (t.jayAuraTurns || 0), "Soigne les alliés à 2 cases ou moins, encore " + (t.jayAuraTurns || 0) + " tour(s).");
-    if (t.bettaRegen > 0) add("k-heal", "Enchanté " + (t.bettaRoundsLeft || 0), "+1 PV au début de ses tours, encore " + (t.bettaRoundsLeft || 0) + " manche(s).");
+    if (t.jayAura) add("k-heal", "Aura " + (t.jayAuraTurns || 0), "Soigne les alliés à 2 cases ou moins, encore " + compter(t.jayAuraTurns || 0, "tour") + ".");
+    if (t.bettaRegen > 0) add("k-heal", "Enchanté " + (t.bettaRoundsLeft || 0), "+1 PV au début de ses tours, encore " + compter(t.bettaRoundsLeft || 0, "manche") + ".");
     if (t.awake) add("k-fire", "Transformé", "Ses attaques font 1 dégât de plus.");
     if (t.flurry) add("k-fire", "Déferlement", "Attaques de 3 dégâts en cours.");
     if (inGuardDome(t)) add("k-gold", "Sous dôme", "Aucune attaque ne traverse le Dôme de Verre.");
@@ -120,24 +122,23 @@
     var placing = state.phase === "placement", team = placing && !lanMode ? state.placingPlayer : placing ? lanLocalTeam() : state.turn, me = localTeam(), sub;
     var name = me === team && (lanMode || aiMode) && !placing ? "À vous de jouer" : teamLabel(team);
     if (state.winner) { name = state.winner === "draw" ? "Match nul" : "Victoire : " + teamLabel(state.winner); sub = "Partie terminée"; }
-    else if (editMode) { name = "Édition du terrain"; sub = phone() ? tap() + " les cases à peindre" : "Choisissez un pinceau puis cliquez les cases"; }
     else if (placing) {
       var q = state.placingQueue[team] || [];
       sub = isAiTeam(team) ? "Place ses champions…" : state.placingStage === "objective" ? "Posez votre objectif" : !q.length && storySiege() ? "" : q.length ? "Posez " + charById(q[0]).name + (q.length > 1 ? " · encore " + q.length : "") : "En attente des autres équipes";
     } else {
       sub = "Manche " + (state.turnCount || 1);
-      if (isQuad()) sub += " · " + currentActionsLeft() + " activation(s)";
+      if (isQuad()) sub += " · " + compter(currentActionsLeft(), "activation");
       /* téléphone : la manche est en haut, cette ligne dit quoi faire */
-      if (phone() && acting() && !state.winner) sub = isQuad() && !selected() ? "Encore " + currentActionsLeft() + (currentActionsLeft() > 1 ? " champions" : " champion") + " à jouer" : selected() ? todo() : "Choisissez un champion";
-      if (!acting()) sub += isAiTeam(state.turn) ? " · réfléchit…" : onlineClock && onlineClock.hold ? " · sa connexion revient…" : " · en attente de son coup";
+      if (phone() && acting() && !state.winner) sub = isQuad() && !selected() ? "Encore " + compter(currentActionsLeft(), "champion") : selected() ? todo() : "Choisissez un champion";
+      if (!acting()) sub = isAiTeam(state.turn) ? (q = tokenById(selectedTokenId)) && q.player === state.turn ? charById(q.charId).name + " joue" : "Réfléchit…" : onlineClock && onlineClock.hold ? "Sa connexion revient…" : "En attente de son coup";      // la manche est déjà écrite en haut
     }
     /* hors tour, un joueur remplace un champion ou choisit une case */
     if (lanMode && onlineChoice && !state.winner) { name = onlineChoice === me ? "À vous de choisir" : teamLabel(onlineChoice); sub = onlineChoice === me ? "La partie vous attend" : "choisit son remplaçant…"; team = onlineChoice; }
     var next = state.phase === "playing" && !state.winner ? nextShrinkInfo() : null, left = next ? next.round - (state.turnCount || 0) : 99;
     var fire = left >= 0 && left <= 2 ? '<span class="chip k-fire">' + (phone() ? (left <= 1 ? "Feu à la fin de la manche" : "Feu dans " + left + " manches") : left <= 1 ? "Le feu avance à la fin de la manche" : "Le feu avance dans " + left + " manches") + "</span>" : "";
     var rain = state.healingBlocked ? '<span class="chip k-poison">' + (phone() ? "Soins et changements bloqués" : "Purple Rain : soins et remplacements bloqués") + "</span>" : "";
-    put("hud-turn", "<strong>" + esc(name) + "</strong><small>" + esc(sub) + "</small>");
-    put("hud-round", editMode ? "<small>Édition</small>" : state.phase === "playing" ? "<small>Manche</small> " + (state.turnCount || 1) : state.phase === "placement" ? "<small>Placement</small>" : "");
+    put("hud-turn", "<strong>" + esc(name) + "</strong><small>" + esc(sub) + "</small>", acting() && !placing && !state.winner && !onlineChoice ? "mien" : "");
+    put("hud-round", state.phase === "playing" ? "<small>Manche</small> " + (state.turnCount || 1) : placing ? phone() && sub ? "<small>" + esc(name) + "</small> " + esc(sub) : "<small>Placement</small>" : "");
     var mod = storyOn() && state.phase === "playing" && !state.winner && state.story.next;
     var storm = mod ? '<span class="chip k-fire">' + MOD_NAMES[mod.kind] + " à la prochaine manche</span>" : "";
     var siege = storySiege() && storyOn() && !state.winner && state.phase !== "setup" ? '<span class="chip k-gold">' + (state.phase === "placement" ? "Protège la porte" : siegeLeft() > 1 ? "Porte : encore " + siegeLeft() + " manches" : "Porte : dernière manche") + "</span>" : "";
@@ -168,13 +169,13 @@
     sides.forEach(function (S, i) {
       put(i ? "hud-right" : "hud-left", S.map(function (p) {
         var T = state.tokens.filter(function (t) { return t.player === p && !t.dead; }), R = noReserveMode() ? [] : state.reserve[p] || [];
-        var h = '<section class="team' + (state.turn === p && state.phase === "playing" ? " on" : "") + '" style="--team:' + TEAM[p] + '"><header><b>' + esc(teamLabel(p)) + "</b>" + absent(p) +
+        var h = '<section class="team' + (state.turn === p && state.phase === "playing" ? " on" : "") + '" data-p="' + p + '" style="--team:' + TEAM[p] + '"><header><b>' + esc(teamLabel(p)) + "</b>" + absent(p) +
           (noReserveMode() || storySiege() && p !== "A" ? "" : '<span class="obj" title="PV de ' + (storySiege() ? "la porte" : "l\'objectif") + '">◆ ' + Math.max(0, state.objectives[p]) + "</span>") + "</header>";
         T.forEach(function (t) {
           var c = charById(t.charId), hp = hpOf(t), E = effects(t);
-          h += '<button class="mate' + (t.id === selectedTokenId ? " sel" : "") + (LuxView.play && LuxView.play.inspected === t.id ? " seen" : "") + (t.stunned > 0 ? " off" : "") + '" data-act="token" data-id="' + t.id + '" title="' + esc(c.name + " · " + hp + "/" + hpMax(t) + " PV" + E.map(function (e) { return " · " + e.s; }).join("") + (t.id === selectedTokenId ? " — cliquer de nouveau : sa fiche" : "")) + '">' + face(t.charId, t.player) +
+          h += '<button class="mate' + (t.id === selectedTokenId ? " sel" : "") + (LuxView.play && LuxView.play.inspected === t.id ? " seen" : "") + (t.stunned > 0 || p === state.turn && acting() && (state.activatedTokenIds || []).indexOf(t.id) >= 0 ? " off" : "") + '" data-act="token" data-id="' + t.id + '" title="' + esc(c.name + " · " + hp + "/" + hpMax(t) + " PV" + E.map(function (e) { return " · " + e.s; }).join("") + (t.id === selectedTokenId ? " — cliquer de nouveau : sa fiche" : "")) + '">' + face(t.charId, t.player) +
             '<span class="who"><b>' + esc(c.name) + "</b>" + hpBar(hp, hpMax(t)) + "</span><em>" + hp + "</em>" +
-            (t.cd > 0 ? '<i class="cd" title="Capacité dans ' + t.cd + ' tour(s)">' + t.cd + "</i>" : "") + (E.length ? '<i class="dots">' + E.slice(0, 4).map(function (e) { return '<u class="' + e.c + '"></u>'; }).join("") + "</i>" : "") + "</button>";
+            (t.cd > 0 ? '<i class="cd" title="Capacité dans ' + compter(t.cd, "tour") + '">' + t.cd + "</i>" : "") + (E.length ? '<i class="dots">' + E.slice(0, 4).map(function (e) { return '<u class="' + e.c + '"></u>'; }).join("") + "</i>" : "") + "</button>";
         });
         if (R.length) {
           var room = roomFor(p, T);
@@ -216,25 +217,26 @@
     put("hud-slots", (S.ready && acting() ? slot("swap", "swap", "Remplacer", { tip: "Échanger avec un champion de la réserve (R)" }) : "") + special(t, c, A));
     /* fiche courte : téléphone seulement */
     if (!phone()) { put("hud-card", ""); return; }
-    put("hud-card", '<button class="big" data-act="card" data-c="' + t.charId + '" title="Ouvrir la fiche">' + face(t.charId, t.player) + "</button><div><h3 style=\"--c:" + (CAST_COLORS[t.charId] || "#fff") + '">' + esc(c.name) + "<small>" + esc(roleLabel(c.role)) + "</small></h3>" +
-      hpBar(hp, hpMax(t)) + '<p class="num"><b>' + hp + "</b>/" + hpMax(t) + " <span title=\"Dégâts d'attaque\">⚔ " + previewDamage(t, null) + '</span><span title="Portée">◎ ' + c.range + '</span><span title="Déplacement">➤ ' + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p></div>");
+    put("hud-card", '<button class="big" data-act="card" data-c="' + t.charId + '" data-eq="' + t.player + '" title="Ouvrir la fiche">' + face(t.charId, t.player) + "</button><div><h3 style=\"--c:" + (CAST_COLORS[t.charId] || "#fff") + '">' + esc(c.name) + "<small>" + esc(roleLabel(c.role)) + "</small></h3>" +
+      hpBar(hp, hpMax(t)) + '<p class="num"><b>' + hp + "</b>/" + hpMax(t) + " <span title=\"Dégâts d'attaque\">" + IC.epee + previewDamage(t, null) + '</span><span title="Portée">' + IC.cible + c.range + '</span><span title="Déplacement">' + IC.pas + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p></div>");
   }
 
-  /* Téléphone, aucun champion choisi : les siens, à portée de pouce. */
+  /* À portée de pouce : ceux qu'il reste à poser, puis le remplaçant qui peut entrer. En combat, les siens se choisissent sur le plateau ou par leur portrait, en haut. */
   function squad() {
     if (!phone()) return;
     /* en ligne, les équipes posent leurs champions en même temps : toujours la sienne */
     var placing = state.phase === "placement", team = lanMode ? lanLocalTeam() : acting() || !localTeam() ? (placing ? state.placingPlayer : state.turn) : localTeam();
     var next = placing ? (state.placingQueue[team] || []).slice() : [], T = state.tokens.filter(function (t) { return t.player === team && !t.dead; });
+    $("hud").classList.toggle("posing", placing && !editMode);      // placement : la liste devient une colonne de visages, rien ne couvre les cases
     if (editMode || state.winner || team === "done") { put("hud-squad", ""); return; }
     var first = placing && state.mode === "classic" && !state.objectivePos[team];      // l'objectif se pose avant les champions
     var spare = !noReserveMode() && roomFor(team, T) ? state.reserve[team] || [] : [];
-    put("hud-squad", T.map(function (t) {
-      var c = charById(t.charId), hp = hpOf(t), done = !placing && acting() && (state.activatedTokenIds || []).indexOf(t.id) >= 0;
-      return '<button class="pick' + (t.stunned > 0 || done ? " off" : "") + '" data-act="token" data-id="' + t.id + '">' + face(t.charId, t.player) + "<span><b>" + esc(c.name) + "</b>" + hpBar(hp, hpMax(t)) +
+    put("hud-squad", (placing ? T : []).map(function (t) {
+      var c = charById(t.charId), hp = hpOf(t);
+      return '<button class="pick' + (t.stunned > 0 ? " off" : "") + '" data-act="token" data-id="' + t.id + '">' + face(t.charId, t.player) + "<span><b>" + esc(c.name) + "</b>" + hpBar(hp, hpMax(t)) +
         "<small>" + (t.stunned > 0 ? "Immobilisé" : hp + " PV") + "</small></span></button>";
     }).join("") + next.map(function (q, i) {
-      return '<div class="pick wait' + (i || first ? "" : " now") + '">' + face(q, team) + "<span><b>" + esc(charById(q).name) + "</b><small>" + (i || first ? "ensuite" : "à poser") + "</small></span></div>";
+      return '<div class="pick wait' + (i || first ? "" : " now") + '" title="' + esc(charById(q).name) + '">' + face(q, team) + "<span><b>" + esc(charById(q).name) + "</b><small>" + (i || first ? "ensuite" : "à poser") + "</small></span></div>";
     }).join("") + spare.map(function (r, i) {
       return '<button class="pick now" data-act="enter" data-p="' + team + '" data-i="' + i + '">' + face(r.charId, team) + "<span><b>" + esc(charById(r.charId).name) + "</b><small>Faire entrer</small></span></button>";
     }).join(""));
@@ -246,10 +248,15 @@
     ark: "Choisissez le côté où dresser le mur", fakie: "Choisissez l'ennemi avec qui échanger de place", dicrum: "Choisissez une cible à exactement 5 cases", ad: "Choisissez l'allié à soigner", betta: "Choisissez l'allié à enchanter",
     moms: "Choisissez l'allié à transfuser", scrab: "Choisissez l'ennemi à geler", ranium: "Choisissez l'ennemi adjacent à empoisonner", se7en: "Choisissez la cible du dé"
   };
+  /* qui l'on pose : la réserve de l'équipe n'est vidée qu'une fois la case choisie */
+  function poser(s) {
+    var r = (state.reserve[s.player] || [])[s.reserveIdx];
+    return "Posez <b>" + (r ? esc(charById(r.charId).name) : "le remplaçant") + "</b> sur une case éclairée";
+  }
   function hint() {
     var P = pendingAbility, h = "", t = selected();
     if (editMode) h = "";
-    else if (pendingSpawn) { var mineToo = !lanMode || pendingSpawn.player === lanLocalTeam(); h = mineToo && !isAiTeam(pendingSpawn.player) ? "<span>Choisissez une case éclairée pour l'entrant</span>" + (pendingSpawn.mode === "replace" ? "" : '<button data-act="cancel">Annuler <kbd>Échap</kbd></button>') : "<span>L'autre équipe choisit une case…</span>"; }
+    else if (pendingSpawn) { var mineToo = !lanMode || pendingSpawn.player === lanLocalTeam(); h = mineToo && !isAiTeam(pendingSpawn.player) ? "<span>" + poser(pendingSpawn) + "</span>" + (pendingSpawn.mode === "replace" ? "" : '<button data-act="cancel">Annuler <kbd>Échap</kbd></button>') : "<span>L'autre équipe choisit une case…</span>"; }
     else if (P && acting()) {
       var T = tokenById(P.tokenId), c = T && charById(T.charId), Z = LuxView.play && LuxView.play.zones, none = Z && !Z.target.length && !Z.ally.length && !Z.place.length;
       var text = P.type === "cazou" ? (P.selected ? "Choisissez la case où déposer la cible" : "Choisissez l'ennemi à saisir") : P.type === "calix" ? "Choisissez la case à transformer" : ASK[P.type] || "Choisissez une cible";
@@ -269,8 +276,8 @@
     if (!t || t.dead) { put("hud-foe", "", "panel"); return; }
     var c = charById(t.charId), hp = hpOf(t);
     put("hud-foe", '<button class="x" data-act="unsee" aria-label="Fermer">×</button><header>' + face(t.charId, t.player) + "<div><h3 style=\"--c:" + (CAST_COLORS[t.charId] || "#fff") + '">' + esc(c.name) + "<small>" + esc(roleLabel(c.role)) + (phone() ? "" : " · " + esc(teamLabel(t.player))) + "</small></h3>" + hpBar(hp, hpMax(t)) + "</div></header>" +
-      '<p class="num"><b>' + hp + "</b> / " + hpMax(t) + " PV <span>⚔ " + previewDamage(t, null) + "</span><span>◎ " + c.range + "</span><span>➤ " + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p>" +
-      '<p class="abi">' + icon(t.charId) + "<b>" + esc(c.ability.name) + "</b>" + (t.cd > 0 ? "<em>dans " + t.cd + " tour(s)</em>" : "") + '</p><button class="more" data-act="card" data-c="' + t.charId + '" data-hp="' + t.hp + '" data-max="' + hpMax(t) + '">' + (phone() ? "Fiche" : "Fiche complète") + "</button>", "panel on");
+      '<p class="num"><b>' + hp + "</b> / " + hpMax(t) + " PV <span>" + IC.epee + previewDamage(t, null) + "</span><span>" + IC.cible + c.range + "</span><span>" + IC.pas + movementOf(t) + '</span></p><p class="fx">' + chips(t) + "</p>" +
+      '<p class="abi">' + icon(t.charId) + "<b>" + esc(c.ability.name) + "</b>" + (t.cd > 0 ? "<em>dans " + compter(t.cd, "tour") + "</em>" : "") + '</p><button class="more" data-act="card" data-c="' + t.charId + '" data-eq="' + t.player + '" data-hp="' + t.hp + '" data-max="' + hpMax(t) + '">' + (phone() ? "Fiche" : "Fiche complète") + "</button>", "panel on");
     $("hud-foe").style.setProperty("--team", TEAM[t.player]);
   }
 
@@ -283,6 +290,7 @@
     ["log", "help", "tools"].forEach(function (n) { $("hud-" + n).classList.toggle("on", open === n); });
     Array.prototype.forEach.call(document.querySelectorAll("#hud [data-act=drawer]"), function (b) { b.setAttribute("aria-expanded", String(open === b.dataset.n)); });
     $("hud").classList.toggle("sheet", !!open);
+    $("hud").classList.toggle("dessus", !!LuxView.top);
     Array.prototype.forEach.call($("hud-tabs").children, function (b) { b.setAttribute("aria-pressed", String(open === b.dataset.n)); });
     $("hud-views").classList.toggle("on", eye);
     $("hud-eye").setAttribute("aria-expanded", String(eye));
@@ -294,11 +302,11 @@
     $("undo-btn").disabled = !canUndo() || lanMode && lanRole === "client" || aiBlocksInput();
     $("next-turn").classList.toggle("go", LuxView.play && acting() && state.phase === "playing" && !LuxView.play.moves().length && !LuxView.play.targets.length && (state.activatedTokenIds || []).length > 0 && !busy);
     if (!acting() || busy) $("next-turn").disabled = true;
-    $("hud-edit").classList.toggle("on", !!editMode);
-    Array.prototype.forEach.call(document.querySelectorAll("#hud-edit [data-brush]"), function (b) { b.setAttribute("aria-pressed", String(LuxView.play && LuxView.play.brush === b.dataset.brush)); });
+    $("hud").classList.toggle("editing", !!editMode);      // l'éditeur a sa propre barre (creations.js)
+    if (editMode && window.LuxCreations) LuxCreations.editor();
     var e = state.phase === "playing" && !state.winner && !lanMode && selected();
     $("hud-fix").hidden = !e || !canFixBoard();
-    $("reserve-block").hidden = !canFixBoard();
+    $("hud-fixes").hidden = !canFixBoard();
     var L = LuxView.loading ? LuxView.loading() : { total: 0, done: 0 };
     put("hud-load", L.done < L.total ? "Entrée des champions " + L.done + "/" + L.total + '<i style="transform:scaleX(' + (L.done / L.total).toFixed(2) + ')"></i>' : "", L.done < L.total ? "on" : "");
   }
@@ -306,6 +314,7 @@
   /* ---------- messages ---------- */
 
   function toast(text, kind) {
+    if (window.LuxSound) LuxSound.ui(kind === "warn" ? "refus" : "avis");
     var box = $("hud-toasts"), last = box.lastElementChild;
     if (last && last.textContent === text) box.removeChild(last);
     var d = document.createElement("div"); d.className = "toast " + (kind || ""); d.textContent = text; box.appendChild(d);
@@ -353,9 +362,10 @@
     var run = state.story;
     setTimeout(function () {
       if (!onBoardTab() || state.story !== run || state.winner) return;
-      var box = $("hud-toasts"), c = document.createElement("div");
-      box.querySelectorAll(".mod").forEach(function (o) { o.remove(); });
+      var box = $("hud"), c = document.createElement("div");      // à gauche, sous l'équipe : le milieu de l'écran montre les champions
+      box.querySelectorAll(".toast.mod").forEach(function (o) { o.remove(); });
       c.className = "toast mod" + (d.soon ? " soon" : "");
+      if (window.LuxSound) LuxSound.ui("avis");
       c.innerHTML = "<small>" + (d.soon ? "À la prochaine manche" : "Maintenant") + "</small><b>" + MOD_NAMES[d.mod] + "</b><p>" + MOD_TEXT[d.mod][d.soon ? 0 : 1] + "</p>";
       box.appendChild(c);
       setTimeout(function () { replay(c, "out"); setTimeout(function () { c.remove(); }, 260); }, d.soon ? 6500 : 3400);
@@ -378,37 +388,46 @@
     var P = LuxView.play, s = selected(); if (!P || !acting()) return;
     P.targets.forEach(function (c) {
       var t = state.tokens.find(function (k) { return !k.dead && k.x === c[0] && k.y === c[1]; }); if (!t) return;
-      aimed[t.id] = !pendingAbility && s ? "−" + previewDamage(s, t) : t.player === state.turn ? "✚" : "◎";
+      aimed[t.id] = !pendingAbility && s ? "−" + previewDamage(s, t) : t.player === state.turn ? IC.plus : IC.cible;
     });
   }
-  function tags(at, spot, hp) {
+  function tags(at, spot, hp, signs) {
     var live = {}, box = $("hud-tags"), changed = false, spots = [];
     state.tokens.forEach(function (t) {
       if (t.dead) return;
       live[t.id] = true;
       var e = tagEls[t.id], v = hp(t.id), p = at(t.id), c;
       if (v !== null && shown[t.id] !== v) { shown[t.id] = v; changed = true; }
-      if (!e) { e = tagEls[t.id] = document.createElement("div"); e.className = "tag3"; e.style.setProperty("--team", TEAM[t.player]); box.appendChild(e); e.sig = ""; }
-      if (!p) { if (!e.off) { e.off = true; e.style.display = "none"; } return; }
+      if (!e) { e = tagEls[t.id] = document.createElement("div"); e.className = "tag3"; e.dataset.p = t.player; e.style.setProperty("--team", TEAM[t.player]); box.appendChild(e); e.sig = ""; }
+      if (!p) { if (!e.off) { e.off = e.cache = true; e.style.display = "none"; } return; }
       if (e.off) { e.off = false; e.style.display = ""; }
       c = charById(t.charId);
       var F = effects(t), sig = v + "|" + t.cd + "|" + F.map(function (f) { return f.c; }).join() + "|" + (aimed[t.id] || "");
-      if (e.sig !== sig) { e.sig = sig; e.innerHTML = "<b>" + v + "</b>" + hpBar(v, hpMax(t)) + (F.length ? "<i>" + F.slice(0, 4).map(function (f) { return '<u class="' + f.c + '"></u>'; }).join("") + "</i>" : "") + (aimed[t.id] ? "<em>" + aimed[t.id] + "</em>" : ""); e.className = "tag3" + (aimed[t.id] ? t.player === state.turn ? " aim ally" : " aim" : ""); }
-      var k = Math.max(phone() ? 1 : 0.72, Math.min(1.15, 15 / p.d));
+      if (e.sig !== sig) { e.sig = sig; e.taille = null; e.innerHTML = "<b>" + v + "</b>" + hpBar(v, hpMax(t)) + (F.length ? "<i>" + F.slice(0, 4).map(function (f) { return '<u class="' + f.c + '"></u>'; }).join("") + "</i>" : "") + (aimed[t.id] ? "<em>" + aimed[t.id] + "</em>" : ""); e.className = "tag3" + (aimed[t.id] ? t.player === state.turn ? " aim ally" : " aim" : ""); }
+      var k = p.petit ? 0.84 : Math.max(phone() ? 1 : 0.72, Math.min(1.15, 15 / p.d));
       /* une étiquette ne passe jamais sous le bandeau */
       spots.push({ e: e, x: p.x, y: Math.max(p.y, tagTop), k: k, d: p.d });
     });
-    /* deux étiquettes ne se recouvrent jamais : la plus lointaine passe au-dessus */
-    var half = phone() ? 17 : 31;
+    /* objectifs, porte, cristal : la même pierre, avec leurs PV */
+    (signs || []).forEach(function (o) {
+      var id = "sign" + o.team, e = tagEls[id], p = spot(o.x, o.y, o.z), sig = o.nom + o.hp; live[id] = true;
+      if (!e) { e = tagEls[id] = document.createElement("div"); e.className = "tag3 sign"; e.dataset.p = o.team; e.dataset.power = o.power; box.appendChild(e); e.sig = ""; }
+      e.style.display = p ? "" : "none";
+      e.off = !p; if (!p) { e.cache = true; return; }
+      if (e.sig !== sig) { e.sig = sig; e.taille = null; e.innerHTML = (o.nom ? "<small>" + esc(o.nom) + "</small>" : "") + "<b>◆ " + Math.max(0, o.hp) + "</b>"; }
+      spots.push({ e: e, x: p.x, y: Math.max(p.y, tagTop), k: Math.max(phone() ? 1 : 0.72, Math.min(1.15, 15 / p.d)), d: p.d });
+    });
+    /* la plus proche de nous d'abord : les autres s'écartent */
+    var pris = places.slice(), W = box.clientWidth;
     spots.sort(function (a, b) { return b.y - a.y; });
-    spots.forEach(function (s, i) {
-      for (var j = 0; j < i; j++) {
-        var o = spots[j]; if (Math.abs(o.x - s.x) >= half * (o.k + s.k) || s.y <= o.y - 21 * o.k || s.y >= o.y + 21) continue;
-        /* téléphone : contre le bandeau, il n'y a plus de place au-dessus ; elles se mettent côte à côte */
-        if (phone() && o.y - 22 * o.k < tagTop - 8) { s.x = o.x + (s.x < o.x ? -1 : 1) * (o.e.offsetWidth * o.k + s.e.offsetWidth * s.k + 6) / 2; s.y = o.y; }
-        else s.y = o.y - 22 * o.k;
-      }
-      s.e.style.transform = "translate(" + s.x.toFixed(1) + "px," + s.y.toFixed(1) + "px) translate(-50%,-100%) scale(" + s.k.toFixed(2) + ")";
+    spots.forEach(function (s) {
+      var e = s.e, x = s.x, y = s.y, w, neuf = !e.lieu || e.cache; if (!e.taille) e.taille = [e.offsetWidth, e.offsetHeight];
+      ranger(s, pris, W);
+      w = e.taille[0] * s.k / 2; pris.push({ x0: s.x - w, x1: s.x + w, y0: s.y - e.taille[1] * s.k + 2, y1: s.y });
+      /* elle suit son champion sans retard ; seul son écart glisse, pour ne pas sauter */
+      e.dx = neuf ? s.x - x : e.dx + (s.x - x - e.dx) * 0.3; e.dy = neuf ? s.y - y : e.dy + (s.y - y - e.dy) * 0.3; e.cache = false;
+      s.x = x + e.dx; s.y = y + e.dy; e.lieu = s;
+      e.style.transform = "translate(" + s.x.toFixed(1) + "px," + s.y.toFixed(1) + "px) translate(-50%,-100%) scale(" + s.k.toFixed(2) + ")";
     });
     Object.keys(tagEls).forEach(function (id) { if (!live[id]) { tagEls[id].remove(); delete tagEls[id]; delete shown[id]; } });
     for (var i = floats.length - 1; i >= 0; i--) {
@@ -417,7 +436,41 @@
       if (performance.now() - f.t > 1250) { f.e.remove(); floats.splice(i, 1); continue; }
       if (q) { f.e.style.transform = "translate(" + q.x.toFixed(1) + "px," + (q.y - 14).toFixed(1) + "px)"; f.e.style.visibility = ""; }
     }
-    if (changed) { teams(); card(); foe(); }
+    if (changed) { teams(); card(); foe(); if (LuxView.play) LuxView.play.resurvol(); }
+  }
+  /* Place prise par l'interface : panneaux d'équipe et annonces. */
+  var places = [];
+  function mesurer() {
+    var R = $("hud-tags").getBoundingClientRect(); places = [];
+    ["hud-left", "hud-right", "hud-alerts"].forEach(function (id) {
+      [].forEach.call($(id).children, function (e) { var r = e.getBoundingClientRect(); if (r.width && r.height) places.push({ x0: r.left - R.left, y0: r.top - R.top, x1: r.right - R.left, y1: r.bottom - R.top }); });
+    });
+  }
+  /* Une étiquette n'en recouvre jamais une autre et ne passe sous aucun panneau : elle prend la place libre
+     la plus proche, au-dessus de préférence. D'abord autour de ce qui la gêne ; coin encombré : partout. */
+  function ranger(s, pris, W) {
+    var X = s.x, Y = s.y, w = s.e.taille[0] * s.k / 2 + 2, h = s.e.taille[1] * s.k - 2, best = null, B = gene(X, Y);
+    function gene(x, y) { return pris.filter(function (b) { return x + w > b.x0 + 0.5 && x - w < b.x1 - 0.5 && y > b.y0 + 0.5 && y - h < b.y1 - 0.5; }); }
+    function essai(x, y, prix) {
+      if (y < tagTop - 8 || x - w < 0 || x + w > W) return;
+      var d = Math.hypot(x - X, y - Y) + prix; if ((!best || d < best.d) && !gene(x, y).length) best = { x: x, y: y, d: d };
+    }
+    if (!B.length) return;
+    B.forEach(function (b) { essai(X, b.y0, 0); essai(b.x1 + w, Y, 4); essai(b.x0 - w, Y, 4); essai(X, b.y1 + h, 6); });
+    if (!best) pris.forEach(function (b) { pris.forEach(function (c) {
+      [b.x1 + w, b.x0 - w, X].forEach(function (x) { if (Math.abs(x - X) < 130) { essai(x, c.y0, 4); essai(x, c.y1 + h, 8); essai(x, Y, 4); } });
+    }); });
+    if (best) { s.x = best.x; s.y = best.y; }
+  }
+
+  /* Étiquette sous ce point de la page : le numéro du champion, « signA » ou « signB » pour un objectif, sinon "". */
+  function tagAt(cx, cy) {
+    var r = $("hud-tags").getBoundingClientRect(), x = cx - r.left, y = cy - r.top, vu = "";
+    Object.keys(tagEls).forEach(function (id) {
+      var e = tagEls[id], s = e.lieu; if (e.off || !s || !e.taille) return;
+      if (Math.abs(x - s.x) <= e.taille[0] * s.k / 2 + 2 && Math.abs(y - s.y + e.taille[1] / 2) <= e.taille[1] * s.k / 2 + 2) vu = id;
+    });
+    return vu;
   }
   function floating(o, n, by) {
     var e = document.createElement("div"); e.className = "float " + (n < 0 ? "bad" : "good"); e.innerHTML = "<b>" + (n > 0 ? "+" : "−") + Math.abs(n) + (by ? "<small>" + esc(by) + "</small>" : "") + "</b>"; e.style.visibility = "hidden";
@@ -433,7 +486,7 @@
       h = "<b>" + esc(n) + '</b><span class="cut">−' + info.hit + " PV</span><span>" + (info.awake ? "il va se transformer !" : info.left ? "reste " + info.left : info.token ? "éliminé !" : "détruit !") + "</span>" + (info.reflect ? '<span class="cut">renvoyé à l\'attaquant !</span>' : "");
       if (info.reflect) h = "<b>" + esc(n) + '</b><span class="cut">Reflet : le coup vous revient</span>';
     } else if (info && info.wall) h = "<b>Mur</b><span>l'attaquer le détruit</span>";
-    else if (info && info.path) h = "<b>" + info.steps + "</b><span>case(s) sur " + info.budget + "</span>" + (info.fire ? '<span class="cut">feu : −' + info.fire + " PV</span>" : "");
+    else if (info && info.path) h = "<b>" + info.steps + "</b><span>" + (info.steps > 1 ? "cases" : "case") + " sur " + info.budget + "</span>" + (info.fire ? '<span class="cut">feu : −' + info.fire + " PV</span>" : "");
     else if (info && info.token) { var t = info.token, c = charById(t.charId); h = "<b>" + esc(c.name) + "</b><span>" + hpOf(t) + "/" + hpMax(t) + " PV</span>" + chips(t); }
     else if (cell && !editMode) h = ground(cell);
     put("hud-tip", h, h ? "on" : "");
@@ -471,12 +524,12 @@
       var t = tokenById(d.id); if (!t || !LuxView.play) return;
       if (t.player === state.turn && acting() && state.phase === "playing" && !pendingAbility && !busy) {
         if (t.id !== selectedTokenId) LuxView.play.click({ x: t.x, y: t.y, edge: [1, 0] });
-        else if (!phone() && !tutorial) openCharDialog(charById(t.charId), t.hp, hpMax(t));
+        else if (!phone() && !tutorial) openCharDialog(charById(t.charId), t.hp, hpMax(t), t.player);
       }
       else { LuxView.play.inspect(LuxView.play.inspected === t.id ? null : t.id); LuxView.show(t.id); }
     },
     enter: function (d) { var e = (state.reserve[d.p] || [])[+d.i]; if (e) fieldFromReserve(d.p, e); },
-    card: function (d) { openCharDialog(charById(d.c), d.hp ? +d.hp : undefined, +d.max || undefined); },
+    card: function (d) { openCharDialog(charById(d.c), d.hp ? +d.hp : undefined, +d.max || undefined, d.eq); },
     unsee: function () { LuxView.play.inspect(null); },
     view: function (d) { eye = false; LuxView.set(d.view); },
     drawer: function (d) { drawer(d.n); },
@@ -485,7 +538,6 @@
     views: function () { eye = !eye; },
     close: function () { open = null; },
     home: function () { open = null; quitGame(); },
-    brush: function (d) { LuxView.play.brush = d.brush; refresh(); },
     hp: function (d) { var t = selected(); if (t && !lanMode && acting()) changeHP(t.id, +d.n); },
     fullscreen: function () { toggleFullscreen(); }
   };
@@ -494,9 +546,20 @@
     var H = $("hud"), W = H.clientWidth || 1, V = H.clientHeight || 1, wide = W > 900;
     /* téléphone : tout ce qui est hors de la barre du haut et du plateau de commandes ;
        couché, les commandes tiennent dans les coins que le plateau laisse libres */
+    if (editMode) {
+      H.classList.add("editing");      // le premier cadrage a lieu avant refresh()
+      var bar = document.querySelector("#hud-edit .ed-haut").getBoundingClientRect(), side = document.querySelector("#hud-edit .ed-cote").getBoundingClientRect(), left = side.left < W / 2;
+      return { top: bar.bottom / V + 0.02, bottom: 0.03, left: left ? side.right / W + 0.01 : 0.02, right: left ? 0.02 : (W - side.left) / W + 0.01 };
+    }
     if (phone()) {
-      var tray = $("hud-foot").getBoundingClientRect(), sides = $("hud-left").getBoundingClientRect();
-      return W < V ? { top: Math.min(0.3, sides.bottom / V + 0.035), bottom: Math.min(0.4, (V - tray.top) / V + 0.005), left: 0.015, right: 0.015 } : LuxView.top ? { top: 0.14, bottom: 0.03, left: 0.02, right: 0.14 } : { top: 0.14, bottom: 0.03, left: 0.07, right: 0.07 };
+      var tray = $("hud-foot").getBoundingClientRect(), sides = $("hud-left").getBoundingClientRect(), G = $("home-layout").classList.contains("gaucher");
+      if (state.phase === "placement" && W >= V) {
+        H.classList.add("posing");      // le premier cadrage a lieu avant refresh()
+        var col = $("hud-turnbtns").getBoundingClientRect(), pouce = (G ? col.right : W - col.left) / W + 0.012;
+        return { top: 0.14, bottom: 0.03, left: G ? pouce : 58 / W, right: G ? 58 / W : pouce };
+      }
+      if (!LuxView.top && W >= V) return { top: 0.14, bottom: 0.03, left: 0.06, right: 0.06 };      // les commandes tiennent dans les deux coins
+      return W < V ? { top: Math.min(0.3, sides.bottom / V + 0.035), bottom: Math.min(0.4, (V - tray.top) / V + 0.005), left: 0.015, right: 0.015 } : { top: 0.14, bottom: 0.03, left: G ? 0.14 : 0.02, right: G ? 0.02 : 0.14 };      // vue de dessus : rien sous « Fin du tour »
     }
     /* bandeau et équipes en haut ; en bas, la place d'une consigne, affichée ou non ; actions et vues tiennent dans le coin gauche */
     var top = $("hud-banner").getBoundingClientRect().bottom / V, L = $("hud-left").getBoundingClientRect(), R = $("hud-right").getBoundingClientRect();
@@ -510,7 +573,7 @@
   var lastTurn = null;
   function refresh() {
     if (!onBoardTab() || !window.LuxView) return;
-    aim(); banner(); tagTop = Math.round(safe().top * $("hud").clientHeight) + 14; teams(); card(); squad(); hint(); foe(); sides();
+    aim(); banner(); tagTop = Math.round(safe().top * $("hud").clientHeight) + 14; teams(); mesurer(); card(); squad(); hint(); foe(); sides();
     if (state.phase === "playing" && !state.winner && lastTurn !== state.turn + state.turnCount) {
       if (lastTurn !== null) {
         var c = $("hud-call"); replay($("hud-banner"), "pop");
@@ -538,7 +601,6 @@
     }
     option("opt-assist", "luxeriaCamAssist", function (v) { LuxView.options.assist = v; }, true);
     option("opt-cine", "luxeriaCinematics", function (v) { LuxView.options.cine = v; }, true);
-    option("opt-quality", "luxeriaAutoQuality", LuxView.autoQuality, true);
 
     document.addEventListener("luxeria:anim", function (e) {
       if (!onBoardTab()) return;
@@ -567,7 +629,7 @@
   }
 
   window.LuxHud = {
-    refresh: refresh, toast: toast, tags: tags, hover: hover, safe: safe, icon: icon, path: function (n) { return ICON[n] || ICON.passive; }, drawer: drawer, dim: dim, around: around,
+    refresh: refresh, toast: toast, tags: tags, tagAt: tagAt, hover: hover, safe: safe, icon: icon, path: function (n) { return ICON[n] || ICON.passive; }, drawer: drawer, dim: dim, around: around,
     float: function (id, n, by) { floating({ id: id }, n, by); },
     floatAt: function (x, y, z, n) { floating({ x: x, y: y, z: z }, n); }
   };

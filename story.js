@@ -179,7 +179,7 @@
   var CALM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   var PLACES = ["vallee", "royaume", "foret", "arene"];
   /* Où se trouve chaque combat sur le continent (monde.webp), en pour cent. */
-  var SPOTS = [[12, 60], [21, 46], [26, 70], [77, 30], [61, 50], [86, 45], [36, 55], [45, 38], [31, 34], [74, 52], [66, 71], [14, 77]];
+  var SPOTS = [[9, 55], [21.5, 45.5], [24.5, 67.5], [72.5, 29.5], [61.5, 54.5], [84.5, 42.5], [37, 55], [49.5, 40.5], [34, 31], [76, 64], [64, 76.5], [12.5, 76.5]];      // réglé pour que les noms ne se touchent pas dès 667 px de large : remesurer avant d'y toucher
 
   function won(p, s, i) { var r = p.runs[s]; return !!p.log[s][i] || p.done[s] > 0 || !!r && (i < r.fight || i === r.fight && (r.pick || r.over)); }
   function playing(p, s) { var r = p.runs[s]; return r && !r.over ? r : null; }
@@ -368,7 +368,7 @@
         return '<section><div class="st-pic"><canvas data-world="' + id + '"></canvas>' + fig(id) + "</div><h3>" + name(id) + "<small>" + roleLabel(c.role) + " · " + c.hp + " PV · " + c.atk + " attaque</small></h3>" + button("choose", "Choisir " + name(id), "", on("id", id)) + "</section>";
       }).join("") + "</div>", '<p class="st-kick">Fin du chapitre ' + ((run.fight / 3 | 0) + 1) + "</p>" + head("Qui rejoint ton équipe ?") +
         para([late ? "Les deux gardiens de la Forêt veulent t'accompagner au tournoi. Tu ne peux en choisir qu'un." : "Deux adversaires battus veulent te suivre. Tu ne peux en choisir qu'un."]) +
-        list.map(function (id) { var c = charById(id); return '<p class="st-abi"><b>' + name(id) + " · " + esc(c.ability.name) + "</b> " + esc(c.ability.desc.replace(/^Cd \d+ — /, "")) + (rival(side, id) ? " <i>Champion rival : ce choix est une trahison de son camp.</i>" : "") + "</p>"; }).join(""));
+        list.map(function (id) { var c = charById(id); return '<p class="st-abi"><b>' + name(id) + " · " + esc(c.ability.name) + "</b> " + esc(abilitySheet(c).regle) + (rival(side, id) ? " <i>Champion rival : ce choix est une trahison de son camp.</i>" : "") + "</p>"; }).join(""));
     },
     joined: function (run) {
       var id = run.group[run.group.length - 1], traitor = rival(side, id), other = traitor ? stand(id, run.group) : "", J = LuxRecit.JOINS[side][id];
@@ -391,9 +391,11 @@
   };
 
   var FREE = ["hub", "gifts", "secret"];          // les écrans qui ne demandent pas d'histoire commencée
+  var pages1 = 0;
   function render(next, turn) {
     var p = load(), run = now();
     stopFilm();
+    if (window.LuxSound && turn) LuxSound.ui(next === "gifts" || next === "joined" || next === "secret" ? "gagne" : "page" + (1 + pages1++ % 2));
     if (FREE.indexOf(next) < 0 && !run && !p.done[side]) next = "hub";
     view = next;
     body.innerHTML = VIEWS[view](run);
@@ -406,6 +408,8 @@
       var sheet = body.querySelector(".st-sheet"), spot = body.querySelector(".st-spot.now") || body.querySelector(".st-spot.fresh");
       if (spot) sheet.scrollLeft = spot.offsetLeft - sheet.clientWidth / 2;
       fresh = -1;
+      /* le joueur lit la page : pendant ce temps, le combat à venir se charge */
+      if (run && window.LuxView && LuxView.prepare) { var f = fightOf(run, side); LuxView.prepare([].concat.apply(run.group.slice(0, f.size), f.foes), f.map); }
     }
     var focus = view === "hub" ? null : body.querySelector(".st-go:not(:disabled)") || body.querySelector(".st-parts [aria-pressed=true]") || body.querySelector("button:not(:disabled)");
     /* Au trône, le livre garde les touches : sinon la partie cachée derrière les reçoit. */
@@ -461,6 +465,7 @@
     var hall = body.querySelector(".st-hall");
     if (!hall || hall.classList.contains("over")) return;
     look(s);
+    if (window.LuxSound) LuxSound.ui("jouer");
     hall.classList.add("over");
     hall.querySelector(".st-camp." + s).classList.add("chosen");
     hall.querySelector(".st-cause").innerHTML = "<b>" + SIDES[s].cause + "</b><p>" + SIDES[s].leave + "</p>";
@@ -491,6 +496,7 @@
       clearTimeout(running);
       if (++n >= scenes.length) { end(); return; }
       var s = scenes[n];
+      if (window.LuxSound) LuxSound.ui(s.n ? "parole" + (1 + n % 2) : "page" + (1 + n % 2));
       Array.prototype.forEach.call(shots, function (e, i) { e.classList.toggle("on", i === n); });
       Array.prototype.forEach.call(dots, function (e, i) { e.classList.toggle("on", i <= n); });
       line.innerHTML = "<span>" + (s.n ? "<b>" + name(s.n) + "</b>«\u00a0" + esc(s.t) + "\u00a0»" : esc(s.t)) + "</span>";
@@ -552,7 +558,7 @@
     "new": function (b) { pledge(b.dataset.side); },
     hard: function (b) { pledge(b.dataset.side, true); },
     restart: function (b) {
-      askConfirm({ icon: "📖", title: "Recommencer l'histoire", text: "Tu repartiras du premier combat avec cette équipe.", hint: "Tes récompenses et les pages déjà lues sont gardées.", yes: "Recommencer", no: "Annuler" }).then(function (yes) { if (yes) pledge(b.dataset.side); });
+      askConfirm({ title: "Recommencer l'histoire", text: "Tu repartiras du premier combat avec cette équipe.", hint: "Tes récompenses et les pages déjà lues sont gardées.", yes: "Recommencer", no: "Annuler" }).then(function (yes) { if (yes) pledge(b.dataset.side); });
     },
     go: function (b) { side = b.dataset.side; lost = false; again = null; render("map"); },
     resume: function () { dialog.close(); resumeGame(); },
@@ -577,7 +583,7 @@
     },
     fight: function () {
       if (!again || !canResumeGame()) { fight(); return; }
-      askConfirm({ icon: "📖", title: "Une partie est en cours", text: "Rejouer ce combat abandonne la partie en cours.", hint: "Ta progression dans l'histoire est gardée.", yes: "Rejouer", no: "Annuler" }).then(function (yes) { if (yes && again) launch(); });
+      askConfirm({ title: "Une partie est en cours", text: "Rejouer ce combat abandonne la partie en cours.", hint: "Ta progression dans l'histoire est gardée.", yes: "Rejouer", no: "Annuler" }).then(function (yes) { if (yes && again) launch(); });
     },
     recruit: function () { render("recruit", true); },
     choose: function (b) {
@@ -740,6 +746,7 @@
       if (Date.now() < silent || V && (V.cine || V.acting || Date.now() < opened && V.loading().done < V.loading().total) || document.querySelector("dialog[open]")) { pump(); return; }
       var l = lines.shift(), tok = tokenById(l.tok), dur = 1.9 + l.text.length * 0.032;
       if (!tok) { pump(); return; }
+      if (window.LuxSound) LuxSound.nomme(tok.charId, 0.7);
       talk.innerHTML = mug(l.id) + "<p><b>" + name(l.id) + "</b>" + esc(l.text.replace(/ ([!?:;»])/g, "\u00a0$1")) + "</p>";
       talk.style.setProperty("--team", TEAM_COLORS[tok.player]);
       var shot = !!V && !isAiTeam(state.turn) && V.speak(l.tok, dur), until = Date.now() + dur * 1000;

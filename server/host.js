@@ -21,17 +21,14 @@ function renderBoard() {
 }
 function save() { lanBroadcast(); }
 function pushUndo() {}
-function renderLibrary() {}
 function renderDecks() {}
-function renderBuildBanner() {}
+function renderBuild() {}
 function renderMapGallery() {}
 function renderHomeStats() {}
-function refreshMapSelectOptions() {}
 function updateHeartbeat() {}
 function showHome() {}
 function hideHome() {}
 function startTurnTimer() {}
-function aiStatus() {}
 function showAbilityBanner() {}
 function openCharDialog() {}
 window.openCharDialog = openCharDialog;
@@ -99,7 +96,7 @@ var LuxHost = (function () {
       kind: "choice",
       opts: {
         title: o.title, text: o.text, hint: o.hint, icon: o.icon, cancel: o.cancel, must: o.must, auto: o.auto, later: o.later,
-        options: (o.options || []).map(function (x) { return { label: x.label, value: x.value }; })
+        options: (o.options || []).map(function (x) { return { label: x.label, value: x.value, note: x.note, face: x.face, team: x.team, tile: x.tile, main: x.main, danger: x.danger }; })
       }
     }, o.team);
   };
@@ -449,8 +446,10 @@ var LuxHost = (function () {
       var deck = [];
       state.decks[team] = deck;
       (Array.isArray(msg.deck) ? msg.deck.slice(0, 8) : []).forEach(function (id) { if (typeof id === "string" && deck.length < teamSizeTarget() && draftCanPick(team, id)) deck.push(id); });
-      if (msg.type === "deck" && teamComplete(team)) { waitingFor[team] = false; progress(); return freeCheck(); }
-      return;
+      if (msg.type !== "deck") return;
+      if (teamComplete(team)) { waitingFor[team] = false; progress(); return freeCheck(); }
+      /* équipe refusée : le joueur reprend la main sur ce qui a été accepté */
+      return HOST.send(team, { type: "setup-wait", phase: phase, teams: waitList(), left: secondsLeft(), deck: deck.slice() });
     }
     if (msg.type === "starters" && phase === "starters" && waitingFor[team]) {
       var list = legalStarters(team, msg.starters);

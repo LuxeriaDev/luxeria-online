@@ -8,11 +8,10 @@
   "use strict";
 
   var FIGURES = ["abyss", "ad", "ark", "betta", "braut", "calix", "cazou", "dicrum", "fakie", "guard", "jay", "koga", "moms", "prince", "ranium", "rapido", "scrab", "se7en", "vini", "xixz"];
-  var SKIN = { A: "-or", B: "-violet" };              // comme TEAM_SKIN en partie
+  var SKIN = { A: "-or", B: "-violet", C: "-vert", D: "-bleu" };              // comme TEAM_SKIN en partie
   /* Champions filmés (tools/figurines/film.html) : « repos » en boucle, « joie » quand l'équipe est prête. */
   var FILMED = ["abyss", "ad", "braut", "cazou", "jay", "koga", "prince", "scrab", "vini", "xixz"];
   /* Le terrain du combat en fond (photos du menu Terrains) ; une carte de joueur n'en a pas. */
-  var LANDS = { map1: "vallee", map2: "royaume", "user-1790786227257": "foret", map4: "arene" };
   var MODES = { classic: "Objectif", rampage: "Rampage", quad: "4 équipes" };
   var ROLES = {                                       // petits signes des classes, sur 24
     colosse: "M12 2l9 3v7c0 5-4 8-9 10-5-2-9-5-9-10V5z", expert: "M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z", assassin: "M21 2l-2 8-8 8-2-2-3 6-3-3 6-3-2-2 8-8z",
@@ -77,12 +76,13 @@
     img.onerror = then;
     img.src = "figurines/" + fig.dataset.film + "-" + move + ".webp";
   }
-  function liven() {
-    if (CALM) return;
+  /* fin : appelé une fois toutes les images arrivées */
+  function liven(fin) {
+    if (CALM) { fin(); return; }
     var pick = function (kind) { return Array.from(stage.querySelectorAll("." + kind + " .vs-fig")).filter(function (f) { return f.dataset.film; }); };
     var front = pick("front"), jobs = front.map(function (f) { return [f, "repos"]; })
       .concat(front.map(function (f) { return [f, "joie"]; }), pick("back").map(function (f) { return [f, "repos"]; }));
-    var next = function () { var j = jobs.shift(); if (j && j[0].isConnected) film(j[0], j[1], next); };
+    var actifs = 4, next = function () { var j = jobs.shift(); if (j && j[0].isConnected) film(j[0], j[1], next); else if (!--actifs) fin(); };
     for (var i = 0; i < 4; i++) next();
   }
 
@@ -94,18 +94,20 @@
     box.classList.remove("go");
     stage.className = o.teams.length > 2 ? "quad" : "duel";
     stage.style.setProperty("--n", o.teams[0].starters.length);
-    stage.style.setProperty("--land", LANDS[o.map] ? "url(terrain-" + LANDS[o.map] + ".webp)" : "none");
+    stage.style.setProperty("--land", GAME.maps[o.map] ? "url(vue-" + LuxBoard.nameOf(o.map) + ".webp)" : "none");
     var map = GAME.maps[o.map];
     document.getElementById("versus-place").textContent = [map && map.name, MODES[o.mode]].filter(Boolean).join(" · ");
     stage.innerHTML = o.teams.map(side).join("") + (o.teams.length > 2 ? "" : bolt("tall", false) + bolt("flat", true)) + sparks() + '<strong class="vs-mark">VS</strong><div class="vs-flash" aria-hidden="true"></div>';
     var home = document.getElementById("home-layout");
     box.querySelector(".vs-top").classList.toggle("gaucher", !!home && home.classList.contains("gaucher"));
     if (!box.open) box.showModal();
+    if (window.LuxSound) { LuxSound.jingle("versus"); LuxSound.prepare([].concat.apply([], o.teams.map(function (t) { return t.starters; }))); }
     /* entrée finie : tourner le téléphone ne la rejoue pas */
     stage.querySelectorAll(".vs-side").forEach(function (s) {
       s.addEventListener("animationend", function (e) { if (e.target === s && !leaving) s.classList.add("set"); });
     });
-    liven();
+    /* les champions du versus d'abord, puis les fichiers du plateau */
+    liven(function () { if (window.LuxView && LuxView.prepare) LuxView.prepare([].concat.apply([], o.teams.map(function (t) { return t.starters; })), o.map); });
     update(o.ready, o.left);
     var first = stage.querySelector(".vs-ready:not(:disabled)");
     if (first) first.focus({ preventScroll: true });
@@ -114,7 +116,8 @@
   /* ready : équipes prêtes ; left : secondes avant le départ automatique (en ligne). */
   function update(ready, left) {
     if (!opts) return;
-    opts.ready = ready;
+    if (window.LuxSound && ready.length > opts.prets) LuxSound.ui("pret");
+    opts.ready = ready; opts.prets = ready.length;
     opts.teams.forEach(function (t) {
       var b = stage.querySelector('[data-ready="' + t.team + '"]'), on = ready.indexOf(t.team) >= 0;
       b.closest(".vs-side").classList.toggle("cheer", on);      // l'équipe se réjouit, son camp s'éclaire
@@ -176,5 +179,6 @@
     if (e.key === "Escape") { e.preventDefault(); quit(); }
   });
 
-  window.LuxVersus = { show: show, update: update, leave: leave, close: close, get open() { return box.open && !leaving; } };
+  function role(r) { return '<svg class="role-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + ROLES[r] + '"/></svg>'; }
+  window.LuxVersus = { role: role, show: show, update: update, leave: leave, close: close, get open() { return box.open && !leaving; } };
 })();

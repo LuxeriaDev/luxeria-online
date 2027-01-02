@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Effets de Luxeria — aperçu</title>
+<body><style>body{margin:0;background:#111}canvas{display:block}</style>
+<script src="/three.min.js"></script><script src="/world3d.js"></script><script src="/render3d.js"></script><script src="/vfx3d.js"></script>
+<script>
+/* Aperçu d'un effet : une dalle, un mannequin, la lumière du jeu. window.joue(code, instants) -> images */
+var T = window.THREE, W = +new URLSearchParams(location.search).get("w") || 300, H = +new URLSearchParams(location.search).get("h") || 260;
+LuxRender.patch(T);
+var r = new T.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }); r.setSize(W, H); document.body.appendChild(r.domElement); r.outputEncoding = T.sRGBEncoding; r.toneMappingExposure = 1;
+var post = LuxRender.create(T, r); post.regler("equilibre");
+var s = new T.Scene(), g = new T.Group(), cam = new T.PerspectiveCamera(30, W / H, 0.1, 100); s.add(g); s.background = new T.Color(0x3a4a5c).convertSRGBToLinear();
+s.add(new T.HemisphereLight(0xcfe6ff, 0x5a5040, 0.75)); var d = new T.DirectionalLight(0xfff0d8, 1.7); d.position.set(-3, 5, 2); s.add(d); var p = new T.PointLight(0xffffff, 0, 6, 1.6); s.add(p);
+for (var i = -3; i < 4; i++) for (var j = -3; j < 4; j++) { var m = new T.Mesh(new T.BoxGeometry(0.95, 0.2, 0.95), new T.MeshStandardMaterial({ color: new T.Color((i + j) % 2 ? 0x87a258 : 0xa3b86c).convertSRGBToLinear(), roughness: 0.9 })); m.position.set(i, 0, j); s.add(m); }
+var man = new T.Mesh(new T.CylinderGeometry(0.2, 0.26, 1.1, 8), new T.MeshStandardMaterial({ color: 0x8a94a8, flatShading: true })); man.position.y = 0.65; s.add(man);
+cam.position.set(2.6, 3.0, 5.2); cam.lookAt(0, 0.62, 0);
+var fx = LuxFx.create({ THREE: T, parent: g, camera: function () { return cam; }, post: function () { return post; }, lampe: { prend: function (P, c, R) { p.position.copy(P); p.color.set(c).convertSRGBToLinear(); return p; }, rend: function () { p.intensity = 0; } } });
+window.joue = function (code, instants) { fx.vide(); (0, eval)(code); var t = 0, out = []; instants.forEach(function (q) { while (t < q - 1e-6) { var k = Math.min(1 / 60, q - t); fx.tick(k); t += k; } s.updateMatrixWorld(); post.render(s, cam, { vig: 0 }); out.push(r.domElement.toDataURL("image/png")); }); return out; };
+window.pret = true;
+</script>

@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var COL = { move: 0x35d0a0, attack: 0xff4d4d, place: 0xf6c24b, zone: 0x9a7bff, ally: 0x5dff9e, danger: 0xff8a2a, path: 0xeafcff, foe: 0x8fb4d8 };
+  var COL = { move: 0x1fcf86, attack: 0xff4d4d, place: 0xf6c24b, zone: 0x9a7bff, ally: 0x5dff9e, danger: 0xff8a2a, path: 0xeafcff, foe: 0x8fb4d8 };
 
   /* g : outils de game3d.js (scène, conversions, vue, pions affichés) */
   function create(g) {
@@ -38,9 +38,36 @@
       return textures[kind] = t;
     }
 
+    /* Zones : un champ d'énergie d'un seul tenant. Seul son pourtour est tracé ; il s'ouvre depuis
+       le champion et une onde le parcourt. fond, trait et onde : force de chaque couche. */
+    var ZONES = { fill: [0.42, 1.0, 0.16, 0], range: [0.13, 0.75, 0.07, 0], hatch: [0.10, 0.8, 0, 1] }, clock = { value: 0 };
+    function field(kind, color, opacity) {
+      var Z = ZONES[kind], G = plane.clone();
+      G.setAttribute("bord", new THREE.InstancedBufferAttribute(new Float32Array(256 * 4), 4)); G.setAttribute("coin", new THREE.InstancedBufferAttribute(new Float32Array(256 * 4), 4)); G.setAttribute("loin", new THREE.InstancedBufferAttribute(new Float32Array(256), 1));
+      var mat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, uniforms: { c: { value: g.lin(color) }, o: { value: opacity }, t: clock, ne: { value: 0 }, k: { value: new THREE.Vector4().fromArray(Z) } },
+        vertexShader: "attribute vec4 bord, coin; attribute float loin; varying vec4 vB, vC; varying vec2 vU, vM; varying float vL; void main(){ vB = bord; vC = coin; vL = loin; vU = uv; vec4 w = modelMatrix * instanceMatrix * vec4(position.x * 1.0753, position.y, position.z * 1.0753, 1.0); vM = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }",
+        fragmentShader: [
+          "uniform vec3 c; uniform vec4 k; uniform float o, t, ne; varying vec4 vB, vC; varying vec2 vU, vM; varying float vL;",
+          "void main(){ float g = vU.x, d = 1.0 - vU.x, h = vU.y, b = 1.0 - vU.y, e = 1.0;",       // distances aux quatre côtés
+          "  e = min(e, mix(1.0, g, vB.x)); e = min(e, mix(1.0, d, vB.y)); e = min(e, mix(1.0, b, vB.z)); e = min(e, mix(1.0, h, vB.w));",
+          "  e = min(e, mix(1.0, length(vec2(g, b)), vC.x)); e = min(e, mix(1.0, length(vec2(d, b)), vC.y)); e = min(e, mix(1.0, length(vec2(g, h)), vC.z)); e = min(e, mix(1.0, length(vec2(d, h)), vC.w));",
+          "  float f = fwidth(vU.x) + 0.002, trait = 1.0 - smoothstep(0.040, 0.040 + f * 1.5, abs(e - 0.058)), halo = exp(-e * 7.0) * step(0.02, e), q = min(min(g, d), min(h, b)), grille = 1.0 - smoothstep(0.012, 0.012 + f, q);",
+          "  float onde = pow(max(0.5 + 0.5 * sin(vL * 1.15 - t * 3.1), 0.0), 7.0), ouvre = smoothstep(0.0, 1.0, (t - ne) * 15.0 - vL * 0.72);",
+          "  float hach = k.w * smoothstep(0.42, 0.5, abs(fract((vM.x + vM.y) * 2.0 - t * 0.5) - 0.5) * 2.0) * 0.42;",
+          "  float a = k.x + halo * 0.34 * k.y + onde * k.z + grille * 0.16 + hach; vec3 l = c * (1.0 + onde * 0.35); l = mix(l, c * 1.30 + 0.07, trait * k.y); a = max(a * step(0.018, e), trait * k.y); gl_FragColor = vec4(l, a * o * ouvre); }"
+        ].join("\n"), extensions: { derivatives: true }
+      });
+      return new THREE.InstancedMesh(G, mat, 256);
+    }
     /* Une nappe par teinte, réutilisée : seules les positions changent. */
     function layer(parent, name, kind, color, opacity, y, pulse) {
       var l = layers[name];
+      if (!l && ZONES[kind]) {
+        l = layers[name] = field(kind, color, opacity);
+        l.frustumCulled = false; l.count = 0; l.visible = false; l.position.y = y; l.renderOrder = 2 + y; l.raycast = function () {}; l.userData = { zone: true, key: "" };
+        parent.add(l);
+      }
       if (!l) {
         l = layers[name] = new THREE.InstancedMesh(plane, new THREE.MeshBasicMaterial({ map: tex(kind), color: g.lin(color), toneMapped: false, transparent: true, opacity: opacity, depthWrite: false }), 256);
         l.frustumCulled = false; l.count = 0; l.visible = false; l.position.y = y; l.renderOrder = 2 + y; l.userData = { o: opacity, pulse: pulse || 0 };
@@ -50,8 +77,28 @@
     }
     function put(l, cells, turn) {
       l.count = Math.min(256, cells.length); l.visible = l.count > 0;
+      if (l.userData.zone) { outline(l, cells); return; }
       for (var i = 0; i < l.count; i++) { var p = g.cellPos(cells[i][0], cells[i][1]); l.setMatrixAt(i, turn ? M.compose(P.set(p.x, 0, p.z), Q.setFromAxisAngle(UP, turn(i)), ONE) : M.makeTranslation(p.x, 0, p.z)); }
       l.instanceMatrix.needsUpdate = true;
+    }
+
+    function outline(l, cells) {
+      var key = cells.join(";"); if (key === l.userData.key) return;
+      l.userData.key = key;
+      var S = {}, G = l.geometry.attributes, sel = selected(), n = l.count, cx = 0, cy = 0;
+      cells.forEach(function (c) { S[c[0] + "," + c[1]] = 1; cx += c[0] / cells.length; cy += c[1] / cells.length; });
+      if (sel) { cx = sel.x; cy = sel.y; }
+      function out(x, y) { return S[x + "," + y] ? 0 : 1; }
+      for (var i = 0; i < n; i++) {
+        var x = cells[i][0], y = cells[i][1], p = g.cellPos(x, y), L = out(x - 1, y), D = out(x + 1, y), H = out(x, y - 1), B = out(x, y + 1);
+        l.setMatrixAt(i, M.makeTranslation(p.x, 0, p.z));
+        G.bord.setXYZW(i, L, D, H, B);
+        /* angle rentrant : le trait tourne aussi quand seule la diagonale manque */
+        G.coin.setXYZW(i, !L && !H ? out(x - 1, y - 1) : 0, !D && !H ? out(x + 1, y - 1) : 0, !L && !B ? out(x - 1, y + 1) : 0, !D && !B ? out(x + 1, y + 1) : 0);
+        G.loin.setX(i, Math.hypot(x - cx, y - cy));
+      }
+      G.bord.needsUpdate = G.coin.needsUpdate = G.loin.needsUpdate = l.instanceMatrix.needsUpdate = true;
+      l.material.uniforms.ne.value = clock.value;
     }
 
     /* anneau du champion choisi : il le suit pendant ses déplacements */
@@ -124,13 +171,15 @@
     /* Zone qui sert maintenant : le champion choisi et les cases que son action peut
        viser, 7 × 7 au moins. null : tout le plateau ; undefined : ne rien changer. */
     function area() {
-      var sel = selected(), s = g.size(), x0, x1, y0, y1;
+      var sel = selected(), s = g.size(), x0, x1, y0, y1, vu = !sel && window.LuxTuto && LuxTuto.zone(), pose = canPlaceSpawn() ? freeSpawnCells(pendingSpawn.player) : [];
       if (busy) return undefined;
-      if (!sel || !mine() || state.phase !== "playing" || state.winner || editMode || pendingSpawn) return null;
-      [at(sel)].concat(zones ? zones.zone.concat(zones.target, zones.ally, zones.place) : moves().concat(strikes())).forEach(function (c, i) {
+      if (vu) { x0 = vu[0] - 2; x1 = vu[0] + 2; y0 = vu[1] - 2; y1 = vu[1] + 2; }
+      else if (!pose.length && (!sel || !mine() || state.phase !== "playing" || state.winner || editMode || pendingSpawn)) return null;
+      else (pose.length ? pose : [at(sel)].concat(zones ? zones.zone.concat(zones.target, zones.ally, zones.place) : moves().concat(strikes()))).forEach(function (c, i) {
         x0 = i ? Math.min(x0, c[0]) : c[0]; x1 = i ? Math.max(x1, c[0]) : c[0]; y0 = i ? Math.min(y0, c[1]) : c[1]; y1 = i ? Math.max(y1, c[1]) : c[1];
       });
-      function wide(a, b, n) { var m = Math.max(0, 7 - (b - a + 1)), lo = Math.max(0, Math.min(n - Math.min(n, b - a + 1 + m), a - Math.floor(m / 2))); return [lo, Math.min(n - 1, Math.max(b, lo + b - a + m))]; }
+      /* au bord du plateau, la zone déborde un peu : le champion choisi reste au milieu de l'écran */
+      function wide(a, b, n) { var m = Math.max(0, 7 - (b - a + 1)) / 2; return [Math.max(-2, a - m), Math.min(n + 1, b + m)]; }
       var X = wide(x0, x1, s.cols), Y = wide(y0, y1, s.rows), A = g.cellPos(X[0], Y[0]), B = g.cellPos(X[1], Y[1]);
       return { x0: A.x - 0.7, x1: B.x + 0.7, z0: A.z - 0.7, z1: B.z + 0.7 };
     }
@@ -223,20 +272,34 @@
 
     var ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), a0 = new THREE.Vector3(), a1 = new THREE.Vector3(), hitP = new THREE.Vector3(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.12);
 
-    /* champions que traverse le rayon en cours : q, écart à leur axe ; d, distance à l'œil */
+    /* Champions que traverse le rayon en cours : q, écart à leur axe ; d, distance à l'œil.
+       La plaque de PV compte pour son champion : caché derrière un autre, il ne reste qu'elle à toucher.
+       Le cristal d'un objectif compte dès qu'on peut le frapper, et non sa seule case. */
+    var plaque = "";
     function bodies(rad) {
       var out = [];
+      function vise(id, x, y, X, Z, haut) {
+        a0.set(X, 0.2, Z); a1.set(X, haut, Z);
+        var q = Math.sqrt(ray.ray.distanceSqToSegment(a0, a1, hitP));
+        if (id === plaque) out.push({ id: id, x: x, y: y, q: 0, d: -1 });
+        else if (q <= rad) out.push({ id: id, x: x, y: y, q: q, d: hitP.distanceTo(g.camera.position) });
+      }
       Object.keys(g.tokens).forEach(function (id) {
-        var m = g.tokens[id], t = tokenById(id), q; if (m.dying || !t || t.dead || !m.g.visible) return;
-        a0.set(m.g.position.x, 0.2, m.g.position.z); a1.set(m.g.position.x, g.heightOf(m) - 0.1, m.g.position.z);
-        q = ray.ray.distanceSqToSegment(a0, a1, hitP);
-        if (q <= rad * rad) out.push({ id: id, x: t.x, y: t.y, q: Math.sqrt(q), d: hitP.distanceTo(g.camera.position) });
+        var m = g.tokens[id], t = tokenById(id); if (m.dying || !t || t.dead || !m.g.visible) return;
+        vise(id, t.x, t.y, m.g.position.x, m.g.position.z, g.heightOf(m) - 0.1);
+      });
+      if (!noReserveMode()) ["A", "B"].forEach(function (p) {
+        var o = objectiveDef(p), c; if (!o || !actionable(o.x, o.y)) return;
+        c = g.cellPos(o.x, o.y); vise("sign" + p, o.x, o.y, c.x, c.z, 1.7);
       });
       return out;
     }
 
+    /* en plein sur plusieurs champions, le plus proche de l'œil ; sinon celui que l'on vise le mieux */
+    function devant(k, l) { return Math.max(0.13, k.q) - Math.max(0.13, l.q) || k.d - l.d; }
+
     function pick(cx, cy, finger) {
-      var r = g.canvas.getBoundingClientRect(), s = g.size(), h = null, body = null;
+      var r = g.canvas.getBoundingClientRect(), s = g.size(), h = null, body;
       if (!r.width || !r.height) return null;
       ndc.set(((cx - r.left) / r.width) * 2 - 1, 1 - ((cy - r.top) / r.height) * 2); ray.setFromCamera(ndc, g.camera);
       if (ray.ray.intersectPlane(ground, hitP)) {
@@ -247,15 +310,19 @@
         }
       }
       if (editMode || g.rig.tac.topView && g.rig.mode === "tactical") return h;
-      /* viser le corps d'un champion choisit sa case, sans gêner les cases utiles */
+      /* viser un champion, ou sa plaque de PV, choisit sa case */
       var near = g.rig.mode !== "tactical", rad = near ? 0.36 : finger ? 0.33 : 0.27;
-      bodies(rad).forEach(function (b) { if (!body || b.d < body.d) body = b; });
+      plaque = window.LuxHud ? LuxHud.tagAt(cx, cy) : ""; if (plaque === selectedTokenId) plaque = "";
+      body = bodies(rad).sort(devant)[0];
       if (!body) return h;
       if (near || !h) return body;
       /* leçon : le champion demandé passe avant la case verte cachée derrière lui */
       if (tutorial && window.LuxTuto && LuxTuto.wants(body.x, body.y)) return body;
       if (tutorial && window.LuxTuto && LuxTuto.wantsCell(h.x, h.y)) return h;
-      return actionable(h.x, h.y) || tokenOn(h.x, h.y) ? h : body;
+      var utile = actionable(h.x, h.y), derriere = tokenOn(h.x, h.y);
+      /* en plein dessus, c'est lui que l'on veut, et non la case ou le champion qu'il cache : la même règle qu'au doigt */
+      if (body.q < 0.2 && body.id !== selectedTokenId && (actionable(body.x, body.y) || !utile || !pendingAbility && !canPlaceSpawn() && state.phase !== "placement")) return body;
+      return utile || derriere ? h : body;
     }
 
     /* Un doigt ne survole pas avant d'agir. Posé en plein sur un champion, il veut ce
@@ -265,7 +332,7 @@
       var h = pick(cx, cy, true), good = !!h && actionable(h.x, h.y), i, a, n, b;
       if (editMode || h && tutorial && window.LuxTuto && (LuxTuto.wants(h.x, h.y) || LuxTuto.wantsCell(h.x, h.y))) return h;
       if (g.rig.mode === "tactical" && !g.rig.tac.topView) {
-        b = bodies(0.33).filter(function (k) { return k.id !== selectedTokenId; }).sort(function (k, l) { return Math.max(0.12, k.q) - Math.max(0.12, l.q) || k.d - l.d; })[0];
+        b = bodies(0.33).filter(function (k) { return k.id !== selectedTokenId; }).sort(devant)[0];
         if (b && (b.q < 0.2 || !good) && (actionable(b.x, b.y) || !pendingAbility && !canPlaceSpawn() && state.phase !== "placement")) return b;
       }
       if (h && (good || tokenOn(h.x, h.y))) return h;
@@ -283,8 +350,7 @@
 
     function paint(h) {
       if (brush === "wall") toggleEditWall(h.x, h.y, h.x + h.edge[0], h.y + h.edge[1]);
-      else if (brush === "fire") toggleEditFire(h.x, h.y);
-      else toggleEditCellList(brush, h.x, h.y);
+      else toggleEditCell(brush, h.x, h.y);
     }
 
     function click(h) {
@@ -376,6 +442,9 @@
       }
       dom.addEventListener("pointerup", end);
       dom.addEventListener("pointercancel", end);
+      /* après un toucher, le navigateur rejoue un clic au même endroit : il tomberait sur le
+         bouton que ce toucher vient de faire apparaître (« Fiche », une capacité…) */
+      dom.addEventListener("touchend", function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
       dom.addEventListener("pointerleave", function () { if (!drag) setHover(null); });
       dom.addEventListener("wheel", function (e) {
         e.preventDefault();
@@ -394,6 +463,7 @@
     }
 
     function tick(dt, t) {
+      clock.value = t;
       var x = (held.ArrowLeft ? 1 : 0) - (held.ArrowRight ? 1 : 0), y = (held.ArrowUp ? 1 : 0) - (held.ArrowDown ? 1 : 0), z = (held["-"] ? 1 : 0) - (held["+"] || held["="] ? 1 : 0);
       if (x || y) g.rig.rotate(x * dt * 330, y * dt * 260);
       if (z) g.rig.zoom(Math.exp(z * dt * 1.3));
@@ -426,7 +496,8 @@
     bind();
     return {
       refresh: refresh, area: area, tick: tick, click: click, pick: pick, setFocus: setFocus, inspect: inspect, actionable: actionable, moves: moves, strikes: strikes,
-      get focus() { return focus; }, get inspected() { return inspected; }, get zones() { return zones; }, get targets() { return targets; },
+      resurvol: function () { dirtyHover = true; },          // les PV affichés ont changé : la bulle du bas aussi
+      get focus() { return focus; }, get hover() { return hover; }, get inspected() { return inspected; }, get zones() { return zones; }, get targets() { return targets; },
       get brush() { return brush; }, set brush(b) { brush = b; dirtyHover = true; }
     };
   }

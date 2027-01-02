@@ -6,12 +6,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.join(HERE, "../..");
+const OUT = process.env.OUT || path.join(ROOT, "figurines");      // OUT=/un/dossier : essai, sans toucher aux images du jeu
 const TYPES = { ".js": "text/javascript", ".html": "text/html; charset=utf-8", ".glb": "model/gltf-binary", ".wasm": "application/wasm" };
 
 http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
   if (req.method === "POST" && /^[a-z0-9-]+$/.test(url.searchParams.get("n") || "")) {
-    req.pipe(fs.createWriteStream(path.join(ROOT, "figurines", url.searchParams.get("n") + ".webp"))).on("finish", () => res.end("ok"));
+    req.pipe(fs.createWriteStream(path.join(OUT, url.searchParams.get("n") + ".webp"))).on("finish", () => res.end("ok"));
     return;
   }
   const file = url.pathname === "/" ? path.join(HERE, "studio.html") : path.join(ROOT, url.pathname);

@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Studio : le coureur du chargement</title>
+<!-- BRAUT court avec la barre de chargement (figurines/coureur.webp) : une foulée complète, images côte à côte.
+     node tools/figurines/studio.mjs, puis http://localhost:4191/tools/figurines/coureur.html : attendre « FINI ».
+     Même nombre d'images dans style.css (.loading-runner). -->
+<body style="background:#345;color:#fff;font:20px sans-serif">
+<p id="log">Préparation…</p>
+<script src="/data.js"></script>
+<script src="/anim3d.js"></script>
+<script src="/heroes3d.js"></script>
+<script src="/render3d.js"></script>
+<script src="/world3d.js"></script>
+<script src="lumiere.js"></script>
+<script src="/three.min.js"></script>
+<script type="module" src="/vendor/boot.js"></script>
+<script>
+const say = (t) => { document.getElementById("log").textContent = t; }, N = 12, SIZE = 256;
+async function go(T) {
+  const { R, S, cam, champion } = LuxStudio(T, SIZE), a = await champion("braut"), spin = new T.Group(); S.add(spin); spin.add(a.root);
+  const strip = Object.assign(document.createElement("canvas"), { width: SIZE * N, height: SIZE }), pen = strip.getContext("2d"), dt = a.clips.run.dur / N, pas = a.def.stride.run / N;
+  spin.rotation.y = 1.18; cam.setViewOffset(SIZE, SIZE, 0, 0, SIZE, SIZE); cam.fov = 19.6; cam.updateProjectionMatrix();      // de profil, un peu tourné vers nous
+  a.play("run", { restart: true, fade: 0 });
+  const eyes = () => { if (a.eyes) { a.eyes.tx = a.eyes.ty = 0; a.eyes.look = 99; a.eyes.blink = 99; } };
+  for (let i = 0; i < N * 3; i++) { eyes(); a.update(dt, pas); }                               // fourrure en rythme : la boucle est invisible
+  for (let i = 0; i < N; i++) { eyes(); a.update(dt, pas); R.render(S, cam); pen.drawImage(R.domElement, i * SIZE, 0); }
+  await fetch("/?n=coureur", { method: "POST", body: await new Promise((r) => strip.toBlob(r, "image/webp", 0.82)) });
+  document.body.append(strip); say("FINI");
+}
+LuxStudio.pret(go, say);
+</script>

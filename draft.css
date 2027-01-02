@@ -71,6 +71,8 @@
 .dr-face { display: block; flex: none; aspect-ratio: 1; background: url("portraits.png") 0 0 / 2000% 100% no-repeat; }  /* 20 visages : FACES (draft.js) */
 .dr-face[data-skin="or"] { background-image: url("portraits-or.png"); }
 .dr-face[data-skin="violet"] { background-image: url("portraits-violet.png"); }
+.dr-face[data-skin="vert"] { background-image: url("portraits-vert.png"); }
+.dr-face[data-skin="bleu"] { background-image: url("portraits-bleu.png"); }
 .dr-face.letter, .dr-face.none { display: grid; place-items: center; background: none; font-weight: 700; line-height: 1; }
 .dr-face.letter { color: var(--cast); text-shadow: 0 0 calc(18 * var(--u)) var(--cast); }
 .dr-face.none { color: rgba(181, 220, 234, 0.4); font-size: calc(34 * var(--u)); }

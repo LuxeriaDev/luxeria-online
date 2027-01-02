@@ -148,7 +148,7 @@ const GAME = {
       range: 2,
       ability: {
         name: "Aura de soin",
-        desc: "Cd 3 — Jay active son aura pour 8 tours : chaque allié dans un rayon de 2 cases autour de lui (diagonales incluses, JAY inclus) récupère 1 PV au début de chaque tour. Quand les 8 tours s'achèvent, la capacité part en recharge (Cd 3)."
+        desc: "Cd 3 — Jay active son aura pour 8 tours : chaque allié dans un rayon de 2 cases autour de lui (diagonales incluses, JAY inclus) récupère 1 PV au début de chaque tour. Quand les 8 tours s'achèvent, la capacité se recharge pendant 3 tours."
       },
       passive: { name: "", desc: "" }
     },
@@ -178,7 +178,7 @@ const GAME = {
       range: 2,
       ability: {
         name: "Gel",
-        desc: "Cd 3 — Gel : gèle UN champion adverse choisi dans la zone carrée 7×7 centrée sur SCRAB (les murs sont ignorés) et lui inflige 1 dégât. Le champion gelé ne peut PAS être utilisé pendant tout le prochain tour adverse."
+        desc: "Cd 3 — Gèle UN champion adverse choisi dans la zone carrée 7×7 centrée sur SCRAB (les murs sont ignorés) et lui inflige 1 dégât. Le champion gelé ne peut PAS être utilisé pendant tout le prochain tour adverse."
       },
       passive: { name: "", desc: "" }
     },
@@ -376,7 +376,7 @@ const GAME = {
       range: 1,
       ability: {
         name: "Le Dé",
-        desc: "Cd 4 — Lance un dé à 6 faces (le Cd démarre dans tous les cas). 1 : il perd 2 PV. 2 : il perd 1 PV. 3 ou 4 : il porte une attaque normale (4 dégâts) à portée 2. 5 : 6 dégâts à portée 2. 6 : 7 dégâts à portée 2. 1 chance sur 100 : un 7 écrase le dé et inflige 30 dégâts à portée 2 (les dégâts normales, soit 4, s'il vise l'objectif adverse)."
+        desc: "Cd 4 — Lance un dé à 6 faces (la recharge démarre dans tous les cas). 1 : il perd 2 PV. 2 : il perd 1 PV. 3 ou 4 : il porte une attaque normale (4 dégâts) à portée 2. 5 : 6 dégâts à portée 2. 6 : 7 dégâts à portée 2. 1 chance sur 100 : un 7 écrase le dé et inflige 30 dégâts à portée 2 (les dégâts normales, soit 4, s'il vise l'objectif adverse)."
       },
       passive: { name: "", desc: "" }
     },

@@ -20,10 +20,37 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const file = (name) => path.join(ROOT, name);
 
 test("les sources JavaScript principales sont syntaxiquement valides", () => {
-  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "device.js", "server.js"].forEach((source) => {
+  ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "creations.js", "prepa.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js", "device.js", "server.js"].forEach((source) => {
     const result = spawnSync(process.execPath, ["--check", file(source)], { encoding: "utf8" });
     assert.equal(result.status, 0, `${source} ne passe pas node --check:\n${result.stderr}`);
   });
+});
+
+test("chaque son demandé par le jeu existe, et rien n'en dépend", () => {
+  const J = JSON.parse(read("audio/sons.json")), src = read("sound.js"), all = ["sound.js", "game3d.js", "hud3d.js", "draft.js", "showcase.js", "versus.js", "tuto.js", "story.js", "app.js"].map(read).join("\n");
+  const has = (sheet, n) => assert.ok(J[sheet][n] || J[sheet][n + "1"], `Son absent de la planche ${sheet} : ${n}`);
+  const names = (re) => [...all.matchAll(re)].map((m) => m[1]);
+  names(/(?:LuxSound\.|\b)ui\("([a-z_]+)\d?"/g).forEach((n) => has("interface", n));
+  names(/(?:\bson|\bjeu)\("([a-z_]+)\d?"/g).filter((n) => n !== "pas_").forEach((n) => has("jeu", n));
+  ["herbe", "pierre", "mousse"].forEach((s) => [1, 2, 3, 4].forEach((n) => has("jeu", "pas_" + s + n)));
+  names(/jingle\("([a-z]+)"/g).concat("victoire", "defaite").forEach((n) => assert.ok(J.jingles[n] > 1, `Pièce absente : ${n}`));
+  /* une palette par champion, et son fichier */
+  const context = vm.createContext({});
+  vm.runInContext(read("data.js") + "\nthis.ids = GAME.characters.map((c) => c.id);", context);
+  Array.from(context.ids).forEach((id) => {
+    ["nom", "elan", "coup1", "coup2", "cast", "aie", "ko"].concat(id === "xixz" ? "garde" : "pouvoir").forEach((n) => assert.ok(J[id] && J[id][n], `${id} n'a pas de son « ${n} »`));
+    assert.ok(fs.existsSync(file(`audio/champion-${id}.mp3`)), `Palette absente : ${id}`);
+  });
+  ["vallee", "royaume", "foret", "arene"].forEach((w) => {
+    assert.ok(J.ambiances[w] > 10 && fs.existsSync(file(`audio/ambiance-${w}.mp3`)), `Ambiance absente : ${w}`);
+    assert.equal(J.musiques[w], J.musiques[w + "_tension"], `Les deux pistes de ${w} doivent avoir la même longueur : elles jouent ensemble.`);
+  });
+  Object.keys(J.musiques).concat(Object.keys(J.jingles)).forEach((n) => assert.ok(fs.existsSync(file(`audio/${n}.mp3`)), `Piste absente : ${n}`));
+  /* une règle ne touche jamais au son : app.js tourne aussi sur le serveur */
+  assert.ok(!/LuxSound/.test(read("app.js")), "app.js ne doit pas dépendre du son.");
+  assert.match(read("server/static.js"), /\.mp3.*audio\/mpeg/);
+  assert.match(src, /visibilitychange/, "Le son se tait quand la page est cachée.");
+  assert.equal((read("index.html").match(/data-volumes/g) || []).length, 2, "Les volumes se règlent dans les Réglages et pendant la partie.");
 });
 
 test("le catalogue et les cartes officielles conservent leurs contrats", () => {
@@ -50,8 +77,8 @@ test("le catalogue et les cartes officielles conservent leurs contrats", () => {
 
 test("le point d'entrée conserve l'ordre de chargement et les interfaces critiques", () => {
   const html = read("index.html");
-  const position = (needle) => html.indexOf(needle);
-  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "board3d.js", "camera3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js"];
+  const position = (needle) => html.indexOf(`src="${needle}`);
+  const scripts = ["data.js", "maps.js", "app.js", "anim3d.js", "heroes3d.js", "vie3d.js", "world3d.js", "render3d.js", "vfx3d.js", "board3d.js", "camera3d.js", "plans3d.js", "play3d.js", "game3d.js", "hud3d.js", "menu3d.js", "worlds.js", "showcase.js", "terrains.js", "creations.js", "prepa.js", "menufx.js", "draft.js", "decks.js", "versus.js", "victory.js", "tuto.js", "recit.js", "story.js", "banner.js", "phone.js", "record.js", "options.js", "sound.js"];
   scripts.forEach((script) => assert.ok(position(script) >= 0, `Script manquant : ${script}`));
   for (let index = 1; index < scripts.length; index += 1) {
     assert.ok(position(scripts[index - 1]) < position(scripts[index]), "Ordre des scripts modifié : la logique dépend de cet ordre.");
@@ -74,11 +101,11 @@ test("le point d'entrée conserve l'ordre de chargement et les interfaces critiq
   /* le versus : une figurine à la couleur de l'équipe pour chaque héros peint, un départ par app.js */
   const versus = read("versus.js"), figures = JSON.parse(versus.match(/var FIGURES = (\[.*?\]);/)[1]);
   assert.deepEqual(figures, JSON.parse(read("draft.js").match(/var FACES = (\[.*?\]);/)[1]));
-  figures.forEach((id) => ["or", "violet"].forEach((skin) => assert.ok(fs.existsSync(file(`figurines/${id}-${skin}.webp`)), `Figurine absente : ${id} ${skin}`)));
+  figures.forEach((id) => ["or", "violet", "vert", "bleu"].forEach((skin) => assert.ok(fs.existsSync(file(`figurines/${id}-${skin}.webp`)), `Figurine absente : ${id} ${skin}`)));
   /* champions filmés : tous ceux de la V0.1, dans chaque couleur d'équipe, en images vraiment animées et légères */
   const filmed = JSON.parse(versus.match(/var FILMED = (\[.*?\]);/)[1]);
   assert.deepEqual(filmed.slice().sort(), JSON.parse(read("app.js").match(/VERSION_V01_CHAMPIONS = (\[.*?\]);/)[1]).sort());
-  filmed.forEach((id) => ["", "-or", "-violet"].forEach((skin) => ["repos", "joie"].forEach((move) => {
+  filmed.forEach((id) => ["", "-or", "-violet", "-vert", "-bleu"].forEach((skin) => ["repos", "joie"].forEach((move) => {
     const image = fs.readFileSync(file(`figurines/${id}${skin}-${move}.webp`));
     assert.ok(image.includes("ANMF") && image.length < 700000, `Boucle invalide ou trop lourde : ${id}${skin}-${move}`);
   })));
@@ -158,6 +185,11 @@ test("les versions de couleur du menu existent dans la matière des héros", () 
   assert.match(read("index.html"), /id="champ-colors"/);
   assert.deepEqual(offered, ["", "or", "magenta"]);
   offered.filter(Boolean).forEach((skin) => assert.match(anim, new RegExp(`\\n    ${skin}: \\{`)));
+  /* chaque équipe garde la même tenue du draft au plateau */
+  const habit = (name, v) => [...read(name).match(new RegExp(`${v} = (\\{ A: [^}]*\\})`))[1].matchAll(/([A-D]): "-?([a-z]+)"/g)].map((m) => m[1] + m[2]).join(" ");
+  assert.equal(habit("game3d.js", "TEAM_SKIN"), "Aor Bviolet Cvert Dbleu");
+  [["draft.js", "SKIN"], ["versus.js", "SKIN"], ["menu3d.js", "HABIT"]].forEach(([f, v]) => assert.equal(habit(f, v), habit("game3d.js", "TEAM_SKIN"), `Tenue différente : ${f}`));
+  ["vert", "bleu", "violet"].forEach((skin) => assert.match(anim, new RegExp(`\\n    ${skin}: \\{`)));
 });
 
 test("les couleurs d'équipe sont identiques dans le moteur, la 3D et l'interface", () => {
@@ -301,9 +333,9 @@ test("chaque équipe possède ses propres listes (réserve, deck, titulaires)", 
 });
 
 test("le personnage du chargement est léger et affiché dès l'ouverture", () => {
-  assert.match(read("index.html"), /rel="preload" as="image" href="loading-runner\.png"/);
-  assert.match(read("style.css"), /url\("loading-runner\.png"\)/);
-  assert.ok(fs.statSync(file("loading-runner.png")).size < 1e5, "loading-runner.png doit rester sous 100 Ko.");
+  assert.match(read("index.html"), /rel="preload" as="image" href="figurines\/coureur\.webp"/);
+  assert.match(read("style.css"), /url\("figurines\/coureur\.webp"\)/);
+  assert.ok(fs.statSync(file("figurines/coureur.webp")).size < 1e5, "figurines/coureur.webp doit rester sous 100 Ko.");
 });
 
 test("le décor animé du menu a ses deux emplacements", () => {
@@ -325,7 +357,7 @@ test("l'écran de draft a ses éléments, ses portraits et suit la règle d'app.
   assert.ok(app.includes("window.LuxDraft.render()") && app.includes("function draftStatus("));
   assert.ok(!/state\.decks\[[^\]]+\]\.(push|pop|splice)/.test(draft), "draft.js ne doit jamais modifier une équipe.");
   const faces = JSON.parse(draft.match(/var FACES = (\[.*?\]);/)[1]);
-  ["", "-or", "-violet"].forEach((skin) => {
+  ["", "-or", "-violet", "-vert", "-bleu"].forEach((skin) => {
     const png = fs.readFileSync(path.join(ROOT, `portraits${skin}.png`));
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [192 * faces.length, 192]);
   });
@@ -635,8 +667,7 @@ test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statist
 
 test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) => {
   const { createEngine } = require("../server/engine");
-  const app = read("app.js");
-  assert.deepEqual([...app.matchAll(/label: "[^"]+", value: "(facile|intermediaire|normal|difficile|expert|confirme)"/g)].map((m) => m[1]), ["intermediaire", "confirme"]);
+  assert.deepEqual([...read("prepa.js").match(/var LEVELS = \{([\s\S]*?)\n  \};/)[1].matchAll(/^\s*(\w+): \{ name:/gm)].map((m) => m[1]), ["intermediaire", "confirme"], "Niveaux proposés avant la partie.");
   const game = createEngine({ mode: "rampage", version: "v0.1", turnSeconds: 15, send() {} });
   t.after(() => game.dispose());
   const run = (code) => JSON.parse(vm.runInContext("JSON.stringify((function () {" + code + "})())", game.context));
@@ -681,7 +712,7 @@ test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) =>
     return { id: q && q.tokenId, target: q && q.target, abyss: to };`);
   p = royaume(18, 10, [["A", "ad", 13, 4, 4], ["A", "prince", 1, 5, 10], ["A", "braut", 3, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 12, 6, 12, 3], ["B", "scrab", 12, 3, 8, 3]]);
   assert.deepEqual([p.id, p.target], ["B-abyss", [13, 4]], "ABYSS élimine celui qui frappe l'objectif.");
-  p = royaume(15, 14, [["A", "ad", 12, 6, 7], ["A", "prince", 1, 5, 10], ["A", "braut", 2, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 11, 3, 12, 3], ["B", "scrab", 12, 3, 8, 3]]);
+  p = royaume(15, 14, [["A", "ad", 12, 6, 8], ["A", "prince", 1, 5, 10], ["A", "braut", 2, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 11, 3, 12, 3], ["B", "scrab", 12, 3, 8, 3]]);
   assert.deepEqual(p.target, [12, 6], "l'équipe riposte contre celui qui frappe l'objectif.");
   p = royaume(34, 6, [["A", "prince", 11, 4, 8, 3], ["A", "braut", 10, 4, 7], ["B", "jay", 13, 6, 9, 3], ["B", "abyss", 11, 6, 12], ["B", "scrab", 13, 5, 8, 3]]);
   assert.ok(p.abyss[1] === 6, "ABYSS garde l'accès du bas au lieu de l'ouvrir : " + p.abyss);
@@ -807,7 +838,7 @@ test("le menu Terrains présente les cartes officielles et des champions de la V
   lieux.forEach((l) => {
     assert.ok(maps.includes(l.id), `Terrain inconnu : ${l.id}`);
     assert.ok(l.phrase && l.conseils.length === 3, `Fiche incomplète : ${l.id}`);
-    assert.ok(fs.existsSync(file(`terrain-${l.lieu}.webp`)), `Photo de secours absente : ${l.lieu}`);
+    ["terrain", "vue"].forEach((n) => assert.ok(fs.existsSync(file(`${n}-${l.lieu}.webp`)), `Photo absente : ${n}-${l.lieu}`));
     l.conseils.forEach(([id, why]) => assert.ok(roster.includes(id) && why, `Conseil hors V0.1 : ${id}`));
   });
   ["monde.webp", "monde-portrait.webp", "monde-nuages.webp"].forEach((f) => assert.ok(fs.existsSync(file(f)), `Image absente : ${f}`));
@@ -1174,7 +1205,7 @@ test("tenu debout, un téléphone ou une tablette demande à être tourné", () 
   assert.equal(deviceOf({ ua: "iPad", w: 820, h: 1180, coarse: true, points: 5, way: "portrait-primary" }).upright(), true);
   assert.equal(deviceOf({ ua: "iPad", w: 1180, h: 820, coarse: true, points: 5, way: "landscape-primary", view: 580 }).upright(), false, "Tablette couchée, écran partagé.");
   assert.equal(deviceOf({ ua: pc, w: 1920, h: 1080, fine: true, view: 420 }).upright(), false, "Une petite fenêtre d'ordinateur n'est pas concernée.");
-  assert.match(read("index.html"), /id="turn-screen"[\s\S]*Tourne ton écran/);
+  assert.match(read("index.html"), /id="turn-screen"[\s\S]*Tournez votre écran/);
   assert.match(read("style.css"), /html\.upright #turn-screen \{/);
 });
 
@@ -1272,6 +1303,10 @@ test("l'interface téléphone reste bien rangée dans ses fichiers", () => {
   })(css);
   assert.ok(rules > 300);
 
+  /* un écran entier ne doit pas pouvoir glisser vers un bouton encore hors de l'écran */
+  const stay = (css.match(/\.phone :is\(([^)]*)\) \{ overflow: clip; \}/) || [])[1] || "";
+  ["#versus-dialog", "#online-dialog", "#prepa-dialog", "#starter-dialog", ".story-dialog", ".draft-screen", ".monde", ".win-overlay"].forEach((k) => assert.ok(stay.includes(k), `Écran qui peut glisser : ${k}`));
+
   /* ce qui n'existe que sur téléphone est marqué dans la page */
   ["hud-shade", "hud-tabs", "hud-call", "hud-say", "hud-squad", "hud-round"].forEach((id) => assert.match(html, new RegExp(`id="${id}"[^>]*class="[^"]*p-only`), `#${id} doit rester propre au téléphone.`));
 });
@@ -1283,7 +1318,7 @@ test("les parties contre l'IA sont enregistrées image par image et relues à l'
     addEventListener() {}, removeEventListener() {}, dispatchEvent: () => true, alert() {}, confirm: () => false }, page);
   box.window = box.self = box;
   const context = vm.createContext(box);
-  ["data.js", "maps.js", "app.js", "record.js"].forEach((f) => vm.runInContext(read(f), context));
+  ["data.js", "maps.js", "app.js", "record.js", "options.js"].forEach((f) => vm.runInContext(read(f), context));
   const run = (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${code} })()) || "null"`, context));
   const see = () => hear["luxeria:state"]();
   run(`setAiTeams([]); humanTeams = ["A", "B"]; startGame();`); see();
@@ -1338,7 +1373,7 @@ test("deux champions tombés sur le même coup sont remplacés l'un après l'aut
   await g.settle();
   assert.deepEqual(g.run("return [asks.length, asks[0].o.must, waitingChoice().queue.length];"), [1, false, 1]);
   await g.answer(0); await g.place("A");
-  assert.deepEqual(g.run("return asks[0].o.options.map((o) => o.label);"), ["JAY (9 PV)"]);
+  assert.deepEqual(g.run("return asks[0].o.options.map((o) => [o.label, o.note, o.face, o.team]);"), [["JAY", "9/9 PV · Soutien", "jay", "A"]]);      // choisi sur son visage
   await g.answer(0); await g.place("A");
   assert.deepEqual(g.run("return state.tokens.filter((t) => t.player === 'A').map((t) => t.charId);"), ["cazou", "braut", "jay"]);
 });
@@ -1393,10 +1428,10 @@ test("Purple Rain bloque aussi le changement avec la réserve, jusqu'à une éli
     swapChampion("A", "Abraut", 0); out.push(!!pendingSpawn); return out;`), [true, false, true, false, false, true, true]);
 });
 
-/* La page d'un joueur hors ligne : mêmes fichiers, sans l'arbitre. */
-function localPage() {
+/* La page d'un joueur hors ligne : mêmes fichiers, sans l'arbitre. `kept` : ce que garde son appareil. */
+function localPage(kept) {
   const box = Object.assign({ console, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, addEventListener() {}, removeEventListener() {},
-    dispatchEvent: () => true, alert() {}, confirm: () => false }, require("../server/dom").createPage({ luxeriaVersion: "v0.1" }));
+    dispatchEvent: () => true, alert() {}, confirm: () => false }, require("../server/dom").createPage(Object.assign({ luxeriaVersion: "v0.1" }, kept)));
   box.window = box.self = box;
   const context = vm.createContext(box);
   ["data.js", "maps.js", "app.js"].forEach((f) => vm.runInContext(read(f), context));
@@ -1410,6 +1445,44 @@ test("« Annuler » rend la main au joueur, jamais à l'ordinateur, et rend la c
     return [foe, can, state.turn, state.turnCount, state.tokens[1].x, aiBlocksInput(), canUndo()];`), ["B", true, "A", 2, 12, false, false]);
   assert.deepEqual(run(`sc([["A", "ad", 3, 3, 3], ["B", "braut", 12, 3]]); afterStrike = (done) => done(); useAbility("Aad"); resolvePendingOnCell(9, 1); resolvePendingOnCell(9, 2); resolvePendingOnCell(3, 3);
     var healed = tokenById("Aad").hp; undoLast(); return [healed].concat(mark("Aad"), undoStack.length);`), [7, 3, 0, false, 0, false, 0]);
+});
+
+test("une partie sur un terrain personnel reprend sur ce terrain après un rechargement", () => {
+  const kept = localPage()(`const m = createBlankMap("Le gué", true); m.edgesWalls = ["4,4|5,4"]; m.voidCells = [[7, 5]]; addUserMap(m); setActiveMap(m.id);
+    sc([["A", "braut", 3, 3], ["B", "jay", 12, 3]]); state.mapName = m.id; state.session = { ai: ["B"], humans: ["A"] }; save();
+    return { boardgame_map_new_v1: localStorage.getItem("boardgame_map_new_v1"), boardgame_tracker_v2: localStorage.getItem("boardgame_tracker_v2") };`);
+  assert.deepEqual(localPage(kept)("return [GAME.map.name, GAME.activeMap === state.mapName, mapWalls(), canResumeGame()];").slice(0, 2), ["Le gué", true]);
+  assert.deepEqual(JSON.parse(kept.boardgame_tracker_v2).mapName.slice(0, 5), "user-");
+});
+
+test("choix libre : composer, remplacer, retirer, valider ; l'ordinateur complète et la partie s'ouvre", () => {
+  const run = localPage(), start = (ai, mode, more) => `presentMatch = () => { window.vu = true; }; launchGame({ ai: ${ai}, mode: "${mode}", map: "${mode === "quad" ? "map4" : "map1"}", method: "free", level: "confirme"${more || ""} });
+    var full = (p) => { ["braut", "koga", "xixz", "jay", "prince"].slice(0, teamSizeTarget()).forEach((id) => { if (!state.decks[p].includes(id)) pickForBuild(id); }); };`;
+  /* même classe : l'un prend la place de l'autre ; le reprendre le retire ; rien ne passe tant que l'équipe est incomplète */
+  assert.deepEqual(run(start(true, "classic") + `var out = [aiTeams.slice(), aiDifficulty];
+    pickForBuild("braut"); pickForBuild("koga"); out.push(draftStatus("scrab").swap); pickForBuild("scrab"); out.push(state.decks.A.slice());
+    pickForBuild("scrab"); out.push(state.decks.A.slice()); validateBuild(); out.push(!!buildMode); return out;`),
+    [["B"], "confirme", "koga", ["braut", "scrab"], ["braut"], true]);
+  /* contre l'ordinateur : il compose une équipe permise, puis viennent les titulaires */
+  assert.deepEqual(run(start(true, "classic") + `full("A"); validateBuild(); var b = state.decks.B;
+    return [buildMode, b.length, new Set(b.map(charRole)).size, teamComplete("A"), !!window.vu];`), [null, 5, 5, true, false]);
+  assert.deepEqual(run(start(true, "rampage") + `full("A"); validateBuild(); return [buildMode, state.starters.A.length, state.starters.B.length, !!window.vu];`), [null, 3, 3, true]);
+  /* deux joueurs à quatre équipes : chacun la sienne, on peut revenir sur la première, les deux autres sont à l'ordinateur */
+  assert.deepEqual(run(start(false, "quad", ", players: 2") + `var out = [aiTeams.slice(), buildMode.player]; full("A"); validateBuild(); out.push(buildMode.player, teamComplete("C") && teamComplete("D"));
+    editBuild("C"); out.push(buildMode.player); editBuild("A"); out.push(buildMode.player); removeFromBuild("jay"); out.push(state.decks.A.length); full("A"); validateBuild(); out.push(buildMode.player);
+    full("B"); validateBuild(); out.push(buildMode, !!window.vu); return out;`), [["C", "D"], "A", "B", true, "B", "A", 3, "B", null, true]);
+  /* plus aucune fenêtre du navigateur : elles sont étrangères au jeu */
+  assert.ok(!/(^|[^.\w])(prompt|confirm)\(/m.test(read("app.js").replace(/\/\*[\s\S]*?\*\//g, "")), "Employer askInput et askConfirm.");
+  for (const f of ["app.js", "hud3d.js", "tuto.js", "story.js"]) assert.doesNotMatch(read(f), /(tour|case|manche|couche|dégât|activation|enchantement|champion)\(s\)/, f + " : écrire le pluriel avec compter().");
+  /* les fenêtres de choix montrent visages et cases, en ligne aussi : le serveur transmet tout */
+  for (const k of ["label", "value", "note", "face", "team", "tile", "main", "danger"]) assert.match(read("server/host.js"), new RegExp(`${k}: x\\.${k}\\b`), k);
+  /* après un toucher, le clic rejoué par le navigateur ne doit rien déclencher */
+  assert.match(read("play3d.js"), /addEventListener\("touchend", function \(e\) \{ if \(e\.cancelable\) e\.preventDefault\(\); \}, \{ passive: false \}\)/);
+  /* gaucher : les commandes de la partie changent aussi de côté */
+  assert.match(read("phone.css"), /:has\(#home-layout\.gaucher\) #hud-foot \{ grid-template:/);
+  /* combat léger, choisi par l'utilisateur : ni cadre autour des équipes, ni liste des champions en double */
+  assert.doesNotMatch(read("phone.css"), /#tab-board \.team[^{]*\{ border-image: var\(--(plaque|g)\)/);
+  assert.match(read("hud3d.js"), /put\("hud-squad", \(placing \? T : \[\]\)\.map/);
 });
 
 test("les PV ne se retouchent qu'entre amis sur le même écran, et un terrain se crée pour chaque mode", () => {
@@ -1432,4 +1505,87 @@ test("dialogues : l'écran s'assombrit autour de ce qui est montré, et Tab ne c
   assert.match(read("tuto.js"), /LuxHud\.dim\(/);
   assert.match(read("story.js"), /function spotlight[\s\S]*LuxHud\.dim\(null\)/, "La lumière revient quand la réplique est finie.");
   assert.ok(!/"tab"|<kbd>Tab/.test(hud) && !/<dt>Tab/.test(read("index.html")));
+});
+
+test("cinématiques : chaque découpage cité existe et donne toujours un cadre valable", () => {
+  const box = { window: {} };
+  vm.runInNewContext(read("plans3d.js"), box);
+  const { DECOUPAGES, monter, pose, sans } = box.window.LuxPlans;
+  const cites = [...(read("heroes3d.js") + read("game3d.js")).matchAll(/\bplan: "(\w+)"/g)].map((m) => m[1]);
+  assert.ok(cites.length >= 11);
+  for (const nom of cites) assert.ok(DECOUPAGES[nom], `découpage « ${nom} » absent de plans3d.js`);
+  const mur = [1, 0, -2, 1.2, 0.95, 2, 0], pions = [{ id: "a", x: 1, z: 1 }, { id: "b", x: -1, z: 2 }];
+  for (const nom of Object.keys(DECOUPAGES)) for (const cible of [null, { id: "c", x: 3, z: 1, h: 1.6 }]) {
+    const heros = { id: "h", x: 0, z: 0, h: 1.7, yaw: 0.6 }, M = monter(nom, { heros, cible, at: 1.2, pan: cible ? 1 : 0, dur: 3, aspect: 2, oeil: { x: 6, z: 8 }, boites: [mur], pions, plein: null });
+    M.plans.forEach((p, i) => assert.ok(p.t >= 0 && (!i || p.t > M.plans[i - 1].t) && p.lie < p.fin - p.t, `${nom} : plan ${i} mal calé`));
+    for (let t = 0; t <= 3; t += 0.05) {
+      const q = pose(M, t, { heros: { x: 0, y: 0, z: 0 }, cible: cible && { x: 3, y: 0, z: 1 } });
+      for (const c of ["x", "y", "z", "vx", "vy", "vz", "fov", "roulis", "flou"]) assert.ok(Number.isFinite(q[c]), `${nom} à ${t} : ${c}`);
+      assert.ok(q.y > 0.15 && Math.hypot(q.x - q.vx, q.z - q.vz) > 0.9 && q.fov > 30 && q.fov < 60, `${nom} à ${t.toFixed(2)} : cadre impossible`);
+      assert.ok(!sans(M, t).h, `${nom} : le héros ne s'efface jamais`);
+    }
+  }
+});
+
+test("les mondes 3D sont là, complets et légers, et leur soleil est celui de la cuisson", () => {
+  const { MONDES } = vm.runInNewContext("var window = {}; " + read("world3d.js") + "; window.LuxWorld", { document: {} });
+  assert.deepEqual(Object.keys(MONDES).sort(), ["arene", "foret", "royaume", "sanctuaire", "vallee"]);
+  Object.keys(MONDES).forEach((nom) => ["", "-leger"].forEach((v) => {
+    const glb = fs.readFileSync(file(`mondes/${nom}${v}.glb`)), infos = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12))).extras;
+    assert.equal(infos.monde, nom);
+    /* une ombre cuite d'un côté et un soleil de l'autre se verraient tout de suite */
+    assert.deepEqual(Array.from(MONDES[nom].soleil), infos.soleil, `Soleil différent : ${nom}${v}`);
+  }));
+});
+
+test("les matières se compilent en parallèle et une seule fois : les retouches de three.min.js et l'attente sont en place", () => {
+  /* sans elle, la page se fige à l'ouverture du plateau (voir « neuf » et « attend » dans render3d.js) */
+  assert.match(read("three.min.js"), /defineProperty\(n,"uniformsList",\{configurable:!0,enumerable:!0,get\(\)/);
+  /* sans elle, chaque nouvelle partie ajoute une quinzaine de programmes, jamais rendus */
+  assert.match(read("three.min.js"), /for\(const t of e\)t\.usedTimes--;return this\.materialCache\.delete\(t\)/);
+  ["game3d.js", "menu3d.js"].forEach((f) => { assert.match(read(f), /if \(post\.attend\(\)\)/); assert.match(read(f), /if \(post\.neuf\(scene, camera\)\) return;/); });
+});
+
+test("shaders : jamais la puissance d'un nombre négatif, et la profondeur se lit en pleine précision", () => {
+  const fragile = /\b(?:v|vO|vN|q)\.[xyz]\b|\b(?:dot|sin|cos)\(/, garde = /\bmax\(|\bclamp\(|\bsaturate\(|^abs\(/;
+  let vues = 0;
+  for (const nom of ["world3d.js", "board3d.js", "game3d.js", "play3d.js", "vfx3d.js", "anim3d.js", "render3d.js"]) {
+    const t = read(nom);
+    for (const m of t.matchAll(/(?<![.\w])pow\(/g)) {
+      let fin = m.index + 4, fond = 1;
+      while (fond && !(fond === 1 && t[fin] === ",")) { fond += t[fin] === "(" ? 1 : t[fin] === ")" ? -1 : 0; fin++; }
+      const base = t.slice(m.index + 4, fin);
+      vues++;
+      assert.ok(!fragile.test(base) || garde.test(base), `${nom} : pow(${base}, …) peut recevoir une valeur négative`);
+    }
+  }
+  assert.ok(vues > 40, "les formules des shaders n'ont pas été trouvées");
+  assert.equal(read("render3d.js").split("PRECIS +").length, 3, "ombres et passes d'image : profondeur lue en pleine précision");
+});
+
+test("menu Champions : sans décor 3D, le héros passe devant le monde peint", () => {
+  const z = (css, re) => Number((css.match(re) || [])[1]);
+  const hero = z(read("phone.css"), /\.show-open:not\(\.decor3d\) > canvas\.decor \{ z-index: (\d+)/);
+  const monde = z(read("showcase.css"), /\n\.world \{[^}]*z-index: (\d+)/);
+  assert.ok(hero > monde, `héros ${hero}, monde peint ${monde}`);
+});
+
+test("un champion retiré sans être éliminé ne joue ni chute ni cri", () => {
+  const vue = read("game3d.js"), tuto = read("tuto.js");
+  const corps = vue.match(/function parti\(m\) \{([\s\S]*?)\n  \}/)[1];
+  const parti = (state, m) => new Function("state", "m", corps)(state, m);
+  const m = { player: "A", charId: "koga" };
+  assert.equal(parti({ phase: "playing", reserve: { A: [{ charId: "jay", hp: 4 }] } }, m), false, "éliminé : il tombe");
+  assert.equal(parti({ phase: "playing", reserve: { A: [{ charId: "koga", hp: 4 }] } }, m), true, "rentré en réserve");
+  assert.equal(parti({ phase: "playing", reserve: { B: [{ charId: "koga", hp: 4 }] } }, m), false, "même champion, autre équipe");
+  assert.equal(parti({ phase: "playing" }, m), false);
+  assert.equal(parti({ phase: "placement", reserve: {} }, m), true, "nouvelle partie");
+  assert.ok(vue.indexOf("if (parti(m))") < vue.indexOf("fxKnockout(m);"), "contrôlé avant la chute");
+  assert.equal(tuto.split("LuxView.vider();").length, 3, "leçon suivante et sortie du didacticiel");
+});
+
+test("carte de l'Histoire sans barre de défilement, et Pat s'efface pendant une cinématique", () => {
+  assert.match(read("phone.css"), /\.phone\[data-device="pc"\] :is\([^)]*\.st-sheet[^)]*\) \{ scrollbar-width: none; \}/);
+  assert.match(read("tuto.css"), /:is\([^)]*\.b3d-cine-on[^)]*\) :is\(\.tuto-guide, \.tuto-mark\) \{ visibility: hidden; \}/);
+  assert.match(read("game3d.js"), /classList\.add\("b3d-cine-on"\)/);
 });

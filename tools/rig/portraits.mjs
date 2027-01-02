@@ -1,4 +1,4 @@
-/* node portraits.mjs [adresse] : refait portraits*.png, les visages de l'écran de draft, avec le moteur
+/* node portraits.mjs [adresse] [teintes,…] : refait portraits*.png, les visages de l'écran de draft, avec le moteur
    et la matière du jeu. Le jeu doit tourner (npm start) ; demande Playwright.
    Cadre de chaque héros : [x, y, demi-hauteur], depuis l'os de la tête, en unités du plateau. */
 import { createRequire } from 'node:module';
@@ -15,7 +15,7 @@ const tab = await browser.newPage({ viewport: { width: 640, height: 360 } });
 await tab.goto(process.argv[2] || 'http://localhost:3000');
 const page = await (await tab.waitForSelector('#lux-frame')).contentFrame();      // le jeu tourne dans un cadre (device.js)
 await page.waitForFunction('window.__GLTFLoader && window.LuxAnim && window.__lux3d');
-for (const skin of ['', 'or', 'violet', 'magenta']) {
+for (const skin of process.argv[3] ? process.argv[3].split(',') : ['', 'or', 'violet', 'magenta', 'vert', 'bleu']) {
   const urls = await page.evaluate(async ([FACES, FRAME, S, skin]) => {
     const T = THREE, R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     R.setSize(S, S, false); R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.12; R.setClearColor(0, 0);
