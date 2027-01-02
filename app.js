@@ -9255,7 +9255,9 @@ function initHomeMenu() {
   if (settingsOpen) settingsOpen.addEventListener("click", () => {
     openGameModes(false);
     refreshGameSettings();
-    if (settingsScreen) settingsScreen.classList.add("open");
+    if (!settingsScreen) return;
+    settingsScreen.classList.add("open");
+    settingsScreen.querySelector(".settings-panel").scrollTop = 0;   // toujours en haut, où qu'on l'ait quittée
   });
   if (settingsBack) settingsBack.addEventListener("click", () => {
     if (settingsScreen) settingsScreen.classList.remove("open");
