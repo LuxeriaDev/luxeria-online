@@ -38,11 +38,12 @@
     };
   }
   /* Ni feu ni case spéciale : ils ne sont pas expliqués ici. Rien n'est enregistré : la carte retrouve ses cases en sortant.
-     Le muret placé entre SCRAB et XIXZ disparaît aussi : il faisait croire que l'attaque était bloquée (retour de l'utilisateur). */
-  var FIELD = "map1", CELLS = ["fireCells", "healCells", "speedCells", "voidCells", "edgesWalls"], BETWEEN = "7,4-7,5", cells = null;
+     Le muret placé entre SCRAB et XIXZ, et celui qui passe devant eux à l'écran, disparaissent aussi :
+     ils faisaient croire que l'attaque était bloquée (retour de l'utilisateur). */
+  var FIELD = "map1", CELLS = ["fireCells", "healCells", "speedCells", "voidCells", "edgesWalls"], BETWEEN = ["7,4-7,5", "5,3-6,3", "6,2-6,3", "7,2-7,3", "8,2-8,3"], cells = null;
   function calm(on) {
     var m = GAME.maps[FIELD];
-    if (on && !cells) { cells = {}; CELLS.forEach(function (k) { cells[k] = m[k]; m[k] = k === "edgesWalls" ? m[k].filter(function (w) { return w !== BETWEEN; }) : []; }); }
+    if (on && !cells) { cells = {}; CELLS.forEach(function (k) { cells[k] = m[k]; m[k] = k === "edgesWalls" ? m[k].filter(function (w) { return BETWEEN.indexOf(w) < 0; }) : []; }); }
     if (!on && cells) { CELLS.forEach(function (k) { m[k] = cells[k]; }); cells = null; }
   }
   function scene(tokens, more) {
@@ -91,7 +92,7 @@
   var LESSONS = [
     {
       name: "Se déplacer",
-      set: function () { scene([scrab(4, 5), tok("B", "xixz", 8, 4, 5)], places()); },
+      set: function () { scene([scrab(4, 5), tok("B", "xixz", 7, 4, 5)], places()); },
       steps: [
         { say: "Voici SCRAB, ton champion. Il est entouré en doré : touche-le.", token: "A-scrab", until: function () { return selectedTokenId === "A-scrab"; } },
         { say: "Les cases vertes montrent où il peut aller. Touche celle qui est entourée.", wide: true, keep: "A-scrab", cell: [6, 5], until: function () { return at("A-scrab", 6, 5); } }
@@ -99,7 +100,7 @@
     },
     {
       name: "Attaquer",
-      set: function () { scene([scrab(6, 5, { hasMoved: true, movLeft: 1 }), tok("B", "xixz", 8, 4, 5)], played(places())); },
+      set: function () { scene([scrab(6, 5, { hasMoved: true, movLeft: 1 }), tok("B", "xixz", 7, 4, 5)], played(places())); },
       steps: [
         { say: "Bien joué ! Voici ton adversaire : XIXZ. Touche-le.", keep: "A-scrab", token: "B-xixz", until: function () { return touched === "B-xixz"; } },
         { say: "On n'attaque pas en diagonale, seulement en ligne droite.", note: "Déplace SCRAB sur la case entourée.", keep: "A-scrab", cell: [6, 4], until: function () { return at("A-scrab", 6, 4); } },
@@ -108,7 +109,7 @@
     },
     {
       name: "Finir son tour",
-      set: function () { scene([scrab(6, 4, { hasMoved: true, hasAttacked: true, movLeft: 0 }), tok("B", "xixz", 8, 4, 3)], played(places())); },
+      set: function () { scene([scrab(6, 4, { hasMoved: true, hasAttacked: true, movLeft: 0 }), tok("B", "xixz", 7, 4, 3)], played(places())); },
       steps: [
         { say: "Touché ! SCRAB a joué. Appuie sur «\u00a0Fin du tour\u00a0» pour passer la main.", act: "end", until: function () { return state.turn === "B"; } },
         { say: "C'est le tour de ton adversaire. Attends qu'il ait joué.", until: function () { return state.turn === "A"; } },
@@ -117,7 +118,7 @@
     },
     {
       name: "Le coup spécial",
-      set: function () { scene([scrab(6, 4, { hp: 5 }), tok("B", "xixz", 8, 4, 3)], Object.assign(places(), { turnCount: 2 })); },
+      set: function () { scene([scrab(6, 4, { hp: 5 }), tok("B", "xixz", 7, 4, 3)], Object.assign(places(), { turnCount: 2 })); },
       steps: [
         { say: "À toi ! Chaque champion a un coup spécial. Celui de SCRAB est Gel : appuie dessus.", keep: "A-scrab", act: "ability", until: function () { return !!pendingAbility; } },
         { say: "Touche XIXZ pour le geler.", token: "B-xixz", back: function () { return !pendingAbility && !busy && foeHp("B-xixz") === 3; }, until: function () { return foeHp("B-xixz") < 3; } },
