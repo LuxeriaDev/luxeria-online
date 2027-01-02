@@ -37,11 +37,12 @@
       jayAura: false, jayAuraTurns: 0, rainActive: false
     };
   }
-  /* Ni feu ni case spéciale : ils ne sont pas expliqués ici. Rien n'est enregistré : la carte retrouve ses cases en sortant. */
-  var FIELD = "map1", CELLS = ["fireCells", "healCells", "speedCells", "voidCells"], cells = null;
+  /* Ni feu ni case spéciale : ils ne sont pas expliqués ici. Rien n'est enregistré : la carte retrouve ses cases en sortant.
+     Le muret placé entre SCRAB et XIXZ disparaît aussi : il faisait croire que l'attaque était bloquée (retour de l'utilisateur). */
+  var FIELD = "map1", CELLS = ["fireCells", "healCells", "speedCells", "voidCells", "edgesWalls"], BETWEEN = "7,4-7,5", cells = null;
   function calm(on) {
     var m = GAME.maps[FIELD];
-    if (on && !cells) { cells = {}; CELLS.forEach(function (k) { cells[k] = m[k]; m[k] = []; }); }
+    if (on && !cells) { cells = {}; CELLS.forEach(function (k) { cells[k] = m[k]; m[k] = k === "edgesWalls" ? m[k].filter(function (w) { return w !== BETWEEN; }) : []; }); }
     if (!on && cells) { CELLS.forEach(function (k) { m[k] = cells[k]; }); cells = null; }
   }
   function scene(tokens, more) {
