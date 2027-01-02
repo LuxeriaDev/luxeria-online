@@ -664,9 +664,9 @@ test("Apprendre à jouer : une seule partie avec SCRAB, sans toucher à la parti
     const debout = y1 === y2, t = debout ? ((x1 + x2) / 2 - a[0]) / (b[0] - a[0]) : ((y1 + y2) / 2 - a[1]) / (b[1] - a[1]);
     return t >= 0 && t <= 1 && Math.abs(debout ? a[1] + t * (b[1] - a[1]) - y1 : a[0] + t * (b[0] - a[0]) - x1) <= 0.5;
   });
-  [[4, 5], [6, 5], [6, 4]].forEach((ici) => assert.equal(croise(ici, [7, 4]), undefined, "Un mur sépare SCRAB de XIXZ depuis " + ici));
-  /* « Pas en diagonale » : SCRAB (6,5) et XIXZ sont alors vraiment coin à coin. */
-  [...tuto.matchAll(/tok\("B", "xixz", (\d+), (\d+)/g)].forEach((m) => assert.deepEqual([+m[1], +m[2]], [7, 4]));
+  [[5, 6], [6, 6], [6, 4]].forEach((ici) => assert.equal(croise(ici, [8, 4]), undefined, "Un mur sépare SCRAB de XIXZ depuis " + ici));
+  /* « Pas en diagonale » : SCRAB (6,6) et XIXZ (8,4) le sont alors vraiment. */
+  [...tuto.matchAll(/tok\("B", "xixz", (\d+), (\d+)/g)].forEach((m) => assert.deepEqual([+m[1], +m[2]], [8, 4]));
   assert.match(tuto, /calm\(false\);\s*setActiveMap\(HOME_MAP\)/, "En quittant les leçons, la carte doit retrouver son feu et ses cases spéciales.");
   assert.match(read("tuto.css"), /\.tuto-on:not\(\[data-tuto="6"\]\)/, "Le 3 contre 3 a l'interface complète.");
   const v01 = app.match(/VERSION_V01_CHAMPIONS = \[([^\]]+)\]/)[1], used = [...tuto.matchAll(/tok\("[AB]", "(\w+)"/g)].map((m) => m[1]);
