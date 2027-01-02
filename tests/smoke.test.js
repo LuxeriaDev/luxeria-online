@@ -216,6 +216,7 @@ test("accueil : barre des menus, choix du mode et bouton JOUER", () => {
   /* Réglages : en tête de la barre, avec son nom, sur toutes les pages */
   assert.match(html, /id="game-settings-open" class="home-gear">[^\n]*<span>Réglages<\/span><\/button>\s*<nav class="home-tabs"/);
   assert.ok(!/\.home-gear[^{}]*\{[^}]*display: none/.test(read("phone.css")), "Réglages reste visible sur toutes les pages.");
+  assert.match(read("app.js"), /settingsScreen\.classList\.add\("open"\);\s*settingsScreen\.querySelector\("\.settings-panel"\)\.scrollTop = 0;/, "Réglages s'ouvre toujours en haut.");
   const modes = [...html.matchAll(/role="radio" data-game-mode="([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(modes, JSON.parse(app.match(/var GAME_MODES = (\[[^\]]*\])/)[1]));
   ["play-mode", "play-modes", "home-play-main", "home-story", "home-profile", "game-settings-open", "home-fullscreen"].forEach((id) =>
