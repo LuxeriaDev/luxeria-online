@@ -37,11 +37,13 @@
       jayAura: false, jayAuraTurns: 0, rainActive: false
     };
   }
-  /* Ni feu ni case spéciale : ils ne sont pas expliqués ici. Rien n'est enregistré : la carte retrouve ses cases en sortant. */
-  var FIELD = "map1", CELLS = ["fireCells", "healCells", "speedCells", "voidCells"], cells = null;
+  /* Ni feu ni case spéciale : ils ne sont pas expliqués ici. Rien n'est enregistré : la carte retrouve ses cases en sortant.
+     Le muret placé entre SCRAB et XIXZ, et celui qui passe devant eux à l'écran, disparaissent aussi :
+     ils faisaient croire que l'attaque était bloquée (retour de l'utilisateur). */
+  var FIELD = "map1", CELLS = ["fireCells", "healCells", "speedCells", "voidCells", "edgesWalls"], BETWEEN = ["7,4-7,5", "5,6-6,6", "5,3-6,3", "6,2-6,3", "7,2-7,3", "8,2-8,3"], cells = null;
   function calm(on) {
     var m = GAME.maps[FIELD];
-    if (on && !cells) { cells = {}; CELLS.forEach(function (k) { cells[k] = m[k]; m[k] = []; }); }
+    if (on && !cells) { cells = {}; CELLS.forEach(function (k) { cells[k] = m[k]; m[k] = k === "edgesWalls" ? m[k].filter(function (w) { return BETWEEN.indexOf(w) < 0; }) : []; }); }
     if (!on && cells) { CELLS.forEach(function (k) { m[k] = cells[k]; }); cells = null; }
   }
   function scene(tokens, more) {
@@ -81,7 +83,7 @@
   function scrab(x, y, more) { return Object.assign(tok("A", "scrab", x, y), more || {}); }
   function read() { return passed; }
 
-  /* `ask` : une explication à lire, sans geste ; `group` éclaire plusieurs champions ; `wide` garde claires toutes les cases vertes.
+  /* `ask` : une explication à lire, sans geste ; `group` éclaire plusieurs champions, `near` un de plus ; `wide` garde claires toutes les cases vertes.
      Une étape : texte, geste attendu (`cell`, `token`, `act`), case ou bouton éclairé, et `until`, vrai quand c'est fait.
      `keep` garde ce champion choisi ; `back` revient à l'étape précédente si elle est défaite. */
   /* Une seule partie, du premier pas à la victoire : SCRAB du début à la fin (demande de l'utilisateur).
@@ -90,18 +92,18 @@
   var LESSONS = [
     {
       name: "Se déplacer",
-      set: function () { scene([scrab(4, 5), tok("B", "xixz", 8, 4, 5)], places()); },
+      set: function () { scene([scrab(5, 6), tok("B", "xixz", 8, 4, 5)], places()); },
       steps: [
         { say: "Voici SCRAB, ton champion. Il est entouré en doré : touche-le.", token: "A-scrab", until: function () { return selectedTokenId === "A-scrab"; } },
-        { say: "Les cases vertes montrent où il peut aller. Touche celle qui est entourée.", wide: true, keep: "A-scrab", cell: [6, 5], until: function () { return at("A-scrab", 6, 5); } }
+        { say: "Les cases vertes montrent où il peut aller. Touche celle qui est entourée.", wide: true, keep: "A-scrab", cell: [6, 6], until: function () { return at("A-scrab", 6, 6); } }
       ]
     },
     {
       name: "Attaquer",
-      set: function () { scene([scrab(6, 5, { hasMoved: true, movLeft: 1 }), tok("B", "xixz", 8, 4, 5)], played(places())); },
+      set: function () { scene([scrab(6, 6, { hasMoved: true, movLeft: 2 }), tok("B", "xixz", 8, 4, 5)], played(places())); },
       steps: [
         { say: "Bien joué ! Voici ton adversaire : XIXZ. Touche-le.", keep: "A-scrab", token: "B-xixz", until: function () { return touched === "B-xixz"; } },
-        { say: "On n'attaque pas en diagonale, seulement en ligne droite.", note: "Déplace SCRAB sur la case entourée.", keep: "A-scrab", cell: [6, 4], until: function () { return at("A-scrab", 6, 4); } },
+        { say: "On n'attaque pas en diagonale, seulement en ligne droite.", note: "Déplace SCRAB sur la case entourée.", keep: "A-scrab", near: "B-xixz", cell: [6, 4], until: function () { return at("A-scrab", 6, 4); } },
         { say: "SCRAB est bien aligné. Touche XIXZ pour l'attaquer.", keep: "A-scrab", token: "B-xixz", until: function () { return foeHp("B-xixz") < 5; } }
       ]
     },
@@ -523,7 +525,7 @@
     if (p.w && !p.corps) return { x: p.x - p.w / 2, y: p.y - p.h / 2, w: p.w, h: p.h };
     var pts = [], c = s.token ? null : s.cell;
     /* le champion choisi, et celui dont on parle, de la tête aux pieds */
-    [s.token, s.ask ? null : selectedTokenId].forEach(function (id) { var k = id && tokenById(id); if (k) pts.push([k.x, k.y], [k.x, k.y, LuxView.height(id)]); });
+    [s.token, s.ask ? null : selectedTokenId, s.near].forEach(function (id) { var k = id && tokenById(id); if (k) pts.push([k.x, k.y], [k.x, k.y, LuxView.height(id)]); });
     if (c) pts.push([c[0] - 0.5, c[1] - 0.5], [c[0] + 0.5, c[1] + 0.5], [c[0] + 0.5, c[1] - 0.5], [c[0] - 0.5, c[1] + 0.5]);
     if (c && s.tag) pts.push([c[0], c[1], 1.4]);
     if (c && s.wide) reachable.forEach(function (k) { pts.push(k); });

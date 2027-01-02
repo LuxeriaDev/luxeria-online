@@ -216,6 +216,7 @@ test("accueil : barre des menus, choix du mode et bouton JOUER", () => {
   /* Réglages : en tête de la barre, avec son nom, sur toutes les pages */
   assert.match(html, /id="game-settings-open" class="home-gear">[^\n]*<span>Réglages<\/span><\/button>\s*<nav class="home-tabs"/);
   assert.ok(!/\.home-gear[^{}]*\{[^}]*display: none/.test(read("phone.css")), "Réglages reste visible sur toutes les pages.");
+  assert.match(read("app.js"), /settingsScreen\.classList\.add\("open"\);\s*settingsScreen\.querySelector\("\.settings-panel"\)\.scrollTop = 0;/, "Réglages s'ouvre toujours en haut.");
   const modes = [...html.matchAll(/role="radio" data-game-mode="([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(modes, JSON.parse(app.match(/var GAME_MODES = (\[[^\]]*\])/)[1]));
   ["play-mode", "play-modes", "home-play-main", "home-story", "home-profile", "game-settings-open", "home-fullscreen"].forEach((id) =>
@@ -673,6 +674,20 @@ test("Apprendre à jouer : une seule partie avec SCRAB, sans toucher à la parti
   ["cellClick", "attackAt", "handleTokenClick", "useAbility", "endPlayerTurn"].forEach((name) => assert.ok(tuto.includes(`guard("${name}"`), name));
   assert.match(read("play3d.js"), /LuxTuto\.wants\(body\.x, body\.y\)\) return body/, "Toucher le corps du champion demandé doit compter, même devant une case verte.");
   assert.match(tuto, /wants: wants/);
+  /* Aucun mur ne doit couper la vue entre SCRAB et XIXZ : on croirait l'attaque bloquée. */
+  const cotes = JSON.parse(tuto.match(/BETWEEN = (\[[^\]]+\])/)[1]), lieu = { console };
+  lieu.window = lieu;
+  vm.runInNewContext(read("data.js") + "\n" + read("maps.js") + "\n;this.murs = GAME.maps.map1.edgesWalls;", lieu);
+  cotes.forEach((c) => assert.ok(lieu.murs.includes(c), "Le muret à retirer n'existe plus sur la carte : " + c));
+  const reste = lieu.murs.filter((m) => !cotes.includes(m)).map((m) => m.split(/[,-]/).map(Number));
+  const croise = (a, b) => reste.find(([x1, y1, x2, y2]) => {
+    /* le mur est le côté commun aux deux cases ; on regarde où la ligne a → b le franchit */
+    const debout = y1 === y2, t = debout ? ((x1 + x2) / 2 - a[0]) / (b[0] - a[0]) : ((y1 + y2) / 2 - a[1]) / (b[1] - a[1]);
+    return t >= 0 && t <= 1 && Math.abs(debout ? a[1] + t * (b[1] - a[1]) - y1 : a[0] + t * (b[0] - a[0]) - x1) <= 0.5;
+  });
+  [[5, 6], [6, 6], [6, 4]].forEach((ici) => assert.equal(croise(ici, [8, 4]), undefined, "Un mur sépare SCRAB de XIXZ depuis " + ici));
+  /* « Pas en diagonale » : SCRAB (6,6) et XIXZ (8,4) le sont alors vraiment. */
+  [...tuto.matchAll(/tok\("B", "xixz", (\d+), (\d+)/g)].forEach((m) => assert.deepEqual([+m[1], +m[2]], [8, 4]));
   assert.match(tuto, /calm\(false\);\s*setActiveMap\(HOME_MAP\)/, "En quittant les leçons, la carte doit retrouver son feu et ses cases spéciales.");
   assert.match(read("tuto.css"), /\.tuto-on:not\(\[data-tuto="6"\]\)/, "Le 3 contre 3 a l'interface complète.");
   const v01 = app.match(/VERSION_V01_CHAMPIONS = \[([^\]]+)\]/)[1], used = [...tuto.matchAll(/tok\("[AB]", "(\w+)"/g)].map((m) => m[1]);
@@ -1667,4 +1682,27 @@ test("carte de l'Histoire sans barre de défilement, et Pat s'efface pendant une
   assert.match(read("phone.css"), /\.phone\[data-device="pc"\] :is\([^)]*\.st-sheet[^)]*\) \{ scrollbar-width: none; \}/);
   assert.match(read("tuto.css"), /:is\([^)]*\.b3d-cine-on[^)]*\) :is\(\.tuto-guide, \.tuto-mark\) \{ visibility: hidden; \}/);
   assert.match(read("game3d.js"), /classList\.add\("b3d-cine-on"\)/);
+});
+
+test("menu : le monde 3D survit au retour d'une partie, et le héros bouge même sur l'image peinte", () => {
+  const menu = read("menu3d.js");
+  /* sans reset(), Three garde le même numéro d'image et ne replie plus le squelette */
+  assert.match(menu, /if \(!decor\) \{[^}]*renderer\.info\.reset\(\); renderer\.render\(scene, camera\); return; \}/);
+  const src = menu.slice(menu.indexOf("  var mesure = 0"), menu.indexOf("  /* Le rendu, démarré sur demande"));
+  const run = (gaps, rank, open) => {
+    const store = {};
+    return new Function("store", "gaps", "rank0", "open", `
+      var actor = {}, decor = {}, plat = false, finesse = 1, ready = false, firstT = 1, born = 0, steady = 0, seen = 0, slow = 0, rank = rank0, RANG_KEY = "r";
+      var LuxRender = { ORDRE: [0, 1, 2, 3, 4] }, document = { querySelector: () => open }, localStorage = { setItem(k, v) { rank = +v; } };
+      function choisi() { return ""; } function rang() { return rank; } function regler() {} function resize() {} function aPlat() { plat = true; decor = null; }
+      ${src}
+      var t = 60000; mesure = t + 3000;
+      gaps.forEach(([ms, n]) => { while (n--) { t += ms; pace(t, ms); } });
+      return { plat, rank, finesse };`)(store, gaps, rank, open);
+  };
+  assert.deepEqual(run([[90, 30], [16, 300]], 4, null), { plat: false, rank: 4, finesse: 1 }, "ralenti au retour seulement");
+  assert.deepEqual(run([[90, 200]], 4, {}), { plat: false, rank: 4, finesse: 1 }, "fenêtre ouverte par-dessus");
+  assert.equal(run([[33, 400]], 4, null).plat, false, "30 images par seconde restent acceptables");
+  assert.equal(run([[90, 400]], 4, null).plat, true, "appareil vraiment trop lent");
+  assert.equal(run([[40, 400]], 1, null).rank, 4, "on affine moins avant d'abandonner");
 });

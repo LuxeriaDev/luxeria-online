@@ -230,6 +230,7 @@ Pas essayé : une partie entière ou une partie en ligne dans ces deux navigateu
 - Tant que Pat parle ou qu'un champion parle (combat de l'histoire, films), l'écran s'assombrit sauf ce qui est montré ; la lumière revient pendant les gestes, le tour adverse et en quittant une leçon ou un combat en pleine phrase.
 - Le nom SCRAB est écrit sous le repère. Les deux façons de gagner sont montrées avant le 3 contre 3, puis restent affichées ; en suivant seulement les repères, la partie se gagne ; en choisissant un autre champion, le conseil le suit ; tour joué, « Fin du tour » est entouré.
 - Quitter en cours de route puis « Apprendre à jouer » : « Reprendre » rouvre la partie au début du passage en cours (mêmes places, mêmes PV), « Recommencer » tout au début. Partie gagnée : les Réglages proposent de la refaire.
+- Partie gagnée, puis « Menu principal » : le Sanctuaire en 3D est là (pas l'image peinte à cristaux) et le champion bouge, aussi sur un téléphone lent.
 - Tant que la partie guidée n'est pas gagnée, « Apprendre à jouer » est à l’accueil ; après, seulement dans les Réglages.
 - Pat, le robot : il montre quand il faut toucher quelque chose, réfléchit quand il explique, se réjouit d’une réussite, puis redevient calme ; il ne recouvre jamais sa bulle ni le plateau (ordinateur, téléphone couché) ; mouvement réduit : une image fixe par geste.
 - Avant le 3 contre 3, seuls les boutons déjà expliqués sont affichés ; ni feu ni case spéciale de toute la partie. Quitter puis lancer une partie sur la Vallée : le feu et les cases sont revenus.
