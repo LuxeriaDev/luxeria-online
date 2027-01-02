@@ -12,14 +12,14 @@
 (function () {
   "use strict";
 
-  /* Profils proposés au joueur. px : finesse au plus ; ms : lissage des bords ; ao : recoins ;
+  /* Profils proposés au joueur. px : finesse au plus ; max : millions de points au plus (Full HD : 2,1 ; 4K : 8,3) ; ms : lissage des bords ; ao : recoins ;
      halo : étages du halo ; carte/lampes/cadence : ombres ; fx : quantité de particules ; monde : 1 complet, 0 allégé. */
   var PROFILS = {
-    ultra: { nom: "Ultra", px: 2, ms: 4, ao: 12, halo: 6, carte: 4096, doux: 12, cadence: 1, flou: 28, fx: 1.4, monde: 1 },
-    eleve: { nom: "Élevé", px: 1.5, ms: 4, ao: 8, halo: 5, carte: 2048, doux: 8, cadence: 1, flou: 24, fx: 1, monde: 1 },
-    equilibre: { nom: "Équilibré", px: 1.25, ms: 2, ao: 0, halo: 5, carte: 2048, doux: 5, cadence: 2, flou: 16, fx: 0.8, monde: 1 },
-    performance: { nom: "Performance", px: 1, ms: 0, ao: 0, halo: 4, carte: 1024, doux: 3, cadence: 2, flou: 0, fx: 0.6, monde: 0 },
-    mobile: { nom: "Mobile", px: 1.25, ms: 0, ao: 0, halo: 3, carte: 1024, doux: 3, cadence: 3, flou: 0, fx: 0.5, monde: 0 }
+    ultra: { nom: "Ultra", px: 2, max: 6, ms: 4, ao: 12, halo: 6, carte: 4096, doux: 12, cadence: 1, flou: 28, fx: 1.4, monde: 1 },
+    eleve: { nom: "Élevé", px: 1.5, max: 3.8, ms: 4, ao: 8, halo: 5, carte: 2048, doux: 8, cadence: 1, flou: 24, fx: 1, monde: 1 },
+    equilibre: { nom: "Équilibré", px: 1.25, max: 2.8, ms: 2, ao: 0, halo: 5, carte: 2048, doux: 5, cadence: 2, flou: 16, fx: 0.8, monde: 1 },
+    performance: { nom: "Performance", px: 1, max: 2.1, ms: 0, ao: 0, halo: 4, carte: 1024, doux: 3, cadence: 2, flou: 0, fx: 0.6, monde: 0 },
+    mobile: { nom: "Mobile", px: 1.25, max: 1.6, ms: 0, ao: 0, halo: 3, carte: 1024, doux: 3, cadence: 3, flou: 0, fx: 0.5, monde: 0 }
   };
   var ORDRE = ["ultra", "eleve", "equilibre", "performance", "mobile"];
 

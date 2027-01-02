@@ -1,8 +1,8 @@
 /* =========================================================================
-   Luxeria — LuxTuto : « Apprendre à jouer », six leçons courtes jouées d'un trait
+   Luxeria — LuxTuto : « Apprendre à jouer », une seule partie guidée du début à la fin
    -------------------------------------------------------------------------
-   Les leçons se jouent avec les vraies règles de app.js : ce fichier installe
-   une petite scène, dit quoi faire et n'accepte que le geste demandé. Aucune
+   La partie se joue avec les vraies règles de app.js : ce fichier installe
+   le plateau, dit quoi faire et n'accepte que le geste demandé. Aucune
    règle ici. `tutorial` (app.js) coupe sauvegarde, statistiques, chronomètre
    et écran de victoire ; la partie du joueur est rendue en sortant.
    ========================================================================= */
@@ -21,7 +21,7 @@
     catch (e) { return { seen: false, done: 0 }; }
   }
   function keep(p) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(progress(), p))); } catch (e) {} entries(); }
-  /* Le bouton est à l'accueil jusqu'à la sixième leçon, puis dans les Réglages. */
+  /* Le bouton est à l'accueil jusqu'à la partie gagnée, puis dans les Réglages. */
   function entries() {
     var won = progress().done >= COUNT;
     document.getElementById("home-learn").hidden = won;
@@ -37,8 +37,7 @@
       jayAura: false, jayAuraTurns: 0, rainActive: false
     };
   }
-  /* Leçons 1 à 5 : ni feu ni case spéciale, jamais expliqués avant la mini-partie. Rien n'est enregistré :
-     la carte retrouve ses cases à la leçon 6 et en sortant. */
+  /* Ni feu ni case spéciale : ils ne sont pas expliqués ici. Rien n'est enregistré : la carte retrouve ses cases en sortant. */
   var FIELD = "map1", CELLS = ["fireCells", "healCells", "speedCells", "voidCells"], cells = null;
   function calm(on) {
     var m = GAME.maps[FIELD];
@@ -46,7 +45,7 @@
     if (!on && cells) { CELLS.forEach(function (k) { m[k] = cells[k]; }); cells = null; }
   }
   function scene(tokens, more) {
-    calm(lesson !== COUNT - 1);
+    calm(true);
     setActiveMap(FIELD);
     LuxView.vider();
     state = defaultState();
@@ -64,85 +63,95 @@
   function at(id, x, y) { var t = tokenById(id); return !!t && t.x === x && t.y === y; }
   function foeHp(id) { var t = tokenById(id); return t && !t.dead ? t.hp : 0; }
   var OK = "✓ Réussi";
-  /* Champions de chaque leçon : chargés pendant la précédente, et pendant que Pat dit bonjour. */
-  var CAST = [["koga"], ["prince", "xixz"], ["scrab", "xixz"], ["koga", "vini"], ["braut", "xixz"], ["braut", "scrab", "prince", "xixz", "koga"]];
+  /* Champions du prochain passage : chargés pendant que le joueur lit, pour arriver sans attente. */
+  var START = ["scrab", "xixz"], LATER = ["koga", "prince", "vini", "braut", "ad"];
 
-  /* `ask` : une explication à lire, sans geste ; `wide` garde claires toutes les cases vertes ; `show` y entoure une partie de l'écran.
+  /* Des renforts entrent sur le plateau, sans toucher à ceux qui y sont. */
+  function join(list) {
+    state.tokens = state.tokens.filter(function (t) { return !t.dead; });
+    list.forEach(function (t) { if (!tokenById(t.id)) state.tokens.push(t); });
+    ["A", "B"].forEach(function (p) { state.decks[p] = state.tokens.filter(function (t) { return t.player === p; }).map(function (t) { return t.charId; }); });
+    renderBoard();
+  }
+  function friends() { return [tok("A", "braut", 7, 5), tok("A", "ad", 6, 5)]; }
+  function foes(kogaX) { return [tok("B", "koga", kogaX, 5, 5), tok("B", "prince", 10, 3, 5), tok("B", "vini", 11, 3, 5)]; }
+  /* SCRAB a déjà joué ce tour-ci (reprise en milieu de tour). */
+  function played(more) { return Object.assign({ activatedTokenId: "A-scrab", activatedTokenIds: ["A-scrab"], actionsLeft: 0 }, more); }
+  function places() { return { objectivePos: Object.assign(teamMap(null), { A: { x: 2, y: 4 }, B: { x: 12, y: 4 } }), objectives: Object.assign(teamMap(20), { B: 6 }) }; }
+  function scrab(x, y, more) { return Object.assign(tok("A", "scrab", x, y), more || {}); }
+  function read() { return passed; }
+
+  /* `ask` : une explication à lire, sans geste ; `group` éclaire plusieurs champions ; `wide` garde claires toutes les cases vertes.
      Une étape : texte, geste attendu (`cell`, `token`, `act`), case ou bouton éclairé, et `until`, vrai quand c'est fait.
      `keep` garde ce champion choisi ; `back` revient à l'étape précédente si elle est défaite. */
+  /* Une seule partie, du premier pas à la victoire : SCRAB du début à la fin (demande de l'utilisateur).
+     Un passage prend la suite du précédent sans rien recharger : `set` ne sert qu'à reprendre là après
+     avoir quitté, et pose donc exactement ce que le joueur aurait laissé. `enter` : au début du passage ou de l'étape. */
   var LESSONS = [
     {
-      name: "Premiers pas", what: "Se déplacer",
-      set: function () { scene([tok("A", "koga", 1, 5)]); },
+      name: "Se déplacer",
+      set: function () { scene([scrab(4, 5), tok("B", "xixz", 8, 4, 5)], places()); },
       steps: [
-        { say: "Voici KOGA, ton champion. Il est entouré en doré : touche-le.", token: "A-koga", until: function () { return selectedTokenId === "A-koga"; } },
-        { say: "Les cases vertes montrent où il peut aller. Touche celle qui est entourée.", wide: true, keep: "A-koga", cell: [4, 5], until: function () { return at("A-koga", 4, 5); } },
-        { say: "Bien joué ! Tu sais déplacer un champion.", note: OK, end: true }
+        { say: "Voici SCRAB, ton champion. Il est entouré en doré : touche-le.", token: "A-scrab", until: function () { return selectedTokenId === "A-scrab"; } },
+        { say: "Les cases vertes montrent où il peut aller. Touche celle qui est entourée.", wide: true, keep: "A-scrab", cell: [6, 5], until: function () { return at("A-scrab", 6, 5); } }
       ]
     },
     {
-      name: "À l'attaque", what: "Viser et frapper",
-      set: function () { scene([tok("A", "prince", 3, 5), tok("B", "xixz", 4, 4)]); selectToken("A-prince"); },
+      name: "Attaquer",
+      set: function () { scene([scrab(6, 5, { hasMoved: true, movLeft: 1 }), tok("B", "xixz", 8, 4, 5)], played(places())); },
       steps: [
-        { say: "Voici ton adversaire : XIXZ. Touche-le.", keep: "A-prince", token: "B-xixz", until: function () { return touched === "B-xixz"; } },
-        { say: "On n'attaque pas en diagonale, seulement en ligne droite.", note: "Déplace PRINCE sur la case entourée.", keep: "A-prince", cell: [2, 4], until: function () { return at("A-prince", 2, 4); } },
-        { say: "PRINCE est bien aligné. Touche XIXZ pour l'attaquer.", keep: "A-prince", token: "B-xixz", until: function () { return foeHp("B-xixz") < 12; } },
-        { say: "Bien joué ! XIXZ perd 3 points de vie.", note: OK, end: true }
+        { say: "Bien joué ! Voici ton adversaire : XIXZ. Touche-le.", keep: "A-scrab", token: "B-xixz", until: function () { return touched === "B-xixz"; } },
+        { say: "On n'attaque pas en diagonale, seulement en ligne droite.", note: "Déplace SCRAB sur la case entourée.", keep: "A-scrab", cell: [6, 4], until: function () { return at("A-scrab", 6, 4); } },
+        { say: "SCRAB est bien aligné. Touche XIXZ pour l'attaquer.", keep: "A-scrab", token: "B-xixz", until: function () { return foeHp("B-xixz") < 5; } }
       ]
     },
     {
-      name: "Coup spécial", what: "Utiliser une capacité",
-      set: function () { scene([tok("A", "scrab", 3, 5), tok("B", "xixz", 6, 5)]); selectToken("A-scrab"); },
+      name: "Finir son tour",
+      set: function () { scene([scrab(6, 4, { hasMoved: true, hasAttacked: true, movLeft: 0 }), tok("B", "xixz", 8, 4, 3)], played(places())); },
       steps: [
-        { say: "Chaque champion a un coup spécial. Celui de SCRAB est Gel : appuie dessus.", keep: "A-scrab", act: "ability", until: function () { return !!pendingAbility; } },
-        { say: "Touche XIXZ pour le geler.", token: "B-xixz", back: function () { return !pendingAbility && !busy && foeHp("B-xixz") === 12; }, until: function () { return foeHp("B-xixz") < 12; } },
-        { say: "Bien joué ! XIXZ est gelé : il ne pourra pas agir à son prochain tour.", note: "Il faut 3 tours pour recharger ce coup.", end: true }
-      ]
-    },
-    {
-      name: "Chacun son tour", what: "Finir son tour",
-      set: function () { scene([tok("A", "koga", 2, 5), tok("B", "vini", 8, 5)]); selectToken("A-koga"); },
-      steps: [
-        { say: "À chaque tour, un seul de tes champions peut agir. Déplace KOGA.", keep: "A-koga", cell: [4, 5], until: function () { return at("A-koga", 4, 5); } },
-        { say: "Ton champion a joué. Appuie sur «\u00a0Fin du tour\u00a0» pour passer la main.", act: "end", until: function () { return state.turn === "B"; } },
+        { say: "Touché ! SCRAB a joué. Appuie sur «\u00a0Fin du tour\u00a0» pour passer la main.", act: "end", until: function () { return state.turn === "B"; } },
         { say: "C'est le tour de ton adversaire. Attends qu'il ait joué.", until: function () { return state.turn === "A"; } },
-        { say: "C'est de nouveau à toi. Vous jouez chacun votre tour.", note: OK, end: true }
+        { say: "XIXZ a attaqué : SCRAB perd 3 points de vie.", note: "À zéro, un champion est éliminé.", ask: true, token: "A-scrab", until: read }
       ]
     },
     {
-      name: "L'objectif", what: "Comment gagner",
-      set: function () {
-        scene([tok("A", "braut", 3, 5), tok("B", "xixz", 9, 4)], { objectivePos: Object.assign(teamMap(null), { A: { x: 0, y: 5 }, B: { x: 6, y: 5 } }), objectives: Object.assign(teamMap(20), { B: 4 }) });
-        selectToken("A-braut");
-      },
+      name: "Le coup spécial",
+      set: function () { scene([scrab(6, 4, { hp: 5 }), tok("B", "xixz", 8, 4, 3)], Object.assign(places(), { turnCount: 2 })); },
       steps: [
-        { say: "Pour gagner, détruis l'objectif adverse : le cristal violet.", note: "Approche BRAUT : touche la case entourée.", keep: "A-braut", cell: [5, 5], until: function () { return at("A-braut", 5, 5); } },
-        { say: "Tu es assez près. Touche l'objectif pour l'attaquer.", keep: "A-braut", cell: [6, 5], until: function () { return state.winner === "A"; } },
-        { say: "Gagné ! Tu peux aussi gagner en éliminant toute l'équipe adverse.", note: OK, end: true, cheer: true }
+        { say: "À toi ! Chaque champion a un coup spécial. Celui de SCRAB est Gel : appuie dessus.", keep: "A-scrab", act: "ability", until: function () { return !!pendingAbility; } },
+        { say: "Touche XIXZ pour le geler.", token: "B-xixz", back: function () { return !pendingAbility && !busy && foeHp("B-xixz") === 3; }, until: function () { return foeHp("B-xixz") < 3; } },
+        { say: "XIXZ est gelé : il ne pourra pas jouer. Appuie sur «\u00a0Fin du tour\u00a0».", act: "end", until: function () { return state.turn === "B"; } },
+        { say: "XIXZ est gelé : il passe son tour.", until: function () { return state.turn === "A"; } },
+        { say: "Profites-en ! Touche XIXZ pour l'attaquer encore.", keep: "A-scrab", token: "B-xixz", until: function () { return !foeHp("B-xixz"); } }
       ]
     },
     {
-      name: "Le grand test", what: "Une mini-partie",
-      /* Les six champions déjà vus dans les leçons. Objectifs à leur vraie place : il faut
-         avancer jusqu'à lui. Celui de l'adversaire est affaibli (deux coups de BRAUT) et l'équipe
-         du joueur part du milieu : environ quatre manches (mesuré par parties entre IA). */
-      set: function () {
-        aiDifficulty = "facile";
-        scene([tok("A", "braut", 6, 4), tok("A", "scrab", 6, 5), tok("A", "prince", 5, 5), tok("B", "xixz", 10, 4, 6), tok("B", "koga", 11, 5, 5)],
-          { objectivePos: Object.assign(teamMap(null), { A: { x: 2, y: 4 }, B: { x: 12, y: 4 } }), objectives: Object.assign(teamMap(20), { B: 8 }) });
-      },
+      name: "Comment gagner",
+      set: function () { scene([scrab(6, 4, { hp: 5, cd: 2, hasAttacked: true })], played(Object.assign(places(), { turnCount: 3 }))); },
       steps: [
-        { say: "Il y a deux façons de gagner. La première : détruire l'objectif adverse.", note: "C'est le cristal violet. Il a 8 points de vie.", ask: true, cell: [12, 4], tag: "Objectif", until: function () { return passed; } },
-        { say: "La deuxième : éliminer tous les champions adverses, ici XIXZ et KOGA.", note: "Une seule des deux suffit. Je vais te guider.", ask: true, show: "#hud-right", until: function () { return passed; } },
+        { say: "XIXZ est éliminé ! Éliminer toute l'équipe adverse, c'est la première façon de gagner.", ask: true, until: read },
+        { say: "La deuxième : détruire l'objectif adverse, le cristal violet.", note: "Une seule des deux suffit.", ask: true, cell: [12, 4], tag: "Objectif", until: read },
+        { say: "SCRAB a déjà joué. Appuie sur «\u00a0Fin du tour\u00a0».", act: "end", until: function () { return state.turn === "B"; } },
+        { say: "KOGA, PRINCE et VINI viennent défendre leur cristal.", until: function () { return state.turn === "A"; } },
+        { say: "BRAUT et A.D. rejoignent SCRAB : 3 contre 3 !", note: "À chaque tour, tu choisis un seul de tes champions.", ask: true, group: ["A-scrab", "A-braut", "A-ad"], enter: function () { join(friends()); }, until: read }
+      ]
+    },
+    {
+      name: "3 contre 3",
+      /* Adversaires et cristal affaiblis : gagné 47 fois sur 48 en parties simulées, cinq manches en médiane. */
+      set: function () { scene([scrab(6, 4, { hp: 5, cd: 1 })].concat(friends(), foes(11)), places()); },
+      enter: function () { aiDifficulty = "facile"; state.turnCount = 1; },      // les manches se comptent à partir d'ici
+      steps: [
         { free: true, until: function () { return state.winner === "A"; } },
         { say: "Tu as gagné ta première partie !", note: OK, end: true, cheer: true }
       ]
     }
   ];
+  var TOTAL = LESSONS.reduce(function (n, l) { return n + l.steps.length; }, 0) - 1;
 
   /* ---------- déroulement ---------- */
 
-  var lesson = -1, step = -1, touched = null, run = 0, timer = 0, saved = null, own = false, leaving = false, rested = 0, helped = false, lost = false, foePlayed = false, passing = false, passed = false, hint = null, hintKey = "", dimmed = false, hintAt = 0, held = 0;
+  var lesson = -1, step = -1, touched = null, run = 0, timer = 0, saved = null, own = false, leaving = false, rested = 0, helped = false, lost = false, foePlayed = 0, passed = false, hint = null, hintKey = "", dimmed = false, hintAt = 0, held = 0;
   function now() { return lesson >= 0 && step >= 0 ? LESSONS[lesson].steps[step] : null; }
 
   var OOPS = ["Ce n'est pas le bon endroit. Touche ce qui est entouré en doré."], oops = 0, quip = 0;
@@ -159,9 +168,9 @@
      part de la pose calme, tient de l'image 6 à la 18 (à répéter au besoin), puis revient au calme.
      Discret : un geste par consigne, jamais en boucle. */
   var ROW = { calme: 0, montre: 2, content: 4, pense: 6 }, FRAMES = 24, HOLD = 6, BACK = 18;
-  var film = null, gesture = "calme", frame = 0, again = 0, wish = null, beat = 0, STILL = matchMedia("(prefers-reduced-motion: reduce)");
+  var film = null, gesture = "calme", frame = 0, turnsLeft = 0, wish = null, beat = 0, STILL = matchMedia("(prefers-reduced-motion: reduce)");
   function pat(move, turns) {
-    if (move === gesture && frame < BACK) { again = turns; wish = null; } else wish = { move: move, turns: turns };
+    if (move === gesture && frame < BACK) { turnsLeft = turns; wish = null; } else wish = { move: move, turns: turns };
     wake();
   }
   /* Le geste qui accompagne une consigne : content si c'est réussi, pensif s'il explique, sinon il montre où toucher. */
@@ -176,10 +185,10 @@
     if (STILL.matches) { if (wish) { gesture = wish.move; wish = null; frame = gesture === "calme" ? 0 : 12; draw(); } return; }
     frame++;
     if (gesture === "calme") {
-      if (wish && wish.move !== "calme") { gesture = wish.move; again = wish.turns; frame = 0; }
+      if (wish && wish.move !== "calme") { gesture = wish.move; turnsLeft = wish.turns; frame = 0; }
       wish = null;
     } else if (wish && frame > HOLD && frame < BACK) frame = BACK;      // autre consigne : il termine vite
-    else if (frame === BACK && again > 0) { again--; frame = HOLD; }
+    else if (frame === BACK && turnsLeft > 0) { turnsLeft--; frame = HOLD; }
     if (frame >= FRAMES) { frame = 0; if (gesture !== "calme") gesture = "calme"; }
     draw();
   }
@@ -251,11 +260,11 @@
     var chosen = mine.find(function (t) { return t.id === selectedTokenId; }), plan = chosen && bestFor(chosen, far);
     if (!plan) mine.forEach(function (t) { var p = bestFor(t, far); if (p && (!plan || p.worth > plan.worth)) plan = p; });
     if (!plan) return { say: "Ton tour est terminé. Appuie sur «\u00a0Fin du tour\u00a0».", act: "end" };
-    var name = nameOf(tokenById(plan.id));
-    if (plan.id !== selectedTokenId) return { say: "À toi de jouer ! Choisis un champion. Je te conseille " + name + ".", token: plan.id };
+    var name = nameOf(tokenById(plan.id)), dot = name.slice(-1) === "." ? "" : ".";
+    if (plan.id !== selectedTokenId) return { say: "À toi de jouer ! Choisis un champion. Je te conseille " + name + dot, token: plan.id };
     if (plan.to) return { say: "Déplace " + name + " sur la case entourée.", cell: plan.to };
-    if (plan.target.foe) return { say: "Touche " + nameOf(tokenById(plan.target.foe)) + " pour l'attaquer avec " + name + ".", token: plan.target.foe };
-    return { say: "Touche l'objectif pour l'attaquer avec " + name + ".", cell: [plan.target.x, plan.target.y], tag: "Objectif" };
+    if (plan.target.foe) return { say: "Touche " + nameOf(tokenById(plan.target.foe)) + " pour l'attaquer avec " + name + dot, token: plan.target.foe };
+    return { say: "Touche l'objectif pour l'attaquer avec " + name + dot, cell: [plan.target.x, plan.target.y], tag: "Objectif" };
   }
   function coach() {
     goals();
@@ -279,39 +288,39 @@
     clearTimeout(quip);
     step = n; touched = null; rested = 0; passed = false; hint = null; hintKey = ""; held = 0; goal.hidden = true;
     var s = now(), next = document.getElementById("tuto-next");
+    if (s.enter) s.enter();
     /* « Attaquer » resté choisi masquerait la case verte demandée */
     if (s.cell && LuxView.play && LuxView.play.focus) LuxView.play.setFocus(null);
     if (s.free) coach(); else speak(s.say, s.note, moveFor(s));
     next.hidden = !s.end && !s.ask;
-    next.textContent = s.end && lesson === COUNT - 1 ? "Terminer" : "Continuer";
-    if (s.ask) next.focus({ preventScroll: true });
-    if (window.LuxSound) LuxSound.ui(!s.end ? "parole1" : lesson === COUNT - 1 ? "gagne" : "etoile");
-    if (!s.end) return;
-    keep({ done: Math.max(progress().done, lesson + 1) });
-    guide.style.setProperty("--done", (lesson + 1) / COUNT);
-    next.focus({ preventScroll: true });
-    /* D'un trait : la suite vient seule, après le temps de lire. Le bouton permet d'aller plus vite. */
-    if (lesson < COUNT - 1) quip = setTimeout(onward, 2400 + 45 * (s.say + (s.note || "")).length);
+    next.textContent = s.end ? "Terminer" : "Continuer";
+    guide.style.setProperty("--done", LESSONS.slice(0, lesson).reduce(function (k, l) { return k + l.steps.length; }, step) / TOTAL);
+    if (s.ask || s.end) next.focus({ preventScroll: true });
+    if (s.end) keep({ done: COUNT });
+    /* Une explication laisse le temps de lire, puis la partie continue seule. Le bouton permet d'aller plus vite. */
+    if (s.ask) quip = setTimeout(function () { passed = true; }, 2600 + 60 * (s.say + (s.note || "")).length);
   }
-  /* Fondu court, sans titre, vers la leçon suivante. */
+  /* L'étape suivante, ou le passage suivant : même plateau, mêmes champions, aucune coupure. */
   function onward() {
-    var s = now();
-    if (leaving || passing || !s || !s.end || lesson >= COUNT - 1) return;
-    clearTimeout(quip);
-    passing = true;
-    var mine = run;
-    title("");
-    shade.classList.add("soft", "on");
-    setTimeout(function () { if (mine === run && !leaving) start(lesson + 1, true); }, 320);
+    if (step + 1 < LESSONS[lesson].steps.length) { setStep(step + 1); return; }
+    keep({ done: Math.max(progress().done, lesson + 1) });
+    chapter(lesson + 1);
+    setStep(0);
+  }
+  function chapter(n) {
+    lesson = n;
+    document.body.dataset.tuto = n + 1;     // ce que l'interface montre déjà (tuto.css)
+    if (LESSONS[n].enter) LESSONS[n].enter();
+    renderBoard();
   }
   function title(text) { shade.querySelector("b").textContent = text; }
 
   function moving() { return busy || aiRunning || LuxView.cine || window.LuxVictory && LuxVictory.open; }
 
-  /* La bulle se tient sous ce qui est affiché en haut : rien, puis le tour (leçon 4), puis les équipes (tuto.css). */
+  /* La bulle se tient sous ce qui est affiché en haut : rien, puis le tour, puis les équipes (tuto.css). */
   function place() {
     function end(id) { return document.getElementById(id).getBoundingClientRect().bottom; }
-    var left = lesson < 3 ? 0 : lesson === 3 ? end("hud-banner") : end("hud-left");
+    var left = lesson < 2 ? 0 : lesson < 4 ? end("hud-banner") : end("hud-left");
     var foot = document.getElementById("hud-foot").getBoundingClientRect(), bar = document.getElementById("hud-bar").getBoundingClientRect();
     guide.style.setProperty("--foot", Math.round(innerHeight - (bar.height ? Math.min(foot.top, bar.top) : foot.top)) + "px");
     guide.style.setProperty("--left-end", Math.round(left) + "px");
@@ -326,10 +335,10 @@
     if (LuxView.play && LuxView.play.inspected) touched = LuxView.play.inspected;
     if (s.back && s.back()) { setStep(step - 1); return; }
     if (s.until()) {
-      if (s.ask) { setStep(step + 1); return; }
-      if (LESSONS[lesson].steps[step + 1].cheer && !rested) { rested = 1; cheer(); return; }
+      if (s.ask) { onward(); return; }
+      if (s.free && !rested) { rested = 1; cheer(); return; }
       /* laisser finir le geste à l'écran avant de parler */
-      if (!moving() && ++rested > 3) { if (LuxView.play) LuxView.play.inspect(null); setStep(step + 1); }
+      if (!moving() && ++rested > 3) { if (LuxView.play) LuxView.play.inspect(null); onward(); }
       return;
     }
     if (s.keep && !moving() && selectedTokenId !== s.keep && !tokenById(s.keep).dead) selectToken(s.keep);
@@ -348,7 +357,7 @@
     setTimeout(function () { if (mine === run && !leaving) start(lesson, true); }, 3200);
   }
 
-  /* Dernière leçon : elle ne doit pas traîner. */
+  /* La fin de partie ne doit pas traîner. */
   function assist() {
     if (!helped && state.turn === "A" && state.turnCount >= 5 && state.objectives.B > 3) {
       helped = true; state.objectives.B = 3; renderBoard();
@@ -368,19 +377,24 @@
     })();
   }
 
+  /* Les tours adverses avant le 3 contre 3 sont écrits d'avance : XIXZ frappe, puis il est gelé, puis KOGA avance. */
   async function foeTurn() {
-    var mine = run, pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-    if (foePlayed) return;
-    foePlayed = true;
-    await pause(1700); if (mine !== run || leaving) return;
-    own = true;
-    try { selectToken("B-vini"); moveToken("B-vini", 6, 5); } finally { own = false; }
-    await pause(1900); if (mine !== run || leaving) return;
-    own = true;
-    try { endPlayerTurn(); } finally { own = false; }
+    var mine = run, round = state.turnCount, pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var act = { 1: function () { selectToken("B-xixz"); attackAt(6, 4); }, 3: function () { selectToken("B-koga"); moveToken("B-koga", 11, 5); } }[round];
+    if (foePlayed === round) return;
+    foePlayed = round;
+    if (round === 3) join(foes(12));
+    for (var todo = [act, endPlayerTurn], i = 0; i < 2; i++) {
+      if (!todo[i]) continue;
+      await pause(round > 1 ? 2400 : 1700);
+      while (mine === run && !leaving && moving()) await pause(100);
+      if (mine !== run || leaving) return;
+      own = true;
+      try { todo[i](); } finally { own = false; }
+    }
   }
 
-  /* Seul le geste demandé passe ; la dernière leçon est libre. */
+  /* Seul le geste demandé passe ; le 3 contre 3 est libre. */
   function guard(name, allowed) {
     var orig = window[name];
     window[name] = function () {
@@ -406,17 +420,18 @@
   guard("handleTokenClick", function (s, t) { return s.token === t.id; });
   guard("useAbility", function (s) { return s.act === "ability"; });
   guard("endPlayerTurn", function (s) { return s.act === "end"; });
-  var schedule = aiScheduleTurn, undo = pushUndo, identity = teamIdentity;
+  var schedule = aiScheduleTurn, wipe = checkTeamWipe, undo = pushUndo, identity = teamIdentity;
   aiScheduleTurn = function () { if (tutorial && lesson !== COUNT - 1) { foeTurn(); return; } return schedule(); };
+  checkTeamWipe = function () { if (!tutorial || lesson === COUNT - 1 || leaving) wipe(); };      // XIXZ éliminé, la partie continue
   pushUndo = function () { if (!tutorial) undo(); };
   teamIdentity = function (team) { return tutorial && team === "B" ? { name: "Entraînement", avatar: null, bot: true, number: null } : identity(team); };
 
-  /* `chained` : la leçon suit la précédente, sans écran de titre. */
+  /* Pose le plateau : au départ, à la reprise, ou (`chained`, sans titre) quand le 3 contre 3 recommence. */
   function start(n, chained) {
     if (onlineMode || lanMode) return;
     run++;
     if (!tutorial) saved = { ai: aiTeams.slice(), difficulty: aiDifficulty, held: turnTimerHeld };
-    tutorial = true; leaving = false; helped = lost = foePlayed = passing = false;
+    tutorial = true; leaving = false; helped = lost = false; foePlayed = 0;
     if (dialog.open) dialog.close();
     document.getElementById("game-settings-screen").classList.remove("open");
     title(chained ? "" : "Apprendre à jouer");
@@ -427,9 +442,7 @@
     setAiTeams(["B"]);
     try { LESSONS[n].set(); } catch (e) { console.error(e); leave(); return; }   // jamais bloqué sur l'écran de titre
     document.body.classList.add("tuto-on");
-    document.body.dataset.tuto = n + 1;     // ce que la leçon montre de l'interface (tuto.css)
-    guide.style.setProperty("--done", n / COUNT);
-    renderBoard();
+    chapter(n);
     document.querySelector('[data-tab="board"]').click();
     LuxView.set("tactical");
     setStep(0);
@@ -444,7 +457,7 @@
       shade.classList.remove("on");
       if (step === 0 && now()) pat(moveFor(now().free && hint || now()), 1);      // le premier geste, caché jusque-là par le fondu
       if (step === 0 && zone()) LuxView.salut(now().token);
-      LuxView.warm(CAST[n + 1] || []);
+      LuxView.warm(LATER);
     })();
   }
 
@@ -485,7 +498,7 @@
 
   /* ---------- repère doré ---------- */
 
-  /* Le nom est écrit sous le repère : au début, personne ne sait encore qui est KOGA. */
+  /* Le nom est écrit sous le repère : au début, personne ne sait encore qui est SCRAB. */
   /* Mini-partie : repère immédiat aux deux premières manches et pour finir le tour, puis seulement si le joueur hésite. */
   function shown() {
     var s = now();
@@ -505,7 +518,8 @@
       if (!p || !hint || t - hintAt - (hint.act || state.turnCount <= 2 ? 0 : 4000) > 1500 + 45 * hint.say.length) return null;
       s = hint;
     }
-    if (!p) return null;
+    if (s.group) return LuxHud.around([].concat.apply([], s.group.map(tokenById).filter(Boolean).map(function (k) { return [[k.x, k.y], [k.x, k.y, 1.9]]; })), 34);
+    if (!p) return s.ask ? none : null;
     if (p.w && !p.corps) return { x: p.x - p.w / 2, y: p.y - p.h / 2, w: p.w, h: p.h };
     var pts = [], c = s.token ? null : s.cell;
     /* le champion choisi, et celui dont on parle, de la tête aux pieds */
@@ -525,8 +539,8 @@
     requestAnimationFrame(follow);
     var s = now(), p = null, text = "";
     if (s && !leaving && !s.end && !moving() && !s.until() && !dialog.open && !shade.classList.contains("on") && (s = shown())) {
-      if (s.act || s.show) {
-        var b = document.querySelector(s.show || (s.act === "end" ? "#next-turn" : '#hud [data-act="' + s.act + '"]')), r = b && b.getBoundingClientRect();
+      if (s.act) {
+        var b = document.querySelector(s.act === "end" ? "#next-turn" : '#hud [data-act="' + s.act + '"]'), r = b && b.getBoundingClientRect();
         if (r && r.width) p = { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width + 14, h: r.height + 14 };
       } else {
         var t = s.token && tokenById(s.token), c = t ? [t.x, t.y] : s.cell;
@@ -548,7 +562,7 @@
   }
   requestAnimationFrame(follow);
 
-  /* ---------- fenêtres : accueil, leçons, cadeau ---------- */
+  /* ---------- fenêtres : accueil, reprise, cadeau ---------- */
 
   var PAT = '<canvas class="tuto-pat" width="200" height="210" aria-hidden="true"></canvas>';
   function page(kind, html) {
@@ -562,22 +576,21 @@
       '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="begin" autofocus>C\'est parti</button><button type="button" data-tuto="close">Plus tard</button></div></div>');
   }
   /* Une seule suite : première fois, elle démarre ; interrompue, elle reprend où elle en était.
-     Terminée, la liste permet de revoir la leçon voulue. */
+     Gagnée, elle peut se refaire en entier. */
   function enter() {
     var done = progress().done;
-    if (LuxView.prepare) LuxView.prepare(CAST[done] || CAST[0], FIELD);
+    if (LuxView.prepare) LuxView.prepare(START, FIELD);
     if (!done) hello();
     else if (done < COUNT) resume(done);
-    else list();
+    else again();
   }
   function resume(done) {
-    page("hello", PAT + '<div class="tuto-talk"><h2 id="tuto-title">Pat</h2><p>Tu as déjà fait ' + done + " étape" + (done > 1 ? "s" : "") + " sur " + COUNT + ". On continue ?</p>" +
+    page("hello", PAT + '<div class="tuto-talk"><h2 id="tuto-title">Pat</h2><p>La partie t\'attend là où tu l\'as laissée. On continue ?</p>' +
       '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="resume" autofocus>Reprendre</button><button type="button" data-tuto="begin">Recommencer</button><button type="button" data-tuto="close">Plus tard</button></div></div>');
   }
-  function list() {
-    page("list", '<h2 id="tuto-title">Apprendre à jouer</h2><ol class="tuto-list">' + LESSONS.map(function (l, i) {
-      return '<li><button type="button" class="done" data-lesson="' + i + '"' + (i ? "" : " autofocus") + "><small>✓ Réussie</small><b>" + (i + 1) + ". " + l.name + "</b><span>" + l.what + "</span></button></li>";
-    }).join("") + '</ol><div class="tuto-buttons"><button type="button" data-tuto="close">Fermer</button></div>');
+  function again() {
+    page("hello", PAT + '<div class="tuto-talk"><h2 id="tuto-title">Pat</h2><p>Tu sais déjà jouer. On refait la partie ensemble ?</p>' +
+      '<div class="tuto-buttons"><button type="button" class="tuto-gold" data-tuto="begin" autofocus>C\'est parti</button><button type="button" data-tuto="close">Plus tard</button></div></div>');
   }
   function gift() {
     page("gift", '<h2 id="tuto-title">Nouvelle photo de profil !</h2><svg class="tuto-photo" viewBox="0 0 68 68" aria-hidden="true"><use href="#avatar-guide"/></svg>' +
@@ -591,7 +604,6 @@
 
   dialog.addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.lesson) { start(+b.dataset.lesson); return; }
     var act = b.dataset.tuto;
     if (act === "begin") start(0);
     else if (act === "resume") start(Math.min(progress().done, COUNT - 1));
@@ -605,9 +617,8 @@
 
   document.getElementById("tuto-next").addEventListener("click", function () {
     if (leaving) return;
-    if (now() && now().ask) { passed = true; return; }
-    if (lesson < COUNT - 1) { onward(); return; }
-    leave(gift);
+    if (now() && now().ask) passed = true;
+    else if (now() && now().end) leave(gift);
   });
   document.getElementById("tuto-quit").addEventListener("click", function () { leave(); });
   document.getElementById("home-learn").addEventListener("click", function (e) { e.stopPropagation(); if (!onlineMode && !lanMode) enter(); });

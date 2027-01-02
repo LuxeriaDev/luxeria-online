@@ -450,7 +450,7 @@
      annulé : inutile de dégrader l'image pour rien. */
   var EXPO = 1.0;
   var STEPS = [
-    { p: "ultra", px: 2 }, { p: "eleve", px: 1.5 }, { p: "equilibre", px: 1.25 }, { p: "performance", px: 1 }, { p: "mobile", px: 0.85 }, { p: "mobile", px: 0.7 }
+    { p: "ultra", px: 2 }, { p: "eleve", px: 1.5 }, { p: "equilibre", px: 1.25 }, { p: "performance", px: 1 }, { p: "mobile", px: 0.85 }, { p: "mobile", px: 0.7, max: 1.1 }
   ];
   function shadowEvery(i) { return LuxRender.PROFILS[STEPS[i].p].cadence; }
   /* Réglage choisi par le joueur (« auto » : il suit l'appareil), sinon le dernier palier utile. */
@@ -460,12 +460,13 @@
     var c = chosen(), start = LuxDevice.kind === "phone" ? 3 : LuxDevice.kind === "tablet" ? 2 : 1;
     if (c) { opts.autoQuality = false; return stepOf(c); }
     if (!opts.autoQuality) return start;
-    try { var v = parseInt(localStorage.getItem("luxeriaQuality"), 10); return isNaN(v) ? start : Math.min(STEPS.length - 1, Math.max(start === 1 ? 0 : start, v - 1)); } catch (e) { return start; }
+    try { var v = parseInt(localStorage.getItem("luxeriaQuality"), 10); return isNaN(v) ? start : Math.min(STEPS.length - 1, Math.max(start === 1 ? 0 : start, v)); } catch (e) { return start; }
   }
-  /* base : dernier palier utile ; before : durée d'image à ce palier, tant qu'on cherche mieux plus bas */
-  var perf = { step: 0, base: 0, floor: STEPS.length - 1, sum: 0, n: 0, good: 0, before: 0, wait: 0, up: 0, count: 0 };
+  /* base : dernier palier utile ; before : durée d'image à ce palier, tant qu'on cherche mieux plus bas ;
+     rise : durée d'image avant une hausse à l'essai ; top : palier le plus beau qui reste fluide */
+  var perf = { step: 0, base: 0, floor: STEPS.length - 1, top: 0, sum: 0, n: 0, good: 0, before: 0, rise: 0, wait: 0, up: 0, count: 0 };
 
-  function pixelRatio(i) { return LuxDevice.ratio(STEPS[i].px); }
+  function pixelRatio(i) { return LuxDevice.ratio(STEPS[i].px, STEPS[i].max || LuxRender.PROFILS[STEPS[i].p].max); }
   function applyStep(i) {
     perf.step = i;
     if (Math.abs(renderer.getPixelRatio() - pixelRatio(i)) > 0.01) renderer.setPixelRatio(pixelRatio(i));
@@ -474,7 +475,7 @@
   function setProfile(name) {
     try { if (LuxRender.PROFILS[name]) localStorage.setItem("luxeriaRendu", name); else localStorage.removeItem("luxeriaRendu"); } catch (e) { /* stockage bloqué */ }
     opts.autoQuality = !LuxRender.PROFILS[name];
-    if (renderer) { applyStep(opts.autoQuality ? firstStep() : stepOf(name)); perf.wait = 700; perf.sum = perf.n = perf.before = 0; }
+    if (renderer) { applyStep(opts.autoQuality ? firstStep() : stepOf(name)); perf.wait = 700; perf.sum = perf.n = perf.before = perf.rise = perf.top = 0; }
   }
   function setStep(i) {
     applyStep(i); perf.sum = perf.n = perf.good = 0; perf.wait = 700;
@@ -493,6 +494,7 @@
     if (perf.wait > 0) { perf.wait -= Math.min(ms, 250); return; }
     perf.sum += ms; perf.n++;
     if (perf.n < 50 && !(perf.sum > 1200 && perf.n >= 5)) return;
+    if (cine || opening && opening.on) return;            // changer de palier donne un à-coup : jamais en pleine cinématique
     var avg = perf.sum / perf.n, i = perf.step;
     perf.sum = perf.n = 0;
     if (perf.before) {                                   // la baisse en cours a-t-elle servi ?
@@ -500,9 +502,14 @@
       else if (i < perf.floor) { setStep(lower(i)); return; }        // pas encore : le palier suivant peut-être
       else { perf.before = 0; perf.floor = perf.base; setStep(perf.base); return; }
     }
-    if (avg > 23 && i < perf.floor) {
+    if (perf.rise) {                                     // une image plus belle doit rester aussi fluide
+      var worse = avg > perf.rise * 1.12;
+      perf.rise = 0;
+      if (worse) { perf.top = perf.base = i + 1; setStep(i + 1); return; }
+    }
+    if (avg > 20 && i < perf.floor) {
       perf.base = i; perf.before = avg; setStep(lower(i)); perf.up = perf.up || 6;
-    } else if (avg < 17.6 && i > 0 && ++perf.good > (perf.up || 6)) { setStep(i - 1); perf.base = i - 1; perf.up = (perf.up || 6) * 3; }
+    } else if (avg < 17.6 && i > perf.top && ++perf.good > (perf.up || 6)) { perf.rise = avg; setStep(i - 1); perf.base = i - 1; perf.up = (perf.up || 6) * 3; }
   }
 
   /* ---------------- modèles vus de loin ----------------
@@ -567,6 +574,7 @@
     if (!renderer || !hostEl) return;
     var w = hostEl.clientWidth || 800;
     var h = hostEl.clientHeight || 520;
+    renderer.setPixelRatio(pixelRatio(perf.step));      // plein écran ou fenêtre changée : autre finesse
     renderer.setSize(w, h, false);
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
@@ -3168,12 +3176,12 @@
     if (!m.armor && !(t && t.buffs && t.buffs.abyss && m.actor && m.actor.def.shell)) return;
     var on = !!(t && !m.dying && t.buffs && t.buffs.abyss), cd = t ? t.cd || 0 : 0;
     var soon = (m.act && m.act.kind === "special" && !m.act.lit) || m.queue.some(function (q) { return q.kind === "special"; });
-    if (on && !m.armor && !soon) { m.armor = buildShell(m); m.armorCd = cd; }
+    if (on && !m.armor && !soon) m.armor = buildShell(m);
     if (!m.armor) return;
     var A = m.armor;
     if (!on && !waiting(m)) {
-      /* recharge effacée d'un coup : l'action a été annulée, rien n'a été encaissé */
-      var undone = t && m.armorCd - cd > 1, P = new THREE.Vector3();
+      /* la recharge n'a pas démarré : l'action a été annulée, rien n'a été encaissé */
+      var undone = t && !t.dead && !m.dying && !cd, P = new THREE.Vector3();
       if (!undone) {
         A.parts.forEach(function (p, i) { p.me.getWorldPosition(P); fxShatter(P.x, P.y, P.z, i % 2 ? 4 : 5, 1.1, 0x4cc4ff); });
         fxRingPulse(m.g.position.x, 0.9, m.g.position.z, 0x5fd4ff, 2.6, 0.4, 0.05); vfx.choc(m.g.position.x, 0.9, m.g.position.z, 1.9, 0.45, 0.024);
@@ -3184,7 +3192,6 @@
       dropShell(m);
       return;
     }
-    if (on) m.armorCd = cd;
     A.k = Math.min(1, A.k + dt / 0.6);
     A.parts.forEach(function (p) { p.me.scale.setScalar(Math.max(0.001, easeOutBack(clamp01((A.k - p.d * 0.6) / 0.4)))); });
     A.mat.emissiveIntensity = 0.4 + 0.18 * Math.sin(now * 0.003);

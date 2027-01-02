@@ -44,8 +44,12 @@
     kind: "", touch: false, upright: false,
     phone: true,                              // l'interface du téléphone, partout
     zoom: 1,                                  // agrandissement du cadre
-    /* finesse d'une image : celle de l'écran, plafonnée, agrandissement compris */
-    ratio: function (cap) { return Math.min(window.devicePixelRatio || 1, cap) * LuxDevice.zoom; },
+    /* finesse d'une image : celle de l'écran, plafonnée, agrandissement compris.
+       max : millions de points à ne pas dépasser, car un écran 4K en demande quatre fois plus qu'un Full HD */
+    ratio: function (cap, max) {
+      var r = Math.min(window.devicePixelRatio || 1, cap) * LuxDevice.zoom;
+      return max ? Math.min(r, Math.sqrt(max * 1e6 / Math.max(1, window.innerWidth * window.innerHeight))) : r;
+    },
     update: function () {
       var kind = detect();
       LuxDevice.upright = held(kind);

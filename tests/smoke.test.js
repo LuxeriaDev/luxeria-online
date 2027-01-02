@@ -353,9 +353,9 @@ test("chaque équipe possède ses propres listes (réserve, deck, titulaires)", 
 });
 
 test("le personnage du chargement est léger et affiché dès l'ouverture", () => {
-  assert.match(read("index.html"), /rel="preload" as="image" href="figurines\/coureur\.webp"/);
-  assert.match(read("style.css"), /url\("figurines\/coureur\.webp"\)/);
-  assert.ok(fs.statSync(file("figurines/coureur.webp")).size < 1e5, "figurines/coureur.webp doit rester sous 100 Ko.");
+  assert.match(read("index.html"), /rel="preload" as="image" href="loading-runner\.png"/);
+  assert.match(read("style.css"), /url\("loading-runner\.png"\)/);
+  assert.ok(fs.statSync(file("loading-runner.png")).size < 1e5, "loading-runner.png doit rester sous 100 Ko.");
 });
 
 test("le décor animé du menu a ses deux emplacements", () => {
@@ -664,25 +664,31 @@ test("Pat, le robot guide, remplace la fiole partout", () => {
   assert.match(tuto, /ROW = \{ calme: 0, montre: 2, content: 4, pense: 6 \}, FRAMES = 24, HOLD = 6, BACK = 18/);
 });
 
-test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statistiques", () => {
+test("Apprendre à jouer : une seule partie avec SCRAB, sans toucher à la partie ni aux statistiques", () => {
   const html = read("index.html"), app = read("app.js"), tuto = read("tuto.js");
   ["home-learn", "tuto-dialog", "tuto-guide", "tuto-mark", "tuto-shade", "tuto-next", "tuto-quit", "settings-learn", "settings-learn-open"].forEach((id) => assert.ok(html.includes(`id="${id}"`), id));
-  assert.equal((tuto.match(/^      name: "/gm) || []).length, 6, "Six leçons attendues.");
+  assert.equal((tuto.match(/^      name: "/gm) || []).length, 6, "Six passages attendus.");
   const body = (name) => app.slice(app.indexOf("function " + name + "("), app.indexOf("\n}", app.indexOf("function " + name + "(")));
   ["save", "saveGameStats", "turnTimerShouldRun", "renderBoard"].forEach((name) => assert.match(body(name), /tutorial/, name));
   ["cellClick", "attackAt", "handleTokenClick", "useAbility", "endPlayerTurn"].forEach((name) => assert.ok(tuto.includes(`guard("${name}"`), name));
   assert.match(read("play3d.js"), /LuxTuto\.wants\(body\.x, body\.y\)\) return body/, "Toucher le corps du champion demandé doit compter, même devant une case verte.");
   assert.match(tuto, /wants: wants/);
   assert.match(tuto, /calm\(false\);\s*setActiveMap\(HOME_MAP\)/, "En quittant les leçons, la carte doit retrouver son feu et ses cases spéciales.");
-  assert.match(read("tuto.css"), /\.tuto-on:not\(\[data-tuto="6"\]\)/, "La sixième leçon garde l'interface complète.");
+  assert.match(read("tuto.css"), /\.tuto-on:not\(\[data-tuto="6"\]\)/, "Le 3 contre 3 a l'interface complète.");
   const v01 = app.match(/VERSION_V01_CHAMPIONS = \[([^\]]+)\]/)[1], used = [...tuto.matchAll(/tok\("[AB]", "(\w+)"/g)].map((m) => m[1]);
-  assert.ok(used.length > 10);
+  assert.ok(used.length >= 7);
   used.forEach((id) => assert.ok(v01.includes(`"${id}"`), `${id} n'est pas dans la V0.1 : il n'a rien à faire dans les leçons.`));
-  assert.match(tuto, /quip = setTimeout\(onward,/, "Les leçons s'enchaînent d'elles-mêmes.");
+  const suite = tuto.match(/function onward\(\) \{[\s\S]*?\n  \}/)[0] + tuto.match(/function chapter\(n\) \{[\s\S]*?\n  \}/)[0];
+  assert.doesNotMatch(suite, /start\(|shade|scene\(|\.set\(/, "D'un passage à l'autre, rien ne se recharge et aucun écran ne coupe la partie.");
+  const poses = [...tuto.matchAll(/^      set: function \(\) \{(.*)\},?$/gm)].map((m) => m[1]);
+  assert.equal(poses.length, 6);
+  poses.forEach((p) => assert.match(p, /scene\(\[scrab\(/, "SCRAB du début à la fin."));
+  const equipe = (nom) => (tuto.match(new RegExp("function " + nom + "\\(\\w*\\) \\{(.*)\\}"))[1].match(/tok\(/g) || []).length;
+  assert.deepEqual([1 + equipe("friends"), equipe("foes")], [3, 3], "La partie finit en 3 contre 3.");
   assert.match(read("game3d.js"), /warm: function/);
-  assert.ok(html.includes('id="tuto-goal"') && /ask: true, cell/.test(tuto) && /show: "#hud-right"/.test(tuto), "Les deux façons de gagner sont montrées avant la mini-partie, puis restent affichées.");
+  assert.ok(html.includes('id="tuto-goal"') && /première façon de gagner[^\n]*ask: true/.test(tuto) && /La deuxième : détruire[^\n]*ask: true, cell/.test(tuto), "Les deux façons de gagner sont montrées avant le 3 contre 3, puis restent affichées.");
   assert.match(tuto, /function advise\(\)[\s\S]*act: "end"/, "Le guide dit quand finir son tour.");
-  assert.match(app, /luxeriaTuto[^;]*done >= 6/, "La photo du guide se gagne avec la sixième leçon.");
+  assert.match(app, /luxeriaTuto[^;]*done >= 6/, "La photo du guide se gagne avec la partie guidée.");
 });
 
 test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) => {
@@ -730,9 +736,9 @@ test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) =>
     state.tokens = ${JSON.stringify(list)}.map(function (t) { return { id: t[0] + "-" + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: t[4], cd: t[5] || 0, dead: false, buffs: {}, poison: 0, stunned: 0 }; });
     var q = aiChoosePlan("B", "confirme"); var u = aiTok(state, "B-abyss"), to = q && q.tokenId === u.id && (q.retreat || q.to) || [u.x, u.y];
     return { id: q && q.tokenId, target: q && q.target, abyss: to };`);
-  p = royaume(18, 10, [["A", "ad", 13, 4, 4], ["A", "prince", 1, 5, 10], ["A", "braut", 3, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 12, 6, 13, 3], ["B", "scrab", 12, 3, 8, 3]]);
+  p = royaume(18, 10, [["A", "ad", 13, 4, 4], ["A", "prince", 1, 5, 10], ["A", "braut", 3, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 12, 6, 12, 3], ["B", "scrab", 12, 3, 8, 3]]);
   assert.deepEqual([p.id, p.target], ["B-abyss", [13, 4]], "ABYSS élimine celui qui frappe l'objectif.");
-  p = royaume(15, 14, [["A", "ad", 12, 6, 8], ["A", "prince", 1, 5, 10], ["A", "braut", 2, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 11, 3, 13, 3], ["B", "scrab", 12, 3, 8, 3]]);
+  p = royaume(15, 14, [["A", "ad", 12, 6, 8], ["A", "prince", 1, 5, 10], ["A", "braut", 2, 3, 11], ["B", "jay", 13, 3, 9, 3], ["B", "abyss", 11, 3, 12, 3], ["B", "scrab", 12, 3, 8, 3]]);
   assert.deepEqual(p.target, [12, 6], "l'équipe riposte contre celui qui frappe l'objectif.");
   p = royaume(34, 6, [["A", "prince", 11, 4, 8, 3], ["A", "braut", 10, 4, 7], ["B", "jay", 13, 6, 9, 3], ["B", "abyss", 11, 6, 12], ["B", "scrab", 13, 5, 8, 3]]);
   assert.ok(p.abyss[1] === 6, "ABYSS garde l'accès du bas au lieu de l'ouvrir : " + p.abyss);
@@ -755,6 +761,24 @@ const SCENE = `function sc(list) { setActiveMap("map2"); setAiTeams([]); busy = 
     state.starters = Object.assign(teamMap([]), { A: ["cazou", "ad", "scrab"], B: ["braut", "jay", "xixz"] });
     state.tokens = list.map(function (t) { return { id: t[0] + t[1], player: t[0], charId: t[1], x: t[2], y: t[3], hp: t[4] || charById(t[1]).hp, cd: 0, poison: 0, stunned: 0, dead: false, buffs: {}, movLeft: null, hasMoved: false, hasAttacked: false, abilityUsed: false }; }); }
   function mark(id) { var t = tokenById(id); return [t.hp, t.cd, t.abilityUsed, state.activatedTokenIds.length, !!pendingAbility]; } `;
+
+test("ABYSS : la recharge de la Solidification ne démarre qu'une fois l'attaque reçue", (t) => {
+  const game = require("../server/engine").createEngine({ mode: "classic", version: "v0.1", turnSeconds: 15, send() {} });
+  t.after(() => game.dispose());
+  const run = (code) => JSON.parse(vm.runInContext(`JSON.stringify((() => { ${SCENE} ${code} })())`, game.context));
+  assert.deepEqual(run(`return [charById("abyss").hp, charById("scrab").atk];`), [12, 2], "réglages voulus par l'utilisateur");
+  assert.deepEqual(run(`sc([["A","abyss",3,3],["A","jay",1,1],["B","koga",4,3],["B","ad",12,3]]);
+    const a = tokenById("Aabyss"), k = tokenById("Bkoga"), seen = [];
+    useAbility("Aabyss"); seen.push(a.cd, a.buffs.abyss);
+    for (let i = 0; i < 4; i++) endPlayerTurn();
+    seen.push(state.turn, a.cd, abilityStatus(a).ready, /Déjà solidifié/.test(abilityStatus(a).reason));
+    useAbility("Aabyss"); seen.push(a.abilityUsed);
+    applyDamageToToken(a, 1, null, { terrain: true }); seen.push(a.cd, a.buffs.abyss);        // le feu n'use rien
+    const twin = aiLightClone(state), w = twin.tokens.find((x) => x.id === "Aabyss"); aiApplyDamage(twin, w, 2, twin.tokens.find((x) => x.id === "Bkoga")); seen.push(w.cd, w.buffs.abyss);
+    applyDamageToToken(a, 2, k); seen.push(a.cd, a.buffs.abyss, a.hp);
+    endPlayerTurn(); endPlayerTurn(); seen.push(a.cd); return seen;`),
+  [0, true, "A", 0, false, true, false, 0, true, 6, false, 6, false, 10, 5]);
+});
 
 test("VINI : la recharge du Reflet ne démarre qu'une fois l'attaque renvoyée", (t) => {
   const game = require("../server/engine").createEngine({ mode: "classic", version: "v0.1", turnSeconds: 15, send() {} });
@@ -802,7 +826,7 @@ test("une capacité sans cible est refusée sans rien coûter, et renoncer à vi
   assert.deepEqual(cast("Ascrab", [["A", "scrab", 3, 3], ["B", "braut", 5, 3]]), [true, 8, 0, true, 1, true]);
   assert.deepEqual(run(`resolvePendingOnCell(5, 3); return [tokenById("Bbraut").hp, tokenById("Bbraut").stunned, tokenById("Ascrab").cd];`), [10, 1, 3]);
   /* trois champions au plus sur le terrain */
-  assert.deepEqual(run(`sc([["A","scrab",3,3],["A","ad",2,3],["A","cazou",2,5],["B","braut",12,3]]); state.reserve.A = [{ charId: "abyss", hp: 13 }];
+  assert.deepEqual(run(`sc([["A","scrab",3,3],["A","ad",2,3],["A","cazou",2,5],["B","braut",12,3]]); state.reserve.A = [{ charId: "abyss", hp: 12 }];
     fieldFromReserve("A", state.reserve.A[0]); var full = !!pendingSpawn; state.tokens.shift(); fieldFromReserve("A", state.reserve.A[0]); return [full, !!pendingSpawn];`), [false, true]);
 });
 
@@ -1278,6 +1302,59 @@ test("ordinateur et tablette : le jeu remplit la fenêtre, à la taille d'un té
   assert.match(read("app.js"), /location\.pathname\.replace\(\/index\\\.html\$\/, ""\) \+ "\?salon="/);
 });
 
+/* Le réglage de la finesse (game3d.js), sorti de la vue : e = { kind, w, h, dpr, ms(palier, points) }. */
+function finesseDe(e) {
+  const vue = read("game3d.js"), code = vue.slice(vue.indexOf("  var STEPS = ["), vue.indexOf("  /* ---------------- modèles vus de loin"));
+  const PROFILS = new Function("return " + read("render3d.js").match(/var PROFILS = (\{[\s\S]*?\n  \});/)[1])();
+  const ratio = new Function("LuxDevice", "window", "return " + read("device.js").match(/ratio: (function \(cap, max\) \{[\s\S]*?\n    \})/)[1]);
+  const window = { innerWidth: e.w, innerHeight: e.h, devicePixelRatio: e.dpr || 1 }, LuxDevice = { kind: e.kind || "pc", zoom: 1 }, garde = Object.assign({}, e.garde), points = (r) => e.w * e.h * r * r / 1e6;
+  LuxDevice.ratio = ratio(LuxDevice, window);
+  let r = 0; const scene = { cine: null }, renderer = { shadowMap: {}, getPixelRatio: () => r, setPixelRatio: (v) => { r = v; } };
+  const api = new Function("LuxRender", "LuxDevice", "LuxView", "localStorage", "renderer", "post", "mood", "opts", "scene",
+    code.replace("if (cine ||", "if (scene.cine ||") + "\nvar opening = null; applyStep(perf.step = firstStep()); return { perf: perf, govern: govern, ratio: pixelRatio, nom: function () { return STEPS[perf.step].p; } };")(
+    { PROFILS, ombres() {} }, LuxDevice, { loading: () => ({ done: 1, total: 1 }) }, { getItem: (k) => (k in garde ? garde[k] : null), setItem: (k, v) => { garde[k] = v; }, removeItem: (k) => { delete garde[k]; } },
+    renderer, { regler() {}, profil: null }, {}, { autoQuality: true }, scene);
+  return { api, scene, garde, points: (i) => points(api.ratio(i)), joue(secondes) { const vus = []; for (let t = 0; t < secondes * 1000;) { const ms = e.ms(api.perf.step, points(r)); api.govern(ms); t += ms; if (vus[vus.length - 1] !== api.nom()) vus.push(api.nom()); } return vus; } };
+}
+
+test("taille de l'image : un écran 4K ne demande pas quatre fois plus, un Full HD ne perd rien", () => {
+  const plat = { ms: () => 16.7 }, points = (w, h, dpr) => { const f = finesseDe(Object.assign({ w, h, dpr }, plat)); return [0, 1, 2, 3, 4, 5].map((i) => f.points(i)); };
+  points(1920, 1080, 1).slice(0, 4).forEach((p) => assert.ok(Math.abs(p - 2.0736) < 0.001, "Full HD : chaque point de l'écran, " + p));
+  assert.ok(Math.abs(points(2560, 1440, 1)[1] - 3.6864) < 0.001, "1440p en Élevé : inchangé.");
+  [[3840, 2160, 1], [2560, 1440, 1.5], [1920, 1080, 2], [5120, 2160, 1]].forEach(([w, h, dpr]) => {
+    const p = points(w, h, dpr);
+    assert.ok(p[0] <= 6.001 && p[1] <= 3.801 && p[3] <= 2.101, w + "×" + h + " : " + p);
+    for (let i = 1; i < p.length; i++) assert.ok(p[i] < p[i - 1], "Chaque niveau plus bas soulage la carte graphique : " + p);
+  });
+});
+
+test("image automatique : elle ne garde jamais un niveau moins fluide", () => {
+  const go = (e) => finesseDe(Object.assign({ w: 1920, h: 1080 }, e));
+  /* PC solide : il monte en Ultra et y reste */
+  let f = go({ ms: () => 16.7 });
+  assert.deepEqual(f.joue(60), ["eleve", "ultra"]);
+  /* Ultra un peu trop lourd (50 images par seconde) : un essai, puis retour pour de bon */
+  f = go({ ms: (i) => (i === 0 ? 20 : 16.7) });
+  assert.deepEqual(f.joue(300), ["eleve", "ultra", "eleve"]);
+  assert.equal(f.garde.luxeriaQuality, "1", "La partie suivante commence au niveau fluide.");
+  assert.equal(go({ ms: () => 16.7, garde: { luxeriaQuality: "1" } }).api.nom(), "eleve");
+  /* écran à 144 images par seconde : Ultra ne doit pas en coûter la moitié */
+  f = go({ ms: (i) => (i === 0 ? 14 : 7) });
+  assert.deepEqual(f.joue(120), ["eleve", "ultra", "eleve"]);
+  /* appareil lent : il descend jusqu'au niveau fluide */
+  f = go({ ms: (i) => [45, 34, 27, 16.7, 16.7, 16.7][i] });
+  const vus = f.joue(40);
+  assert.equal(vus[vus.length - 1], "performance", vus.join());
+  /* écran à 30 images par seconde : baisser ne sert à rien, le niveau de départ est rendu */
+  f = go({ ms: () => 33.3 });
+  assert.equal(f.joue(60).pop(), "eleve");
+  /* jamais de changement en pleine cinématique */
+  f = go({ ms: () => 40 }); f.scene.cine = {};
+  assert.deepEqual(f.joue(20), ["eleve"]);
+  f.scene.cine = null;
+  assert.ok(f.joue(3).length > 1);
+});
+
 test("l'interface téléphone reste bien rangée dans ses fichiers", () => {
   const html = read("index.html"), css = read("phone.css").replace(/\/\*[\s\S]*?\*\//g, "");
   /* décidé avant tout affichage, appliqué en dernier */
@@ -1352,7 +1429,7 @@ function askedGame(t, mode = "classic") {
   const place = async (team) => { run(`var c = freeSpawnCells("${team}")[0]; commitSpawnPlacement(c[0], c[1]); return 0;`); await settle(); };
   return { run, settle, answer, place };
 }
-const RESERVES = `state.reserve = Object.assign(teamMap([]), { A: [{ charId: "braut", hp: 11 }, { charId: "jay", hp: 9 }], B: [{ charId: "abyss", hp: 13 }, { charId: "cazou", hp: 10 }] });`;
+const RESERVES = `state.reserve = Object.assign(teamMap([]), { A: [{ charId: "braut", hp: 11 }, { charId: "jay", hp: 9 }], B: [{ charId: "abyss", hp: 12 }, { charId: "cazou", hp: 10 }] });`;
 
 test("deux champions tombés sur le même coup sont remplacés l'un après l'autre", async (t) => {
   const g = askedGame(t);
@@ -1583,7 +1660,7 @@ test("un champion retiré sans être éliminé ne joue ni chute ni cri", () => {
   assert.equal(parti({ phase: "playing" }, m), false);
   assert.equal(parti({ phase: "placement", reserve: {} }, m), true, "nouvelle partie");
   assert.ok(vue.indexOf("if (parti(m))") < vue.indexOf("fxKnockout(m);"), "contrôlé avant la chute");
-  assert.equal(tuto.split("LuxView.vider();").length, 3, "leçon suivante et sortie du didacticiel");
+  assert.equal(tuto.split("LuxView.vider();").length, 3, "début et sortie du didacticiel");
 });
 
 test("carte de l'Histoire sans barre de défilement, et Pat s'efface pendant une cinématique", () => {

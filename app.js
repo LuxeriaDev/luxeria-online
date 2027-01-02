@@ -686,6 +686,7 @@ function load() {
           t.hasAttacked = t.hasAttacked || false;
           t.abilityUsed = t.abilityUsed || false;
           t.buffs = t.buffs || { abyss: false, braut: false };
+          if (t.buffs.abyss) t.cd = 0;                    // ancienne sauvegarde : la recharge courait dès l'activation
           t.scrabTaken = t.scrabTaken || 0;
           t.poison = t.poison || 0;
           t.jayAura = t.jayAura || false;
@@ -3253,6 +3254,7 @@ function abilityStatus(tok) {
   if (championAlreadyActed(tok)) return no(activationLimitMessage());
   if (tok.cd > 0) return no(`En recharge : encore ${compter(tok.cd, "tour")}.`);
   if (tok.buffs && tok.buffs.braut && tok.charId === "braut") return no("Déjà prête : la prochaine attaque sera dévastatrice.");
+  if (tok.buffs && tok.buffs.abyss && tok.charId === "abyss") return no("Déjà solidifié : la prochaine attaque reçue sera réduite de moitié.");
   if (tok.buffs && tok.buffs.vini && tok.charId === "vini") return no("Déjà prêt : la prochaine attaque reçue sera renvoyée.");
   if (tok.charId === "jay" && tok.jayAura) return no(`Aura active : encore ${compter(tok.jayAuraTurns || 0, "tour")}.`);
   if (tok.abilityUsed) return no("Capacité déjà utilisée ce tour.");
@@ -3471,8 +3473,8 @@ function strikeObjective(tok, dmg) {
   state.objectives[foe] -= dmg;
 }
 
-/* Reflet de VINI : la recharge ne commence qu'une fois une attaque renvoyée. */
-const VINI_CD = 5;
+/* Reflet de VINI et Solidification d'ABYSS : la recharge ne commence qu'une fois l'attaque reçue. */
+const VINI_CD = 5, ABYSS_CD = 6;
 
 function applyDamageToToken(target, amount, sourceToken, opts = {}) {
   if (target.dead || amount <= 0) return;
@@ -3482,7 +3484,8 @@ function applyDamageToToken(target, amount, sourceToken, opts = {}) {
   if (target.buffs.abyss && !opts.poison && !opts.terrain && !opts.self) {
     dmg = Math.floor(dmg / 2);
     target.buffs.abyss = false;
-    log(`${charById(target.charId).name} (${target.player}) réduit les dégâts de moitié (ABYSS) → ${dmg}.`);
+    target.cd = ABYSS_CD;
+    log(`${charById(target.charId).name} (${target.player}) réduit les dégâts de moitié (ABYSS) → ${dmg} (effet consommé, recharge ${ABYSS_CD}).`);
   }
 
   // Pacif de XIXZ : -1 dégât pour les alliés dans l'aura 3x3 (XIXZ exclu de sa propre aura).
@@ -4084,6 +4087,11 @@ async function useAbility(tokenId) {
     renderBoard();
     return;
   }
+  if (tok && tok.charId === "abyss" && tok.buffs && tok.buffs.abyss) {
+    alert("Solidification déjà active : la prochaine attaque reçue sera réduite de moitié.");
+    renderBoard();
+    return;
+  }
   if (tok && tok.charId === "vini" && tok.buffs && tok.buffs.vini) {
     alert("Reflet déjà prêt : la prochaine attaque reçue sera renvoyée.");
     renderBoard();
@@ -4157,9 +4165,8 @@ async function useAbility(tokenId) {
     case "abyss": {
       luxAnim("special", { id: tokenId, charId: c.id });
       tok.buffs.abyss = true;
-      tok.cd = 6;
       fxCell(tok.x, tok.y, "shield");
-      log(`ABYSS se prépare à réduire de moitié la prochaine attaque reçue.`);
+      log(`ABYSS se prépare à réduire de moitié la prochaine attaque reçue. Le cooldown (${ABYSS_CD}) démarre quand l'attaque est reçue.`);
       renderBoard();
       break;
     }
@@ -6628,6 +6635,7 @@ function aiApplyDamage(s, target, amount, source, terrain) {
   if (!terrain && target.buffs && target.buffs.abyss) {
     dmg = Math.floor(dmg / 2);
     target.buffs.abyss = false;
+    target.cd = ABYSS_CD;
   }
   if (!terrain && aiPacifActive(s, target)) dmg = Math.max(0, dmg - 1);
   const before = target.hp;
@@ -7178,7 +7186,7 @@ function aiApplyAbility(s, tk, me, ab) {
       return bonus;
     }
     case "abyss": {
-      tk.buffs.abyss = true; tk.cd = 6;
+      tk.buffs.abyss = true;
       /* Colosse : on active en avançant, en tête d'équipe. */
       let bonus = 1.4;
       const foes = (s.tokens || []).filter((t) => !t.dead && t.player === foe);
@@ -9213,7 +9221,7 @@ function playerLook() {
   const title = window.LuxStory && LuxStory.title(), star = window.LuxMenu && LuxMenu.favourite;
   return Object.assign(loadProfile(), { title: title ? title.id : "aucun", star: star && star.id || null });
 }
-/* La photo du guide se gagne en terminant les six leçons (tuto.js). */
+/* La photo du guide se gagne en gagnant la partie guidée (tuto.js). */
 function guidePhotoWon() {
   try { return (JSON.parse(localStorage.getItem("luxeriaTuto")) || {}).done >= 6; } catch (e) { return false; }
 }
