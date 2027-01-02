@@ -223,15 +223,15 @@ Pas essayé : une partie entière ou une partie en ligne dans ces deux navigateu
 ## Apprendre à jouer
 
 - Première visite (stockage vidé) : le guide propose les leçons une seule fois ; jamais avec un lien d’invitation.
-- Faire les six leçons : un geste faux est refusé sans rien perdre, la suite vient seule après le temps de lire (ou avec « Continuer »), sans écran de titre ; la sixième se joue en quatre manches environ ; perdue, elle recommence.
+- Jouer la partie guidée : une seule partie avec SCRAB, sans écran ni rechargement entre les passages ; un geste faux est refusé sans rien perdre ; une explication se ferme seule après le temps de lire (ou avec « Continuer »). XIXZ éliminé, KOGA, PRINCE et VINI arrivent, puis BRAUT et A.D. : le 3 contre 3 se joue en quatre à six manches ; perdu, lui seul recommence.
 - Tant que Pat parle ou qu'un champion parle (combat de l'histoire, films), l'écran s'assombrit sauf ce qui est montré ; la lumière revient pendant les gestes, le tour adverse et en quittant une leçon ou un combat en pleine phrase.
-- Leçon 1 : le nom KOGA est écrit sous le repère. Leçon 6 : les deux façons de gagner sont montrées puis restent affichées ; en suivant seulement les repères, la partie se gagne ; en choisissant un autre champion, le conseil le suit ; tour joué, « Fin du tour » est entouré.
-- Quitter à la troisième leçon puis « Apprendre à jouer » : « Reprendre » rouvre la troisième, « Recommencer » la première. Les six terminées : la liste, dans les Réglages, rouvre la leçon voulue.
-- Avant la sixième leçon, « Apprendre à jouer » est à l’accueil ; après, seulement dans les Réglages.
+- Le nom SCRAB est écrit sous le repère. Les deux façons de gagner sont montrées avant le 3 contre 3, puis restent affichées ; en suivant seulement les repères, la partie se gagne ; en choisissant un autre champion, le conseil le suit ; tour joué, « Fin du tour » est entouré.
+- Quitter en cours de route puis « Apprendre à jouer » : « Reprendre » rouvre la partie au début du passage en cours (mêmes places, mêmes PV), « Recommencer » tout au début. Partie gagnée : les Réglages proposent de la refaire.
+- Tant que la partie guidée n'est pas gagnée, « Apprendre à jouer » est à l’accueil ; après, seulement dans les Réglages.
 - Pat, le robot : il montre quand il faut toucher quelque chose, réfléchit quand il explique, se réjouit d’une réussite, puis redevient calme ; il ne recouvre jamais sa bulle ni le plateau (ordinateur, téléphone couché) ; mouvement réduit : une image fixe par geste.
-- Leçons 1 à 5 : seuls les boutons déjà expliqués sont affichés, sans feu ni case spéciale ; la leçon 6 montre tout. Quitter une leçon puis lancer une partie sur la Vallée : le feu et les cases sont revenus.
-- Leçons 2 et 3 : toucher le corps de XIXZ, et pas seulement ses pieds ; leçon 2 aussi après la touche 2 sur ordinateur.
-- Refaire les leçons avec la version V0.1 (Réglages) : elles s’ouvrent toutes, et la version choisie est rendue en sortant.
+- Avant le 3 contre 3, seuls les boutons déjà expliqués sont affichés ; ni feu ni case spéciale de toute la partie. Quitter puis lancer une partie sur la Vallée : le feu et les cases sont revenus.
+- Toucher le corps de XIXZ, et pas seulement ses pieds, compte ; aussi après la touche 2 sur ordinateur.
+- Refaire la partie guidée avec la version V0.1 (Réglages) : elle s’ouvre, et la version choisie est rendue en sortant.
 - Quitter pendant une leçon, y compris pendant le tour adverse : la partie commencée avant est intacte, les statistiques n’ont pas bougé.
 - À la fin : la photo « Guide » se choisit dans « Mon profil » ; avant, elle est verrouillée.
 - PC, téléphone horizontal, gaucher.
@@ -292,7 +292,7 @@ Vérifier sur un vrai téléphone couché, et avec l'émulation tactile du navig
 - Aucune case de déplacement ou d'attaque n'est cachée par l'interface, à deux comme à quatre équipes.
 - Placement, sur un petit téléphone (667 × 375) et en mode gaucher : consigne en haut, visages en colonne sur le côté, aucune case couverte ;
 - Placement en ligne : les vignettes montrent sa propre équipe, même quand l'adversaire pose en même temps.
-- Les six leçons se jouent entièrement au doigt. Mode gaucher : actions à gauche une fois couché.
+- La partie guidée se joue entièrement au doigt. Mode gaucher : actions à gauche une fois couché.
 - Fiche d'un champion à 667 × 375 : la règle entière sans défiler, « Fermer » à l'intérieur de la fenêtre.
 - Encoche, barre d'accueil et clavier virtuel ne couvrent aucun bouton.
 

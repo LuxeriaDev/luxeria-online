@@ -9212,7 +9212,7 @@ function playerLook() {
   const title = window.LuxStory && LuxStory.title(), star = window.LuxMenu && LuxMenu.favourite;
   return Object.assign(loadProfile(), { title: title ? title.id : "aucun", star: star && star.id || null });
 }
-/* La photo du guide se gagne en terminant les six leçons (tuto.js). */
+/* La photo du guide se gagne en gagnant la partie guidée (tuto.js). */
 function guidePhotoWon() {
   try { return (JSON.parse(localStorage.getItem("luxeriaTuto")) || {}).done >= 6; } catch (e) { return false; }
 }

@@ -644,25 +644,31 @@ test("Pat, le robot guide, remplace la fiole partout", () => {
   assert.match(tuto, /ROW = \{ calme: 0, montre: 2, content: 4, pense: 6 \}, FRAMES = 24, HOLD = 6, BACK = 18/);
 });
 
-test("Apprendre à jouer : six leçons, sans toucher à la partie ni aux statistiques", () => {
+test("Apprendre à jouer : une seule partie avec SCRAB, sans toucher à la partie ni aux statistiques", () => {
   const html = read("index.html"), app = read("app.js"), tuto = read("tuto.js");
   ["home-learn", "tuto-dialog", "tuto-guide", "tuto-mark", "tuto-shade", "tuto-next", "tuto-quit", "settings-learn", "settings-learn-open"].forEach((id) => assert.ok(html.includes(`id="${id}"`), id));
-  assert.equal((tuto.match(/^      name: "/gm) || []).length, 6, "Six leçons attendues.");
+  assert.equal((tuto.match(/^      name: "/gm) || []).length, 6, "Six passages attendus.");
   const body = (name) => app.slice(app.indexOf("function " + name + "("), app.indexOf("\n}", app.indexOf("function " + name + "(")));
   ["save", "saveGameStats", "turnTimerShouldRun", "renderBoard"].forEach((name) => assert.match(body(name), /tutorial/, name));
   ["cellClick", "attackAt", "handleTokenClick", "useAbility", "endPlayerTurn"].forEach((name) => assert.ok(tuto.includes(`guard("${name}"`), name));
   assert.match(read("play3d.js"), /LuxTuto\.wants\(body\.x, body\.y\)\) return body/, "Toucher le corps du champion demandé doit compter, même devant une case verte.");
   assert.match(tuto, /wants: wants/);
   assert.match(tuto, /calm\(false\);\s*setActiveMap\(HOME_MAP\)/, "En quittant les leçons, la carte doit retrouver son feu et ses cases spéciales.");
-  assert.match(read("tuto.css"), /\.tuto-on:not\(\[data-tuto="6"\]\)/, "La sixième leçon garde l'interface complète.");
+  assert.match(read("tuto.css"), /\.tuto-on:not\(\[data-tuto="6"\]\)/, "Le 3 contre 3 a l'interface complète.");
   const v01 = app.match(/VERSION_V01_CHAMPIONS = \[([^\]]+)\]/)[1], used = [...tuto.matchAll(/tok\("[AB]", "(\w+)"/g)].map((m) => m[1]);
-  assert.ok(used.length > 10);
+  assert.ok(used.length >= 7);
   used.forEach((id) => assert.ok(v01.includes(`"${id}"`), `${id} n'est pas dans la V0.1 : il n'a rien à faire dans les leçons.`));
-  assert.match(tuto, /quip = setTimeout\(onward,/, "Les leçons s'enchaînent d'elles-mêmes.");
+  const suite = tuto.match(/function onward\(\) \{[\s\S]*?\n  \}/)[0] + tuto.match(/function chapter\(n\) \{[\s\S]*?\n  \}/)[0];
+  assert.doesNotMatch(suite, /start\(|shade|scene\(|\.set\(/, "D'un passage à l'autre, rien ne se recharge et aucun écran ne coupe la partie.");
+  const poses = [...tuto.matchAll(/^      set: function \(\) \{(.*)\},?$/gm)].map((m) => m[1]);
+  assert.equal(poses.length, 6);
+  poses.forEach((p) => assert.match(p, /scene\(\[scrab\(/, "SCRAB du début à la fin."));
+  const equipe = (nom) => (tuto.match(new RegExp("function " + nom + "\\(\\w*\\) \\{(.*)\\}"))[1].match(/tok\(/g) || []).length;
+  assert.deepEqual([1 + equipe("friends"), equipe("foes")], [3, 3], "La partie finit en 3 contre 3.");
   assert.match(read("game3d.js"), /warm: function/);
-  assert.ok(html.includes('id="tuto-goal"') && /ask: true, cell/.test(tuto) && /show: "#hud-right"/.test(tuto), "Les deux façons de gagner sont montrées avant la mini-partie, puis restent affichées.");
+  assert.ok(html.includes('id="tuto-goal"') && /première façon de gagner[^\n]*ask: true/.test(tuto) && /La deuxième : détruire[^\n]*ask: true, cell/.test(tuto), "Les deux façons de gagner sont montrées avant le 3 contre 3, puis restent affichées.");
   assert.match(tuto, /function advise\(\)[\s\S]*act: "end"/, "Le guide dit quand finir son tour.");
-  assert.match(app, /luxeriaTuto[^;]*done >= 6/, "La photo du guide se gagne avec la sixième leçon.");
+  assert.match(app, /luxeriaTuto[^;]*done >= 6/, "La photo du guide se gagne avec la partie guidée.");
 });
 
 test("IA : deux niveaux, et le Confirmé suit les conseils par champion", (t) => {
@@ -1563,7 +1569,7 @@ test("un champion retiré sans être éliminé ne joue ni chute ni cri", () => {
   assert.equal(parti({ phase: "playing" }, m), false);
   assert.equal(parti({ phase: "placement", reserve: {} }, m), true, "nouvelle partie");
   assert.ok(vue.indexOf("if (parti(m))") < vue.indexOf("fxKnockout(m);"), "contrôlé avant la chute");
-  assert.equal(tuto.split("LuxView.vider();").length, 3, "leçon suivante et sortie du didacticiel");
+  assert.equal(tuto.split("LuxView.vider();").length, 3, "début et sortie du didacticiel");
 });
 
 test("carte de l'Histoire sans barre de défilement, et Pat s'efface pendant une cinématique", () => {
