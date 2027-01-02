@@ -1021,6 +1021,7 @@ html:not(.phone) .p-only, html[data-device="pc"] .t-only, html:not([data-device=
 .phone .game-settings-screen, .phone .profile-dialog { background: linear-gradient(rgba(12, 46, 74, 0.74), rgba(6, 24, 42, 0.86)); }
 .phone :is(#online-dialog, .profile-dialog, #starter-dialog)::backdrop { background: none; backdrop-filter: none; }
 .phone .game-settings-screen .menu-fx { display: none; }
+.phone .game-settings-screen { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }   /* fond légèrement flou (demande de l'utilisateur) */
 .phone .settings-title, .phone .profile-dialog h2 { background: none; box-shadow: none; border-image: var(--plaque) 40 fill / 20px / 12px 12px 0 12px; }
 
 .phone :is(#home-screen, #game-settings-screen, #profile-dialog, #online-dialog, #draft-screen, #starter-dialog, #versus-dialog, #win-overlay, #tab-board, #ask-dialog, #prepa-dialog, #tab-maps, .tuto-guide, .tuto-dialog, .st-hall, .st-film) button:not(#_):focus-visible { outline: 2px solid #eafcff; outline-offset: 3px; border-radius: 10px; }
