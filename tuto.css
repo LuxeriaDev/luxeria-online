@@ -7,7 +7,7 @@
 .tuto-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 
 .tuto-dialog { margin: auto; width: min(900px, calc(100vw - 24px)); max-height: calc(100dvh - 20px); overflow: auto; border: 0; padding: 26px; background: linear-gradient(160deg, #1b4a6c, #0b2239); border-top: 3px solid #6addeb; }
-.tuto-dialog::backdrop { background: rgba(4, 18, 31, .78); }
+.tuto-dialog::backdrop { background: rgba(4, 18, 31, .78); backdrop-filter: none; }      /* un flou serait recalculé à chaque image du menu */
 .tuto-dialog h2 { font-size: 28px; text-align: center; }
 .tuto-dialog[data-page="hello"], .tuto-dialog[data-page="play"] { width: min(620px, calc(100vw - 24px)); }
 .tuto-dialog[data-page="hello"] #tuto-body, .tuto-dialog[data-page="play"] #tuto-body { display: flex; align-items: center; gap: 20px; }
