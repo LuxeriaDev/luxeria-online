@@ -48,8 +48,9 @@
     if (drafted()) return TERRAINS[LuxBoard.nameOf(state.mapName)] || TERRAINS.vallee;
     return onChamps() ? LIEUX[view.id] || LIEUX.abyss : ACCUEIL;
   }
-  /* Image toujours lente au profil le plus léger : on revient à l'image peinte. */
-  var gauche = false;
+  /* Image presque arrêtée, même au plus léger : on revient à l'image peinte, et l'on retente le
+     monde au retour d'une partie (deux fois au plus). */
+  var gauche = false, essais = 0;
   function aPlat() { plat = true; if (decor) scene.remove(decor.monde.group); decor = null; layers(); viser(); resize(); }
   function layers() { ["home-layout", "draft-screen"].forEach(function (id) { el(id).classList.toggle("decor3d", !!decor); }); }
 
@@ -60,7 +61,7 @@
     var W = vus[L[0]];
     if (!W) {
       W = vus[L[0]] = LuxWorld.create(THREE, L[0], { cols: 15, rows: 10, coupe: false });
-      W.ready.catch(function (e) { console.error("Menu : décor indisponible (" + L[0] + ")", e); if (L === ACCUEIL) aPlat(); });
+      W.ready.catch(function (e) { console.error("Menu : décor indisponible (" + L[0] + ")", e); if (L === ACCUEIL) { delete vus[L[0]]; aPlat(); } });
       if (decor) decor.monde.lumiere();
       return;
     }
@@ -416,7 +417,7 @@
     var H = host(), w = H.clientWidth, h = H.clientHeight;
     if (!w || !h || !stage().offsetHeight) return;
     spot = place(); if (!cadre || CALM) cadre = Object.assign({}, spot);
-    renderer.setPixelRatio(LuxDevice.ratio(post.profil.px, post.profil.max));
+    renderer.setPixelRatio(LuxDevice.ratio(post.profil.px, post.profil.max) * finesse);
     renderer.setSize(w, h, false);
     cadrer();
   }
@@ -424,9 +425,10 @@
   /* ---------------- qualité ----------------
      Choix du joueur, sinon le profil qui convient à l'appareil, abaissé tant que l'image traîne. */
   function choisi() { try { var v = localStorage.getItem("luxeriaRendu"); return LuxRender.PROFILS[v] ? v : ""; } catch (e) { return ""; } }
+  var RANG_KEY = "luxeriaMenuNiveau", finesse = 1;      // finesse : dernier recours avant l'image peinte
   function rang() {
     var d = LuxDevice.kind === "phone" ? 3 : LuxDevice.kind === "tablet" ? 2 : 1, v = NaN;
-    try { v = parseInt(localStorage.getItem("luxeriaMenuRang"), 10); } catch (e) {}
+    try { v = parseInt(localStorage.getItem(RANG_KEY), 10); } catch (e) {}
     return isNaN(v) ? d : Math.max(d, Math.min(LuxRender.ORDRE.length - 1, v));
   }
   function regler() {
@@ -530,20 +532,26 @@
 
   /* Appareil lent : on affine moins l'image plutôt que de perdre des images par seconde.
      « ready » : le héros est affiché et l'animation est régulière (2 s d'attente au plus). */
+  var mesure = 0, lents = 0;                 // rien n'est jugé avant cet instant ; mesures très lentes de suite
   function pace(now, gap) {
     if (!actor || !gap) return;
     firstT = firstT || now;
     steady = gap < 40 ? steady + 1 : 0;
     if ((steady >= 8 || now - firstT > 2000) && (decor || plat || now - born > 9000)) ready = true;
+    /* Au retour d'une partie, l'appareil range le plateau ; une fenêtre ouverte coûte elle aussi.
+       Ce ralentissement passe : le juger ferait perdre le monde du menu pour de bon. */
+    if (document.querySelector("dialog[open]:not(#online-dialog)")) mesure = Math.max(mesure, now + 1000);
+    if (now < mesure || now - firstT < 2500) { seen = slow = lents = 0; return; }
+    var r = rang() + 1, dernier = r >= LuxRender.ORDRE.length;
     seen++;
-    if (gap > 28) slow++;
+    if (gap > (dernier ? 45 : 28)) slow++;      // un téléphone qui économise sa batterie s'arrête à 30 images par seconde
     if (seen < 20) return;
-    if (slow > 12 && decor && !choisi() && now - firstT > 2500) {
-      var r = rang() + 1;
-      if (r >= LuxRender.ORDRE.length) { if (slow > 17) aPlat(); }
-      else { try { localStorage.setItem("luxeriaMenuRang", String(r)); } catch (e) {} regler(); resize(); }
-    }
+    var lent = slow > 12;
     seen = slow = 0;
+    if (!lent || !decor || choisi()) { lents = 0; return; }
+    if (!dernier) { try { localStorage.setItem(RANG_KEY, String(r)); } catch (e) {} regler(); resize(); }
+    else if (finesse > 0.6) { finesse *= 0.75; resize(); }
+    else if (++lents > 2) aPlat();
   }
 
   /* Le rendu, démarré sur demande : le menu Terrains peut s'ouvrir avant l'accueil,
@@ -572,6 +580,7 @@
     if (post.attend()) { lastT = now; return; }
     var paused = !lastT;                     // retour de Terrains ou d'une partie : rien à faire glisser
     var main = el("home-layout").classList.contains("gaucher"), tourne = main !== gauche; gauche = main;
+    if (paused) { mesure = now + 3000; if (plat && essais < 2) { essais++; plat = false; finesse = 1; } }
     if (paused || tourne) resize();          // droitier ou gaucher : le héros change de côté avec les commandes
     follow(!paused);
     pace(now, lastT ? now - lastT : 0);
@@ -614,7 +623,8 @@
       }
       p.needsUpdate = true;
     }
-    if (!decor) { renderer.toneMapping = THREE.CustomToneMapping; renderer.render(scene, camera); return; }
+    /* reset() fait avancer le compteur d'images : sans lui, Three ne replie plus le squelette et le héros se fige */
+    if (!decor) { renderer.toneMapping = THREE.CustomToneMapping; renderer.info.reset(); renderer.render(scene, camera); return; }
     decor.monde.tick(t);
     if (decor.lieu === ACCUEIL && fete) accueillir(dt, t, now);
     /* léger mouvement de caméra : le décor glisse derrière le héros */
