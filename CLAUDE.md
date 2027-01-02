@@ -66,7 +66,8 @@ Le déploiement Render est décrit par `render.yaml` : `npm install`, puis `npm 
 | `terrains.js` · `terrains.css` | `LuxTerrains` : menu Terrains, continent animé et analyse d'un terrain en 3D. Affichage seulement. |
 | `monde*.webp` · `trone*.webp` · `terrain-*.webp` · `vue-*.webp` · `vignette-*.webp` · `tools/monde/` | Images du continent (paysage, portrait, nuages), photos des terrains vus d’en haut (secours sans 3D), grands décors (préparation, versus, entrée en partie), leurs vignettes, et les outils qui les fabriquent. |
 | `worlds.js` | `LuxWorlds` : monde peint derrière chaque champion (canvas 2D) et ses particules. Visuel seulement. |
-| `figurines/` · `tools/figurines/` | Photos et boucles des champions (carrousel, versus, histoire), coureur du chargement, et les outils qui les prennent avec les lampes et la courbe du jeu (`lumiere.js`). À refaire quand un modèle, une matière ou une animation change. |
+| `figurines/` · `tools/figurines/` | Photos et boucles des champions (carrousel, versus, histoire), et les outils qui les prennent avec les lampes et la courbe du jeu (`lumiere.js`). À refaire quand un modèle, une matière ou une animation change. |
+| `loading-runner.png` | Coureur de l'écran de chargement : BRAUT en pixel art, 8 images (demande de l'utilisateur : ne pas le remplacer par `figurines/coureur.webp`, sa version 3D). |
 | `menufx.js` | Décor animé du menu et des Réglages : cubes, cristaux, anneaux et particules (canvas 2D). Visuel seulement. |
 | `prepa.js` | `LuxPrepa` : écran de préparation (mode, niveau ou joueurs, terrain, façon de choisir), entre JOUER et la partie. Affichage seulement. |
 | `creations.js` | `LuxCreations` : page « Mes créations » et barre de l'éditeur de terrain ; `LuxPlan.draw` dessine le plan d'une carte. Affichage seulement. |
