@@ -1282,6 +1282,59 @@ test("ordinateur et tablette : le jeu remplit la fenêtre, à la taille d'un té
   assert.match(read("app.js"), /location\.pathname\.replace\(\/index\\\.html\$\/, ""\) \+ "\?salon="/);
 });
 
+/* Le réglage de la finesse (game3d.js), sorti de la vue : e = { kind, w, h, dpr, ms(palier, points) }. */
+function finesseDe(e) {
+  const vue = read("game3d.js"), code = vue.slice(vue.indexOf("  var STEPS = ["), vue.indexOf("  /* ---------------- modèles vus de loin"));
+  const PROFILS = new Function("return " + read("render3d.js").match(/var PROFILS = (\{[\s\S]*?\n  \});/)[1])();
+  const ratio = new Function("LuxDevice", "window", "return " + read("device.js").match(/ratio: (function \(cap, max\) \{[\s\S]*?\n    \})/)[1]);
+  const window = { innerWidth: e.w, innerHeight: e.h, devicePixelRatio: e.dpr || 1 }, LuxDevice = { kind: e.kind || "pc", zoom: 1 }, garde = Object.assign({}, e.garde), points = (r) => e.w * e.h * r * r / 1e6;
+  LuxDevice.ratio = ratio(LuxDevice, window);
+  let r = 0; const scene = { cine: null }, renderer = { shadowMap: {}, getPixelRatio: () => r, setPixelRatio: (v) => { r = v; } };
+  const api = new Function("LuxRender", "LuxDevice", "LuxView", "localStorage", "renderer", "post", "mood", "opts", "scene",
+    code.replace("if (cine ||", "if (scene.cine ||") + "\nvar opening = null; applyStep(perf.step = firstStep()); return { perf: perf, govern: govern, ratio: pixelRatio, nom: function () { return STEPS[perf.step].p; } };")(
+    { PROFILS, ombres() {} }, LuxDevice, { loading: () => ({ done: 1, total: 1 }) }, { getItem: (k) => (k in garde ? garde[k] : null), setItem: (k, v) => { garde[k] = v; }, removeItem: (k) => { delete garde[k]; } },
+    renderer, { regler() {}, profil: null }, {}, { autoQuality: true }, scene);
+  return { api, scene, garde, points: (i) => points(api.ratio(i)), joue(secondes) { const vus = []; for (let t = 0; t < secondes * 1000;) { const ms = e.ms(api.perf.step, points(r)); api.govern(ms); t += ms; if (vus[vus.length - 1] !== api.nom()) vus.push(api.nom()); } return vus; } };
+}
+
+test("taille de l'image : un écran 4K ne demande pas quatre fois plus, un Full HD ne perd rien", () => {
+  const plat = { ms: () => 16.7 }, points = (w, h, dpr) => { const f = finesseDe(Object.assign({ w, h, dpr }, plat)); return [0, 1, 2, 3, 4, 5].map((i) => f.points(i)); };
+  points(1920, 1080, 1).slice(0, 4).forEach((p) => assert.ok(Math.abs(p - 2.0736) < 0.001, "Full HD : chaque point de l'écran, " + p));
+  assert.ok(Math.abs(points(2560, 1440, 1)[1] - 3.6864) < 0.001, "1440p en Élevé : inchangé.");
+  [[3840, 2160, 1], [2560, 1440, 1.5], [1920, 1080, 2], [5120, 2160, 1]].forEach(([w, h, dpr]) => {
+    const p = points(w, h, dpr);
+    assert.ok(p[0] <= 6.001 && p[1] <= 3.801 && p[3] <= 2.101, w + "×" + h + " : " + p);
+    for (let i = 1; i < p.length; i++) assert.ok(p[i] < p[i - 1], "Chaque niveau plus bas soulage la carte graphique : " + p);
+  });
+});
+
+test("image automatique : elle ne garde jamais un niveau moins fluide", () => {
+  const go = (e) => finesseDe(Object.assign({ w: 1920, h: 1080 }, e));
+  /* PC solide : il monte en Ultra et y reste */
+  let f = go({ ms: () => 16.7 });
+  assert.deepEqual(f.joue(60), ["eleve", "ultra"]);
+  /* Ultra un peu trop lourd (50 images par seconde) : un essai, puis retour pour de bon */
+  f = go({ ms: (i) => (i === 0 ? 20 : 16.7) });
+  assert.deepEqual(f.joue(300), ["eleve", "ultra", "eleve"]);
+  assert.equal(f.garde.luxeriaQuality, "1", "La partie suivante commence au niveau fluide.");
+  assert.equal(go({ ms: () => 16.7, garde: { luxeriaQuality: "1" } }).api.nom(), "eleve");
+  /* écran à 144 images par seconde : Ultra ne doit pas en coûter la moitié */
+  f = go({ ms: (i) => (i === 0 ? 14 : 7) });
+  assert.deepEqual(f.joue(120), ["eleve", "ultra", "eleve"]);
+  /* appareil lent : il descend jusqu'au niveau fluide */
+  f = go({ ms: (i) => [45, 34, 27, 16.7, 16.7, 16.7][i] });
+  const vus = f.joue(40);
+  assert.equal(vus[vus.length - 1], "performance", vus.join());
+  /* écran à 30 images par seconde : baisser ne sert à rien, le niveau de départ est rendu */
+  f = go({ ms: () => 33.3 });
+  assert.equal(f.joue(60).pop(), "eleve");
+  /* jamais de changement en pleine cinématique */
+  f = go({ ms: () => 40 }); f.scene.cine = {};
+  assert.deepEqual(f.joue(20), ["eleve"]);
+  f.scene.cine = null;
+  assert.ok(f.joue(3).length > 1);
+});
+
 test("l'interface téléphone reste bien rangée dans ses fichiers", () => {
   const html = read("index.html"), css = read("phone.css").replace(/\/\*[\s\S]*?\*\//g, "");
   /* décidé avant tout affichage, appliqué en dernier */

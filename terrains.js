@@ -66,7 +66,7 @@
     c.style.left = (w - W) / 2 + "px"; c.style.top = (h - H) * (h < H && k * I.w <= w ? 0.72 : I.at) + "px";
     c.classList.toggle("bords", W < w - 1);
     if (img.getAttribute("src") !== I.src) { img.src = I.src; sea = null; }
-    var v = el("monde-vie"), r = LuxDevice.ratio(1.5);
+    var v = el("monde-vie"), r = LuxDevice.ratio(1.5, 2.1);
     v.width = Math.round(W * r); v.height = Math.round(H * r);
     places();
   }
@@ -300,7 +300,7 @@
     var free = V && R && room();
     if (!free) return;
     var w = free.w, h = free.h;
-    R.setPixelRatio(LuxDevice.ratio(V.ratio || 1.75)); R.setSize(w, h, false);
+    R.setPixelRatio(LuxDevice.ratio(V.ratio || 1.75, 2.1 * (V.ratio || 1.75))); R.setSize(w, h, false);
     camera.aspect = w / h;
     camera.setViewOffset(w, h, w / 2 - (free.x0 + free.x1) / 2, h / 2 - (free.y0 + free.y1) / 2, w, h);
     /* recule jusqu'à ce que les quatre coins tiennent dans la place libre */
