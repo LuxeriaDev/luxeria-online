@@ -31,6 +31,7 @@ Ouvrir `http://localhost:3000` dans un navigateur Chromium récent. Les tests au
 - Contre l'IA et en Histoire, ni boutons de PV ni blocage des soins dans ☰.
 - En ligne : demander la revanche, puis faire partir l'adversaire ; la partie repart contre l'ordinateur.
 - Qualité Ultra, Élevé et Équilibré : aucune ligne pointillée noire et blanche dans le ciel, autour du faisceau des objectifs ou des effets ; aucune bande horizontale sur le sol.
+- Écran 4K, qualité Auto puis Ultra : image nette et fluide ; passer en plein écran et en sortir garde la même netteté.
 - Petits téléphones (568×320, 667×375) : « Recharge 4 tours » entier dans la fiche d'un champion, « Champions » à l'intérieur de son bouton, pancartes des lieux qui ne se recouvrent pas.
 
 ## Quand une règle évolue

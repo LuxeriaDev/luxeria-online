@@ -416,7 +416,7 @@
     var H = host(), w = H.clientWidth, h = H.clientHeight;
     if (!w || !h || !stage().offsetHeight) return;
     spot = place(); if (!cadre || CALM) cadre = Object.assign({}, spot);
-    renderer.setPixelRatio(LuxDevice.ratio(post.profil.px));
+    renderer.setPixelRatio(LuxDevice.ratio(post.profil.px, post.profil.max));
     renderer.setSize(w, h, false);
     cadrer();
   }
